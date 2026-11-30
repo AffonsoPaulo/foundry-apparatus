@@ -1,0 +1,59 @@
+# Local Documentation, Specs & Agent Config (never commit to Git/GitHub)
+docs/
+specs/
+.specify/
+.agents/
+AGENTS.md
+
+# Java & Gradle
+.gradle/
+build/
+out/
+*.class
+*.jar
+*.war
+*.ear
+!gradle/wrapper/gradle-wrapper.jar
+
+# Minecraft / Modding / Stonecutter
+run/
+runs/
+eclipse/
+.loom/
+versions/*/build/
+versions/*/run/
+versions/*/runs/
+
+# Web Editor (Node / Vite / TypeScript)
+node_modules/
+dist/
+.vite/
+*.local
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# IDEs & Editors
+.idea/
+*.iml
+*.iws
+*.ipr
+.project
+.classpath
+.settings/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+
+# OS & Temporary Files
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
+*.tmp
+*.swp
+
+# Environment & Secrets
+.env
+.env.*
+!.env.example
