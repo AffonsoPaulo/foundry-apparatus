@@ -140,7 +140,7 @@
       "properties": {
         "id": { "$ref": "common.schema.json#/$defs/local_name" },
         "resource_type": { "$ref": "common.schema.json#/$defs/vocabulary_type" },
-        "capacity": { "description": "In the JSON unit of the resource type.", "type": "integer", "minimum": 1 },
+        "capacity": { "description": "In the JSON unit of the resource type: items = total number of items in any mix, with no per-stack limit, fluids = mB, energy = FE, xp = points.", "type": "integer", "minimum": 1 },
         "direction": { "enum": ["in", "out", "both"], "default": "both" },
         "filter": { "type": "array", "items": { "$ref": "common.schema.json#/$defs/resource_ref" } }
       },

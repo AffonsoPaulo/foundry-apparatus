@@ -125,9 +125,10 @@ public final class PreFlightChecker {
     /** @return {@code true} when an error-level rule disables the recipe */
     private boolean checkCapacities(MachineRecipe recipe, ApparatusDefinition machine) {
         boolean failed = false;
-        for (int i = 0; i < recipe.inputs().size() + recipe.outputs().size(); i++) {
+        List<ResourceEntry> outputs = recipe.allOutputEntries();
+        for (int i = 0; i < recipe.inputs().size() + outputs.size(); i++) {
             boolean input = i < recipe.inputs().size();
-            ResourceEntry entry = input ? recipe.inputs().get(i) : recipe.outputs().get(i - recipe.inputs().size());
+            ResourceEntry entry = input ? recipe.inputs().get(i) : outputs.get(i - recipe.inputs().size());
             if (ctx.environment().resourceTypes().find(entry.type()).isEmpty()) {
                 continue; // unknown or optional type: already reported (FA-REF-001 / FA-COMPAT-001)
             }

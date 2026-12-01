@@ -29,14 +29,38 @@ public sealed interface RecipeDefinition permits RecipeDefinition.MachineRecipe,
             OptionalDouble chance, ConsumptionTiming consumption, Optional<String> storage, SourceSpan span) {
     }
 
+    /**
+     * {@code one_of} output group: exactly one result per completion. Each result's {@code chance} is an exclusive slice of
+     * one roll (slices sum to at most 100; the remainder produces nothing).
+     *
+     * @param chance probability that the group rolls at all, in (0, 100]; absent means always
+     */
+    record OutputGroup(OptionalDouble chance, List<ResourceEntry> results, SourceSpan span) {
+        public OutputGroup {
+            results = List.copyOf(results);
+        }
+    }
+
+    /**
+     * @param outputs outputs always produced or rolled independently with their {@code chance}
+     * @param outputGroups {@code one_of} groups
+     */
     record MachineRecipe(DefinitionHeader header, boolean enabled, int priority, List<Identifier> machines,
-            int durationTicks, List<ResourceEntry> inputs, List<ResourceEntry> outputs, List<TypedEntry> conditions)
-            implements RecipeDefinition {
+            int durationTicks, List<ResourceEntry> inputs, List<ResourceEntry> outputs, List<OutputGroup> outputGroups,
+            List<TypedEntry> conditions) implements RecipeDefinition {
         public MachineRecipe {
             machines = List.copyOf(machines);
             inputs = List.copyOf(inputs);
             outputs = List.copyOf(outputs);
+            outputGroups = List.copyOf(outputGroups);
             conditions = List.copyOf(conditions);
+        }
+
+        /** Every output entry, including the results of {@code one_of} groups. */
+        public List<ResourceEntry> allOutputEntries() {
+            List<ResourceEntry> all = new java.util.ArrayList<>(outputs);
+            outputGroups.forEach(g -> all.addAll(g.results()));
+            return List.copyOf(all);
         }
     }
 

@@ -88,7 +88,7 @@ public final class ExternalReferences {
             String key = "recipe:" + recipe.header().id();
             switch (recipe) {
                 case MachineRecipe mr -> {
-                    for (ResourceEntry e : concat(mr.inputs(), mr.outputs())) {
+                    for (ResourceEntry e : concat(mr.inputs(), mr.allOutputEntries())) {
                         e.resource().ifPresent(r -> kindFor(e.type(), r.tag()).ifPresent(k -> add(refs, packIds, k, r.id(), r.span(), key)));
                     }
                 }

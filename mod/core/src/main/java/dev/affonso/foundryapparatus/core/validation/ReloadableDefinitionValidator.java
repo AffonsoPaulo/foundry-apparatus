@@ -12,6 +12,7 @@ import dev.affonso.foundryapparatus.core.model.RecipeDefinition.AcquisitionCraft
 import dev.affonso.foundryapparatus.core.model.RecipeDefinition.ConsumptionTiming;
 import dev.affonso.foundryapparatus.core.model.RecipeDefinition.CraftingKind;
 import dev.affonso.foundryapparatus.core.model.RecipeDefinition.MachineRecipe;
+import dev.affonso.foundryapparatus.core.model.RecipeDefinition.OutputGroup;
 import dev.affonso.foundryapparatus.core.model.RecipeDefinition.ResourceEntry;
 import dev.affonso.foundryapparatus.core.model.StorageSlotSpec.ResourceRef;
 import dev.affonso.foundryapparatus.core.model.TypedEntry;
@@ -98,8 +99,16 @@ public final class ReloadableDefinitionValidator {
             r.domain("machines", "[]", "at least one machine");
         }
         OptionalLong duration = r.integer("duration", true, 1, Integer.MAX_VALUE);
-        List<ResourceEntry> inputs = resourceEntries(r, "inputs");
-        List<ResourceEntry> outputs = resourceEntries(r, "outputs");
+        List<ResourceEntry> inputs = resourceEntries(r.objects("inputs", true));
+        List<ResourceEntry> outputs = new ArrayList<>();
+        List<OutputGroup> groups = new ArrayList<>();
+        for (ObjectReader o : r.objects("outputs", true)) {
+            if (o.has("one_of")) {
+                outputGroup(o).ifPresent(groups::add);
+            } else {
+                outputs.addAll(resourceEntries(List.of(o)));
+            }
+        }
         List<TypedEntry> conditions = reader.typedEntries(r, "conditions", false);
         for (TypedEntry c : conditions) {
             if (c.params().has("variable")) {
@@ -107,12 +116,46 @@ public final class ReloadableDefinitionValidator {
             }
         }
         return (header, enabled) -> new MachineRecipe(header, enabled, priority, machines,
-                (int) duration.orElse(1), inputs, outputs, conditions);
+                (int) duration.orElse(1), inputs, outputs, groups, conditions);
     }
 
-    private List<ResourceEntry> resourceEntries(ObjectReader parent, String name) {
+    /**
+     * {@code {"one_of": [results], "chance"?}}: every result needs a {@code chance} (an exclusive slice of one roll); the
+     * slices may sum to at most 100 ({@code FA-SCH-004}).
+     */
+    private Optional<OutputGroup> outputGroup(ObjectReader g) {
+        g.allow("one_of", "chance");
+        OptionalDouble groupChance = g.chance("chance");
+        List<ObjectReader> resultReaders = g.objects("one_of", true);
+        if (g.raw("one_of").orElse(null) instanceof JsonValue.JsonArray a && a.elements().isEmpty()) {
+            g.domain("one_of", "[]", "at least one result");
+        }
+        for (ObjectReader res : resultReaders) {
+            if (!res.has("chance")) {
+                ctx.out().report(DiagnosticCodes.FA_SCH_002, res.spanOf("chance"),
+                        Map.of("field", "chance", "expected", "number (each one_of result needs its slice in percent)"));
+            }
+        }
+        List<ResourceEntry> results = resourceEntries(resultReaders);
+        g.finish();
+        double sum = results.stream().mapToDouble(e -> e.chance().orElse(0)).sum();
+        if (sum > 100.0 + 1e-9) {
+            g.domain("one_of", trimNumber(sum) + "%", "result chances summing to at most 100");
+            return Optional.empty();
+        }
+        if (results.size() != resultReaders.size() || results.isEmpty()) {
+            return Optional.empty();
+        }
+        return Optional.of(new OutputGroup(groupChance, results, g.object().span()));
+    }
+
+    private static String trimNumber(double d) {
+        return d == Math.rint(d) ? String.valueOf((long) d) : String.valueOf(d);
+    }
+
+    private List<ResourceEntry> resourceEntries(List<ObjectReader> readers) {
         List<ResourceEntry> result = new ArrayList<>();
-        for (ObjectReader e : parent.objects(name, true)) {
+        for (ObjectReader e : readers) {
             e.allow("type", "id", "tag", "amount", "chance", "consumption", "storage", "params");
             Optional<Identifier> type = e.vocabularyType("type", true);
             Optional<ResourceRef> resource = Optional.empty();
