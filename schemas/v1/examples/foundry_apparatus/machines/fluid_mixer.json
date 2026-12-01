@@ -55,7 +55,7 @@
     {
       "id": "output",
       "resource_type": "foundry_apparatus:item",
-      "capacity": 64,
+      "slots": 2,
       "direction": "out"
     }
   ],

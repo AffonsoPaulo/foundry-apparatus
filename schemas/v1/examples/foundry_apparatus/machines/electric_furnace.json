@@ -9,13 +9,13 @@
     {
       "id": "input",
       "resource_type": "foundry_apparatus:item",
-      "capacity": 64,
+      "slots": 1,
       "direction": "in"
     },
     {
       "id": "output",
       "resource_type": "foundry_apparatus:item",
-      "capacity": 64,
+      "slots": 1,
       "direction": "out"
     },
     {

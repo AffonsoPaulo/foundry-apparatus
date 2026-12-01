@@ -72,7 +72,7 @@ class LogicAndCrossRefTest {
     private static final String MACHINE = """
             {"schema_version": 1, "id": "mypack:mixer", "display_name": "Mixer", "carrier": {"type": "single_block"},
              "storages": [{"id": "water", "resource_type": "foundry_apparatus:fluid", "capacity": 1000},
-                          {"id": "out", "resource_type": "foundry_apparatus:item", "capacity": 64}],
+                          {"id": "out", "resource_type": "foundry_apparatus:item", "slots": 1}],
              "variables": [{"name": "heat", "type": "number", "min": 0, "max": 100, "default": 0},
                            {"name": "on", "type": "boolean", "default": false},
                            {"name": "mode", "type": "string", "default": "eco", "allowed_values": ["eco", "fast"]}]}

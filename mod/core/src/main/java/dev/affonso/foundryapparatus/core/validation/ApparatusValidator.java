@@ -1,5 +1,6 @@
 package dev.affonso.foundryapparatus.core.validation;
 
+import dev.affonso.foundryapparatus.core.api.ResourceTypeDescriptor;
 import dev.affonso.foundryapparatus.core.api.Identifier;
 import dev.affonso.foundryapparatus.core.json.JsonPointer;
 import dev.affonso.foundryapparatus.core.json.JsonValue;
@@ -141,14 +142,40 @@ public final class ApparatusValidator {
         return Optional.of(new Parsed<>(definition, new IdentityValidator.IdentityEntry(header.get().id(), previous)));
     }
 
+    /** Upper bounds for item storages (generous, defensive against pathological definitions). */
+    static final long MAX_ITEM_SLOTS = 1024;
+    static final long MAX_SLOT_LIMIT = 1_000_000_000L;
+
+    private static String lexeme(Optional<dev.affonso.foundryapparatus.core.json.JsonValue> value) {
+        return value.map(v -> v instanceof dev.affonso.foundryapparatus.core.json.JsonValue.JsonNumber n ? n.lexeme() : "a value").orElse("");
+    }
+
     private List<StorageSlotSpec> storages(ObjectReader r) {
         List<StorageSlotSpec> result = new ArrayList<>();
         Set<String> ids = new HashSet<>();
         for (ObjectReader s : r.objects("storages", false)) {
-            s.allow("id", "resource_type", "capacity", "direction", "filter");
+            s.allow("id", "resource_type", "capacity", "slots", "slot_limit", "direction", "filter");
             Optional<String> id = s.localName("id", true);
             Optional<Identifier> type = s.vocabularyType("resource_type", true);
-            OptionalLong capacity = s.integer("capacity", true, 1, Long.MAX_VALUE);
+            boolean items = type.filter(ResourceTypeDescriptor.ITEM::equals).isPresent();
+            OptionalLong capacity = OptionalLong.empty();
+            OptionalLong slots = OptionalLong.empty();
+            OptionalLong slotLimit = OptionalLong.empty();
+            if (items) {
+                slots = s.integer("slots", true, 1, MAX_ITEM_SLOTS);
+                slotLimit = s.integer("slot_limit", false, 1, MAX_SLOT_LIMIT);
+                if (s.has("capacity")) {
+                    s.domain("capacity", lexeme(s.raw("capacity")),
+                            "item storages declare 'slots' (and optionally 'slot_limit') instead of 'capacity'");
+                }
+            } else if (type.isPresent()) {
+                capacity = s.integer("capacity", true, 1, Long.MAX_VALUE);
+                for (String field : List.of("slots", "slot_limit")) {
+                    if (s.has(field)) {
+                        s.domain(field, lexeme(s.raw(field)), "only item storages have '" + field + "'");
+                    }
+                }
+            }
             StorageSlotSpec.Direction direction = s.enumValue("direction", false, List.of("in", "out", "both"))
                     .map(d -> StorageSlotSpec.Direction.valueOf(d.toUpperCase(Locale.ROOT))).orElse(StorageSlotSpec.Direction.BOTH);
             List<StorageSlotSpec.ResourceRef> filter = new ArrayList<>();
@@ -162,8 +189,10 @@ public final class ApparatusValidator {
                 s.domain("id", "'" + id.get() + "'", "a storage id unique within the machine");
                 continue;
             }
-            if (id.isPresent() && type.isPresent() && capacity.isPresent()) {
-                result.add(new StorageSlotSpec(id.get(), type.get(), capacity.getAsLong(), direction, filter, s.object().span()));
+            if (id.isPresent() && items && slots.isPresent()) {
+                result.add(StorageSlotSpec.items(id.get(), (int) slots.getAsLong(), slotLimit, direction, filter, s.object().span()));
+            } else if (id.isPresent() && type.isPresent() && capacity.isPresent()) {
+                result.add(StorageSlotSpec.of(id.get(), type.get(), capacity.getAsLong(), direction, filter, s.object().span()));
             }
         }
         return result;

@@ -143,14 +143,19 @@
     },
     "storage": {
       "type": "object",
-      "required": ["id", "resource_type", "capacity"],
+      "required": ["id", "resource_type"],
       "properties": {
         "id": { "$ref": "common.schema.json#/$defs/local_name" },
         "resource_type": { "$ref": "common.schema.json#/$defs/vocabulary_type" },
-        "capacity": { "description": "In the JSON unit of the resource type: items = total number of items in any mix, with no per-stack limit, fluids = mB, energy = FE, xp = points.", "type": "integer", "minimum": 1 },
+        "capacity": { "description": "In the JSON unit of the resource type: fluids = mB, energy = FE, xp = points. Item storages use 'slots' instead.", "type": "integer", "minimum": 1 },
+        "slots": { "description": "Item storages only: number of slots, each holding one item variant.", "type": "integer", "minimum": 1, "maximum": 1024 },
+        "slot_limit": { "description": "Item storages only: how many items one slot holds, which may exceed the item's stack size (for recipes needing thousands of an item). Without it, a slot holds one stack of its item.", "type": "integer", "minimum": 1, "maximum": 1000000000 },
         "direction": { "enum": ["in", "out", "both"], "default": "both" },
         "filter": { "type": "array", "items": { "$ref": "common.schema.json#/$defs/resource_ref" } }
       },
+      "if": { "properties": { "resource_type": { "const": "foundry_apparatus:item" } } },
+      "then": { "required": ["slots"], "properties": { "capacity": false } },
+      "else": { "required": ["capacity"], "properties": { "slots": false, "slot_limit": false } },
       "additionalProperties": false
     },
     "variable": {

@@ -27,8 +27,8 @@ class PreFlightCheckerTest {
 
     private static final String MACHINE = """
             {"schema_version": 1, "id": "mypack:press", "display_name": "Press", "carrier": {"type": "single_block"},
-             "storages": [{"id": "in", "resource_type": "foundry_apparatus:item", "capacity": 64, "direction": "in"},
-                          {"id": "out", "resource_type": "foundry_apparatus:item", "capacity": 64, "direction": "out"}]}
+             "storages": [{"id": "in", "resource_type": "foundry_apparatus:item", "slots": 1, "direction": "in"},
+                          {"id": "out", "resource_type": "foundry_apparatus:item", "slots": 1, "direction": "out"}]}
             """;
 
     private static String recipe(String id, String inputs, int priority) {

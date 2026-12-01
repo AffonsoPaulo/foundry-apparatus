@@ -65,8 +65,8 @@ class ValidatePackCliTest {
         java.nio.file.Files.createDirectories(pack.resolve("recipes"));
         java.nio.file.Files.writeString(pack.resolve("machines/press.json"), """
                 {"schema_version": 1, "id": "mypack:press", "display_name": "Press", "carrier": {"type": "single_block"},
-                 "storages": [{"id": "in", "resource_type": "foundry_apparatus:item", "capacity": 64},
-                              {"id": "out", "resource_type": "foundry_apparatus:item", "capacity": 64, "direction": "out"}]}
+                 "storages": [{"id": "in", "resource_type": "foundry_apparatus:item", "slots": 1},
+                              {"id": "out", "resource_type": "foundry_apparatus:item", "slots": 1, "direction": "out"}]}
                 """);
         java.nio.file.Files.writeString(pack.resolve("recipes/r.json"), """
                 {"schema_version": 1, "id": "mypack:r", "type": "foundry_apparatus:machine_recipe", "machines": ["mypack:press"], "duration": 20,

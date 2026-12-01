@@ -12,8 +12,8 @@ import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.items.IItemHandler;
 
 /**
- * The item storages one face exposes, as NeoForge item slots: every stored item is one slot (a count may exceed a stack;
- * a slot hands out at most one stack at a time) plus one empty slot while there is room. Insertion and extraction follow
+ * The item storages one face exposes, as NeoForge item slots: the storages' fixed slots, in order (a slot with a large
+ * {@code slot_limit} may hold more than a stack and hands out at most one stack at a time). Insertion and extraction follow
  * the face's side mode and each storage's direction.
  */
 final class ApparatusItemHandler implements IItemHandler {
@@ -80,7 +80,9 @@ final class ApparatusItemHandler implements IItemHandler {
 
     @Override
     public int getSlotLimit(int slot) {
-        return slot(slot).map(s -> (int) Math.min(Integer.MAX_VALUE, s.storage().capacity())).orElse(0);
+        // A declared slot_limit, else the vanilla maximum (each item still stops at its own stack size).
+        return slot(slot).map(s -> (int) Math.min(Integer.MAX_VALUE, s.storage().slotLimit().orElse(net.minecraft.world.item.Item.ABSOLUTE_MAX_STACK_SIZE)))
+                .orElse(0);
     }
 
     @Override

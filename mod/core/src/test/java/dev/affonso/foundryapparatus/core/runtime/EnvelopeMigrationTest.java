@@ -131,7 +131,7 @@ class EnvelopeMigrationTest {
                 continue;
             }
             storages.add(s.id().equals("water_in")
-                    ? new StorageSlotSpec(s.id(), s.resourceType(), 4000, s.direction(), s.filter(), s.span()) : s);
+                    ? StorageSlotSpec.of(s.id(), s.resourceType(), 4000, s.direction(), s.filter(), s.span()) : s);
         }
         ApparatusInstance b = create(withStorages(original, storages));
         List<RuntimeEvent> events = b.loadTree(tree);

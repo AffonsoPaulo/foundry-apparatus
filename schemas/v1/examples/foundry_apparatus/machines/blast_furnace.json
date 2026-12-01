@@ -55,7 +55,7 @@
     {
       "id": "items_in",
       "resource_type": "foundry_apparatus:item",
-      "capacity": 64,
+      "slots": 1,
       "direction": "in"
     },
     {
@@ -67,7 +67,7 @@
     {
       "id": "items_out",
       "resource_type": "foundry_apparatus:item",
-      "capacity": 64,
+      "slots": 1,
       "direction": "out"
     }
   ],
