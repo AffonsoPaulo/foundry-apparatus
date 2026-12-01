@@ -23,7 +23,7 @@ public class AssetValidationTest {
 
     private static final String MACHINE = """
             {"schema_version": 1, "id": "case:press", "display_name": "Press", "carrier": {"type": "single_block"},
-             "storages": [{"id": "in", "resource_type": "foundry_apparatus:item", "capacity": 64}],
+             "storages": [{"id": "in", "resource_type": "foundry_apparatus:item", "slots": 1}],
              "visual": {"model": "%s"}}
             """;
 

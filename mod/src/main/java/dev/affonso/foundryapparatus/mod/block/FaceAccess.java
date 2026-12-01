@@ -53,7 +53,7 @@ public record FaceAccess(List<Entry> entries) {
         for (StorageSlotSpec spec : definition.storages()) {
             ResourceStorage storage = null;
             if (spec.resourceType().equals(ResourceTypeDescriptor.ITEM)) {
-                storage = new ItemResourceStorage(spec.id(), spec.direction(), spec.capacity(), v -> false, false);
+                storage = new ItemResourceStorage(spec.id(), spec.direction(), Math.max(1, spec.slots()), spec.slotLimit(), v -> false, false);
             } else if (spec.resourceType().equals(ResourceTypeDescriptor.FLUID)) {
                 storage = new FluidResourceStorage(spec.id(), spec.direction(), FluidUnits.fromMillibuckets(spec.capacity()), v -> false);
             } else if (spec.resourceType().equals(ResourceTypeDescriptor.ENERGY)) {

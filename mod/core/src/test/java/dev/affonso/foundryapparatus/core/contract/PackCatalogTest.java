@@ -75,8 +75,8 @@ class PackCatalogTest {
         Files.createDirectories(root.resolve("assets/case/models/block"));
         Files.writeString(root.resolve("machines/press.json"), """
                 {"schema_version": 1, "id": "case:press", "display_name": "Press", "carrier": {"type": "single_block"},
-                 "storages": [{"id": "in", "resource_type": "foundry_apparatus:item", "capacity": 64},
-                              {"id": "out", "resource_type": "foundry_apparatus:item", "capacity": 64, "direction": "out"}],
+                 "storages": [{"id": "in", "resource_type": "foundry_apparatus:item", "slots": 1},
+                              {"id": "out", "resource_type": "foundry_apparatus:item", "slots": 1, "direction": "out"}],
                  "visual": {"model": "case:block/press"}}
                 """);
         Files.writeString(root.resolve("recipes/r.json"), """

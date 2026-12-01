@@ -83,7 +83,7 @@ class DataComponentValidationTest {
                    "pattern": {"layers": [["SK"]]},
                    "assembly_tool": {"item": "mypack:wrench", "components": {"minecraft:custom_name": "\\"Builder\\""}},
                    "key": {"S": {"block": "minecraft:furnace", "properties": {"facing": "north", "lit": "false"}}, "K": {"controller": true}}},
-                 "storages": [{"id": "in", "resource_type": "item", "capacity": 64,
+                 "storages": [{"id": "in", "resource_type": "item", "slots": 1,
                                "filter": [{"tag": "c:ingots", "components": {"minecraft:rarity": "rare"}}]}]}
                 """), "machines/press.json").orElseThrow().definition();
         MultiblockCarrier carrier = (MultiblockCarrier) machine.carrier();
@@ -100,7 +100,7 @@ class DataComponentValidationTest {
         java.nio.file.Path recipes = java.nio.file.Files.createDirectories(root.resolve("recipes"));
         java.nio.file.Files.writeString(machines.resolve("press.json"), """
                 {"schema_version": 1, "id": "mypack:press", "display_name": "Press", "carrier": {"type": "single_block"},
-                 "storages": [{"id": "in", "resource_type": "item", "capacity": 64}, {"id": "out", "resource_type": "item", "capacity": 64}]}
+                 "storages": [{"id": "in", "resource_type": "item", "slots": 1}, {"id": "out", "resource_type": "item", "slots": 1}]}
                 """);
         java.nio.file.Files.writeString(recipes.resolve("r.json"), """
                 {"schema_version": 1, "id": "mypack:r", "type": "foundry_apparatus:machine_recipe", "machines": ["mypack:press"],

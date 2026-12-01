@@ -24,6 +24,7 @@ import dev.affonso.foundryapparatus.core.runtime.storage.StorageFactory;
 import dev.affonso.foundryapparatus.core.validation.ReloadableDefinitionValidator;
 import dev.affonso.foundryapparatus.core.validation.ValidationContext;
 import java.util.LinkedHashMap;
+import java.util.OptionalLong;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -50,8 +51,8 @@ class ReusableInputTest {
     private final ValidationContext ctx = ValidationContext.create(LoadEnvironment.defaults(), DefensiveLimits.defaults());
     private final StorageFactory factory = new StorageFactory(TagLookup.NONE, ComponentMatcher.TEXTUAL);
     private final RecipeExecutor executor = new RecipeExecutor(factory, ResourceResolver.SIMPLE, BEHAVIOR, () -> 0.0);
-    private final ItemResourceStorage in = new ItemResourceStorage("in", Direction.IN, 1000, v -> true, false);
-    private final ItemResourceStorage out = new ItemResourceStorage("out", Direction.OUT, 2, v -> true, false);
+    private final ItemResourceStorage in = new ItemResourceStorage("in", Direction.IN, 8, OptionalLong.of(1000), v -> true, false);
+    private final ItemResourceStorage out = new ItemResourceStorage("out", Direction.OUT, 2, OptionalLong.of(1), v -> true, false);
     private final Map<String, ResourceStorage> storages = new LinkedHashMap<>(Map.of("in", in, "out", out));
 
     private MachineRecipe recipe(String inputs) {

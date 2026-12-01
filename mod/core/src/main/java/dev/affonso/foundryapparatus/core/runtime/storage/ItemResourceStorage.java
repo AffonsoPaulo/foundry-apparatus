@@ -7,38 +7,63 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.function.Predicate;
 
 /**
- * Item storage as a counter per item variant (like a storage drawer): it holds up to {@code capacity} items in total, in
- * any mix, with no per-stack limit, so recipes can consume or produce any amount (for example 50 000 ingots).
+ * Item storage as a fixed number of slots, like a vanilla or NeoForge inventory: each slot holds one item variant, up to
+ * the storage's {@code slot_limit} when the definition declares one (it may exceed the item's own stack size, for
+ * recipes that need thousands of an item), else up to the item's stack size. Slot positions are stable: items never move
+ * between slots on their own.
  *
- * <p>Automation sees one slot per stored variant (in insertion order) plus one empty slot while there is room for a new
- * variant. A slot extraction never returns more than one stack ({@code maxStackSize}) of the item, so external code
- * never receives an impossible stack.
+ * <p>A slot extraction never returns more than one stack ({@code maxStackSize}) of the item, so external code and the
+ * player's cursor never receive an impossible stack.
  */
 public final class ItemResourceStorage extends ResourceStorage {
 
-    private final long capacity;
+    /** Slot limit assumed for capacity estimates when the definition declares none (the vanilla stack size). */
+    public static final long DEFAULT_SLOT_LIMIT = 64;
+
+    private final ItemVariant[] variants;
+    private final long[] counts;
+    private final OptionalLong slotLimit;
     private final Predicate<ItemVariant> filter;
     private final boolean forbidNestedApparatusItems;
-    /** Variant → count, insertion order (stable slot indices while a variant is present). */
-    private final LinkedHashMap<ItemVariant, Long> counts = new LinkedHashMap<>();
     private long total;
 
-    public ItemResourceStorage(String storageId, StorageSlotSpec.Direction direction, long capacity,
+    public ItemResourceStorage(String storageId, StorageSlotSpec.Direction direction, int slots, OptionalLong slotLimit,
             Predicate<ItemVariant> filter, boolean forbidNestedApparatusItems) {
         super(storageId, ResourceTypeDescriptor.ITEM, direction);
-        if (capacity < 1) {
-            throw new IllegalArgumentException("capacity must be >= 1");
+        if (slots < 1) {
+            throw new IllegalArgumentException("slots must be >= 1");
         }
-        this.capacity = capacity;
+        if (slotLimit.isPresent() && slotLimit.getAsLong() < 1) {
+            throw new IllegalArgumentException("slot_limit must be >= 1");
+        }
+        this.variants = new ItemVariant[slots];
+        this.counts = new long[slots];
+        this.slotLimit = slotLimit;
         this.filter = filter;
         this.forbidNestedApparatusItems = forbidNestedApparatusItems;
     }
 
+    public int slotCount() {
+        return variants.length;
+    }
+
+    /** The declared slot limit, if any (else each slot holds one stack of its item). */
+    public OptionalLong slotLimit() {
+        return slotLimit;
+    }
+
+    /** How many of {@code variant} one slot can hold. */
+    public long slotLimitFor(ItemVariant variant) {
+        return slotLimit.orElse(variant.maxStackSize());
+    }
+
+    /** Capacity estimate for gauges: slots times the declared limit (or {@value #DEFAULT_SLOT_LIMIT}). */
     public long capacity() {
-        return capacity;
+        return Math.multiplyExact((long) variants.length, slotLimit.orElse(DEFAULT_SLOT_LIMIT));
     }
 
     public long totalCount() {
@@ -49,118 +74,161 @@ public final class ItemResourceStorage extends ResourceStorage {
         return filter.test(variant) && !(forbidNestedApparatusItems && variant.apparatusItem());
     }
 
-    /** Stored stacks in slot order. */
+    /** Stored stacks, in slot order, empty slots skipped. */
     public List<ItemStackValue> contents() {
-        List<ItemStackValue> list = new ArrayList<>(counts.size());
-        counts.forEach((v, c) -> list.add(new ItemStackValue(v, c)));
+        List<ItemStackValue> list = new ArrayList<>();
+        for (int i = 0; i < variants.length; i++) {
+            if (variants[i] != null) {
+                list.add(new ItemStackValue(variants[i], counts[i]));
+            }
+        }
         return list;
     }
 
     // ------------------------------------------------------------------------------------------ bulk access
 
-    /** Inserts up to {@code count} items; returns the count inserted (or that would be). */
+    /** Inserts up to {@code count} items, topping up slots of the same item first, then empty slots; returns how many fit. */
     public long insert(ItemVariant variant, long count, boolean simulate) {
         requirePositive(count);
         if (count == 0 || !accepts(variant)) {
             return 0;
         }
-        long accepted = Math.min(count, Math.subtractExact(capacity, total));
-        if (accepted > 0 && !simulate) {
-            counts.merge(variant, accepted, Math::addExact);
-            total = Math.addExact(total, accepted);
+        long limit = slotLimitFor(variant);
+        long remaining = count;
+        for (int pass = 0; pass < 2 && remaining > 0; pass++) {
+            for (int i = 0; i < variants.length && remaining > 0; i++) {
+                boolean candidate = pass == 0 ? variant.equals(variants[i]) : variants[i] == null;
+                if (!candidate) {
+                    continue;
+                }
+                long room = limit - counts[i];
+                long put = Math.min(room, remaining);
+                if (put > 0) {
+                    if (!simulate) {
+                        variants[i] = variant;
+                        counts[i] += put;
+                    }
+                    remaining -= put;
+                }
+            }
+        }
+        long inserted = count - remaining;
+        if (inserted > 0 && !simulate) {
+            total = Math.addExact(total, inserted);
             mutated();
         }
-        return Math.max(accepted, 0);
+        return inserted;
     }
 
     /** Total count of items matching {@code matcher}. */
     public long count(Predicate<ItemVariant> matcher) {
         long sum = 0;
-        for (Map.Entry<ItemVariant, Long> e : counts.entrySet()) {
-            if (matcher.test(e.getKey())) {
-                sum = Math.addExact(sum, e.getValue());
+        for (int i = 0; i < variants.length; i++) {
+            if (variants[i] != null && matcher.test(variants[i])) {
+                sum = Math.addExact(sum, counts[i]);
             }
         }
         return sum;
     }
 
-    /** Extracts up to {@code count} items matching {@code matcher} (no stack limit); returns what was taken. */
+    /** Extracts up to {@code count} items matching {@code matcher} (no stack limit), in slot order; returns what was taken. */
     public List<ItemStackValue> extract(Predicate<ItemVariant> matcher, long count, boolean simulate) {
         requirePositive(count);
-        List<ItemStackValue> taken = new ArrayList<>();
+        Map<ItemVariant, Long> taken = new LinkedHashMap<>();
         long remaining = count;
-        for (Map.Entry<ItemVariant, Long> e : counts.entrySet()) {
-            if (remaining == 0) {
-                break;
-            }
-            if (!matcher.test(e.getKey())) {
+        for (int i = 0; i < variants.length && remaining > 0; i++) {
+            if (variants[i] == null || !matcher.test(variants[i])) {
                 continue;
             }
-            long n = Math.min(remaining, e.getValue());
-            taken.add(new ItemStackValue(e.getKey(), n));
+            long n = Math.min(remaining, counts[i]);
+            taken.merge(variants[i], n, Math::addExact);
             remaining -= n;
-        }
-        if (!simulate && !taken.isEmpty()) {
-            for (ItemStackValue t : taken) {
-                long left = counts.get(t.variant()) - t.count();
-                if (left == 0) {
-                    counts.remove(t.variant());
-                } else {
-                    counts.put(t.variant(), left);
-                }
-                total -= t.count();
+            if (!simulate) {
+                take(i, n);
             }
+        }
+        if (!simulate && remaining < count) {
             mutated();
         }
-        return taken;
+        List<ItemStackValue> out = new ArrayList<>(taken.size());
+        taken.forEach((v, c) -> out.add(new ItemStackValue(v, c)));
+        return out;
     }
 
-    // ------------------------------------------------------------------------------------------ slot view
-
-    /** Slots exposed to automation: one per stored variant, plus an empty one while there is room. */
-    public int slotCount() {
-        return counts.size() + (total < capacity ? 1 : 0);
+    private void take(int slot, long n) {
+        counts[slot] -= n;
+        total -= n;
+        if (counts[slot] == 0) {
+            variants[slot] = null;
+        }
     }
+
+    // ------------------------------------------------------------------------------------------ slot access
 
     public Optional<ItemStackValue> slot(int index) {
-        if (index < 0 || index >= counts.size()) {
+        if (index < 0 || index >= variants.length || variants[index] == null) {
             return Optional.empty();
         }
-        Map.Entry<ItemVariant, Long> e = nth(index);
-        return Optional.of(new ItemStackValue(e.getKey(), e.getValue()));
+        return Optional.of(new ItemStackValue(variants[index], counts[index]));
     }
 
-    /** Inserts through a slot: the slot's own variant, or any accepted variant in the empty slot. */
+    /** Inserts into one slot: the slot's own item, or any accepted item into an empty slot. */
     public long insertIntoSlot(int index, ItemVariant variant, long count, boolean simulate) {
-        if (index < counts.size() && !nth(index).getKey().equals(variant)) {
+        requirePositive(count);
+        if (index < 0 || index >= variants.length || count == 0 || !accepts(variant)
+                || variants[index] != null && !variants[index].equals(variant)) {
             return 0;
         }
-        if (index >= counts.size() && counts.containsKey(variant)) {
-            return 0; // a stored variant goes through its own slot
+        long put = Math.min(count, slotLimitFor(variant) - counts[index]);
+        if (put <= 0) {
+            return 0;
         }
-        return insert(variant, count, simulate);
+        if (!simulate) {
+            variants[index] = variant;
+            counts[index] += put;
+            total = Math.addExact(total, put);
+            mutated();
+        }
+        return put;
     }
 
-    /** Extracts through a slot, at most one stack of the item. */
+    /** Extracts from one slot, at most one stack of the item. */
     public Optional<ItemStackValue> extractFromSlot(int index, long count, boolean simulate) {
         requirePositive(count);
-        if (index < 0 || index >= counts.size() || count == 0) {
+        if (index < 0 || index >= variants.length || count == 0 || variants[index] == null) {
             return Optional.empty();
         }
-        ItemVariant variant = nth(index).getKey();
-        long limited = Math.min(count, variant.maxStackSize());
-        List<ItemStackValue> taken = extract(variant::equals, limited, simulate);
-        return taken.isEmpty() ? Optional.empty() : Optional.of(taken.get(0));
+        ItemVariant variant = variants[index];
+        long n = Math.min(Math.min(count, variant.maxStackSize()), counts[index]);
+        if (!simulate) {
+            take(index, n);
+            mutated();
+        }
+        return Optional.of(new ItemStackValue(variant, n));
     }
 
-    private Map.Entry<ItemVariant, Long> nth(int index) {
-        int i = 0;
-        for (Map.Entry<ItemVariant, Long> e : counts.entrySet()) {
-            if (i++ == index) {
-                return e;
+    /**
+     * Replaces one slot's contents (the player's cursor and number keys write whole stacks back). Refused, returning
+     * false, when the item is not accepted or does not fit the slot.
+     */
+    public boolean setSlot(int index, Optional<ItemStackValue> stack, boolean simulate) {
+        if (index < 0 || index >= variants.length) {
+            return false;
+        }
+        if (stack.isPresent()) {
+            ItemStackValue s = stack.get();
+            if (s.count() < 1 || !accepts(s.variant()) || s.count() > slotLimitFor(s.variant())) {
+                return false;
             }
         }
-        throw new IndexOutOfBoundsException(index);
+        if (!simulate) {
+            total -= counts[index];
+            variants[index] = stack.map(ItemStackValue::variant).orElse(null);
+            counts[index] = stack.map(ItemStackValue::count).orElse(0L);
+            total = Math.addExact(total, counts[index]);
+            mutated();
+        }
+        return true;
     }
 
     // ------------------------------------------------------------------------------------------ persistence
@@ -170,29 +238,56 @@ public final class ItemResourceStorage extends ResourceStorage {
         return total == 0;
     }
 
-    /** {@code {"items": [{"variant": ItemVariant, "count": long}, ...]}} in slot order. */
+    /** {@code {"slots": [{"slot": int, "variant": ItemVariant, "count": long}, ...]}}, empty slots omitted. */
     @Override
     public Map<String, Object> toPayload() {
-        if (counts.isEmpty()) {
+        if (total == 0) {
             return null;
         }
-        List<Object> items = new ArrayList<>();
-        counts.forEach((v, c) -> {
-            Map<String, Object> entry = new LinkedHashMap<>();
-            entry.put("variant", v);
-            entry.put("count", c);
-            items.add(entry);
-        });
+        List<Object> slots = new ArrayList<>();
+        for (int i = 0; i < variants.length; i++) {
+            if (variants[i] != null) {
+                Map<String, Object> entry = new LinkedHashMap<>();
+                entry.put("slot", (long) i);
+                entry.put("variant", variants[i]);
+                entry.put("count", counts[i]);
+                slots.add(entry);
+            }
+        }
         Map<String, Object> payload = new LinkedHashMap<>();
-        payload.put("items", items);
+        payload.put("slots", slots);
         return payload;
     }
 
+    /**
+     * Restores slots by position. Whatever does not fit (fewer slots, a lower limit after a definition change) is returned
+     * as overflow, an {@code "items"} list of item counts that the envelope keeps and that this method also accepts (it is
+     * placed slot by slot) when the storage is loaded again.
+     */
     @Override
     public Map<String, Object> loadPayload(Map<String, Object> payload) {
-        counts.clear();
+        java.util.Arrays.fill(variants, null);
+        java.util.Arrays.fill(counts, 0L);
         total = 0;
         List<Object> overflow = new ArrayList<>();
+        if (payload.get("slots") instanceof List<?> list) {
+            for (Object o : list) {
+                if (!(o instanceof Map<?, ?> entry) || !(entry.get("variant") instanceof ItemVariant variant)) {
+                    continue;
+                }
+                long count = asLong(entry.get("count"));
+                requirePositive(count);
+                long index = asLong(entry.get("slot"));
+                long placed = 0;
+                if (index >= 0 && index < variants.length && variants[(int) index] == null) {
+                    placed = Math.min(count, slotLimitFor(variant));
+                    variants[(int) index] = variant;
+                    counts[(int) index] = placed;
+                    total = Math.addExact(total, placed);
+                }
+                addOverflow(overflow, variant, count - placed);
+            }
+        }
         if (payload.get("items") instanceof List<?> list) {
             for (Object o : list) {
                 if (!(o instanceof Map<?, ?> entry) || !(entry.get("variant") instanceof ItemVariant variant)) {
@@ -200,17 +295,8 @@ public final class ItemResourceStorage extends ResourceStorage {
                 }
                 long count = asLong(entry.get("count"));
                 requirePositive(count);
-                long placed = Math.min(count, capacity - total);
-                if (placed > 0) {
-                    counts.merge(variant, placed, Math::addExact);
-                    total += placed;
-                }
-                if (placed < count) {
-                    Map<String, Object> rest = new LinkedHashMap<>();
-                    rest.put("variant", variant);
-                    rest.put("count", count - placed);
-                    overflow.add(rest);
-                }
+                long placed = count == 0 ? 0 : placeLoaded(variant, count);
+                addOverflow(overflow, variant, count - placed);
             }
         }
         if (overflow.isEmpty()) {
@@ -219,5 +305,34 @@ public final class ItemResourceStorage extends ResourceStorage {
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("items", overflow);
         return result;
+    }
+
+    /** Loading ignores the filter (saved contents are kept even if the definition's filter changed). */
+    private long placeLoaded(ItemVariant variant, long count) {
+        long limit = slotLimitFor(variant);
+        long remaining = count;
+        for (int pass = 0; pass < 2 && remaining > 0; pass++) {
+            for (int i = 0; i < variants.length && remaining > 0; i++) {
+                if (pass == 0 ? variant.equals(variants[i]) : variants[i] == null) {
+                    long put = Math.min(limit - counts[i], remaining);
+                    if (put > 0) {
+                        variants[i] = variant;
+                        counts[i] += put;
+                        total = Math.addExact(total, put);
+                        remaining -= put;
+                    }
+                }
+            }
+        }
+        return count - remaining;
+    }
+
+    private static void addOverflow(List<Object> overflow, ItemVariant variant, long count) {
+        if (count > 0) {
+            Map<String, Object> rest = new LinkedHashMap<>();
+            rest.put("variant", variant);
+            rest.put("count", count);
+            overflow.add(rest);
+        }
     }
 }
