@@ -2,6 +2,7 @@ package dev.affonso.foundryapparatus.core.cli;
 
 import dev.affonso.foundryapparatus.core.loader.DefensiveLimits;
 import dev.affonso.foundryapparatus.core.loader.FoundryPackLoader;
+import dev.affonso.foundryapparatus.core.loader.ValidationLevel;
 import dev.affonso.foundryapparatus.core.loader.VirtualOverlaySource;
 import dev.affonso.foundryapparatus.core.model.LoadSnapshot;
 import dev.affonso.foundryapparatus.core.validation.DiagnosticReportFormatter;
@@ -29,8 +30,8 @@ public final class ValidatePackCli {
     public static final int CONTENT_ERRORS = 1;
     public static final int USAGE_ERROR = 2;
 
-    private static final String USAGE = "Usage: validatePack --pack <dir> [--format json|text] [--environment <environment.json>]"
-            + " [--previous <dir>] [--datapack <dir>]";
+    private static final String USAGE = "Usage: validatePack --pack <dir> [--format json|text] [--level syntax|schema|references|assets|full]"
+            + " [--environment <environment.json>] [--previous <dir>] [--datapack <dir>]";
 
     private ValidatePackCli() {
     }
@@ -42,7 +43,12 @@ public final class ValidatePackCli {
     }
 
     /** Parsed options. */
-    public record Options(Path pack, String format, Optional<Path> environment, Optional<Path> previous, Optional<Path> datapack) {
+    public record Options(Path pack, String format, Optional<Path> environment, Optional<Path> previous, Optional<Path> datapack,
+            ValidationLevel level) {
+
+        public Options(Path pack, String format, Optional<Path> environment, Optional<Path> previous, Optional<Path> datapack) {
+            this(pack, format, environment, previous, datapack, ValidationLevel.FULL);
+        }
     }
 
     /** Runs the validator; never calls {@link System#exit}. */
@@ -57,15 +63,35 @@ public final class ValidatePackCli {
         }
         try {
             LoadSnapshot snapshot = validate(options);
-            out.print("text".equals(options.format())
-                    ? DiagnosticReportFormatter.formatReadableReport(snapshot)
-                    : DiagnosticReportFormatter.formatJsonReport(snapshot));
+            String notChecked = notChecked(options);
+            if ("text".equals(options.format())) {
+                out.print(DiagnosticReportFormatter.formatReadableReport(snapshot));
+                out.println("Validation level: " + options.level().id() + " (not checked: " + notChecked + ")");
+            } else {
+                StringBuilder validation = new StringBuilder("  \"validation\": {\"level\": ");
+                dev.affonso.foundryapparatus.core.json.StrictJsonWriter.writeString(options.level().id(), validation);
+                validation.append(", \"not_checked\": ");
+                dev.affonso.foundryapparatus.core.json.StrictJsonWriter.writeString(notChecked, validation);
+                validation.append("},\n");
+                String json = DiagnosticReportFormatter.formatJsonReport(snapshot);
+                int afterVersion = json.indexOf('\n', json.indexOf("\"schema_version\"")) + 1;
+                out.print(json.substring(0, afterVersion) + validation + json.substring(afterVersion));
+            }
             out.flush();
             return snapshot.hasErrors() ? CONTENT_ERRORS : OK;
         } catch (IOException | IllegalArgumentException e) {
             err.println("validatePack: " + e.getMessage());
             return USAGE_ERROR;
         }
+    }
+
+    /** What a run with these options leaves out; at full level only what needs the running game. */
+    static String notChecked(Options options) {
+        boolean gameIds = options.environment().isPresent();
+        if (options.level() == ValidationLevel.FULL && gameIds) {
+            return "assets of minecraft and other mods (they need the game client)";
+        }
+        return options.level().notChecked();
     }
 
     /** Runs the loader for the given options (shared with the diagnostics corpus test). */
@@ -85,9 +111,9 @@ public final class ValidatePackCli {
             List<VirtualOverlaySource> overlays = options.datapack().isPresent() ? List.of(readOverlay(options.datapack().get())) : List.of();
             snapshot = new FoundryPackLoader().loadReload(options.pack(), overlays, previous, env.environment(), limits);
         } else {
-            snapshot = new FoundryPackLoader().loadStartup(options.pack(), env.environment(), limits);
+            snapshot = new FoundryPackLoader().loadStartup(options.pack(), env.environment(), limits, options.level());
         }
-        if (env.knownIds().isPresent()) {
+        if (env.knownIds().isPresent() && options.level() == ValidationLevel.FULL) {
             snapshot = new FoundryPackLoader().resolveExternalReferences(snapshot, env.knownIds().get(), limits);
         }
         return snapshot;
@@ -113,6 +139,7 @@ public final class ValidatePackCli {
         Optional<Path> environment = Optional.empty();
         Optional<Path> previous = Optional.empty();
         Optional<Path> datapack = Optional.empty();
+        ValidationLevel level = ValidationLevel.FULL;
         for (int i = 0; i < args.length; i++) {
             String arg = args[i];
             if (i + 1 >= args.length) {
@@ -130,12 +157,17 @@ public final class ValidatePackCli {
                 case "--environment" -> environment = Optional.of(Path.of(value));
                 case "--previous" -> previous = Optional.of(Path.of(value));
                 case "--datapack" -> datapack = Optional.of(Path.of(value));
+                case "--level" -> level = ValidationLevel.parse(value).orElseThrow(() ->
+                        new IllegalArgumentException("--level must be syntax, schema, references, assets or full"));
                 default -> throw new IllegalArgumentException("unknown option " + arg);
             }
         }
         if (pack == null) {
             throw new IllegalArgumentException("--pack is required");
         }
-        return new Options(pack, format, environment, previous, datapack);
+        if (level != ValidationLevel.FULL && (previous.isPresent() || datapack.isPresent())) {
+            throw new IllegalArgumentException("--level applies to a single validation; --previous and --datapack always run at full level");
+        }
+        return new Options(pack, format, environment, previous, datapack, level);
     }
 }

@@ -208,6 +208,44 @@ public final class VirtualPackGameTests {
         helper.succeed();
     }
 
+    /** Authors may write JSON assets as JSONC; the game reads models strictly, so they are served as strict JSON. */
+    @GameTest(template = "empty_3x3x3")
+    public static void jsoncAssetsAreServedAsStrictJson(GameTestHelper helper) throws java.io.IOException {
+        java.nio.file.Path root = java.nio.file.Files.createTempDirectory("fa-jsonc-asset");
+        java.nio.file.Files.createDirectories(root.resolve("machines"));
+        java.nio.file.Files.createDirectories(root.resolve("assets/case/models/block"));
+        java.nio.file.Files.writeString(root.resolve("machines/press.json"), """
+                {"schema_version": 1, "id": "case:press", "display_name": "Press", "carrier": {"type": "single_block"},
+                 "storages": [{"id": "in", "resource_type": "foundry_apparatus:item", "capacity": 64}],
+                 "visual": {"model": "case:block/press"}}
+                """);
+        String jsonc = """
+                {
+                  // a comment the game would refuse
+                  "parent": "minecraft:block/cube_all",
+                  "textures": {"all": "minecraft:block/stone"} /* block comments too */
+                }
+                """;
+        java.nio.file.Files.writeString(root.resolve("assets/case/models/block/press.json"), jsonc);
+        var snapshot = new dev.affonso.foundryapparatus.core.loader.FoundryPackLoader().loadStartup(root,
+                dev.affonso.foundryapparatus.core.loader.LoadEnvironment.defaults(),
+                dev.affonso.foundryapparatus.core.loader.DefensiveLimits.defaults());
+        boolean strictRefusesOriginal;
+        try {
+            net.minecraft.util.GsonHelper.parse(jsonc);
+            strictRefusesOriginal = false;
+        } catch (RuntimeException e) {
+            strictRefusesOriginal = true;
+        }
+        helper.assertTrue(strictRefusesOriginal, "the game's strict parser must refuse the JSONC original");
+        SortedMap<String, byte[]> files = dev.affonso.foundryapparatus.mod.pack.VirtualClientResourcePack.build(snapshot, root, id -> true, id -> true);
+        var served = net.minecraft.util.GsonHelper.parse(text(files, "assets/case/models/block/press.json"));
+        helper.assertTrue(served.get("textures").getAsJsonObject().get("all").getAsString().equals("minecraft:block/stone"),
+                "the served model must keep its content: " + served);
+        helper.assertTrue(text(files, "assets/case/blockstates/press.json").contains("case:block/press"), "the model is usable, not a fallback");
+        helper.succeed();
+    }
+
     private static String text(SortedMap<String, byte[]> files, String path) {
         byte[] bytes = files.get(path);
         if (bytes == null) {

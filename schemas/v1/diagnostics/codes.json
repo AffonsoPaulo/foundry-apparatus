@@ -285,7 +285,7 @@
       "code": "FA-COMPAT-002",
       "severity": "WARNING",
       "category": "compat",
-      "message": "Asset '{asset}' is missing; a safe fallback is used.",
+      "message": "Asset '{asset}' is missing; {consequence}.",
       "suggestion": "Add the asset under foundry_apparatus/assets/ or fix the reference.",
       "docs_slug": "fa-compat-002",
       "since": "0.1.0",
@@ -330,6 +330,36 @@
       "docs_slug": "fa-compat-006",
       "since": "0.1.0",
       "scope": "shared"
+    },
+    {
+      "code": "FA-COMPAT-007",
+      "severity": "WARNING",
+      "category": "compat",
+      "message": "Asset '{asset}' is not a valid {format}: {detail}; {consequence}.",
+      "suggestion": "Fix or re-export the file as a valid {format}.",
+      "docs_slug": "fa-compat-007",
+      "since": "0.1.0",
+      "scope": "shared"
+    },
+    {
+      "code": "FA-COMPAT-008",
+      "severity": "WARNING",
+      "category": "compat",
+      "message": "'{path}' is not read by Minecraft: {detail}.",
+      "suggestion": "{fix}",
+      "docs_slug": "fa-compat-008",
+      "since": "0.1.0",
+      "scope": "shared"
+    },
+    {
+      "code": "FA-COMPAT-009",
+      "severity": "WARNING",
+      "category": "compat",
+      "message": "'{element}' renders with missing assets: {detail}.",
+      "suggestion": "Fix the reference named by the game log line 'Missing textures in model' or 'Unable to load model'.",
+      "docs_slug": "fa-compat-009",
+      "since": "0.1.0",
+      "scope": "mod"
     },
     {
       "code": "FA-COMPAT-010",

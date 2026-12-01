@@ -4,6 +4,9 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import dev.affonso.foundryapparatus.core.api.Identifier;
+import dev.affonso.foundryapparatus.core.json.JsoncParser;
+import dev.affonso.foundryapparatus.core.json.StrictJsonWriter;
+import dev.affonso.foundryapparatus.core.loader.DefensiveLimits;
 import dev.affonso.foundryapparatus.core.model.ApparatusDefinition;
 import dev.affonso.foundryapparatus.core.model.AuxiliaryDefinitions.AuxiliaryBlockDefinition;
 import dev.affonso.foundryapparatus.core.model.AuxiliaryDefinitions.AuxiliaryItemDefinition;
@@ -48,7 +51,7 @@ public final class VirtualClientResourcePack {
                 continue; // the loader validated the paths; a file removed since startup is simply skipped
             }
             try {
-                files.put(path, Files.readAllBytes(file));
+                files.put(path, servedBytes(path, Files.readAllBytes(file)));
             } catch (IOException e) {
                 LOGGER.warn("Foundry Apparatus could not read asset {}: {}", path, e.getMessage());
             }
@@ -88,6 +91,21 @@ public final class VirtualClientResourcePack {
                 "{\"variants\":{\"\":{\"model\":\"" + model + "\"}}}");
         putIfAbsent(files, "assets/" + id.namespace() + "/models/item/" + id.path() + ".json", "{\"parent\":\"" + model + "\"}");
         names.computeIfAbsent(id.namespace(), k -> new TreeMap<>()).put("block." + id.namespace() + "." + id.path(), displayName);
+    }
+
+    /**
+     * JSON assets may contain comments (JSONC, like definitions), but the game reads models
+     * and blockstates strictly: valid documents are served as strict JSON; invalid ones verbatim (already reported).
+     */
+    static byte[] servedBytes(String path, byte[] bytes) {
+        if (!path.endsWith(".json") && !path.endsWith(".mcmeta")) {
+            return bytes;
+        }
+        JsoncParser.ParseResult parsed = JsoncParser.parse(path, bytes, DefensiveLimits.defaults().maxJsonNestingDepth());
+        if (!parsed.problems().isEmpty() || parsed.value().isEmpty()) {
+            return bytes;
+        }
+        return StrictJsonWriter.write(parsed.value().get()).getBytes(StandardCharsets.UTF_8);
     }
 
     private static void putIfAbsent(SortedMap<String, byte[]> files, String path, String json) {
