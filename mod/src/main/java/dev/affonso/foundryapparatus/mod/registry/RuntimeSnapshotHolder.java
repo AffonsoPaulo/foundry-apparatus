@@ -15,7 +15,9 @@ import dev.affonso.foundryapparatus.core.model.LoadSnapshot;
 import dev.affonso.foundryapparatus.core.model.RecipeDefinition;
 import dev.affonso.foundryapparatus.core.model.RecipeDefinition.AcquisitionCraftingRecipe;
 import dev.affonso.foundryapparatus.core.model.RecipeDefinition.MachineRecipe;
+import dev.affonso.foundryapparatus.core.loader.VirtualOverlaySource;
 import dev.affonso.foundryapparatus.core.runtime.ApparatusRuntimeEngine;
+import dev.affonso.foundryapparatus.core.runtime.RuntimeDiagnosticsCollector;
 import dev.affonso.foundryapparatus.core.runtime.lifecycle.ComponentValuePass;
 import dev.affonso.foundryapparatus.core.runtime.recipe.MachineRecipeIndex;
 import dev.affonso.foundryapparatus.core.runtime.recipe.RecipeExecutor;
@@ -26,6 +28,7 @@ import dev.affonso.foundryapparatus.core.validation.DiagnosticCodes;
 import dev.affonso.foundryapparatus.core.validation.DiagnosticCollector;
 import dev.affonso.foundryapparatus.core.validation.DiagnosticReportFormatter;
 import dev.affonso.foundryapparatus.core.validation.ValidationDiagnostic;
+import dev.affonso.foundryapparatus.mod.command.ReloadSummary;
 import dev.affonso.foundryapparatus.mod.recipe.FoundryMachineRecipe;
 import dev.affonso.foundryapparatus.mod.recipe.FoundryRecipeTypes;
 import dev.affonso.foundryapparatus.mod.world.MinecraftComponents;
@@ -70,7 +73,23 @@ public final class RuntimeSnapshotHolder {
         }
     }
 
+    /** Something in the world that runs on the active snapshot and must follow a reload (spec 002 T010b). */
+    public interface LiveApparatus {
+        /**
+         * Moves to the new snapshot between ticks.
+         *
+         * @return the id of an active recipe that was cancelled because the reload removed it, if any
+         */
+        Optional<Identifier> rebind(Active active, RuntimeDiagnosticsCollector diagnostics);
+    }
+
     private static volatile LoadSnapshot startup;
+    /** The latest pack-folder snapshot: served by the built-in datapack and the base of the next commit. */
+    private static volatile LoadSnapshot reloadable;
+    /** The snapshot the last data load prepared (pack folder plus datapack GUI/logic overrides), not committed yet. */
+    private static volatile LoadSnapshot pendingReload;
+    private static final java.util.Set<LiveApparatus> LIVE = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
+    private static final RuntimeDiagnosticsCollector RUNTIME_DIAGNOSTICS = new RuntimeDiagnosticsCollector();
     private static volatile LoadEnvironment startupEnvironment;
     private static volatile Path packRoot;
     private static volatile Active active;
@@ -102,6 +121,62 @@ public final class RuntimeSnapshotHolder {
         return Optional.ofNullable(startup);
     }
 
+    /**
+     * Re-reads the pack folder for the built-in datapack, which the game opens at the start of every data load: recipes
+     * added or changed in {@code foundry_apparatus/recipes/} reach the game on {@code /reload}. Startup-scoped changes
+     * keep the previous startup data ({@code FA-COMPAT-003}). Incremental: unchanged files are reused.
+     */
+    public static synchronized LoadSnapshot datapackSnapshot() {
+        LoadSnapshot base = startup;
+        if (base == null) {
+            return null;
+        }
+        try {
+            reloadable = LOADER.loadReload(packRoot, List.of(), base, startupEnvironment, DefensiveLimits.defaults());
+        } catch (RuntimeException e) {
+            LOGGER.error("Foundry Apparatus could not re-read {}; the previous definitions stay in use", packRoot, e);
+            if (reloadable == null) {
+                reloadable = base;
+            }
+        }
+        return reloadable;
+    }
+
+    /**
+     * Prepares the next commit off-thread (reload listener): the pack folder plus the GUI and logic overrides of the
+     * datapacks being loaded. Nothing changes for running machines until {@link #commitReload}.
+     */
+    public static synchronized void prepareReload(List<VirtualOverlaySource> datapackOverrides) {
+        LoadSnapshot base = startup;
+        if (base == null) {
+            return;
+        }
+        try {
+            pendingReload = LOADER.loadReload(packRoot, datapackOverrides, base, startupEnvironment, DefensiveLimits.defaults());
+        } catch (RuntimeException e) {
+            LOGGER.error("Foundry Apparatus could not prepare the reload of {}; the previous definitions stay in use", packRoot, e);
+        }
+    }
+
+    /** The snapshot the next rebuild starts from: the prepared reload, else the latest pack-folder read, else startup. */
+    private static LoadSnapshot base() {
+        return pendingReload != null ? pendingReload : reloadable != null ? reloadable : startup;
+    }
+
+    /** Registers a machine that must follow reloads (weakly held; server thread). */
+    public static synchronized void track(LiveApparatus apparatus) {
+        LIVE.add(apparatus);
+    }
+
+    public static synchronized void untrack(LiveApparatus apparatus) {
+        LIVE.remove(apparatus);
+    }
+
+    /** Runtime diagnostics of the running server (cancelled recipes and the like), for reports. */
+    public static RuntimeDiagnosticsCollector runtimeDiagnostics() {
+        return RUNTIME_DIAGNOSTICS;
+    }
+
     /** The environment the startup load ran with (game version, platform, mods, vocabulary). */
     public static Optional<LoadEnvironment> startupEnvironment() {
         return Optional.ofNullable(startupEnvironment);
@@ -127,7 +202,7 @@ public final class RuntimeSnapshotHolder {
     }
 
     private static DataResult<FoundryMachineRecipe> decode(String json, boolean report) {
-        LoadSnapshot snapshot = startup;
+        LoadSnapshot snapshot = reloadable != null ? reloadable : startup;
         if (snapshot == null) {
             return DataResult.error(() -> "Foundry Apparatus definitions are not loaded");
         }
@@ -182,11 +257,35 @@ public final class RuntimeSnapshotHolder {
 
     /** Validation pass 2 (ids, tags, component types and values) and the runtime, before the levels load. */
     public static synchronized void onServerAboutToStart(MinecraftServer server) {
-        LoadSnapshot pass1 = startup;
-        if (pass1 == null) {
+        if (startup == null) {
             active = null;
             return;
         }
+        rebuild(server);
+    }
+
+    /**
+     * Reload commit (server thread, once the game applied the new data): pass 2 and a new recipe index, a new
+     * generation, every live machine rebound (an active recipe the reload removed is cancelled, {@code FA-RT-006}), and a
+     * summary for operators.
+     */
+    public static synchronized void commitReload(MinecraftServer server) {
+        if (startup == null) {
+            return;
+        }
+        rebuild(server);
+        Active current = active;
+        int cancelled = 0;
+        for (LiveApparatus apparatus : List.copyOf(LIVE)) {
+            if (apparatus.rebind(current, RUNTIME_DIAGNOSTICS).isPresent()) {
+                cancelled++;
+            }
+        }
+        ReloadSummary.send(server, current, LIVE.size(), cancelled);
+    }
+
+    private static void rebuild(MinecraftServer server) {
+        LoadSnapshot pass1 = base();
         // A document decoded more than once (several data loads before a start) is reported once.
         java.util.Set<ValidationDiagnostic> drained = new java.util.LinkedHashSet<>();
         for (ValidationDiagnostic d; (d = RECIPE_DIAGNOSTICS.poll()) != null; ) {
@@ -253,6 +352,9 @@ public final class RuntimeSnapshotHolder {
 
     public static synchronized void onServerStopped() {
         active = null;
+        pendingReload = null;
+        LIVE.clear();
+        RUNTIME_DIAGNOSTICS.clearWorldEntries();
     }
 
     public static Optional<Active> active() {
