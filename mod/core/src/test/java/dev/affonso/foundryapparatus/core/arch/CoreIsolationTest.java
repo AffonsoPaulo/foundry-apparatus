@@ -70,6 +70,20 @@ class CoreIsolationTest {
         assertTrue(violations.isEmpty(), "Versioned comments outside dev.affonso.foundryapparatus.mod.version: " + violations);
     }
 
+    /** Loader-agnostic Minecraft code (dev.affonso.foundryapparatus.mod) must not touch loader APIs (ADR 0006). */
+    @Test
+    void sharedMinecraftCodeHasNoLoaderImports() throws IOException {
+        Pattern loaderImport = Pattern.compile("^\\s*import\\s+(static\\s+)?net\\.(neoforged|fabricmc)\\.", Pattern.MULTILINE);
+        Path sharedMod = repoRoot().resolve("mod/src/main/java/dev/affonso/foundryapparatus/mod");
+        List<String> violations = new ArrayList<>();
+        for (Path file : javaFiles(sharedMod)) {
+            if (loaderImport.matcher(Files.readString(file, StandardCharsets.UTF_8)).find()) {
+                violations.add(sharedMod.relativize(file).toString());
+            }
+        }
+        assertTrue(violations.isEmpty(), "Loader imports in dev.affonso.foundryapparatus.mod: " + violations);
+    }
+
     @Test
     void sharedTreeExists() {
         assertTrue(Files.isDirectory(repoRoot().resolve("mod/src/main/java")), "Shared Stonecutter tree missing");

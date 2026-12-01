@@ -48,3 +48,7 @@ jobs:
 
       - name: Build anchor target (1.21.1-neoforge)
         run: ./gradlew ":1.21.1-neoforge:build" --console=plain
+
+      # Headless game test server: runs every GameTest and exits non-zero on failure.
+      - name: Run GameTests (1.21.1-neoforge)
+        run: ./gradlew ":1.21.1-neoforge:runGameTestServer" --console=plain
