@@ -1,0 +1,8 @@
+{
+  "$schema": "../../expected-diagnostics.schema.json",
+  "description": "The id is not 'namespace:path'.",
+  "applicability": ["fs", "zip", "browser"],
+  "diagnostics": [
+    {"code": "FA-SCH-003", "file": "guis/main.json", "fieldPath": "/id", "suggestion": "Use an identifier such as 'mypack:my_machine'."}
+  ]
+}

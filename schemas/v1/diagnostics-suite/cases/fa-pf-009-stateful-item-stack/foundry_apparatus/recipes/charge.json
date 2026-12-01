@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "id": "case:charge",
+  "type": "foundry_apparatus:machine_recipe",
+  "machines": [
+    "case:battery"
+  ],
+  "duration": 20,
+  "inputs": [
+    {
+      "type": "foundry_apparatus:energy",
+      "amount": 100
+    }
+  ],
+  "outputs": []
+}

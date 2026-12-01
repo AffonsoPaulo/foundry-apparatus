@@ -1,0 +1,8 @@
+{
+  "$schema": "../../expected-diagnostics.schema.json",
+  "description": "Invalid UTF-8 byte sequence.",
+  "applicability": ["fs", "zip", "browser"],
+  "diagnostics": [
+    {"code": "FA-SYN-006", "file": "guis/main.json", "fieldPath": "", "line": 3, "col": 16, "suggestion": "Save the file with UTF-8 encoding."}
+  ]
+}

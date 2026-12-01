@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "id": "case:battery",
+  "display_name": "Battery",
+  "carrier": {
+    "type": "item",
+    "operation_modes": [
+      "on_use"
+    ],
+    "max_stack_size": 16
+  },
+  "storages": [
+    {
+      "id": "energy",
+      "resource_type": "foundry_apparatus:energy",
+      "capacity": 10000
+    }
+  ]
+}

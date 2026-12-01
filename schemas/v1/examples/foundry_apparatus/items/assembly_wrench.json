@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "id": "example:assembly_wrench",
+  "previous_ids": [
+    "example:builder_wrench"
+  ],
+  "display_name": "Assembly Wrench",
+  "kind": "assembly_tool",
+  "max_stack_size": 1,
+  "max_durability": 256
+}

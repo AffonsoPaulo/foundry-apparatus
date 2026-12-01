@@ -1,0 +1,36 @@
+// Optional integration: only loaded when Mekanism is installed.
+{
+  "schema_version": 1,
+  "id": "example:infused_obsidian",
+  "load_conditions": [
+    {
+      "type": "mod_loaded",
+      "mod": "mekanism"
+    }
+  ],
+  "type": "foundry_apparatus:machine_recipe",
+  "machines": [
+    "example:fluid_mixer"
+  ],
+  "duration": 80,
+  "inputs": [
+    {
+      "type": "foundry_apparatus:fluid",
+      "id": "minecraft:lava",
+      "amount": 500,
+      "storage": "lava_in"
+    },
+    {
+      "type": "mekanism:chemical",
+      "id": "mekanism:oxygen",
+      "amount": 100
+    }
+  ],
+  "outputs": [
+    {
+      "type": "foundry_apparatus:item",
+      "id": "minecraft:obsidian",
+      "amount": 2
+    }
+  ]
+}

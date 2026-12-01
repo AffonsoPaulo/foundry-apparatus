@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://foundryapparatus.affonso.dev/schemas/v1/diagnostics-suite/case-environment.schema.json",
+  "title": "Foundry Apparatus v1 - corpus case environment",
+  "description": "Context a pure validator cannot infer. Absent file or keys use the defaults below, applied identically by every implementation; without known_ids validation pass 2 is skipped.",
+  "type": "object",
+  "properties": {
+    "$schema": { "type": "string" },
+    "mc_version": { "type": "string", "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(\\.(0|[1-9][0-9]*))?$", "default": "1.21.1" },
+    "platform": { "enum": ["neoforge", "fabric"], "default": "neoforge" },
+    "loaded_mods": { "type": "array", "items": { "type": "string" }, "uniqueItems": true, "default": [] },
+    "active_features": { "type": "array", "items": { "type": "string" }, "uniqueItems": true, "default": [] },
+    "known_ids": {
+      "description": "Stand-in for the frozen game registries used by validation pass 2.",
+      "type": "object",
+      "properties": {
+        "blocks": { "$ref": "#/$defs/ids" },
+        "items": { "$ref": "#/$defs/ids" },
+        "fluids": { "$ref": "#/$defs/ids" },
+        "block_tags": { "$ref": "#/$defs/ids" },
+        "item_tags": { "$ref": "#/$defs/ids" },
+        "fluid_tags": { "$ref": "#/$defs/ids" }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "ids": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "type": "string", "pattern": "^[a-z0-9_.-]+:[a-z0-9_./-]+$" }
+    }
+  }
+}

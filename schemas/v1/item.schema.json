@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://foundryapparatus.affonso.dev/schemas/v1/item.schema.json",
+  "title": "Foundry Apparatus v1 - auxiliary item",
+  "description": "Auxiliary item (foundry_apparatus/items/): a multiblock assembly tool or a machine upgrade.",
+  "type": "object",
+  "allOf": [{ "$ref": "common.schema.json#/$defs/definition_header" }],
+  "required": ["display_name", "kind"],
+  "properties": {
+    "previous_ids": { "$ref": "common.schema.json#/$defs/previous_ids" },
+    "display_name": { "type": "string", "minLength": 1 },
+    "kind": { "enum": ["assembly_tool", "upgrade"] },
+    "max_stack_size": { "type": "integer", "minimum": 1, "maximum": 99, "default": 64 },
+    "max_durability": { "description": "0 means unbreakable.", "type": "integer", "minimum": 0, "default": 0 },
+    "upgrade": {
+      "type": "object",
+      "properties": {
+        "speed": { "type": "number" },
+        "efficiency": { "type": "number" },
+        "bonus_chance": { "type": "number" },
+        "capacity": { "type": "number" },
+        "parallelism": { "type": "integer", "minimum": 0 }
+      },
+      "additionalProperties": false
+    },
+    "visual": { "$ref": "common.schema.json#/$defs/visual" }
+  },
+  "unevaluatedProperties": false
+}

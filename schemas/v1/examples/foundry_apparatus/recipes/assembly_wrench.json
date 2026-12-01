@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "id": "example:assembly_wrench",
+  "type": "foundry_apparatus:crafting_shaped",
+  "pattern": [
+    " I ",
+    " SI",
+    "S  "
+  ],
+  "key": {
+    "I": {
+      "id": "minecraft:iron_ingot"
+    },
+    "S": {
+      "id": "minecraft:stick"
+    }
+  },
+  "result": {
+    "id": "example:assembly_wrench"
+  }
+}

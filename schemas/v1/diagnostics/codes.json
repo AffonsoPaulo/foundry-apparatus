@@ -1,0 +1,1235 @@
+{
+  "schema_version": 1,
+  "codes": [
+    {
+      "code": "FA-SYN-001",
+      "severity": "ERROR",
+      "category": "syntax",
+      "message": "Malformed JSONC syntax: {detail}.",
+      "suggestion": "Fix the syntax at the reported line and column (check for trailing commas, missing quotes, commas or closing brackets).",
+      "docs_slug": "fa-syn-001",
+      "since": "0.1.0",
+      "scope": "shared"
+    },
+    {
+      "code": "FA-SYN-002",
+      "severity": "ERROR",
+      "category": "syntax",
+      "message": "Duplicate key '{key}' in the same JSON object.",
+      "suggestion": "Remove or rename one of the duplicate '{key}' keys.",
+      "docs_slug": "fa-syn-002",
+      "since": "0.1.0",
+      "scope": "shared"
+    },
+    {
+      "code": "FA-SYN-003",
+      "severity": "ERROR",
+      "category": "syntax",
+      "message": "Invalid numeric literal '{literal}' (NaN, Infinity and malformed numbers are not allowed).",
+      "suggestion": "Replace '{literal}' with a finite decimal number.",
+      "docs_slug": "fa-syn-003",
+      "since": "0.1.0",
+      "scope": "shared"
+    },
+    {
+      "code": "FA-SYN-004",
+      "severity": "ERROR",
+      "category": "syntax",
+      "message": "File is {size} bytes, above the maximum of {limit} bytes.",
+      "suggestion": "Split the definition into smaller files or remove unused content.",
+      "docs_slug": "fa-syn-004",
+      "since": "0.1.0",
+      "scope": "shared"
+    },
+    {
+      "code": "FA-SYN-005",
+      "severity": "ERROR",
+      "category": "syntax",
+      "message": "JSON nesting exceeds the maximum safe depth of {limit}.",
+      "suggestion": "Flatten the structure so it is at most {limit} levels deep.",
+      "docs_slug": "fa-syn-005",
+      "since": "0.1.0",
+      "scope": "shared"
+    },
+    {
+      "code": "FA-SYN-006",
+      "severity": "ERROR",
+      "category": "syntax",
+      "message": "File could not be read as UTF-8 text: {detail}.",
+      "suggestion": "Save the file with UTF-8 encoding.",
+      "docs_slug": "fa-syn-006",
+      "since": "0.1.0",
+      "scope": "shared"
+    },
+    {
+      "code": "FA-SEC-001",
+      "severity": "ERROR",
+      "category": "security",
+      "message": "Path '{path}' escapes the foundry_apparatus/ folder or forms a symlink cycle.",
+      "suggestion": "Remove the symlink or move the file inside the foundry_apparatus/ folder.",
+      "docs_slug": "fa-sec-001",
+      "since": "0.1.0",
+      "scope": "shared"
+    },
+    {
+      "code": "FA-SEC-002",
+      "severity": "ERROR",
+      "category": "security",
+      "message": "Path '{path}' contains invalid characters or an OS reserved name.",
+      "suggestion": "Rename the file or folder using only lowercase letters, digits, '_', '-' and '.'.",
+      "docs_slug": "fa-sec-002",
+      "since": "0.1.0",
+      "scope": "shared"
+    },
+    {
+      "code": "FA-SEC-003",
+      "severity": "ERROR",
+      "category": "security",
+      "message": "Path '{path}' collides with '{other}' when letter case is ignored.",
+      "suggestion": "Rename one of the files so the paths differ by more than letter case.",
+      "docs_slug": "fa-sec-003",
+      "since": "0.1.0",
+      "scope": "shared"
+    },
+    {
+      "code": "FA-SEC-004",
+      "severity": "ERROR",
+      "category": "security",
+      "message": "Namespace '{namespace}' is reserved and cannot be declared.",
+      "suggestion": "Use your own namespace, for example 'mypack:{path}'.",
+      "docs_slug": "fa-sec-004",
+      "since": "0.1.0",
+      "scope": "shared"
+    },
+    {
+      "code": "FA-SEC-005",
+      "severity": "ERROR",
+      "category": "security",
+      "message": "Forbidden object key '{key}'.",
+      "suggestion": "Rename or remove the '{key}' key.",
+      "docs_slug": "fa-sec-005",
+      "since": "0.1.0",
+      "scope": "shared"
+    },
+    {
+      "code": "FA-SCH-001",
+      "severity": "ERROR",
+      "category": "schema",
+      "message": "Unsupported schema_version: found {found}, supported {supported}.",
+      "suggestion": "Set \"schema_version\": {supported}.",
+      "docs_slug": "fa-sch-001",
+      "since": "0.1.0",
+      "scope": "shared"
+    },
+    {
+      "code": "FA-SCH-002",
+      "severity": "ERROR",
+      "category": "schema",
+      "message": "Field '{field}' is missing or has the wrong type (expected {expected}).",
+      "suggestion": "Add '{field}' with a value of type {expected}.",
+      "docs_slug": "fa-sch-002",
+      "since": "0.1.0",
+      "scope": "shared"
+    },
+    {
+      "code": "FA-SCH-003",
+      "severity": "ERROR",
+      "category": "schema",
+      "message": "Invalid identifier '{value}': expected 'namespace:path' using lowercase letters, digits, '_', '-', '.' and '/'.",
+      "suggestion": "Use an identifier such as 'mypack:my_machine'.",
+      "docs_slug": "fa-sch-003",
+      "since": "0.1.0",
+      "scope": "shared"
+    },
+    {
+      "code": "FA-SCH-004",
+      "severity": "ERROR",
+      "category": "schema",
+      "message": "Value {value} of '{field}' violates its allowed domain ({constraint}).",
+      "suggestion": "Change '{field}' to {constraint}.",
+      "docs_slug": "fa-sch-004",
+      "since": "0.1.0",
+      "scope": "shared"
+    },
+    {
+      "code": "FA-SCH-005",
+      "severity": "ERROR",
+      "category": "schema",
+      "message": "Invalid load condition: {detail}.",
+      "suggestion": "Use a valid condition such as {\"type\": \"mod_loaded\", \"mod\": \"mekanism\"} or a version range like \">=1.21 <1.22\".",
+      "docs_slug": "fa-sch-005",
+      "since": "0.1.0",
+      "scope": "shared"
+    },
+    {
+      "code": "FA-SCH-006",
+      "severity": "ERROR",
+      "category": "schema",
+      "message": "Duplicate active id '{id}' also declared in '{other}'.",
+      "suggestion": "Give each definition a unique id or make their load_conditions mutually exclusive.",
+      "docs_slug": "fa-sch-006",
+      "since": "0.1.0",
+      "scope": "shared"
+    },
+    {
+      "code": "FA-SCH-007",
+      "severity": "ERROR",
+      "category": "schema",
+      "message": "Invalid multiblock pattern: {detail}.",
+      "suggestion": "Make every layer the same size, keep each axis at most {axisLimit} and the volume at most {volumeLimit}, and declare every symbol in 'key'.",
+      "docs_slug": "fa-sch-007",
+      "since": "0.1.0",
+      "scope": "shared"
+    },
+    {
+      "code": "FA-SCH-008",
+      "severity": "ERROR",
+      "category": "schema",
+      "message": "Circular reference detected: {cycle}.",
+      "suggestion": "Break the cycle by removing one of the references.",
+      "docs_slug": "fa-sch-008",
+      "since": "0.1.0",
+      "scope": "shared"
+    },
+    {
+      "code": "FA-SCH-009",
+      "severity": "ERROR",
+      "category": "schema",
+      "message": "Node graph error: {detail}.",
+      "suggestion": "Fix the node or edge, keep port types compatible and stay within {nodeLimit} nodes and {edgeLimit} edges.",
+      "docs_slug": "fa-sch-009",
+      "since": "0.1.0",
+      "scope": "shared"
+    },
+    {
+      "code": "FA-SCH-010",
+      "severity": "ERROR",
+      "category": "schema",
+      "message": "Invalid previous id '{value}': {detail}.",
+      "suggestion": "Remove '{value}' from previous_ids or resolve the conflict.",
+      "docs_slug": "fa-sch-010",
+      "since": "0.1.0",
+      "scope": "shared"
+    },
+    {
+      "code": "FA-SCH-011",
+      "severity": "ERROR",
+      "category": "schema",
+      "message": "Unknown field '{field}'.",
+      "suggestion": "Remove '{field}' or fix its spelling{didYouMean}; fields added by addons must be namespaced, for example 'addon:{field}'.",
+      "docs_slug": "fa-sch-011",
+      "since": "0.1.0",
+      "scope": "shared"
+    },
+    {
+      "code": "FA-REF-001",
+      "severity": "ERROR",
+      "category": "reference",
+      "message": "Unknown {kind} '{value}'.",
+      "suggestion": "Did you mean {candidates}?",
+      "docs_slug": "fa-ref-001",
+      "since": "0.1.0",
+      "scope": "shared"
+    },
+    {
+      "code": "FA-REF-002",
+      "severity": "ERROR",
+      "category": "reference",
+      "message": "Type mismatch: {detail}.",
+      "suggestion": "Use an operation compatible with the {expected} type.",
+      "docs_slug": "fa-ref-002",
+      "since": "0.1.0",
+      "scope": "shared"
+    },
+    {
+      "code": "FA-REF-003",
+      "severity": "ERROR",
+      "category": "reference",
+      "message": "Invalid hatch storage binding for '{hatch}': {detail}.",
+      "suggestion": "Set 'storage' on the hatch to one storage of machine '{machine}' with resource type '{resourceType}'.",
+      "docs_slug": "fa-ref-003",
+      "since": "0.1.0",
+      "scope": "shared"
+    },
+    {
+      "code": "FA-REF-004",
+      "severity": "ERROR",
+      "category": "reference",
+      "message": "External id '{value}' does not exist in the game registries; the dependent element was disabled.",
+      "suggestion": "Check the id spelling or install the mod that provides it.",
+      "docs_slug": "fa-ref-004",
+      "since": "0.1.0",
+      "scope": "shared"
+    },
+    {
+      "code": "FA-COMPAT-001",
+      "severity": "WARNING",
+      "category": "compat",
+      "message": "'{value}' belongs to optional mod '{mod}', which is not installed; the dependent element was disabled.",
+      "suggestion": "Install '{mod}' or guard the element with a mod_loaded load condition.",
+      "docs_slug": "fa-compat-001",
+      "since": "0.1.0",
+      "scope": "shared"
+    },
+    {
+      "code": "FA-COMPAT-002",
+      "severity": "WARNING",
+      "category": "compat",
+      "message": "Asset '{asset}' is missing; a safe fallback is used.",
+      "suggestion": "Add the asset under foundry_apparatus/assets/ or fix the reference.",
+      "docs_slug": "fa-compat-002",
+      "since": "0.1.0",
+      "scope": "shared"
+    },
+    {
+      "code": "FA-COMPAT-003",
+      "severity": "WARNING",
+      "category": "compat",
+      "message": "Startup-scoped content of '{id}' changed during reload ({detail}); the change was not applied.",
+      "suggestion": "Restart the game or server to apply this change.",
+      "docs_slug": "fa-compat-003",
+      "since": "0.1.0",
+      "scope": "shared"
+    },
+    {
+      "code": "FA-COMPAT-004",
+      "severity": "WARNING",
+      "category": "compat",
+      "message": "Definitions of '{id}' declare partially overlapping mc_version ranges ('{rangeA}' and '{rangeB}').",
+      "suggestion": "Make the mc_version ranges disjoint.",
+      "docs_slug": "fa-compat-004",
+      "since": "0.1.0",
+      "scope": "shared"
+    },
+    {
+      "code": "FA-COMPAT-005",
+      "severity": "WARNING",
+      "category": "compat",
+      "message": "Datapack file '{path}' is not an accepted override location and was ignored.",
+      "suggestion": "Only guis/ and logic/ can be overridden from data/<namespace>/foundry_apparatus/; machine recipes belong in data/<namespace>/recipe/ with \"type\": \"foundry_apparatus:machine_recipe\".",
+      "docs_slug": "fa-compat-005",
+      "since": "0.1.0",
+      "scope": "shared"
+    },
+    {
+      "code": "FA-COMPAT-006",
+      "severity": "INFO",
+      "category": "compat",
+      "message": "Feature '{feature}' used by '{field}' is not active in this build; the field was accepted and ignored.",
+      "suggestion": "No action needed; the field takes effect once the feature becomes available.",
+      "docs_slug": "fa-compat-006",
+      "since": "0.1.0",
+      "scope": "shared"
+    },
+    {
+      "code": "FA-COMPAT-010",
+      "severity": "INFO",
+      "category": "compat",
+      "message": "Integration module '{module}' skipped: target mod is absent or has no build for this target.",
+      "suggestion": "Install the target mod to enable this integration.",
+      "docs_slug": "fa-compat-010",
+      "since": "0.1.0",
+      "scope": "mod"
+    },
+    {
+      "code": "FA-COMPAT-011",
+      "severity": "ERROR",
+      "category": "compat",
+      "message": "Integration module '{module}' failed to initialize: {detail}.",
+      "suggestion": "Report this error; the rest of the mod keeps running.",
+      "docs_slug": "fa-compat-011",
+      "since": "0.1.0",
+      "scope": "mod"
+    },
+    {
+      "code": "FA-COMPAT-012",
+      "severity": "WARNING",
+      "category": "compat",
+      "message": "Mod '{mod}' version {version} is outside the tested range {range}.",
+      "suggestion": "Use a version of '{mod}' within {range}.",
+      "docs_slug": "fa-compat-012",
+      "since": "0.1.0",
+      "scope": "mod"
+    },
+    {
+      "code": "FA-COMPAT-013",
+      "severity": "WARNING",
+      "category": "compat",
+      "message": "Script removal or replacement '{filter}' matched no recipe.",
+      "suggestion": "Check the recipe id or filter used by the script.",
+      "docs_slug": "fa-compat-013",
+      "since": "0.1.0",
+      "scope": "mod"
+    },
+    {
+      "code": "FA-COMPAT-014",
+      "severity": "WARNING",
+      "category": "compat",
+      "message": "KubeJS hook '{hook}' is declared without a bound behavior.",
+      "suggestion": "Bind a behavior to '{hook}' in your KubeJS script or remove the hook.",
+      "docs_slug": "fa-compat-014",
+      "since": "0.1.0",
+      "scope": "mod"
+    },
+    {
+      "code": "FA-COMPAT-015",
+      "severity": "WARNING",
+      "category": "compat",
+      "message": "KubeJS hook '{hook}' failed or exceeded its budget: {detail}.",
+      "suggestion": "Simplify the hook behavior or fix the script error.",
+      "docs_slug": "fa-compat-015",
+      "since": "0.1.0",
+      "scope": "mod"
+    },
+    {
+      "code": "FA-COMPAT-030",
+      "severity": "WARNING",
+      "category": "compat",
+      "message": "Vanilla id '{value}' was renamed in Minecraft {version}.",
+      "suggestion": "Did you mean '{replacement}'?",
+      "docs_slug": "fa-compat-030",
+      "since": "0.1.0",
+      "scope": "shared"
+    },
+    {
+      "code": "FA-COMPAT-031",
+      "severity": "WARNING",
+      "category": "compat",
+      "message": "Vanilla id '{value}' was removed in Minecraft {version}.",
+      "suggestion": "Replace '{value}' or guard it with an mc_version load condition.",
+      "docs_slug": "fa-compat-031",
+      "since": "0.1.0",
+      "scope": "shared"
+    },
+    {
+      "code": "FA-COMPAT-032",
+      "severity": "WARNING",
+      "category": "compat",
+      "message": "Incompatible asset '{asset}'; a fallback was applied.",
+      "suggestion": "Provide an asset compatible with this Minecraft version.",
+      "docs_slug": "fa-compat-032",
+      "since": "0.1.0",
+      "scope": "mod"
+    },
+    {
+      "code": "FA-COMPAT-033",
+      "severity": "WARNING",
+      "category": "compat",
+      "message": "Nested item stack or block state could not be converted; the data was preserved.",
+      "suggestion": "Check the affected machine contents after updating.",
+      "docs_slug": "fa-compat-033",
+      "since": "0.1.0",
+      "scope": "mod"
+    },
+    {
+      "code": "FA-COMPAT-034",
+      "severity": "WARNING",
+      "category": "compat",
+      "message": "Saved data_version {found} is newer than the running game ({supported}); the machine is read-only protected.",
+      "suggestion": "Open the world with the newer game version.",
+      "docs_slug": "fa-compat-034",
+      "since": "0.1.0",
+      "scope": "mod"
+    },
+    {
+      "code": "FA-COMPAT-040",
+      "severity": "WARNING",
+      "category": "compat",
+      "message": "Invalid config value for '{key}': {detail}; the default was applied.",
+      "suggestion": "Fix '{key}' in the Fabric config file.",
+      "docs_slug": "fa-compat-040",
+      "since": "0.1.0",
+      "scope": "mod"
+    },
+    {
+      "code": "FA-PF-001",
+      "severity": "ERROR",
+      "category": "preflight",
+      "message": "Recipe amount {amount} of '{resource}' exceeds the capacity {capacity} of storage '{storage}'.",
+      "suggestion": "Increase the capacity of '{storage}' or reduce the recipe amount.",
+      "docs_slug": "fa-pf-001",
+      "since": "0.1.0",
+      "scope": "shared"
+    },
+    {
+      "code": "FA-PF-002",
+      "severity": "ERROR",
+      "category": "preflight",
+      "message": "Recipe needs resource type '{resourceType}', but machine '{machine}' has no compatible storage or hatch.",
+      "suggestion": "Add a '{resourceType}' storage to machine '{machine}'.",
+      "docs_slug": "fa-pf-002",
+      "since": "0.1.0",
+      "scope": "shared"
+    },
+    {
+      "code": "FA-PF-003",
+      "severity": "WARNING",
+      "category": "preflight",
+      "message": "Machine '{machine}' has neither recipes nor rules, so it can never do anything.",
+      "suggestion": "Add a recipe targeting '{machine}' or a logic rule.",
+      "docs_slug": "fa-pf-003",
+      "since": "0.1.0",
+      "scope": "shared"
+    },
+    {
+      "code": "FA-PF-004",
+      "severity": "ERROR",
+      "category": "preflight",
+      "message": "Controller-mode multiblock declares {count} controller symbols (exactly 1 required).",
+      "suggestion": "Place exactly one controller symbol in the pattern.",
+      "docs_slug": "fa-pf-004",
+      "since": "0.1.0",
+      "scope": "shared"
+    },
+    {
+      "code": "FA-PF-005",
+      "severity": "WARNING",
+      "category": "preflight",
+      "message": "Assembly tool '{tool}' does not exist or has no known acquisition recipe.",
+      "suggestion": "Declare '{tool}' in items/ and add a crafting recipe for it.",
+      "docs_slug": "fa-pf-005",
+      "since": "0.1.0",
+      "scope": "shared"
+    },
+    {
+      "code": "FA-PF-006",
+      "severity": "WARNING",
+      "category": "preflight",
+      "message": "Widget '{widget}' {detail}.",
+      "suggestion": "Move or resize '{widget}' so it stays inside the GUI and does not overlap other interactive widgets.",
+      "docs_slug": "fa-pf-006",
+      "since": "0.1.0",
+      "scope": "shared"
+    },
+    {
+      "code": "FA-PF-007",
+      "severity": "WARNING",
+      "category": "preflight",
+      "message": "Recipes '{recipe}' and '{other}' have identical inputs and equal priority on machine '{machine}'.",
+      "suggestion": "Give one of the recipes a different priority or different inputs.",
+      "docs_slug": "fa-pf-007",
+      "since": "0.1.0",
+      "scope": "shared"
+    },
+    {
+      "code": "FA-PF-008",
+      "severity": "WARNING",
+      "category": "preflight",
+      "message": "Suspicious logic or structure: {detail}.",
+      "suggestion": "Connect the node to a trigger or remove the dead branch.",
+      "docs_slug": "fa-pf-008",
+      "since": "0.1.0",
+      "scope": "shared"
+    },
+    {
+      "code": "FA-PF-009",
+      "severity": "WARNING",
+      "category": "preflight",
+      "message": "Stateful item apparatus declares max_stack_size {value}; it will be clamped to 1.",
+      "suggestion": "Set \"max_stack_size\": 1.",
+      "docs_slug": "fa-pf-009",
+      "since": "0.1.0",
+      "scope": "shared"
+    },
+    {
+      "code": "FA-PF-010",
+      "severity": "WARNING",
+      "category": "preflight",
+      "message": "Probable typo in id '{value}'.",
+      "suggestion": "Did you mean {candidates}?",
+      "docs_slug": "fa-pf-010",
+      "since": "0.1.0",
+      "scope": "shared"
+    },
+    {
+      "code": "FA-PF-011",
+      "severity": "WARNING",
+      "category": "preflight",
+      "message": "File name '{fileName}' differs from the id path '{idPath}'.",
+      "suggestion": "Rename the file to '{idPath}.json' or change the id.",
+      "docs_slug": "fa-pf-011",
+      "since": "0.1.0",
+      "scope": "shared"
+    },
+    {
+      "code": "FA-PF-012",
+      "severity": "ERROR",
+      "category": "preflight",
+      "message": "Delay of {value} ticks exceeds the maximum of {limit} ticks.",
+      "suggestion": "Use a delay of at most {limit} ticks.",
+      "docs_slug": "fa-pf-012",
+      "since": "0.1.0",
+      "scope": "shared"
+    },
+    {
+      "code": "FA-PF-013",
+      "severity": "WARNING",
+      "category": "preflight",
+      "message": "Radius or area {value} exceeds the default maximum action radius {limit}; the server may deny it at runtime.",
+      "suggestion": "Use a radius of at most {limit}.",
+      "docs_slug": "fa-pf-013",
+      "since": "0.1.0",
+      "scope": "shared"
+    },
+    {
+      "code": "FA-PF-014",
+      "severity": "WARNING",
+      "category": "preflight",
+      "message": "Datapack recipe declares id '{declared}', but its game id is '{gameId}'; the game id is used.",
+      "suggestion": "Remove the 'id' field or rename the file to match it.",
+      "docs_slug": "fa-pf-014",
+      "since": "0.1.0",
+      "scope": "shared"
+    },
+    {
+      "code": "FA-PF-015",
+      "severity": "WARNING",
+      "category": "preflight",
+      "message": "'{path}' is not a Foundry Apparatus category folder; its files were ignored.",
+      "suggestion": "Move the files into machines/, blocks/, items/, recipes/, guis/, logic/ or assets/{didYouMean}; subfolders inside a category are allowed.",
+      "docs_slug": "fa-pf-015",
+      "since": "0.1.0",
+      "scope": "shared"
+    },
+    {
+      "code": "FA-RT-001",
+      "severity": "ERROR",
+      "category": "runtime",
+      "message": "Definition '{id}' is missing, invalid or disabled; a safe placeholder is active and world data is preserved.",
+      "suggestion": "Restore or fix the definition of '{id}' and restart.",
+      "docs_slug": "fa-rt-001",
+      "since": "0.1.0",
+      "scope": "mod"
+    },
+    {
+      "code": "FA-RT-002",
+      "severity": "WARNING",
+      "category": "runtime",
+      "message": "Save envelope version {found} is newer than supported ({supported}); the machine is read-only protected.",
+      "suggestion": "Update Foundry Apparatus to a version that supports this world.",
+      "docs_slug": "fa-rt-002",
+      "since": "0.1.0",
+      "scope": "mod"
+    },
+    {
+      "code": "FA-RT-003",
+      "severity": "WARNING",
+      "category": "runtime",
+      "message": "Contents preserved for storage '{storage}', which is no longer declared or whose resource type is unavailable.",
+      "suggestion": "Redeclare the storage or install the providing mod to recover the contents.",
+      "docs_slug": "fa-rt-003",
+      "since": "0.1.0",
+      "scope": "mod"
+    },
+    {
+      "code": "FA-RT-004",
+      "severity": "WARNING",
+      "category": "runtime",
+      "message": "Contents of storage '{storage}' exceed its new capacity; the excess was moved to preserved storages.",
+      "suggestion": "Increase the capacity of '{storage}' to recover the excess.",
+      "docs_slug": "fa-rt-004",
+      "since": "0.1.0",
+      "scope": "mod"
+    },
+    {
+      "code": "FA-RT-005",
+      "severity": "WARNING",
+      "category": "runtime",
+      "message": "Preserved storages exceed {limit} bytes; the excess items were dropped in the world.",
+      "suggestion": "Collect the dropped items near the machine.",
+      "docs_slug": "fa-rt-005",
+      "since": "0.1.0",
+      "scope": "mod"
+    },
+    {
+      "code": "FA-RT-006",
+      "severity": "WARNING",
+      "category": "runtime",
+      "message": "Active recipe '{recipe}' was cancelled after reload; storages were kept.",
+      "suggestion": "No action needed; the machine will pick a new recipe.",
+      "docs_slug": "fa-rt-006",
+      "since": "0.1.0",
+      "scope": "mod"
+    },
+    {
+      "code": "FA-RT-007",
+      "severity": "WARNING",
+      "category": "runtime",
+      "message": "Formed multiblock '{machine}' no longer matches its pattern and was safely unformed.",
+      "suggestion": "Rebuild the structure to match the current pattern.",
+      "docs_slug": "fa-rt-007",
+      "since": "0.1.0",
+      "scope": "mod"
+    },
+    {
+      "code": "FA-RT-008",
+      "severity": "ERROR",
+      "category": "runtime",
+      "message": "Item apparatus state would exceed {limit} bytes; the operation was refused.",
+      "suggestion": "Reduce the contents stored in the item.",
+      "docs_slug": "fa-rt-008",
+      "since": "0.1.0",
+      "scope": "mod"
+    },
+    {
+      "code": "FA-RT-009",
+      "severity": "WARNING",
+      "category": "runtime",
+      "message": "'{value}' is not applicable to carrier '{carrier}' and was ignored.",
+      "suggestion": "Remove '{value}' from this machine definition.",
+      "docs_slug": "fa-rt-009",
+      "since": "0.1.0",
+      "scope": "mod"
+    },
+    {
+      "code": "FA-RT-010",
+      "severity": "ERROR",
+      "category": "runtime",
+      "message": "Invalid .registry-manifest.json: {detail}; the manifest was not overwritten.",
+      "suggestion": "Restore the manifest from a backup or remove it after reading the documentation.",
+      "docs_slug": "fa-rt-010",
+      "since": "0.1.0",
+      "scope": "mod"
+    },
+    {
+      "code": "FA-RT-011",
+      "severity": "ERROR",
+      "category": "runtime",
+      "message": "Client registration fingerprint differs from the server; connection refused.",
+      "suggestion": "Install the same foundry_apparatus/ content as the server.",
+      "docs_slug": "fa-rt-011",
+      "since": "0.1.0",
+      "scope": "mod"
+    },
+    {
+      "code": "FA-RT-012",
+      "severity": "INFO",
+      "category": "runtime",
+      "message": "XP exposure to external automation is inactive (no XP fluid configured).",
+      "suggestion": "Configure an XP fluid to enable XP automation.",
+      "docs_slug": "fa-rt-012",
+      "since": "0.1.0",
+      "scope": "mod"
+    },
+    {
+      "code": "FA-RT-013",
+      "severity": "INFO",
+      "category": "runtime",
+      "message": "Saved data for '{oldId}' was remapped to '{id}' through previous_ids.",
+      "suggestion": "No action needed.",
+      "docs_slug": "fa-rt-013",
+      "since": "0.1.0",
+      "scope": "mod"
+    },
+    {
+      "code": "FA-RT-014",
+      "severity": "ERROR",
+      "category": "runtime",
+      "message": "Unreadable save envelope: {detail}; raw data was preserved and the machine is read-only.",
+      "suggestion": "Report this error with the world backup.",
+      "docs_slug": "fa-rt-014",
+      "since": "0.1.0",
+      "scope": "mod"
+    },
+    {
+      "code": "FA-RT-050",
+      "severity": "WARNING",
+      "category": "runtime",
+      "message": "Scheduled action queue is full ({limit}); the action was dropped.",
+      "suggestion": "Reduce delayed actions or raise the limit in the server config.",
+      "docs_slug": "fa-rt-050",
+      "since": "0.1.0",
+      "scope": "mod"
+    },
+    {
+      "code": "FA-RT-051",
+      "severity": "WARNING",
+      "category": "runtime",
+      "message": "World action denied: {detail}.",
+      "suggestion": "Place the machine again so it has an owner, or check protection claims.",
+      "docs_slug": "fa-rt-051",
+      "since": "0.1.0",
+      "scope": "mod"
+    },
+    {
+      "code": "FA-RT-052",
+      "severity": "WARNING",
+      "category": "runtime",
+      "message": "Logic step budget exhausted for machine '{machine}'; the firing was aborted.",
+      "suggestion": "Simplify the rules of '{machine}'.",
+      "docs_slug": "fa-rt-052",
+      "since": "0.1.0",
+      "scope": "mod"
+    },
+    {
+      "code": "FA-RT-053",
+      "severity": "WARNING",
+      "category": "runtime",
+      "message": "Logic recursion depth exceeded ({limit}).",
+      "suggestion": "Remove recursive triggers from the rules.",
+      "docs_slug": "fa-rt-053",
+      "since": "0.1.0",
+      "scope": "mod"
+    },
+    {
+      "code": "FA-RT-054",
+      "severity": "WARNING",
+      "category": "runtime",
+      "message": "Offset or area {value} exceeds the server maximum action radius {limit}; the action was denied.",
+      "suggestion": "Use a smaller radius or ask the server operator to raise the limit.",
+      "docs_slug": "fa-rt-054",
+      "since": "0.1.0",
+      "scope": "mod"
+    },
+    {
+      "code": "FA-RT-055",
+      "severity": "WARNING",
+      "category": "runtime",
+      "message": "Entity cap of {limit} reached in the area; the spawn was skipped.",
+      "suggestion": "Reduce the number of spawned entities.",
+      "docs_slug": "fa-rt-055",
+      "since": "0.1.0",
+      "scope": "mod"
+    },
+    {
+      "code": "FA-RT-056",
+      "severity": "WARNING",
+      "category": "runtime",
+      "message": "Pending scheduled action dropped after reload (step '{stepId}' no longer exists).",
+      "suggestion": "No action needed.",
+      "docs_slug": "fa-rt-056",
+      "since": "0.1.0",
+      "scope": "mod"
+    },
+    {
+      "code": "FA-RT-057",
+      "severity": "INFO",
+      "category": "runtime",
+      "message": "Spatial action of an item apparatus skipped (invalid holder context).",
+      "suggestion": "No action needed.",
+      "docs_slug": "fa-rt-057",
+      "since": "0.1.0",
+      "scope": "mod"
+    },
+    {
+      "code": "FA-RT-058",
+      "severity": "WARNING",
+      "category": "runtime",
+      "message": "Widget trigger rejected: {detail}.",
+      "suggestion": "Wait for the cooldown or use a machine you own.",
+      "docs_slug": "fa-rt-058",
+      "since": "0.1.0",
+      "scope": "mod"
+    },
+    {
+      "code": "FA-RT-059",
+      "severity": "WARNING",
+      "category": "runtime",
+      "message": "Saved variable '{variable}' was reset to its default after a definition change.",
+      "suggestion": "No action needed.",
+      "docs_slug": "fa-rt-059",
+      "since": "0.1.0",
+      "scope": "mod"
+    },
+    {
+      "code": "FA-RT-060",
+      "severity": "INFO",
+      "category": "runtime",
+      "message": "Global logic step budget reached; firings were deferred to the next tick.",
+      "suggestion": "No action needed; consider simplifying heavy rules.",
+      "docs_slug": "fa-rt-060",
+      "since": "0.1.0",
+      "scope": "mod"
+    },
+    {
+      "code": "FA-API-001",
+      "severity": "ERROR",
+      "category": "api",
+      "message": "Addon '{mod}' requires API version {required}, but {provided} is provided; all its registrations were rejected.",
+      "suggestion": "Update Foundry Apparatus or the addon.",
+      "docs_slug": "fa-api-001",
+      "since": "0.1.0",
+      "scope": "mod"
+    },
+    {
+      "code": "FA-API-002",
+      "severity": "ERROR",
+      "category": "api",
+      "message": "Id '{id}' uses a namespace different from its owning mod '{mod}'.",
+      "suggestion": "Register ids under the '{mod}' namespace.",
+      "docs_slug": "fa-api-002",
+      "since": "0.1.0",
+      "scope": "mod"
+    },
+    {
+      "code": "FA-API-003",
+      "severity": "ERROR",
+      "category": "api",
+      "message": "Duplicate registration of '{id}'; the later registration was rejected.",
+      "suggestion": "Register each id only once.",
+      "docs_slug": "fa-api-003",
+      "since": "0.1.0",
+      "scope": "mod"
+    },
+    {
+      "code": "FA-API-004",
+      "severity": "ERROR",
+      "category": "api",
+      "message": "Registration of '{id}' after the registry freeze.",
+      "suggestion": "Register during the registration phase.",
+      "docs_slug": "fa-api-004",
+      "since": "0.1.0",
+      "scope": "mod"
+    },
+    {
+      "code": "FA-API-005",
+      "severity": "ERROR",
+      "category": "api",
+      "message": "The owning mod of a registration could not be determined.",
+      "suggestion": "Register through the API entrypoint of your mod.",
+      "docs_slug": "fa-api-005",
+      "since": "0.1.0",
+      "scope": "mod"
+    },
+    {
+      "code": "FA-API-006",
+      "severity": "ERROR",
+      "category": "api",
+      "message": "Extension '{mod}' threw during registration: {detail}; all its registrations were discarded.",
+      "suggestion": "Report this error to the addon author.",
+      "docs_slug": "fa-api-006",
+      "since": "0.1.0",
+      "scope": "mod"
+    },
+    {
+      "code": "FA-API-007",
+      "severity": "ERROR",
+      "category": "api",
+      "message": "Malformed registration '{id}': {detail}.",
+      "suggestion": "Fix the registration according to the API documentation.",
+      "docs_slug": "fa-api-007",
+      "since": "0.1.0",
+      "scope": "mod"
+    },
+    {
+      "code": "FA-API-008",
+      "severity": "WARNING",
+      "category": "api",
+      "message": "Use of deprecated API element '{element}'.",
+      "suggestion": "Migrate to '{replacement}'.",
+      "docs_slug": "fa-api-008",
+      "since": "0.1.0",
+      "scope": "mod"
+    },
+    {
+      "code": "FA-API-009",
+      "severity": "ERROR",
+      "category": "api",
+      "message": "Runtime failure inside extension '{mod}': {detail}; only that step was skipped.",
+      "suggestion": "Report this error to the addon author.",
+      "docs_slug": "fa-api-009",
+      "since": "0.1.0",
+      "scope": "mod"
+    },
+    {
+      "code": "FA-API-010",
+      "severity": "ERROR",
+      "category": "api",
+      "message": "Binding for resource type '{resourceType}' owned by another mod.",
+      "suggestion": "Only the owning mod may bind '{resourceType}'.",
+      "docs_slug": "fa-api-010",
+      "since": "0.1.0",
+      "scope": "mod"
+    },
+    {
+      "code": "FA-EDIT-001",
+      "severity": "ERROR",
+      "category": "editor",
+      "message": "Permission denied: {detail}.",
+      "suggestion": "Ask a server operator for the required permission level.",
+      "docs_slug": "fa-edit-001",
+      "since": "0.1.0",
+      "scope": "mod"
+    },
+    {
+      "code": "FA-EDIT-002",
+      "severity": "ERROR",
+      "category": "editor",
+      "message": "Writes are disabled on this dedicated server.",
+      "suggestion": "Set editor.server_write_enabled = true in the server config.",
+      "docs_slug": "fa-edit-002",
+      "since": "0.1.0",
+      "scope": "mod"
+    },
+    {
+      "code": "FA-EDIT-003",
+      "severity": "WARNING",
+      "category": "editor",
+      "message": "Conflict: '{path}' changed on disk or the base version was not sent.",
+      "suggestion": "Reload the file and reapply your changes.",
+      "docs_slug": "fa-edit-003",
+      "since": "0.1.0",
+      "scope": "mod"
+    },
+    {
+      "code": "FA-EDIT-004",
+      "severity": "ERROR",
+      "category": "editor",
+      "message": "Forced overwrite of '{path}' without a valid conflict token.",
+      "suggestion": "Reload the file to obtain a fresh conflict token.",
+      "docs_slug": "fa-edit-004",
+      "since": "0.1.0",
+      "scope": "mod"
+    },
+    {
+      "code": "FA-EDIT-005",
+      "severity": "WARNING",
+      "category": "editor",
+      "message": "Transfer failed: {detail}.",
+      "suggestion": "Retry the operation.",
+      "docs_slug": "fa-edit-005",
+      "since": "0.1.0",
+      "scope": "mod"
+    },
+    {
+      "code": "FA-EDIT-006",
+      "severity": "WARNING",
+      "category": "editor",
+      "message": "Reload skipped (limit 1 per 10 s); the file was saved.",
+      "suggestion": "Run the reload again in a few seconds.",
+      "docs_slug": "fa-edit-006",
+      "since": "0.1.0",
+      "scope": "mod"
+    },
+    {
+      "code": "FA-EDIT-007",
+      "severity": "ERROR",
+      "category": "editor",
+      "message": "Backup or write failure for '{path}': {detail}; the original was left intact.",
+      "suggestion": "Check disk space and file permissions.",
+      "docs_slug": "fa-edit-007",
+      "since": "0.1.0",
+      "scope": "mod"
+    },
+    {
+      "code": "FA-EDIT-008",
+      "severity": "INFO",
+      "category": "editor",
+      "message": "The change to '{path}' is startup-scoped; a restart is required.",
+      "suggestion": "Restart the server to apply the change.",
+      "docs_slug": "fa-edit-008",
+      "since": "0.1.0",
+      "scope": "mod"
+    },
+    {
+      "code": "FA-EDIT-009",
+      "severity": "WARNING",
+      "category": "editor",
+      "message": "Capture refused: {detail}.",
+      "suggestion": "Reduce the capture area or load the chunks.",
+      "docs_slug": "fa-edit-009",
+      "since": "0.1.0",
+      "scope": "mod"
+    },
+    {
+      "code": "FA-EDIT-010",
+      "severity": "WARNING",
+      "category": "editor",
+      "message": "'{path}' was changed by another operator or by reload; your draft was kept.",
+      "suggestion": "Review the new version and merge your draft.",
+      "docs_slug": "fa-edit-010",
+      "since": "0.1.0",
+      "scope": "mod"
+    },
+    {
+      "code": "FA-EDIT-011",
+      "severity": "WARNING",
+      "category": "editor",
+      "message": "This editor session is read-only.",
+      "suggestion": "Ask for write permission to save changes.",
+      "docs_slug": "fa-edit-011",
+      "since": "0.1.0",
+      "scope": "mod"
+    },
+    {
+      "code": "FA-EDIT-012",
+      "severity": "ERROR",
+      "category": "editor",
+      "message": "The editor only writes .json files ('{path}').",
+      "suggestion": "Choose a .json file name.",
+      "docs_slug": "fa-edit-012",
+      "since": "0.1.0",
+      "scope": "mod"
+    },
+    {
+      "code": "FA-TOOL-001",
+      "severity": "ERROR",
+      "category": "tooling",
+      "message": "Unreadable zip file: {detail}.",
+      "suggestion": "Re-create the zip archive.",
+      "docs_slug": "fa-tool-001",
+      "since": "0.1.0",
+      "scope": "tooling"
+    },
+    {
+      "code": "FA-TOOL-002",
+      "severity": "ERROR",
+      "category": "tooling",
+      "message": "Zip has {count} entries, above the limit of {limit}.",
+      "suggestion": "Remove unneeded files from the archive.",
+      "docs_slug": "fa-tool-002",
+      "since": "0.1.0",
+      "scope": "tooling"
+    },
+    {
+      "code": "FA-TOOL-003",
+      "severity": "ERROR",
+      "category": "tooling",
+      "message": "Zip entry '{entry}' decompresses beyond the per-entry limit.",
+      "suggestion": "Remove or split the oversized entry.",
+      "docs_slug": "fa-tool-003",
+      "since": "0.1.0",
+      "scope": "tooling"
+    },
+    {
+      "code": "FA-TOOL-004",
+      "severity": "ERROR",
+      "category": "tooling",
+      "message": "Zip decompresses beyond the total limit.",
+      "suggestion": "Reduce the archive content.",
+      "docs_slug": "fa-tool-004",
+      "since": "0.1.0",
+      "scope": "tooling"
+    },
+    {
+      "code": "FA-TOOL-005",
+      "severity": "ERROR",
+      "category": "tooling",
+      "message": "Zip entry name '{entry}' is absolute, a drive/UNC path or percent-encoded.",
+      "suggestion": "Use relative entry names only.",
+      "docs_slug": "fa-tool-005",
+      "since": "0.1.0",
+      "scope": "tooling"
+    },
+    {
+      "code": "FA-TOOL-006",
+      "severity": "ERROR",
+      "category": "tooling",
+      "message": "Zip entry '{entry}' is a symlink, encrypted or not a regular file.",
+      "suggestion": "Store only regular, unencrypted files.",
+      "docs_slug": "fa-tool-006",
+      "since": "0.1.0",
+      "scope": "tooling"
+    },
+    {
+      "code": "FA-TOOL-010",
+      "severity": "ERROR",
+      "category": "tooling",
+      "message": "Catalog does not match the official schema or has an unsupported version.",
+      "suggestion": "Export the catalog again with /foundry export-catalog.",
+      "docs_slug": "fa-tool-010",
+      "since": "0.1.0",
+      "scope": "tooling"
+    },
+    {
+      "code": "FA-TOOL-011",
+      "severity": "ERROR",
+      "category": "tooling",
+      "message": "Catalog exceeds the limits ({detail}).",
+      "suggestion": "Export a smaller catalog.",
+      "docs_slug": "fa-tool-011",
+      "since": "0.1.0",
+      "scope": "tooling"
+    },
+    {
+      "code": "FA-TOOL-012",
+      "severity": "WARNING",
+      "category": "tooling",
+      "message": "Catalog for target '{target}' was replaced.",
+      "suggestion": "No action needed.",
+      "docs_slug": "fa-tool-012",
+      "since": "0.1.0",
+      "scope": "tooling"
+    },
+    {
+      "code": "FA-TOOL-013",
+      "severity": "INFO",
+      "category": "tooling",
+      "message": "Id '{value}' was not verified because no catalog is loaded.",
+      "suggestion": "Import a catalog to enable external id checks.",
+      "docs_slug": "fa-tool-013",
+      "since": "0.1.0",
+      "scope": "tooling"
+    },
+    {
+      "code": "FA-TOOL-014",
+      "severity": "WARNING",
+      "category": "tooling",
+      "message": "Id '{value}' is missing in some loaded targets ({targets}).",
+      "suggestion": "Guard the element with load_conditions for the missing targets.",
+      "docs_slug": "fa-tool-014",
+      "since": "0.1.0",
+      "scope": "tooling"
+    },
+    {
+      "code": "FA-TOOL-020",
+      "severity": "WARNING",
+      "category": "tooling",
+      "message": "Draft storage quota reached.",
+      "suggestion": "Export or delete old drafts.",
+      "docs_slug": "fa-tool-020",
+      "since": "0.1.0",
+      "scope": "tooling"
+    },
+    {
+      "code": "FA-TOOL-021",
+      "severity": "WARNING",
+      "category": "tooling",
+      "message": "The project is open in another tab.",
+      "suggestion": "Close the other tab to avoid conflicting edits.",
+      "docs_slug": "fa-tool-021",
+      "since": "0.1.0",
+      "scope": "tooling"
+    },
+    {
+      "code": "FA-TOOL-022",
+      "severity": "WARNING",
+      "category": "tooling",
+      "message": "'{path}' changed on disk.",
+      "suggestion": "Reload the file before saving.",
+      "docs_slug": "fa-tool-022",
+      "since": "0.1.0",
+      "scope": "tooling"
+    },
+    {
+      "code": "FA-TOOL-023",
+      "severity": "INFO",
+      "category": "tooling",
+      "message": "Manual comments in '{path}' will be lost on export.",
+      "suggestion": "Keep notes in a separate file if you need them.",
+      "docs_slug": "fa-tool-023",
+      "since": "0.1.0",
+      "scope": "tooling"
+    },
+    {
+      "code": "FA-TOOL-025",
+      "severity": "INFO",
+      "category": "tooling",
+      "message": "Deep-link example is outside the allowlist.",
+      "suggestion": "Open the example from the official documentation.",
+      "docs_slug": "fa-tool-025",
+      "since": "0.1.0",
+      "scope": "tooling"
+    },
+    {
+      "code": "FA-TOOL-030",
+      "severity": "ERROR",
+      "category": "tooling",
+      "message": "CLI target '{path}' is unreadable.",
+      "suggestion": "Check the path and its permissions.",
+      "docs_slug": "fa-tool-030",
+      "since": "0.1.0",
+      "scope": "tooling"
+    }
+  ]
+}

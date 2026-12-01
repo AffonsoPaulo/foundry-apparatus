@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://foundryapparatus.affonso.dev/schemas/v1/block.schema.json",
+  "title": "Foundry Apparatus v1 - auxiliary block",
+  "description": "Auxiliary block (foundry_apparatus/blocks/): a casing, or a hatch that exposes one machine storage. Hatches have no buffer and no capacity of their own.",
+  "type": "object",
+  "allOf": [{ "$ref": "common.schema.json#/$defs/definition_header" }],
+  "required": ["display_name", "kind"],
+  "properties": {
+    "previous_ids": { "$ref": "common.schema.json#/$defs/previous_ids" },
+    "display_name": { "type": "string", "minLength": 1 },
+    "kind": { "enum": ["casing", "hatch"] },
+    "properties": { "$ref": "common.schema.json#/$defs/block_properties" },
+    "hatch": { "$ref": "#/$defs/hatch" },
+    "visual": { "$ref": "common.schema.json#/$defs/visual" }
+  },
+  "if": { "properties": { "kind": { "const": "hatch" } } },
+  "then": { "required": ["hatch"] },
+  "else": { "not": { "required": ["hatch"] } },
+  "unevaluatedProperties": false,
+  "$defs": {
+    "hatch": {
+      "type": "object",
+      "required": ["resource_type", "direction"],
+      "properties": {
+        "resource_type": { "$ref": "common.schema.json#/$defs/vocabulary_type" },
+        "storage": {
+          "description": "Machine storage this hatch binds to; optional only when the machine has exactly one compatible storage.",
+          "$ref": "common.schema.json#/$defs/local_name"
+        },
+        "direction": { "enum": ["in", "out", "both"] },
+        "max_transfer_per_tick": { "description": "Throughput limit in the JSON unit; absent means unlimited.", "type": "integer", "minimum": 1 },
+        "exclusive": { "type": "boolean", "default": false }
+      },
+      "additionalProperties": false
+    }
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "$schema": "../../expected-diagnostics.schema.json",
+  "description": "Two paths that differ only by letter case.",
+  "applicability": ["fs", "zip"],
+  "diagnostics": [
+    {"code": "FA-SEC-003", "file": "guis/Main.json", "fieldPath": "", "suggestion": "Rename one of the files so the paths differ by more than letter case."},
+    {"code": "FA-SEC-003", "file": "guis/main.json", "fieldPath": "", "suggestion": "Rename one of the files so the paths differ by more than letter case."}
+  ]
+}

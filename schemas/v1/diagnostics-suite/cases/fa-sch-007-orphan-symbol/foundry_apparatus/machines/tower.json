@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "id": "case:tower",
+  "display_name": "Tower",
+  "carrier": {
+    "type": "multiblock",
+    "mode": "controller",
+    "controller_properties": {},
+    "pattern": {
+      "layers": [
+        [
+          "CKX"
+        ]
+      ]
+    },
+    "key": {
+      "C": {
+        "block": "minecraft:stone"
+      },
+      "K": {
+        "controller": true
+      }
+    }
+  }
+}

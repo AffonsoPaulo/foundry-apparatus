@@ -1,0 +1,65 @@
+package dev.affonso.foundryapparatus.core.loader;
+
+import dev.affonso.foundryapparatus.core.api.BuiltinVocabulary;
+import dev.affonso.foundryapparatus.core.api.LoadCondition;
+import dev.affonso.foundryapparatus.core.api.Platform;
+import dev.affonso.foundryapparatus.core.api.ResourceTypeRegistry;
+import dev.affonso.foundryapparatus.core.api.SemanticVersion;
+import dev.affonso.foundryapparatus.core.api.VocabularyRegistry;
+import java.util.Collections;
+import java.util.Objects;
+import java.util.Set;
+import java.util.TreeSet;
+
+/**
+ * Immutable context injected by the platform adapter, the CLI or a test harness.
+ *
+ * @param mcVersion running Minecraft version
+ * @param platform running loader
+ * @param loadedModIds ids of the loaded mods
+ * @param activeFeatures active phase-gate keys; a gated field whose key is absent reports {@code FA-COMPAT-006}
+ * @param resourceTypes registered resource types (read-only)
+ * @param vocabulary registered open vocabulary (read-only)
+ */
+public record LoadEnvironment(
+        SemanticVersion mcVersion,
+        Platform platform,
+        Set<String> loadedModIds,
+        Set<String> activeFeatures,
+        ResourceTypeRegistry resourceTypes,
+        VocabularyRegistry vocabulary) implements LoadCondition.Context {
+
+    public LoadEnvironment {
+        Objects.requireNonNull(mcVersion, "mcVersion");
+        Objects.requireNonNull(platform, "platform");
+        Objects.requireNonNull(resourceTypes, "resourceTypes");
+        Objects.requireNonNull(vocabulary, "vocabulary");
+        loadedModIds = Collections.unmodifiableSet(new TreeSet<>(loadedModIds));
+        activeFeatures = Collections.unmodifiableSet(new TreeSet<>(activeFeatures));
+    }
+
+    /**
+     * The defaults shared with {@code case-environment.schema.json}: Minecraft {@code 1.21.1}, NeoForge, no
+     * loaded mods, no active features, base resource types and the built-in vocabulary.
+     */
+    public static LoadEnvironment defaults() {
+        return new LoadEnvironment(SemanticVersion.parse("1.21.1"), Platform.NEOFORGE, Set.of(), Set.of(),
+                ResourceTypeRegistry.baseTypes(), BuiltinVocabulary.registry());
+    }
+
+    public LoadEnvironment withLoadedMods(Set<String> mods) {
+        return new LoadEnvironment(mcVersion, platform, mods, activeFeatures, resourceTypes, vocabulary);
+    }
+
+    public LoadEnvironment withActiveFeatures(Set<String> features) {
+        return new LoadEnvironment(mcVersion, platform, loadedModIds, features, resourceTypes, vocabulary);
+    }
+
+    public LoadEnvironment withMcVersion(SemanticVersion version) {
+        return new LoadEnvironment(version, platform, loadedModIds, activeFeatures, resourceTypes, vocabulary);
+    }
+
+    public LoadEnvironment withPlatform(Platform newPlatform) {
+        return new LoadEnvironment(mcVersion, newPlatform, loadedModIds, activeFeatures, resourceTypes, vocabulary);
+    }
+}

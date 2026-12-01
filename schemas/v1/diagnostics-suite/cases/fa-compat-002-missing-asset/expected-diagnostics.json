@@ -1,0 +1,8 @@
+{
+  "$schema": "../../expected-diagnostics.schema.json",
+  "description": "Referenced model is missing from assets/.",
+  "applicability": ["fs", "zip", "browser"],
+  "diagnostics": [
+    {"code": "FA-COMPAT-002", "file": "machines/press.json", "fieldPath": "/visual/model", "suggestion": "Add the asset under foundry_apparatus/assets/ or fix the reference."}
+  ]
+}

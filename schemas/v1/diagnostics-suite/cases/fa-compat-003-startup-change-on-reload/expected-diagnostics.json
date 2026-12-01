@@ -1,0 +1,8 @@
+{
+  "$schema": "../../expected-diagnostics.schema.json",
+  "description": "Storage capacity (startup scope) changed since the last startup.",
+  "applicability": ["fs", "zip", "browser"],
+  "diagnostics": [
+    {"code": "FA-COMPAT-003", "file": "machines/press.json", "fieldPath": "/id", "suggestion": "Restart the game or server to apply this change."}
+  ]
+}

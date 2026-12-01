@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "case:slow",
+  "rules": [
+    {
+      "id": "late",
+      "trigger": {
+        "type": "foundry_apparatus:recipe_completed"
+      },
+      "actions": [
+        {
+          "type": "foundry_apparatus:set_variable",
+          "params": {
+            "variable": "on",
+            "value": true
+          }
+        }
+      ],
+      "delay": 6001
+    }
+  ]
+}

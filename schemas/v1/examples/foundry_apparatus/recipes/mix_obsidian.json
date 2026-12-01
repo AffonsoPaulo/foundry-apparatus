@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "id": "example:mix_obsidian",
+  "type": "foundry_apparatus:machine_recipe",
+  "machines": [
+    "example:fluid_mixer"
+  ],
+  "duration": 60,
+  "priority": 1,
+  "inputs": [
+    {
+      "type": "foundry_apparatus:fluid",
+      "id": "minecraft:water",
+      "amount": 1000,
+      "storage": "water_in"
+    },
+    {
+      "type": "foundry_apparatus:fluid",
+      "id": "minecraft:lava",
+      "amount": 1000,
+      "storage": "lava_in"
+    },
+    {
+      "type": "foundry_apparatus:energy",
+      "amount": 40,
+      "consumption": "per_tick"
+    }
+  ],
+  "outputs": [
+    {
+      "type": "foundry_apparatus:item",
+      "id": "minecraft:obsidian",
+      "amount": 1
+    },
+    {
+      "type": "foundry_apparatus:item",
+      "id": "minecraft:crying_obsidian",
+      "amount": 1,
+      "chance": 5
+    }
+  ]
+}

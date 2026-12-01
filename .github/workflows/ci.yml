@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Core tests and anchor build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mod
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7.0.1
+
+      # JDK 21 compiles :core and the 1.21.1 target; JDK 25 runs Gradle (required by Stonecutter 0.10,
+      # pinned in mod/gradle/gradle-daemon-jvm.properties). The last version listed becomes JAVA_HOME.
+      - name: Set up JDKs 21 and 25
+        uses: actions/setup-java@v6.3.0
+        with:
+          distribution: temurin
+          java-version: |
+            21
+            25
+
+      - name: Validate Gradle wrapper
+        uses: gradle/actions/wrapper-validation@v6.4.1
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6.4.1
+
+      # Unit tests, architecture checks, schema contract tests, diagnostics corpus and catalog gates.
+      - name: Run core tests
+        run: ./gradlew :core:test --console=plain
+
+      - name: Validate official examples with the offline CLI
+        run: ./gradlew :core:validatePack --pack ../schemas/v1/examples/foundry_apparatus --format text --console=plain
+
+      - name: Build anchor target (1.21.1-neoforge)
+        run: ./gradlew ":1.21.1-neoforge:build" --console=plain

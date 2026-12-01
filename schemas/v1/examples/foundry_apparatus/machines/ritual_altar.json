@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "id": "example:ritual_altar",
+  "display_name": "Ritual Altar",
+  "carrier": {
+    "type": "multiblock",
+    "mode": "controllerless",
+    "pattern": {
+      "layers": [
+        [
+          "SSS",
+          "SAS",
+          "SSS"
+        ]
+      ]
+    },
+    "key": {
+      "S": {
+        "block": "minecraft:stone_bricks"
+      },
+      "A": {
+        "block": "minecraft:lodestone",
+        "key_block": true
+      }
+    }
+  },
+  "storages": [
+    {
+      "id": "offering",
+      "resource_type": "foundry_apparatus:item",
+      "capacity": 1,
+      "direction": "in"
+    },
+    {
+      "id": "experience",
+      "resource_type": "foundry_apparatus:xp",
+      "capacity": 1000,
+      "direction": "in"
+    },
+    {
+      "id": "reward",
+      "resource_type": "foundry_apparatus:item",
+      "capacity": 1,
+      "direction": "out"
+    }
+  ]
+}

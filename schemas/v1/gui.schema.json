@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://foundryapparatus.affonso.dev/schemas/v1/gui.schema.json",
+  "title": "Foundry Apparatus v1 - GUI layout",
+  "description": "Reusable GUI layout (foundry_apparatus/guis/). Widget types are an open vocabulary validated against registered widget descriptors.",
+  "type": "object",
+  "allOf": [
+    { "$ref": "common.schema.json#/$defs/definition_header" },
+    { "$ref": "#/$defs/layout" }
+  ],
+  "unevaluatedProperties": false,
+  "$defs": {
+    "layout": {
+      "type": "object",
+      "required": ["width", "height", "widgets"],
+      "properties": {
+        "width": { "type": "integer", "minimum": 1 },
+        "height": { "type": "integer", "minimum": 1 },
+        "background_texture": { "$ref": "common.schema.json#/$defs/identifier" },
+        "theme": { "type": "string" },
+        "widgets": { "type": "array", "items": { "$ref": "#/$defs/widget" } }
+      }
+    },
+    "inline_layout": {
+      "description": "A layout embedded in a machine definition.",
+      "type": "object",
+      "allOf": [{ "$ref": "#/$defs/layout" }],
+      "unevaluatedProperties": false
+    },
+    "widget": {
+      "type": "object",
+      "required": ["id", "type", "x", "y", "width", "height"],
+      "properties": {
+        "id": { "$ref": "common.schema.json#/$defs/local_name" },
+        "type": { "$ref": "common.schema.json#/$defs/vocabulary_type" },
+        "x": { "type": "integer", "minimum": 0 },
+        "y": { "type": "integer", "minimum": 0 },
+        "width": { "type": "integer", "minimum": 1 },
+        "height": { "type": "integer", "minimum": 1 },
+        "target_binding": {
+          "description": "Storage or variable of the machine this widget displays or controls.",
+          "$ref": "common.schema.json#/$defs/local_name"
+        },
+        "params": { "type": "object" }
+      },
+      "additionalProperties": false
+    }
+  }
+}

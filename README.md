@@ -99,6 +99,23 @@ foundry-apparatus/
 
 ---
 
+## Building & Validating a Pack
+
+Requirements: any JDK 17+ on the `PATH`. Gradle runs on Java 25 and compiles with Java 21; both are downloaded automatically when missing.
+
+```bash
+cd mod
+./gradlew :core:test                      # unit, schema-contract and diagnostics-corpus tests
+./gradlew ":1.21.1-neoforge:build"        # mod jar for Minecraft 1.21.1 (NeoForge)
+
+# Validate a foundry_apparatus/ folder offline (exit code 0 = no errors, 1 = errors, 2 = usage/IO error)
+./gradlew :core:validatePack --pack ../schemas/v1/examples/foundry_apparatus --format text
+```
+
+Inside `foundry_apparatus/`, each category folder (`machines/`, `blocks/`, `items/`, `recipes/`, `guis/`, `logic/`, `assets/`) may contain any number of nested subfolders, e.g. `recipes/applied/press_quartz.json`.
+
+---
+
 ## Roadmap
 
 - **Phase 0 — Data Contract `v1` & Unified Loader:** Official JSON Schemas, reference examples, multi-level validator, deterministic `foundry_apparatus/` loader, and multi-version repository foundation.

@@ -1,0 +1,8 @@
+{
+  "$schema": "../../expected-diagnostics.schema.json",
+  "description": "The same key twice in one object.",
+  "applicability": ["fs", "zip", "browser"],
+  "diagnostics": [
+    {"code": "FA-SYN-002", "file": "guis/main.json", "fieldPath": "/width", "line": 5, "col": 3, "suggestion": "Remove or rename one of the duplicate 'width' keys."}
+  ]
+}

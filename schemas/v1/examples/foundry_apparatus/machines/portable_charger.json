@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "id": "example:portable_charger",
+  "display_name": "Portable Charger",
+  "carrier": {
+    "type": "item",
+    "operation_modes": [
+      "in_inventory",
+      "on_use"
+    ],
+    "max_stack_size": 1,
+    "bar_binding": "energy"
+  },
+  "storages": [
+    {
+      "id": "energy",
+      "resource_type": "foundry_apparatus:energy",
+      "capacity": 100000,
+      "direction": "both"
+    }
+  ],
+  "variables": [
+    {
+      "name": "charges",
+      "type": "number",
+      "min": 0,
+      "max": 1000000,
+      "default": 0
+    }
+  ],
+  "logic": {
+    "rules": [
+      {
+        "id": "count_charges",
+        "trigger": {
+          "type": "foundry_apparatus:recipe_completed"
+        },
+        "actions": [
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "charges",
+              "amount": 1
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

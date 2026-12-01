@@ -1,0 +1,8 @@
+{
+  "$schema": "../../expected-diagnostics.schema.json",
+  "description": "Recipe targets a machine id with a typo.",
+  "applicability": ["fs", "zip", "browser"],
+  "diagnostics": [
+    {"code": "FA-REF-001", "file": "recipes/typo.json", "fieldPath": "/machines/0", "suggestion": "Did you mean 'case:press'?"}
+  ]
+}

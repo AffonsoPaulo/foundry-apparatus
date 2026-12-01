@@ -1,0 +1,8 @@
+{
+  "$schema": "../../expected-diagnostics.schema.json",
+  "description": "set_variable writes a string into a number variable.",
+  "applicability": ["fs", "zip", "browser"],
+  "diagnostics": [
+    {"code": "FA-REF-002", "file": "machines/press.json", "fieldPath": "/logic/rules/0/actions/0/params/value", "suggestion": "Use an operation compatible with the number type."}
+  ]
+}

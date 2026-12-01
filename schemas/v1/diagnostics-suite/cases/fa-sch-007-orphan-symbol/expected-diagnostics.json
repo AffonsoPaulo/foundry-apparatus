@@ -1,0 +1,8 @@
+{
+  "$schema": "../../expected-diagnostics.schema.json",
+  "description": "Pattern symbol missing from key.",
+  "applicability": ["fs", "zip", "browser"],
+  "diagnostics": [
+    {"code": "FA-SCH-007", "file": "machines/tower.json", "fieldPath": "/carrier/pattern/layers/0/0", "suggestion": "Make every layer the same size, keep each axis at most 32 and the volume at most 4096, and declare every symbol in 'key'."}
+  ]
+}

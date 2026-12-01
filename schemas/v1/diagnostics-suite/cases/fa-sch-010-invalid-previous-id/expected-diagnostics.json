@@ -1,0 +1,8 @@
+{
+  "$schema": "../../expected-diagnostics.schema.json",
+  "description": "previous_ids lists the same id twice.",
+  "applicability": ["fs", "zip", "browser"],
+  "diagnostics": [
+    {"code": "FA-SCH-010", "file": "blocks/casing.json", "fieldPath": "/previous_ids/1", "suggestion": "Remove 'case:old_casing' from previous_ids or resolve the conflict."}
+  ]
+}

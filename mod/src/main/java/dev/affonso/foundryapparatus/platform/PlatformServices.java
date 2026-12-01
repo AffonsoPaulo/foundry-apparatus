@@ -1,0 +1,47 @@
+package dev.affonso.foundryapparatus.platform;
+
+import java.util.Objects;
+
+/**
+ * Loader-specific services used by the shared Minecraft code.
+ *
+ * <p>Each loader entrypoint installs its implementation once, before any shared code runs. Implementations
+ * of other loaders are excluded from the target build by source path, so neither versioned comments nor
+ * per-loader resource files are needed.
+ */
+public interface PlatformServices {
+
+    /** Short loader name, for example {@code neoforge}. */
+    String platformName();
+
+    /** Whether a mod with the given id is loaded. */
+    boolean isModLoaded(String modId);
+
+    /** The implementation installed by the running loader. */
+    static PlatformServices get() {
+        PlatformServices services = Holder.instance;
+        if (services == null) {
+            throw new IllegalStateException("PlatformServices accessed before the loader entrypoint installed it");
+        }
+        return services;
+    }
+
+    /** Called once by the loader entrypoint. */
+    static void install(PlatformServices services) {
+        Objects.requireNonNull(services, "services");
+        synchronized (Holder.class) {
+            if (Holder.instance != null) {
+                throw new IllegalStateException("PlatformServices already installed");
+            }
+            Holder.instance = services;
+        }
+    }
+
+    /** Storage for the installed implementation. */
+    final class Holder {
+        private static volatile PlatformServices instance;
+
+        private Holder() {
+        }
+    }
+}

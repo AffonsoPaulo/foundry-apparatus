@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://foundryapparatus.affonso.dev/schemas/v1/diagnostics/report.schema.json",
+  "title": "Foundry Apparatus v1 - diagnostic report",
+  "description": "Machine-readable report produced by ':core:validatePack --format json', '/foundry report' and the offline TypeScript validator. Diagnostics are ordered by file, line, column, field path and code.",
+  "type": "object",
+  "required": ["schema_version", "summary", "diagnostics"],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "summary": {
+      "type": "object",
+      "required": ["errors", "warnings", "infos"],
+      "properties": {
+        "errors": { "type": "integer", "minimum": 0 },
+        "warnings": { "type": "integer", "minimum": 0 },
+        "infos": { "type": "integer", "minimum": 0 }
+      },
+      "additionalProperties": false
+    },
+    "diagnostics": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["code", "severity", "file", "fieldPath", "message"],
+        "properties": {
+          "code": { "type": "string", "pattern": "^FA-[A-Z]+-[0-9]{3}$" },
+          "severity": { "enum": ["ERROR", "WARNING", "INFO"] },
+          "file": { "description": "Path relative to the validated pack, with '/' separators.", "type": "string" },
+          "fieldPath": { "description": "JSON Pointer (RFC 6901); empty string for the document root.", "type": "string" },
+          "line": { "description": "1-based line; always present for FA-SYN-* codes.", "type": "integer", "minimum": 1 },
+          "col": { "description": "1-based column in UTF-16 code units (tab = 1).", "type": "integer", "minimum": 1 },
+          "message": { "type": "string" },
+          "suggestion": { "type": "string" },
+          "origin": { "enum": ["PACK_FOLDER", "DATAPACK", "KUBEJS", "CRAFTTWEAKER"] }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

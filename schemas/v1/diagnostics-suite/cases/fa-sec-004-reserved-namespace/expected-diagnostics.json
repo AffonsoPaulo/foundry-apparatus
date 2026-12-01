@@ -1,0 +1,8 @@
+{
+  "$schema": "../../expected-diagnostics.schema.json",
+  "description": "Definition declared in the reserved 'minecraft' namespace.",
+  "applicability": ["fs", "zip", "browser"],
+  "diagnostics": [
+    {"code": "FA-SEC-004", "file": "guis/main.json", "fieldPath": "/id", "suggestion": "Use your own namespace, for example 'mypack:main'."}
+  ]
+}

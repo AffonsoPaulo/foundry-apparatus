@@ -1,0 +1,197 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://foundryapparatus.affonso.dev/schemas/v1/common.schema.json",
+  "title": "Foundry Apparatus v1 - common definitions",
+  "description": "Shared building blocks referenced by every Foundry Apparatus v1 schema. Units: fluids in integer mB, energy in integer FE, durations in integer ticks.",
+  "$defs": {
+    "identifier": {
+      "description": "Full 'namespace:path' identifier.",
+      "type": "string",
+      "pattern": "^[a-z0-9_.-]+:[a-z0-9_.-]+(/[a-z0-9_.-]+)*$",
+      "not": { "pattern": "\\.\\." }
+    },
+    "vocabulary_type": {
+      "description": "Open-vocabulary type: a full identifier, or a bare name resolved to the foundry_apparatus namespace.",
+      "anyOf": [
+        { "$ref": "#/$defs/identifier" },
+        { "type": "string", "pattern": "^[a-z0-9_]+$" }
+      ]
+    },
+    "local_name": {
+      "description": "Name local to a definition (storage, variable, widget, rule or node id).",
+      "type": "string",
+      "pattern": "^[a-z0-9_]+$"
+    },
+    "previous_ids": {
+      "description": "Former ids of this definition, used to remap saved data after a rename.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/identifier" },
+      "uniqueItems": true
+    },
+    "chance": {
+      "description": "Probability in percent, in (0, 100].",
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 100
+    },
+    "ticks": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "load_condition": {
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": { "enum": ["mod_loaded", "mc_version", "platform", "all_of", "any_of", "not"] }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "type": { "const": "mod_loaded" } } },
+          "then": {
+            "required": ["mod"],
+            "properties": { "type": true, "mod": { "type": "string", "minLength": 1 } },
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": { "properties": { "type": { "const": "mc_version" } } },
+          "then": {
+            "required": ["range"],
+            "properties": {
+              "type": true,
+              "range": {
+                "description": "Space-separated comparators (>=, >, <=, <, =) followed by major.minor[.patch]; a bare version is an exact match.",
+                "type": "string",
+                "pattern": "^\\s*((>=|<=|>|<|=)?(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(\\.(0|[1-9][0-9]*))?\\s*)+$"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": { "properties": { "type": { "const": "platform" } } },
+          "then": {
+            "required": ["platform"],
+            "properties": { "type": true, "platform": { "enum": ["neoforge", "fabric"] } },
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": { "properties": { "type": { "enum": ["all_of", "any_of"] } } },
+          "then": {
+            "required": ["conditions"],
+            "properties": {
+              "type": true,
+              "conditions": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/load_condition" } }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": { "properties": { "type": { "const": "not" } } },
+          "then": {
+            "required": ["condition"],
+            "properties": { "type": true, "condition": { "$ref": "#/$defs/load_condition" } },
+            "additionalProperties": false
+          }
+        }
+      ]
+    },
+    "load_conditions": {
+      "description": "All conditions must hold for the definition to load (implicit all_of).",
+      "type": "array",
+      "items": { "$ref": "#/$defs/load_condition" }
+    },
+    "definition_header": {
+      "description": "Fields shared by every definition file.",
+      "type": "object",
+      "required": ["schema_version", "id"],
+      "properties": {
+        "$schema": { "type": "string" },
+        "schema_version": { "const": 1 },
+        "id": { "$ref": "#/$defs/identifier" },
+        "load_conditions": { "$ref": "#/$defs/load_conditions" }
+      },
+      "patternProperties": {
+        "^[a-z0-9_.-]+:[a-z0-9_./-]+$": {
+          "description": "Namespaced extension field owned by an addon; preserved on round-trip."
+        }
+      }
+    },
+    "typed_entry": {
+      "description": "Open-vocabulary entry (trigger, condition, action or widget); params are validated against the registered descriptor.",
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": { "$ref": "#/$defs/vocabulary_type" },
+        "params": { "type": "object" }
+      },
+      "additionalProperties": false
+    },
+    "resource_ref": {
+      "description": "Reference to a concrete resource by id or by tag.",
+      "type": "object",
+      "properties": {
+        "id": { "$ref": "#/$defs/identifier" },
+        "tag": { "$ref": "#/$defs/identifier" }
+      },
+      "oneOf": [
+        { "required": ["id"], "not": { "required": ["tag"] } },
+        { "required": ["tag"], "not": { "required": ["id"] } }
+      ]
+    },
+    "resource_amount": {
+      "description": "A quantity of a resource in the JSON unit of its type (items, mB, FE, xp, signal).",
+      "type": "object",
+      "required": ["type", "amount"],
+      "properties": {
+        "type": { "$ref": "#/$defs/vocabulary_type" },
+        "id": { "$ref": "#/$defs/identifier" },
+        "tag": { "$ref": "#/$defs/identifier" },
+        "amount": { "type": "integer", "minimum": 1 },
+        "chance": { "$ref": "#/$defs/chance" },
+        "consumption": { "enum": ["start", "per_tick", "end"] },
+        "storage": { "$ref": "#/$defs/local_name" },
+        "params": { "type": "object" }
+      },
+      "not": { "required": ["id", "tag"] },
+      "additionalProperties": false
+    },
+    "block_properties": {
+      "type": "object",
+      "properties": {
+        "hardness": { "type": "number", "minimum": 0 },
+        "blast_resistance": { "type": "number", "minimum": 0 },
+        "light_level": { "type": "integer", "minimum": 0, "maximum": 15 },
+        "mining_tool": { "enum": ["pickaxe", "axe", "shovel", "hoe"] },
+        "requires_correct_tool": { "type": "boolean" }
+      },
+      "additionalProperties": false
+    },
+    "visual": {
+      "description": "Models and textures per state. 'formed' is separate from the operational state (idle, running, paused, errored).",
+      "type": "object",
+      "properties": {
+        "model": { "$ref": "#/$defs/identifier" },
+        "texture": { "$ref": "#/$defs/identifier" },
+        "states": {
+          "type": "object",
+          "propertyNames": { "enum": ["idle", "running", "paused", "errored", "formed", "unformed"] },
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "model": { "$ref": "#/$defs/identifier" },
+              "texture": { "$ref": "#/$defs/identifier" }
+            },
+            "additionalProperties": false
+          }
+        },
+        "animated_parts": { "type": "array", "items": { "type": "object" } },
+        "skeletal": { "type": "object" },
+        "particles": { "type": "array", "items": { "type": "object" } },
+        "sounds": { "type": "array", "items": { "type": "object" } }
+      },
+      "additionalProperties": false
+    }
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "$schema": "../../expected-diagnostics.schema.json",
+  "description": "Storage of an optional mod resource type while the mod is absent.",
+  "applicability": ["fs", "zip", "browser"],
+  "diagnostics": [
+    {"code": "FA-COMPAT-001", "file": "machines/press.json", "fieldPath": "/storages/2/resource_type", "suggestion": "Install 'mekanism' or guard the element with a mod_loaded load condition."}
+  ]
+}

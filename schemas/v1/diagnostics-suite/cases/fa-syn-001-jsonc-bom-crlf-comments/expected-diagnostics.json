@@ -1,0 +1,8 @@
+{
+  "$schema": "../../expected-diagnostics.schema.json",
+  "description": "Comments, BOM and CRLF are accepted; positions are reported after normalization.",
+  "applicability": ["fs", "zip", "browser"],
+  "diagnostics": [
+    {"code": "FA-SYN-001", "file": "guis/main.json", "fieldPath": "", "line": 6, "col": 3, "suggestion": "Fix the syntax at the reported line and column (check for trailing commas, missing quotes, commas or closing brackets)."}
+  ]
+}

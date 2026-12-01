@@ -1,0 +1,59 @@
+package dev.affonso.foundryapparatus.core.loader;
+
+import dev.affonso.foundryapparatus.core.api.Identifier;
+import java.util.Collections;
+import java.util.EnumMap;
+import java.util.Map;
+import java.util.Set;
+import java.util.SortedSet;
+import java.util.TreeSet;
+
+/**
+ * Read-only set of external ids available after the game froze its registries (validation pass 2). Built by the
+ * platform layer (spec 002) or from a corpus {@code environment.json} ({@code known_ids}).
+ */
+public final class KnownIdCatalog {
+
+    /** Registry an external id belongs to. */
+    public enum Kind {
+        BLOCK("blocks"), ITEM("items"), FLUID("fluids"), BLOCK_TAG("block_tags"), ITEM_TAG("item_tags"), FLUID_TAG("fluid_tags");
+
+        private final String jsonName;
+
+        Kind(String jsonName) {
+            this.jsonName = jsonName;
+        }
+
+        /** Key used in {@code environment.json}. */
+        public String jsonName() {
+            return jsonName;
+        }
+
+        public boolean isTag() {
+            return this == BLOCK_TAG || this == ITEM_TAG || this == FLUID_TAG;
+        }
+    }
+
+    private final Map<Kind, SortedSet<Identifier>> ids;
+
+    private KnownIdCatalog(Map<Kind, SortedSet<Identifier>> ids) {
+        this.ids = ids;
+    }
+
+    public static KnownIdCatalog of(Map<Kind, ? extends Set<Identifier>> ids) {
+        Map<Kind, SortedSet<Identifier>> copy = new EnumMap<>(Kind.class);
+        for (Kind k : Kind.values()) {
+            Set<Identifier> source = ids.containsKey(k) ? ids.get(k) : Set.of();
+            copy.put(k, Collections.unmodifiableSortedSet(new TreeSet<>(source)));
+        }
+        return new KnownIdCatalog(Collections.unmodifiableMap(copy));
+    }
+
+    public boolean contains(Kind kind, Identifier id) {
+        return ids.get(kind).contains(id);
+    }
+
+    public SortedSet<Identifier> ids(Kind kind) {
+        return ids.get(kind);
+    }
+}
