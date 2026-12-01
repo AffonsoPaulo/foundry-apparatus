@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "id": "example:speed_upgrade",
+  "type": "foundry_apparatus:crafting_shapeless",
+  "ingredients": [
+    {
+      "id": "minecraft:redstone"
+    },
+    {
+      "id": "minecraft:sugar"
+    },
+    {
+      "tag": "c:ingots/iron"
+    }
+  ],
+  "result": {
+    "id": "example:speed_upgrade"
+  }
+}

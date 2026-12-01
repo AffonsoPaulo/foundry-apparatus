@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "id": "example:blast_iron_block",
+  "type": "foundry_apparatus:machine_recipe",
+  "machines": [
+    "example:blast_furnace"
+  ],
+  "duration": 400,
+  "inputs": [
+    {
+      "type": "foundry_apparatus:item",
+      "id": "minecraft:iron_ingot",
+      "amount": 9
+    },
+    {
+      "type": "foundry_apparatus:fluid",
+      "id": "minecraft:lava",
+      "amount": 2000
+    }
+  ],
+  "outputs": [
+    {
+      "type": "foundry_apparatus:item",
+      "id": "minecraft:iron_block",
+      "amount": 1
+    }
+  ]
+}

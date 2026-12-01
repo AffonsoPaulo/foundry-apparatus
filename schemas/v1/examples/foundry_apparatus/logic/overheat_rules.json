@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "id": "example:overheat_rules",
+  "rules": [
+    {
+      "id": "heat_up",
+      "trigger": {
+        "type": "foundry_apparatus:recipe_completed"
+      },
+      "actions": [
+        {
+          "type": "foundry_apparatus:add_variable",
+          "params": {
+            "variable": "heat",
+            "amount": 10
+          }
+        }
+      ]
+    },
+    {
+      "id": "cool_down",
+      "trigger": {
+        "type": "foundry_apparatus:state_changed",
+        "params": {
+          "state": "idle"
+        }
+      },
+      "conditions": [
+        {
+          "type": "foundry_apparatus:variable_compare",
+          "params": {
+            "variable": "heat",
+            "operator": ">",
+            "value": 0
+          }
+        }
+      ],
+      "actions": [
+        {
+          "type": "foundry_apparatus:set_variable",
+          "params": {
+            "variable": "heat",
+            "value": 0
+          }
+        }
+      ],
+      "delay": 100
+    }
+  ]
+}

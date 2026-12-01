@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://foundryapparatus.affonso.dev/schemas/v1/logic.schema.json",
+  "title": "Foundry Apparatus v1 - Action/Reaction logic",
+  "description": "Structured rules (When -> If -> Do) or a free node graph (foundry_apparatus/logic/ or embedded in a machine). Both compile to the same executable plan. Triggers, conditions and actions are an open vocabulary.",
+  "type": "object",
+  "allOf": [
+    { "$ref": "common.schema.json#/$defs/definition_header" },
+    { "$ref": "#/$defs/body" }
+  ],
+  "unevaluatedProperties": false,
+  "$defs": {
+    "body": {
+      "type": "object",
+      "properties": {
+        "rules": { "type": "array", "items": { "$ref": "#/$defs/rule" } },
+        "node_graph": { "$ref": "#/$defs/node_graph" }
+      },
+      "oneOf": [
+        { "required": ["rules"], "not": { "required": ["node_graph"] } },
+        { "required": ["node_graph"], "not": { "required": ["rules"] } }
+      ]
+    },
+    "inline_body": {
+      "description": "Logic embedded in a machine definition.",
+      "type": "object",
+      "allOf": [{ "$ref": "#/$defs/body" }],
+      "unevaluatedProperties": false
+    },
+    "rule": {
+      "type": "object",
+      "required": ["id", "trigger", "actions"],
+      "properties": {
+        "id": { "$ref": "common.schema.json#/$defs/local_name" },
+        "trigger": { "$ref": "common.schema.json#/$defs/typed_entry" },
+        "conditions": { "type": "array", "items": { "$ref": "common.schema.json#/$defs/typed_entry" } },
+        "actions": { "type": "array", "minItems": 1, "items": { "$ref": "common.schema.json#/$defs/typed_entry" } },
+        "else_actions": { "type": "array", "items": { "$ref": "common.schema.json#/$defs/typed_entry" } },
+        "delay": {
+          "description": "Delay in ticks before the actions run (capped by runtime_defaults.maxDelayTicks).",
+          "$ref": "common.schema.json#/$defs/ticks"
+        },
+        "chance": { "$ref": "common.schema.json#/$defs/chance" }
+      },
+      "additionalProperties": false
+    },
+    "node_graph": {
+      "type": "object",
+      "required": ["nodes", "edges"],
+      "properties": {
+        "nodes": { "type": "array", "items": { "$ref": "#/$defs/node" } },
+        "edges": { "type": "array", "items": { "$ref": "#/$defs/edge" } },
+        "ui_layout": {
+          "description": "Editor positions per node id; ignored at runtime.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "required": ["x", "y"],
+            "properties": { "x": { "type": "number" }, "y": { "type": "number" } },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "node": {
+      "description": "Ports: trigger -> out; condition -> in, true, false; action -> in, out.",
+      "type": "object",
+      "required": ["id", "kind", "type"],
+      "properties": {
+        "id": { "$ref": "common.schema.json#/$defs/local_name" },
+        "kind": { "enum": ["trigger", "condition", "action"] },
+        "type": { "$ref": "common.schema.json#/$defs/vocabulary_type" },
+        "params": { "type": "object" }
+      },
+      "additionalProperties": false
+    },
+    "edge": {
+      "type": "object",
+      "required": ["from", "to"],
+      "properties": {
+        "from": { "$ref": "common.schema.json#/$defs/local_name" },
+        "from_port": { "enum": ["out", "true", "false"], "default": "out" },
+        "to": { "$ref": "common.schema.json#/$defs/local_name" },
+        "to_port": { "const": "in", "default": "in" }
+      },
+      "additionalProperties": false
+    }
+  }
+}

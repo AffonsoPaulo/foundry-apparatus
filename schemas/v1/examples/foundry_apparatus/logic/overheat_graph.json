@@ -1,0 +1,86 @@
+{
+  "schema_version": 1,
+  "id": "example:overheat_graph",
+  "node_graph": {
+    "nodes": [
+      {
+        "id": "completed",
+        "kind": "trigger",
+        "type": "foundry_apparatus:recipe_completed"
+      },
+      {
+        "id": "add_heat",
+        "kind": "action",
+        "type": "foundry_apparatus:add_variable",
+        "params": {
+          "variable": "heat",
+          "amount": 10
+        }
+      },
+      {
+        "id": "idle",
+        "kind": "trigger",
+        "type": "foundry_apparatus:state_changed",
+        "params": {
+          "state": "idle"
+        }
+      },
+      {
+        "id": "is_hot",
+        "kind": "condition",
+        "type": "foundry_apparatus:variable_compare",
+        "params": {
+          "variable": "heat",
+          "operator": ">",
+          "value": 0
+        }
+      },
+      {
+        "id": "reset_heat",
+        "kind": "action",
+        "type": "foundry_apparatus:set_variable",
+        "params": {
+          "variable": "heat",
+          "value": 0
+        }
+      }
+    ],
+    "edges": [
+      {
+        "from": "completed",
+        "to": "add_heat"
+      },
+      {
+        "from": "idle",
+        "to": "is_hot"
+      },
+      {
+        "from": "is_hot",
+        "from_port": "true",
+        "to": "reset_heat"
+      }
+    ],
+    "ui_layout": {
+      "completed": {
+        "x": 0,
+        "y": 0
+      },
+      "add_heat": {
+        "x": 220,
+        "y": 0
+      },
+      "idle": {
+        "x": 0,
+        "y": 120
+      },
+      "is_hot": {
+        "x": 220,
+        "y": 120
+      },
+      "reset_heat": {
+        "x": 440,
+        "y": 120
+      }
+    }
+  }
+}

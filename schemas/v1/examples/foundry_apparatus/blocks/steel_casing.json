@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "id": "example:steel_casing",
+  "display_name": "Steel Casing",
+  "kind": "casing",
+  "properties": {
+    "hardness": 5,
+    "blast_resistance": 12,
+    "mining_tool": "pickaxe",
+    "requires_correct_tool": true
+  }
+}

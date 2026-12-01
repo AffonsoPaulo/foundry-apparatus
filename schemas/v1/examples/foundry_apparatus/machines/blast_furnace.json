@@ -1,0 +1,82 @@
+{
+  "schema_version": 1,
+  "id": "example:blast_furnace",
+  "display_name": "Blast Furnace",
+  "carrier": {
+    "type": "multiblock",
+    "mode": "controller",
+    "controller_properties": {
+      "hardness": 5,
+      "blast_resistance": 12,
+      "mining_tool": "pickaxe"
+    },
+    "pattern": {
+      "layers": [
+        [
+          "CCC",
+          "CIC",
+          "CCC"
+        ],
+        [
+          "CKC",
+          "C C",
+          "CCC"
+        ],
+        [
+          "CCC",
+          "CCC",
+          "CCC"
+        ]
+      ]
+    },
+    "key": {
+      "C": {
+        "block": "example:steel_casing"
+      },
+      "I": {
+        "block": "example:fluid_input_hatch"
+      },
+      "K": {
+        "controller": true
+      }
+    },
+    "allowed_rotations": [
+      "horizontal"
+    ],
+    "allow_mirror": true,
+    "assembly_tool": {
+      "item": "example:assembly_wrench",
+      "consume_durability": true,
+      "damage_amount": 1
+    },
+    "wall_sharing": true
+  },
+  "storages": [
+    {
+      "id": "items_in",
+      "resource_type": "foundry_apparatus:item",
+      "capacity": 64,
+      "direction": "in"
+    },
+    {
+      "id": "fuel",
+      "resource_type": "foundry_apparatus:fluid",
+      "capacity": 16000,
+      "direction": "in"
+    },
+    {
+      "id": "items_out",
+      "resource_type": "foundry_apparatus:item",
+      "capacity": 64,
+      "direction": "out"
+    }
+  ],
+  "upgrades": {
+    "slots": 2,
+    "max_parallelism": 4,
+    "overclock": {
+      "preset": "standard",
+      "max_tiers": 3
+    }
+  }
+}

@@ -1,0 +1,261 @@
+package dev.foundryapparatus.core.model;
+
+import dev.foundryapparatus.core.api.Identifier;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.EnumMap;
+import java.util.EnumSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.TreeMap;
+
+/** How a machine exists in the world: a single block, a multiblock structure, or an item. */
+public sealed interface CarrierDefinition
+        permits CarrierDefinition.SingleBlockCarrier, CarrierDefinition.MultiblockCarrier, CarrierDefinition.ItemCarrier {
+
+    enum RotationMode { NONE, HORIZONTAL, ALL_DIRECTIONS }
+
+    enum RelativeFace { FRONT, BACK, LEFT, RIGHT, TOP, BOTTOM }
+
+    /** {@code NONE} blocks the face. */
+    enum SideMode { IN, OUT, BOTH, NONE }
+
+    enum FormationMode { CONTROLLER, CONTROLLERLESS }
+
+    enum ItemOperationMode { ON_USE, IN_HAND, IN_INVENTORY, CURIO_TRINKET }
+
+    /** A machine occupying one block. */
+    record SingleBlockCarrier(
+            BlockPhysicalProperties properties,
+            RotationMode rotation,
+            Map<RelativeFace, SideMode> defaultSides,
+            boolean allowPlayerSideConfig) implements CarrierDefinition {
+
+        public SingleBlockCarrier {
+            EnumMap<RelativeFace, SideMode> copy = new EnumMap<>(RelativeFace.class);
+            copy.putAll(defaultSides);
+            defaultSides = Collections.unmodifiableMap(copy);
+        }
+    }
+
+    /**
+     * What a pattern symbol matches.
+     *
+     * @param block block id (external or auxiliary block)
+     * @param tag block tag
+     * @param controller whether the symbol is the controller (controller mode)
+     * @param keyBlock whether the symbol is the formation proxy (controllerless mode)
+     * @param span location of the key entry
+     */
+    record PatternKeyEntry(Optional<Identifier> block, Optional<Identifier> tag, boolean controller, boolean keyBlock,
+            dev.foundryapparatus.core.json.SourceSpan span) {
+    }
+
+    /**
+     * 3D pattern: {@code layers.get(y).get(z).charAt(x)}, bottom layer first. A space matches any block.
+     */
+    record StructurePattern(List<List<String>> layers, Map<Character, PatternKeyEntry> key) {
+
+        public StructurePattern {
+            List<List<String>> copy = new ArrayList<>();
+            for (List<String> layer : layers) {
+                copy.add(List.copyOf(layer));
+            }
+            layers = List.copyOf(copy);
+            key = Collections.unmodifiableMap(new TreeMap<>(key));
+        }
+
+        public int sizeY() {
+            return layers.size();
+        }
+
+        public int sizeZ() {
+            return layers.isEmpty() ? 0 : layers.get(0).size();
+        }
+
+        public int sizeX() {
+            return layers.isEmpty() || layers.get(0).isEmpty() ? 0 : layers.get(0).get(0).length();
+        }
+    }
+
+    /** One block of a transformed pattern, relative to the anchor (controller or key block). */
+    record PatternOffset(int dx, int dy, int dz, char symbol) {
+    }
+
+    /**
+     * A rotated and/or mirrored pattern, precomputed on load.
+     *
+     * @param rotation 3x3 integer rotation matrix (row-major), including the mirror when {@code mirrored}
+     * @param offsets every non-space block relative to the anchor, sorted by (dy, dz, dx)
+     * @param min inclusive lower corner of the bounding box relative to the anchor
+     * @param max inclusive upper corner of the bounding box relative to the anchor
+     */
+    record TransformedPatternVariant(List<Integer> rotation, boolean mirrored, List<PatternOffset> offsets,
+            List<Integer> min, List<Integer> max) {
+
+        public TransformedPatternVariant {
+            rotation = List.copyOf(rotation);
+            offsets = List.copyOf(offsets);
+            min = List.copyOf(min);
+            max = List.copyOf(max);
+        }
+    }
+
+    /** Assembly tool requirement of a multiblock. */
+    record AssemblyToolRequirement(Optional<Identifier> item, Optional<Identifier> tag, boolean consumeDurability, int damageAmount) {
+    }
+
+    /** A machine formed by a multiblock structure. */
+    record MultiblockCarrier(
+            FormationMode mode,
+            Optional<BlockPhysicalProperties> controllerProperties,
+            StructurePattern pattern,
+            Set<RotationMode> allowedRotations,
+            boolean allowMirror,
+            Optional<AssemblyToolRequirement> assemblyTool,
+            boolean wallSharing,
+            boolean allowPlayerSideConfig,
+            List<TransformedPatternVariant> variants) implements CarrierDefinition {
+
+        public MultiblockCarrier {
+            allowedRotations = Collections.unmodifiableSet(allowedRotations.isEmpty()
+                    ? EnumSet.of(RotationMode.HORIZONTAL) : EnumSet.copyOf(allowedRotations));
+            variants = List.copyOf(variants);
+        }
+
+        /** Precomputes the distinct transformed variants of a valid pattern. */
+        public static List<TransformedPatternVariant> computeVariants(StructurePattern pattern, Set<RotationMode> rotations,
+                boolean allowMirror) {
+            int[] anchor = anchorOf(pattern);
+            List<int[]> cells = new ArrayList<>();
+            List<Character> symbols = new ArrayList<>();
+            for (int y = 0; y < pattern.sizeY(); y++) {
+                List<String> layer = pattern.layers().get(y);
+                for (int z = 0; z < layer.size(); z++) {
+                    String row = layer.get(z);
+                    for (int x = 0; x < row.length(); x++) {
+                        char c = row.charAt(x);
+                        if (c != ' ') {
+                            cells.add(new int[] {x - anchor[0], y - anchor[1], z - anchor[2]});
+                            symbols.add(c);
+                        }
+                    }
+                }
+            }
+            Set<RotationMode> modes = rotations.isEmpty() ? EnumSet.of(RotationMode.HORIZONTAL) : rotations;
+            Set<List<Integer>> matrices = new LinkedHashSet<>();
+            matrices.add(IDENTITY);
+            if (modes.contains(RotationMode.HORIZONTAL)) {
+                matrices.addAll(closure(List.of(ROT_Y)));
+            }
+            if (modes.contains(RotationMode.ALL_DIRECTIONS)) {
+                matrices.addAll(closure(List.of(ROT_Y, ROT_X)));
+            }
+            Map<List<PatternOffset>, TransformedPatternVariant> distinct = new LinkedHashMap<>();
+            for (boolean mirrored : allowMirror ? List.of(false, true) : List.of(false)) {
+                for (List<Integer> base : matrices) {
+                    List<Integer> m = mirrored ? multiply(base, MIRROR_X) : base;
+                    List<PatternOffset> offsets = new ArrayList<>();
+                    int[] lo = {Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE};
+                    int[] hi = {Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE};
+                    for (int i = 0; i < cells.size(); i++) {
+                        int[] p = apply(m, cells.get(i));
+                        offsets.add(new PatternOffset(p[0], p[1], p[2], symbols.get(i)));
+                        for (int k = 0; k < 3; k++) {
+                            lo[k] = Math.min(lo[k], p[k]);
+                            hi[k] = Math.max(hi[k], p[k]);
+                        }
+                    }
+                    offsets.sort(Comparator.comparingInt(PatternOffset::dy).thenComparingInt(PatternOffset::dz)
+                            .thenComparingInt(PatternOffset::dx));
+                    if (offsets.isEmpty()) {
+                        lo = new int[3];
+                        hi = new int[3];
+                    }
+                    distinct.putIfAbsent(offsets, new TransformedPatternVariant(m, mirrored, offsets,
+                            List.of(lo[0], lo[1], lo[2]), List.of(hi[0], hi[1], hi[2])));
+                }
+            }
+            return List.copyOf(distinct.values());
+        }
+
+        /** Position of the controller or key-block symbol, or the origin when there is none. */
+        private static int[] anchorOf(StructurePattern pattern) {
+            for (int y = 0; y < pattern.sizeY(); y++) {
+                List<String> layer = pattern.layers().get(y);
+                for (int z = 0; z < layer.size(); z++) {
+                    String row = layer.get(z);
+                    for (int x = 0; x < row.length(); x++) {
+                        PatternKeyEntry entry = pattern.key().get(row.charAt(x));
+                        if (entry != null && (entry.controller() || entry.keyBlock())) {
+                            return new int[] {x, y, z};
+                        }
+                    }
+                }
+            }
+            return new int[] {0, 0, 0};
+        }
+
+        private static final List<Integer> IDENTITY = List.of(1, 0, 0, 0, 1, 0, 0, 0, 1);
+        private static final List<Integer> ROT_Y = List.of(0, 0, 1, 0, 1, 0, -1, 0, 0);
+        private static final List<Integer> ROT_X = List.of(1, 0, 0, 0, 0, -1, 0, 1, 0);
+        private static final List<Integer> MIRROR_X = List.of(-1, 0, 0, 0, 1, 0, 0, 0, 1);
+
+        private static Set<List<Integer>> closure(List<List<Integer>> generators) {
+            Set<List<Integer>> group = new LinkedHashSet<>();
+            group.add(IDENTITY);
+            boolean grew = true;
+            while (grew) {
+                grew = false;
+                for (List<Integer> a : List.copyOf(group)) {
+                    for (List<Integer> g : generators) {
+                        grew |= group.add(multiply(a, g));
+                    }
+                }
+            }
+            return group;
+        }
+
+        private static List<Integer> multiply(List<Integer> a, List<Integer> b) {
+            Integer[] r = new Integer[9];
+            for (int i = 0; i < 3; i++) {
+                for (int j = 0; j < 3; j++) {
+                    int sum = 0;
+                    for (int k = 0; k < 3; k++) {
+                        sum += a.get(i * 3 + k) * b.get(k * 3 + j);
+                    }
+                    r[i * 3 + j] = sum;
+                }
+            }
+            return List.of(r);
+        }
+
+        private static int[] apply(List<Integer> m, int[] p) {
+            int[] r = new int[3];
+            for (int i = 0; i < 3; i++) {
+                r[i] = m.get(i * 3) * p[0] + m.get(i * 3 + 1) * p[1] + m.get(i * 3 + 2) * p[2];
+            }
+            return r;
+        }
+    }
+
+    /**
+     * A portable machine carried as an item.
+     *
+     * @param maxStackSize effective stack size (clamped to 1 when the item is stateful, {@code FA-PF-009})
+     * @param declaredMaxStackSize value written by the author
+     */
+    record ItemCarrier(Set<ItemOperationMode> operationModes, int maxStackSize, int declaredMaxStackSize,
+            Optional<String> barBinding) implements CarrierDefinition {
+
+        public ItemCarrier {
+            operationModes = Collections.unmodifiableSet(operationModes.isEmpty()
+                    ? EnumSet.noneOf(ItemOperationMode.class) : EnumSet.copyOf(operationModes));
+        }
+    }
+}

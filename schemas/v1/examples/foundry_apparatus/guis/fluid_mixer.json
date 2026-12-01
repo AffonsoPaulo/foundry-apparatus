@@ -1,0 +1,90 @@
+{
+  "schema_version": 1,
+  "id": "example:fluid_mixer",
+  "width": 176,
+  "height": 166,
+  "background_texture": "example:textures/gui/fluid_mixer.png",
+  "widgets": [
+    {
+      "id": "water",
+      "type": "foundry_apparatus:resource_gauge",
+      "x": 8,
+      "y": 8,
+      "width": 16,
+      "height": 60,
+      "target_binding": "water_in",
+      "params": {
+        "direction": "up"
+      }
+    },
+    {
+      "id": "lava",
+      "type": "foundry_apparatus:resource_gauge",
+      "x": 28,
+      "y": 8,
+      "width": 16,
+      "height": 60,
+      "target_binding": "lava_in",
+      "params": {
+        "direction": "up"
+      }
+    },
+    {
+      "id": "energy",
+      "type": "foundry_apparatus:resource_gauge",
+      "x": 152,
+      "y": 8,
+      "width": 16,
+      "height": 60,
+      "target_binding": "energy"
+    },
+    {
+      "id": "progress",
+      "type": "foundry_apparatus:progress_bar",
+      "x": 72,
+      "y": 34,
+      "width": 24,
+      "height": 16,
+      "params": {
+        "direction": "right"
+      }
+    },
+    {
+      "id": "result",
+      "type": "foundry_apparatus:item_slot",
+      "x": 106,
+      "y": 34,
+      "width": 18,
+      "height": 18,
+      "target_binding": "output"
+    },
+    {
+      "id": "heat",
+      "type": "foundry_apparatus:variable_bar",
+      "x": 50,
+      "y": 70,
+      "width": 76,
+      "height": 6,
+      "target_binding": "heat",
+      "params": {
+        "direction": "right"
+      }
+    },
+    {
+      "id": "upgrade",
+      "type": "foundry_apparatus:upgrade_slot",
+      "x": 130,
+      "y": 34,
+      "width": 18,
+      "height": 18
+    },
+    {
+      "id": "inventory",
+      "type": "foundry_apparatus:player_inventory",
+      "x": 7,
+      "y": 83,
+      "width": 162,
+      "height": 76
+    }
+  ]
+}
