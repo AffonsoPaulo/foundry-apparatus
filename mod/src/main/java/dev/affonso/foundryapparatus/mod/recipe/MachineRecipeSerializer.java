@@ -1,0 +1,87 @@
+package dev.affonso.foundryapparatus.mod.recipe;
+
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import com.mojang.serialization.DataResult;
+import com.mojang.serialization.DynamicOps;
+import com.mojang.serialization.JsonOps;
+import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.MapLike;
+import com.mojang.serialization.RecordBuilder;
+import dev.affonso.foundryapparatus.core.api.RecipeSourceOrigin;
+import dev.affonso.foundryapparatus.mod.registry.RuntimeSnapshotHolder;
+import io.netty.buffer.ByteBuf;
+import java.util.Map;
+import java.util.stream.Stream;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.world.item.crafting.RecipeSerializer;
+
+/**
+ * Serializer of {@code foundry_apparatus:machine_recipe}. The codec hands the whole document to the Foundry validator,
+ * so a datapack recipe follows exactly the rules of a pack-folder recipe (every v1 field, {@code FA-*} diagnostics with
+ * its origin); invalid documents are refused like any malformed recipe. Clients receive the canonical JSON.
+ */
+public final class MachineRecipeSerializer implements RecipeSerializer<FoundryMachineRecipe> {
+
+    /** NeoForge evaluates load conditions before decoding; the key itself is not part of the Foundry document. */
+    private static final String LOADER_CONDITIONS = "neoforge:conditions";
+    private static final int MAX_JSON_CHARS = 1 << 20;
+
+    private static final MapCodec<FoundryMachineRecipe> CODEC = new MapCodec<>() {
+        @Override
+        public <T> Stream<T> keys(DynamicOps<T> ops) {
+            return Stream.empty();
+        }
+
+        @Override
+        public <T> DataResult<FoundryMachineRecipe> decode(DynamicOps<T> ops, MapLike<T> input) {
+            JsonObject json = new JsonObject();
+            input.entries().forEach(entry -> {
+                String key = ops.getStringValue(entry.getFirst()).result().orElse(null);
+                if (key != null && !key.equals(LOADER_CONDITIONS)) {
+                    json.add(key, ops.convertTo(JsonOps.INSTANCE, entry.getSecond()));
+                }
+            });
+            return RuntimeSnapshotHolder.decodeMachineRecipe(json.toString());
+        }
+
+        @Override
+        public <T> RecordBuilder<T> encode(FoundryMachineRecipe recipe, DynamicOps<T> ops, RecordBuilder<T> prefix) {
+            for (Map.Entry<String, JsonElement> entry : JsonParser.parseString(recipe.json()).getAsJsonObject().entrySet()) {
+                if (!entry.getKey().equals("type")) {
+                    prefix.add(entry.getKey(), JsonOps.INSTANCE.convertTo(ops, entry.getValue()));
+                }
+            }
+            return prefix;
+        }
+    };
+
+    private static final StreamCodec<ByteBuf, String> JSON = ByteBufCodecs.stringUtf8(MAX_JSON_CHARS);
+
+    /** Canonical JSON + origin; a client that cannot decode it keeps an empty model instead of failing the sync. */
+    private static final StreamCodec<RegistryFriendlyByteBuf, FoundryMachineRecipe> STREAM_CODEC = StreamCodec.of(
+            (buf, recipe) -> {
+                JSON.encode(buf, recipe.json());
+                buf.writeEnum(recipe.origin());
+            },
+            buf -> {
+                String json = JSON.decode(buf);
+                RecipeSourceOrigin origin = buf.readEnum(RecipeSourceOrigin.class);
+                return RuntimeSnapshotHolder.decodeSyncedMachineRecipe(json).result()
+                        .map(r -> new FoundryMachineRecipe(r.model(), json, r.declaredId(), origin))
+                        .orElseGet(() -> new FoundryMachineRecipe(java.util.Optional.empty(), json, java.util.Optional.empty(), origin));
+            });
+
+    @Override
+    public MapCodec<FoundryMachineRecipe> codec() {
+        return CODEC;
+    }
+
+    @Override
+    public StreamCodec<RegistryFriendlyByteBuf, FoundryMachineRecipe> streamCodec() {
+        return STREAM_CODEC;
+    }
+}

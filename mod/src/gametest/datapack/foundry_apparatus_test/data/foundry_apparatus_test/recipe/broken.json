@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "type": "foundry_apparatus:machine_recipe",
+  "machines": ["example:electric_furnace"],
+  "duration": 100,
+  "inputs": [
+    { "type": "foundry_apparatus:item", "id": "minecraft:cobblestone", "amount": 1, "colour": "red" }
+  ],
+  "outputs": []
+}

@@ -3,17 +3,23 @@ package dev.affonso.foundryapparatus.mod.registry;
 import dev.affonso.foundryapparatus.core.model.ApparatusDefinition;
 import dev.affonso.foundryapparatus.core.model.CarrierDefinition.SingleBlockCarrier;
 import dev.affonso.foundryapparatus.core.model.LoadSnapshot;
+import dev.affonso.foundryapparatus.core.model.AuxiliaryDefinitions.AuxiliaryBlockDefinition;
+import dev.affonso.foundryapparatus.core.model.AuxiliaryDefinitions.AuxiliaryItemDefinition;
 import dev.affonso.foundryapparatus.mod.block.ApparatusBlockEntities;
+import dev.affonso.foundryapparatus.mod.block.AuxiliaryBlock;
+import dev.affonso.foundryapparatus.mod.block.AuxiliaryItem;
 import dev.affonso.foundryapparatus.mod.block.ApparatusBlockItem;
 import dev.affonso.foundryapparatus.mod.block.SingleApparatusBlock;
 import dev.affonso.foundryapparatus.mod.block.SingleApparatusBlockEntity;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.function.BiConsumer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -25,8 +31,9 @@ import org.slf4j.LoggerFactory;
 
 /**
  * Registers the content of the startup snapshot, in deterministic id order. The loader hook calls one method per
- * registry with a callback that performs the actual registration. Only {@code single_block} machines exist so far;
- * the other carriers are reported once and arrive with their user stories (spec 002 US2/US3).
+ * registry with a callback that performs the actual registration. Machines with a {@code single_block} carrier,
+ * auxiliary blocks and auxiliary items are registered; the other carriers are reported once and arrive with their user
+ * stories (spec 002 US2/US3).
  */
 public final class DynamicContentRegistrar {
 
@@ -35,13 +42,15 @@ public final class DynamicContentRegistrar {
     public static final ResourceLocation CREATIVE_TAB = ResourceLocation.fromNamespaceAndPath("foundry_apparatus", "main");
 
     private static final List<SingleApparatusBlock> BLOCKS = new ArrayList<>();
+    private static final Map<ResourceLocation, Block> AUXILIARY_BLOCKS = new LinkedHashMap<>();
+    private static final List<AuxiliaryItemDefinition> AUXILIARY_ITEMS = new ArrayList<>();
     private static final List<Item> ITEMS = new ArrayList<>();
 
     private DynamicContentRegistrar() {
     }
 
     public static void registerBlocks(LoadSnapshot startup, BiConsumer<ResourceLocation, Block> register) {
-        if (!BLOCKS.isEmpty()) {
+        if (!BLOCKS.isEmpty() || !AUXILIARY_BLOCKS.isEmpty()) {
             return;
         }
         Map<String, List<String>> skipped = new TreeMap<>();
@@ -54,7 +63,15 @@ public final class DynamicContentRegistrar {
                 skipped.computeIfAbsent(definition.carrier().getClass().getSimpleName(), k -> new ArrayList<>()).add(definition.id().toString());
             }
         }
-        LOGGER.info("Foundry Apparatus registered {} single-block machine(s)", BLOCKS.size());
+        for (AuxiliaryBlockDefinition definition : startup.startupModels().blocks().values()) {
+            AuxiliaryBlock block = new AuxiliaryBlock(definition);
+            ResourceLocation id = ResourceLocation.fromNamespaceAndPath(definition.header().id().namespace(), definition.header().id().path());
+            register.accept(id, block);
+            AUXILIARY_BLOCKS.put(id, block);
+        }
+        AUXILIARY_ITEMS.addAll(startup.startupModels().items().values());
+        LOGGER.info("Foundry Apparatus registered {} single-block machine(s) and {} auxiliary block(s)", BLOCKS.size(),
+                AUXILIARY_BLOCKS.size());
         skipped.forEach((carrier, ids) ->
                 LOGGER.info("Foundry Apparatus does not register {} machines yet (later spec 002 milestones): {}", carrier, ids));
     }
@@ -66,6 +83,16 @@ public final class DynamicContentRegistrar {
         for (SingleApparatusBlock block : BLOCKS) {
             Item item = new ApparatusBlockItem(block, new Item.Properties());
             register.accept(location(block), item);
+            ITEMS.add(item);
+        }
+        AUXILIARY_BLOCKS.forEach((id, block) -> {
+            Item item = new BlockItem(block, new Item.Properties());
+            register.accept(id, item);
+            ITEMS.add(item);
+        });
+        for (AuxiliaryItemDefinition definition : AUXILIARY_ITEMS) {
+            Item item = new AuxiliaryItem(definition);
+            register.accept(ResourceLocation.fromNamespaceAndPath(definition.header().id().namespace(), definition.header().id().path()), item);
             ITEMS.add(item);
         }
     }
