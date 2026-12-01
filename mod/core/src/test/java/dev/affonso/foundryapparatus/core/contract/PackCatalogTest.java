@@ -1,0 +1,133 @@
+package dev.affonso.foundryapparatus.core.contract;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.networknt.schema.InputFormat;
+import com.networknt.schema.Schema;
+import com.networknt.schema.SchemaLocation;
+import dev.affonso.foundryapparatus.core.api.Identifier;
+import dev.affonso.foundryapparatus.core.cli.ValidatePackCli;
+import dev.affonso.foundryapparatus.core.loader.LoadEnvironment;
+import dev.affonso.foundryapparatus.core.loader.ValidationLevel;
+import dev.affonso.foundryapparatus.core.model.LoadSnapshot;
+import dev.affonso.foundryapparatus.core.tooling.PackCatalog;
+import dev.affonso.foundryapparatus.core.tooling.PackCatalogJson;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.TreeMap;
+import java.util.TreeSet;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+/** PackCatalogExport v1: deterministic, schema-valid JSON, round trip, and offline validation against it. */
+class PackCatalogTest {
+
+    @TempDir
+    Path temp;
+
+    private static TreeSet<Identifier> ids(String... ids) {
+        TreeSet<Identifier> set = new TreeSet<>();
+        for (String id : ids) {
+            set.add(Identifier.parse(id));
+        }
+        return set;
+    }
+
+    static PackCatalog sample(boolean withAssets) {
+        return new PackCatalog("1.21.1", "neoforge", Optional.of("1.21.1-neoforge"), "2026-12-01T20:00:00Z", Optional.empty(),
+                new TreeMap<>(Map.of("minecraft", "1.21.1", "neoforge", "21.1.268")),
+                List.of(new PackCatalog.Entry(Identifier.parse("minecraft:stone"), "Stone", ids("minecraft:mineable/pickaxe"))),
+                List.of(new PackCatalog.Entry(Identifier.parse("minecraft:stick"), "Stick", ids()),
+                        new PackCatalog.Entry(Identifier.parse("minecraft:iron_ingot"), "Iron Ingot", ids("c:ingots/iron", "c:ingots"))),
+                List.of(new PackCatalog.Entry(Identifier.parse("minecraft:water"), "Water", ids("minecraft:water"))),
+                ids("minecraft:mineable/pickaxe"), ids("c:ingots", "c:ingots/iron", "c:empty_tag"), ids("minecraft:water"),
+                ids("minecraft:damage", "minecraft:custom_name"),
+                withAssets ? Optional.of(new PackCatalog.Assets(ids("minecraft:block/cube_all", "minecraft:item/generated"),
+                        ids("minecraft:block/stone"), ids("minecraft:stone"), ids())) : Optional.empty());
+    }
+
+    private static Schema schema() {
+        return SchemaContractTest.registry().getSchema(SchemaLocation.of(SchemaContractTest.ID_BASE + "pack-catalog.schema.json"));
+    }
+
+    @Test
+    void writtenCatalogIsSchemaValidDeterministicAndRoundTrips() {
+        String json = PackCatalogJson.write(sample(true), LoadEnvironment.defaults());
+        assertEquals(List.of(), schema().validate(json, InputFormat.JSON));
+        assertEquals(json, PackCatalogJson.write(sample(true), LoadEnvironment.defaults()));
+        PackCatalog back = PackCatalogJson.read("pack-catalog.json", json);
+        assertEquals(sample(true), back);
+        assertTrue(back.knownIds().contains(dev.affonso.foundryapparatus.core.loader.KnownIdCatalog.Kind.ITEM_TAG, Identifier.parse("c:empty_tag")),
+                "empty tags are kept by the tag lists");
+        assertTrue(json.contains("\"resource_types\"") && json.contains("\"foundry_apparatus:fluid\"") && json.contains("\"widgets\""));
+        assertEquals(List.of(), schema().validate(PackCatalogJson.write(sample(false), LoadEnvironment.defaults()), InputFormat.JSON));
+    }
+
+    private Path pack() throws IOException {
+        Path root = temp.resolve("pack");
+        Files.createDirectories(root.resolve("machines"));
+        Files.createDirectories(root.resolve("recipes"));
+        Files.createDirectories(root.resolve("assets/case/models/block"));
+        Files.writeString(root.resolve("machines/press.json"), """
+                {"schema_version": 1, "id": "case:press", "display_name": "Press", "carrier": {"type": "single_block"},
+                 "storages": [{"id": "in", "resource_type": "foundry_apparatus:item", "capacity": 64},
+                              {"id": "out", "resource_type": "foundry_apparatus:item", "capacity": 64, "direction": "out"}],
+                 "visual": {"model": "case:block/press"}}
+                """);
+        Files.writeString(root.resolve("recipes/r.json"), """
+                {"schema_version": 1, "id": "case:r", "type": "foundry_apparatus:machine_recipe", "machines": ["case:press"], "duration": 20,
+                 "inputs": [{"type": "foundry_apparatus:item", "id": "minecraft:stik", "amount": 1}],
+                 "outputs": [{"type": "foundry_apparatus:item", "id": "minecraft:iron_ingot", "amount": 1}]}
+                """);
+        Files.writeString(root.resolve("assets/case/models/block/press.json"),
+                "{\"parent\": \"minecraft:block/cube_all\", \"textures\": {\"all\": \"minecraft:block/stonee\"}}");
+        return root;
+    }
+
+    private LoadSnapshot validate(PackCatalog catalog, ValidationLevel level) throws IOException {
+        Path file = temp.resolve("pack-catalog.json");
+        Files.writeString(file, PackCatalogJson.write(catalog, LoadEnvironment.defaults()));
+        return ValidatePackCli.validate(new ValidatePackCli.Options(pack(), "json", Optional.empty(), Optional.empty(), Optional.empty(), level,
+                Optional.of(file)));
+    }
+
+    private static List<String> found(LoadSnapshot snapshot) {
+        return snapshot.diagnostics().stream().filter(d -> !d.code().startsWith("FA-PF-0") || d.code().equals("FA-PF-010"))
+                .map(d -> d.code() + " " + d.location().relativePath() + d.location().fieldPath()).sorted().toList();
+    }
+
+    @Test
+    void catalogValidatesGameIdsAndVanillaAssetsOffline() throws IOException {
+        List<String> found = found(validate(sample(true), ValidationLevel.FULL));
+        assertTrue(found.contains("FA-REF-004 recipes/r.json/inputs/0/id"), found.toString());
+        assertTrue(found.contains("FA-PF-010 recipes/r.json/inputs/0/id"), "a typo suggestion is expected: " + found);
+        assertTrue(found.contains("FA-COMPAT-002 assets/case/models/block/press.json/textures/all"), found.toString());
+        assertTrue(found.stream().noneMatch(f -> f.contains("/parent")), "minecraft:block/cube_all is in the catalog: " + found);
+    }
+
+    @Test
+    void catalogWithoutAssetsStillChecksIdsButNotVanillaAssets() throws IOException {
+        List<String> found = found(validate(sample(false), ValidationLevel.FULL));
+        assertTrue(found.contains("FA-REF-004 recipes/r.json/inputs/0/id"), found.toString());
+        assertTrue(found.stream().noneMatch(f -> f.startsWith("FA-COMPAT-002")), found.toString());
+    }
+
+    @Test
+    void lowerLevelsSkipGameIdsButKeepCatalogAssets() throws IOException {
+        List<String> found = found(validate(sample(true), ValidationLevel.ASSETS));
+        assertTrue(found.stream().noneMatch(f -> f.startsWith("FA-REF-004")), found.toString());
+        assertTrue(found.contains("FA-COMPAT-002 assets/case/models/block/press.json/textures/all"), found.toString());
+    }
+
+    @Test
+    void notCatalogsAreRefusedWithAReadableMessage() {
+        IllegalArgumentException e = org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+                () -> PackCatalogJson.read("x.json", "{\"catalog_version\": 2}"));
+        assertTrue(e.getMessage().contains("catalog_version 1"), e.getMessage());
+    }
+}

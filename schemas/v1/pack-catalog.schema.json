@@ -1,0 +1,109 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://foundryapparatus.affonso.dev/schemas/v1/pack-catalog.schema.json",
+  "title": "Foundry Apparatus v1 - pack catalog",
+  "description": "What a game installation knows, exported by '/foundry export-catalog' so that tools (validatePack --catalog, the web editor) can validate game ids, tags, data component types and assets of Minecraft and other mods offline. Arrays are sorted by id; entry tags are sorted. Additive sections never bump catalog_version.",
+  "type": "object",
+  "required": ["catalog_version", "target_mc_version", "platform", "generated_at_utc", "blocks", "items", "fluids"],
+  "properties": {
+    "catalog_version": { "const": 1 },
+    "target_mc_version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+(\\.[0-9]+)?$" },
+    "platform": { "enum": ["neoforge", "fabric"] },
+    "target": { "description": "Build target that exported the catalog, for example '1.21.1-neoforge'.", "type": "string" },
+    "generated_at_utc": { "type": "string", "format": "date-time" },
+    "content_fingerprint": { "description": "Fingerprint of the startup definitions of the pack folder the game had loaded.", "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "mods": {
+      "description": "Mods present in the game; their namespaces can resolve.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id"],
+        "properties": { "id": { "type": "string" }, "version": { "type": "string" } },
+        "additionalProperties": false
+      }
+    },
+    "blocks": { "$ref": "#/$defs/registry_entries" },
+    "items": { "$ref": "#/$defs/registry_entries" },
+    "fluids": { "$ref": "#/$defs/registry_entries" },
+    "block_tags": { "$ref": "#/$defs/ids" },
+    "item_tags": { "$ref": "#/$defs/ids" },
+    "fluid_tags": { "$ref": "#/$defs/ids" },
+    "component_types": { "$ref": "#/$defs/ids" },
+    "assets": {
+      "description": "Client resources of every namespace (vanilla, mods, resource packs). Present only when the catalog was exported from a game with a client; a dedicated server has no assets.",
+      "type": "object",
+      "required": ["models", "textures", "blockstates", "sounds"],
+      "properties": {
+        "models": { "$ref": "#/$defs/ids" },
+        "textures": { "$ref": "#/$defs/ids" },
+        "blockstates": { "$ref": "#/$defs/ids" },
+        "sounds": { "$ref": "#/$defs/ids" }
+      },
+      "additionalProperties": false
+    },
+    "resource_types": {
+      "type": "array",
+      "items": {
+        "allOf": [{ "$ref": "#/$defs/descriptor" }],
+        "required": ["authoring_unit", "supports_tags", "supports_probability", "optional_external"],
+        "properties": {
+          "id": true, "owner": true, "active": true, "parameters": true,
+          "authoring_unit": { "type": "string" },
+          "supports_tags": { "type": "boolean" },
+          "supports_probability": { "type": "boolean" },
+          "optional_external": { "type": "boolean" }
+        },
+        "unevaluatedProperties": false
+      }
+    },
+    "conditions": { "$ref": "#/$defs/descriptors" },
+    "triggers": { "$ref": "#/$defs/descriptors" },
+    "actions": { "$ref": "#/$defs/descriptors" },
+    "widgets": { "$ref": "#/$defs/descriptors" }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[a-z0-9_.-]+:[a-z0-9_./-]+$" },
+    "ids": { "type": "array", "items": { "$ref": "#/$defs/id" }, "uniqueItems": true },
+    "registry_entries": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id"],
+        "properties": {
+          "id": { "$ref": "#/$defs/id" },
+          "display_name": { "type": "string" },
+          "tags": { "$ref": "#/$defs/ids" }
+        },
+        "additionalProperties": false
+      }
+    },
+    "parameter": {
+      "type": "object",
+      "required": ["name", "type", "required"],
+      "properties": {
+        "name": { "type": "string" },
+        "type": { "type": "string" },
+        "required": { "type": "boolean" },
+        "min": { "type": "number" },
+        "max": { "type": "number" },
+        "enum": { "type": "array", "items": { "type": "string" } }
+      },
+      "additionalProperties": false
+    },
+    "descriptor": {
+      "type": "object",
+      "required": ["id", "owner", "active", "parameters"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "owner": { "type": "string" },
+        "active": { "type": "boolean" },
+        "parameters": { "type": "array", "items": { "$ref": "#/$defs/parameter" } }
+      }
+    },
+    "descriptors": {
+      "type": "array",
+      "items": { "allOf": [{ "$ref": "#/$defs/descriptor" }], "unevaluatedProperties": false }
+    }
+  }
+}
