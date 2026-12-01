@@ -1,0 +1,8 @@
+{
+  "$schema": "../../expected-diagnostics.schema.json",
+  "description": "Nesting deeper than maxJsonNestingDepth (64).",
+  "applicability": ["fs", "zip", "browser"],
+  "diagnostics": [
+    {"code": "FA-SYN-005", "file": "guis/main.json", "fieldPath": "", "line": 1, "col": 113, "suggestion": "Flatten the structure so it is at most 64 levels deep."}
+  ]
+}

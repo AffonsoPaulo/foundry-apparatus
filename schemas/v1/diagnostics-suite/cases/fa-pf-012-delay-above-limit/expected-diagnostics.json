@@ -1,0 +1,8 @@
+{
+  "$schema": "../../expected-diagnostics.schema.json",
+  "description": "Rule delay above runtime_defaults.maxDelayTicks (6000).",
+  "applicability": ["fs", "zip", "browser"],
+  "diagnostics": [
+    {"code": "FA-PF-012", "file": "logic/slow.json", "fieldPath": "/rules/0/delay", "suggestion": "Use a delay of at most 6000 ticks."}
+  ]
+}

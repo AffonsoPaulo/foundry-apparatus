@@ -1,0 +1,8 @@
+{
+  "$schema": "../../expected-diagnostics.schema.json",
+  "description": "schema_version 2 is not supported.",
+  "applicability": ["fs", "zip", "browser"],
+  "diagnostics": [
+    {"code": "FA-SCH-001", "file": "guis/main.json", "fieldPath": "/schema_version", "suggestion": "Set \"schema_version\": 1."}
+  ]
+}

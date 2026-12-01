@@ -1,0 +1,8 @@
+{
+  "$schema": "../../expected-diagnostics.schema.json",
+  "description": "Unknown, non-namespaced field with a did-you-mean suggestion.",
+  "applicability": ["fs", "zip", "browser"],
+  "diagnostics": [
+    {"code": "FA-SCH-011", "file": "blocks/casing.json", "fieldPath": "/propertys", "suggestion": "Remove 'propertys' or fix its spelling (did you mean 'properties'?); fields added by addons must be namespaced, for example 'addon:propertys'."}
+  ]
+}

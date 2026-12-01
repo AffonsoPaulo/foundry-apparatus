@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "id": "case:tower",
+  "display_name": "Tower",
+  "carrier": {
+    "type": "multiblock",
+    "mode": "controller",
+    "controller_properties": {},
+    "pattern": {
+      "layers": [
+        [
+          "KCK"
+        ]
+      ]
+    },
+    "key": {
+      "C": {
+        "block": "minecraft:stone"
+      },
+      "K": {
+        "controller": true
+      }
+    }
+  },
+  "storages": [
+    {
+      "id": "input",
+      "resource_type": "foundry_apparatus:item",
+      "capacity": 64,
+      "direction": "in"
+    },
+    {
+      "id": "output",
+      "resource_type": "foundry_apparatus:item",
+      "capacity": 64,
+      "direction": "out"
+    }
+  ]
+}

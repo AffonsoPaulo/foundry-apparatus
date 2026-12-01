@@ -1,0 +1,8 @@
+{
+  "$schema": "../../expected-diagnostics.schema.json",
+  "description": "Forbidden object key __proto__.",
+  "applicability": ["fs", "zip", "browser"],
+  "diagnostics": [
+    {"code": "FA-SEC-005", "file": "guis/main.json", "fieldPath": "/__proto__", "suggestion": "Rename or remove the '__proto__' key."}
+  ]
+}

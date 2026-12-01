@@ -1,0 +1,8 @@
+{
+  "$schema": "../../expected-diagnostics.schema.json",
+  "description": "Recipe needs a fluid but the machine has no fluid storage.",
+  "applicability": ["fs", "zip", "browser"],
+  "diagnostics": [
+    {"code": "FA-PF-002", "file": "recipes/press_stone.json", "fieldPath": "/inputs/0/type", "suggestion": "Add a 'foundry_apparatus:fluid' storage to machine 'case:press'."}
+  ]
+}

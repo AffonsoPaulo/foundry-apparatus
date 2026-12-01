@@ -1,0 +1,9 @@
+{
+  "$schema": "../../virtual-files.schema.json",
+  "files": [
+    {
+      "path": "guis/CON.json",
+      "content": "{\n  \"schema_version\": 1,\n  \"id\": \"case:con\",\n  \"width\": 176,\n  \"height\": 166,\n  \"widgets\": [\n    {\n      \"id\": \"inventory\",\n      \"type\": \"foundry_apparatus:player_inventory\",\n      \"x\": 7,\n      \"y\": 83,\n      \"width\": 162,\n      \"height\": 76\n    }\n  ]\n}\n"
+    }
+  ]
+}

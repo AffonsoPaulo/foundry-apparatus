@@ -1,0 +1,8 @@
+{
+  "$schema": "../../expected-diagnostics.schema.json",
+  "description": "NaN is not a valid JSON number.",
+  "applicability": ["fs", "zip", "browser"],
+  "diagnostics": [
+    {"code": "FA-SYN-003", "file": "guis/main.json", "fieldPath": "/width", "line": 4, "col": 12, "suggestion": "Replace 'NaN' with a finite decimal number."}
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "$schema": "../../expected-diagnostics.schema.json",
+  "description": "Validation pass 2: item absent from the frozen registries.",
+  "applicability": ["fs", "zip", "browser"],
+  "diagnostics": [
+    {"code": "FA-REF-004", "file": "recipes/press_stone.json", "fieldPath": "/inputs/0/id", "suggestion": "Check the id spelling or install the mod that provides it."}
+  ]
+}

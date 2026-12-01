@@ -39,5 +39,8 @@ jobs:
       - name: Run core tests
         run: ./gradlew :core:test --console=plain
 
+      - name: Validate official examples with the offline CLI
+        run: ./gradlew :core:validatePack --pack ../schemas/v1/examples/foundry_apparatus --format text --console=plain
+
       - name: Build anchor target (1.21.1-neoforge)
         run: ./gradlew ":1.21.1-neoforge:build" --console=plain

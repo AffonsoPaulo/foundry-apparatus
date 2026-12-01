@@ -1,0 +1,8 @@
+{
+  "$schema": "../../expected-diagnostics.schema.json",
+  "description": "GUI width must be > 0.",
+  "applicability": ["fs", "zip", "browser"],
+  "diagnostics": [
+    {"code": "FA-SCH-004", "file": "guis/main.json", "fieldPath": "/width", "suggestion": "Change 'width' to a value >= 1."}
+  ]
+}

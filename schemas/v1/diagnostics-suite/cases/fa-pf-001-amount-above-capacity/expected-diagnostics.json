@@ -1,0 +1,8 @@
+{
+  "$schema": "../../expected-diagnostics.schema.json",
+  "description": "Recipe input amount above the storage capacity.",
+  "applicability": ["fs", "zip", "browser"],
+  "diagnostics": [
+    {"code": "FA-PF-001", "file": "recipes/press_stone.json", "fieldPath": "/inputs/0/amount", "suggestion": "Increase the capacity of 'input' or reduce the recipe amount."}
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "$schema": "../../expected-diagnostics.schema.json",
+  "description": "Symlink resolving outside foundry_apparatus/.",
+  "applicability": ["fs"],
+  "diagnostics": [
+    {"code": "FA-SEC-001", "file": "guis/escape.json", "fieldPath": "", "suggestion": "Remove the symlink or move the file inside the foundry_apparatus/ folder."}
+  ]
+}

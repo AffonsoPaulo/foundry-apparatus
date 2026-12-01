@@ -182,13 +182,18 @@ public final class ObjectReader {
     }
 
     private static String describeRange(long min, long max) {
-        if (max == Long.MAX_VALUE) {
-            return ">= " + min;
+        boolean noMax = max >= Integer.MAX_VALUE;
+        boolean noMin = min <= Integer.MIN_VALUE;
+        if (noMax && noMin) {
+            return "an integer";
         }
-        if (min == Long.MIN_VALUE) {
-            return "<= " + max;
+        if (noMax) {
+            return "a value >= " + min;
         }
-        return "between " + min + " and " + max;
+        if (noMin) {
+            return "a value <= " + max;
+        }
+        return "a value between " + min + " and " + max;
     }
 
     public OptionalDouble number(String name, boolean required) {

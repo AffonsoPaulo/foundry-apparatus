@@ -1,0 +1,12 @@
+{
+  "$schema": "../../virtual-files.schema.json",
+  "files": [
+    {
+      "path": "guis/huge.json",
+      "repeat": {
+        "text": " ",
+        "count": 2097153
+      }
+    }
+  ]
+}

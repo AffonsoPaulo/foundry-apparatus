@@ -1,0 +1,8 @@
+{
+  "$schema": "../../expected-diagnostics.schema.json",
+  "description": "Stateful item apparatus declares max_stack_size 16.",
+  "applicability": ["fs", "zip", "browser"],
+  "diagnostics": [
+    {"code": "FA-PF-009", "file": "machines/battery.json", "fieldPath": "/carrier/max_stack_size", "suggestion": "Set \"max_stack_size\": 1."}
+  ]
+}

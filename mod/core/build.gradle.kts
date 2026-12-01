@@ -97,6 +97,9 @@ tasks.test {
     useJUnitPlatform()
     // Lets repository-level tests (architecture, schemas, corpus) locate files outside the module.
     systemProperty("foundry.repoRoot", rootDir.parentFile.absolutePath)
+    // ./gradlew :core:test -PcorpusWrite=true rewrites the corpus expected files (review every change by hand).
+    systemProperty("foundry.corpus.write", providers.gradleProperty("corpusWrite").getOrElse("false"))
+    inputs.dir(rootDir.parentFile.resolve("schemas/v1")).withPropertyName("schemas")
 }
 
 // ----------------------------------------------------------------------------------------------

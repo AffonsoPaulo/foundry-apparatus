@@ -1,0 +1,9 @@
+{
+  "$schema": "../../expected-diagnostics.schema.json",
+  "description": "Datapack ships a machine and a recipe under foundry_apparatus/, which are not overridable.",
+  "applicability": ["fs", "zip", "browser"],
+  "diagnostics": [
+    {"code": "FA-COMPAT-005", "file": "datapack/data/case/foundry_apparatus/machines/press.json", "fieldPath": "", "suggestion": "Only guis/ and logic/ can be overridden from data/<namespace>/foundry_apparatus/; machine recipes belong in data/<namespace>/recipe/ with \"type\": \"foundry_apparatus:machine_recipe\"."},
+    {"code": "FA-COMPAT-005", "file": "datapack/data/case/foundry_apparatus/recipes/press_stone.json", "fieldPath": "", "suggestion": "Only guis/ and logic/ can be overridden from data/<namespace>/foundry_apparatus/; machine recipes belong in data/<namespace>/recipe/ with \"type\": \"foundry_apparatus:machine_recipe\"."}
+  ]
+}

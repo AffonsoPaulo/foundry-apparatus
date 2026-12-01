@@ -146,7 +146,7 @@
       "severity": "ERROR",
       "category": "schema",
       "message": "Value {value} of '{field}' violates its allowed domain ({constraint}).",
-      "suggestion": "Change '{field}' so that it satisfies {constraint}.",
+      "suggestion": "Change '{field}' to {constraint}.",
       "docs_slug": "fa-sch-004",
       "since": "0.1.0",
       "scope": "shared"
@@ -516,7 +516,7 @@
       "severity": "WARNING",
       "category": "preflight",
       "message": "Suspicious logic or structure: {detail}.",
-      "suggestion": "Remove the dead branch or loop, or make wall_sharing symmetric.",
+      "suggestion": "Connect the node to a trigger or remove the dead branch.",
       "docs_slug": "fa-pf-008",
       "since": "0.1.0",
       "scope": "shared"

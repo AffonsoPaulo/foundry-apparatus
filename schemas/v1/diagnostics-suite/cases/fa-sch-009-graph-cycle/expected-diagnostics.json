@@ -1,0 +1,8 @@
+{
+  "$schema": "../../expected-diagnostics.schema.json",
+  "description": "Node graph with a cycle.",
+  "applicability": ["fs", "zip", "browser"],
+  "diagnostics": [
+    {"code": "FA-SCH-009", "file": "logic/loop.json", "fieldPath": "/node_graph/edges/2", "suggestion": "Fix the node or edge, keep port types compatible and stay within 256 nodes and 512 edges."}
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "$schema": "../../expected-diagnostics.schema.json",
+  "description": "Node graph action never reached from a trigger.",
+  "applicability": ["fs", "zip", "browser"],
+  "diagnostics": [
+    {"code": "FA-PF-008", "file": "logic/graph.json", "fieldPath": "/node_graph/nodes/2", "suggestion": "Connect the node to a trigger or remove the dead branch."}
+  ]
+}
