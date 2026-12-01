@@ -8,9 +8,12 @@ import dev.affonso.foundryapparatus.mod.tooling.ClientAssets;
 import dev.affonso.foundryapparatus.mod.tooling.PackCatalogExporter;
 import java.nio.file.Path;
 import java.util.Optional;
+import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.MinecraftServer;
 
 /** The {@code /foundry} command tree (spec 002 §1); permission levels are per subcommand. */
@@ -21,11 +24,19 @@ public final class FoundryCommands {
     private FoundryCommands() {
     }
 
+    /** The official root command. */
+    public static final String ROOT = "foundry";
+    /** Shorter or longer names for the same command tree; each accepts every subcommand with the same permissions. */
+    public static final java.util.List<String> ALIASES = java.util.List.of("apparatus", "foundryapparatus", "fa");
+
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
-        dispatcher.register(Commands.literal("foundry")
+        com.mojang.brigadier.tree.LiteralCommandNode<CommandSourceStack> root = dispatcher.register(Commands.literal(ROOT)
                 .then(Commands.literal("export-catalog").requires(source -> source.hasPermission(2))
                         .executes(context -> exportCatalog(context.getSource(), false))
                         .then(Commands.literal("overwrite").executes(context -> exportCatalog(context.getSource(), true)))));
+        for (String alias : ALIASES) {
+            dispatcher.register(Commands.literal(alias).redirect(root));
+        }
     }
 
     /**
@@ -36,7 +47,7 @@ public final class FoundryCommands {
         MinecraftServer server = source.getServer();
         Path packRoot = RuntimeSnapshotHolder.packRoot();
         if (packRoot == null) {
-            source.sendFailure(Component.literal("Foundry Apparatus definitions were not loaded; there is no pack folder to write to."));
+            source.sendFailure(failed(tr("export.no_pack", "Foundry Apparatus definitions were not loaded; there is no pack folder to write to.")));
             return 0;
         }
         Optional<PackCatalog.Assets> assets = server.isDedicatedServer() ? Optional.empty() : ClientAssets.list();
@@ -46,22 +57,68 @@ public final class FoundryCommands {
                 new SafePackFileWriter.Requester(source.getTextName(), source.isPlayer(), server.isDedicatedServer()));
         switch (result.outcome()) {
             case WRITTEN -> {
-                int tags = catalog.blockTags().size() + catalog.itemTags().size() + catalog.fluidTags().size();
-                String assetLine = catalog.assets().map(a -> String.format("%d models, %d textures, %d blockstates and %d sounds",
-                        a.models().size(), a.textures().size(), a.blockstates().size(), a.sounds().size()))
-                        .orElse("no assets (export it in singleplayer to include the models, textures and sounds of Minecraft and every mod)");
-                source.sendSuccess(() -> Component.literal(String.format("Catalog written to foundry_apparatus/%s: %d blocks, %d items, %d fluids, "
-                        + "%d tags, %d data component types, %d mods; %s. Validate offline with validatePack --catalog.", file,
-                        catalog.blocks().size(), catalog.items().size(), catalog.fluids().size(), tags, catalog.componentTypes().size(),
-                        catalog.mods().size(), assetLine)), true);
+                MutableComponent message = exported(catalog, packRoot, result.path(), !server.isDedicatedServer());
+                source.sendSuccess(() -> message, true);
                 return 1;
             }
-            case EXISTS_NEEDS_OVERWRITE -> source.sendFailure(Component.literal("foundry_apparatus/" + file
-                    + " already exists. Run /foundry export-catalog overwrite to replace it."));
-            case REJECTED_DEDICATED_SERVER_DISABLED -> source.sendFailure(Component.literal(
-                    "Players cannot write files on a dedicated server. Run /foundry export-catalog from the server console."));
-            default -> source.sendFailure(Component.literal("The catalog could not be written: " + result.detail()));
+            case EXISTS_NEEDS_OVERWRITE -> source.sendFailure(failed(tr("export.exists", "%s already exists.",
+                    ChatText.value(file.substring(file.lastIndexOf('/') + 1)))).append(" ").append(ChatText.action(tr("action.overwrite", "Overwrite"),
+                    ClickEvent.Action.SUGGEST_COMMAND, "/foundry export-catalog overwrite",
+                    tr("action.overwrite.hint", "Puts /foundry export-catalog overwrite in the chat box; press Enter to replace the file"))));
+            case REJECTED_DEDICATED_SERVER_DISABLED -> source.sendFailure(failed(tr("export.dedicated",
+                    "Players cannot write files on a dedicated server. Run /foundry export-catalog from the server console.")));
+            default -> source.sendFailure(failed(tr("export.failed", "The file could not be written: %s", result.detail())));
         }
         return 0;
+    }
+
+    private static MutableComponent failed(MutableComponent reason) {
+        return ChatText.header(tr("export.failed.title", "Catalog not exported"), ChatFormatting.RED)
+                .append(Component.literal("\n  ")).append(reason.withStyle(ChatFormatting.GRAY));
+    }
+
+    /** Several lines: the file with open/copy links, registry and asset counts, and a copyable offline validation command. */
+    private static MutableComponent exported(PackCatalog catalog, Path packRoot, Path written, boolean localGame) {
+        MutableComponent message = ChatText.header(tr("export.done", "Catalog exported"), ChatFormatting.GREEN);
+
+        MutableComponent fileLine = ChatText.line(tr("export.file", "File:")).append(ChatText.value(written.getFileName().toString())).append(" ");
+        if (localGame) {
+            fileLine.append(ChatText.action(tr("action.open", "Open"), ClickEvent.Action.OPEN_FILE, written.toString(),
+                    tr("action.open.hint", "Opens the catalog file"))).append(" ")
+                    .append(ChatText.action(tr("action.folder", "Folder"), ClickEvent.Action.OPEN_FILE, written.getParent().toString(),
+                            tr("action.folder.hint", "Opens the exports folder")));
+        } else {
+            fileLine.append(ChatText.action(tr("action.copy_path", "Copy path"), ClickEvent.Action.COPY_TO_CLIPBOARD, written.toString(),
+                    tr("action.copy_path.hint", "Copies the path of the file on the server")));
+        }
+        message.append(fileLine);
+
+        int tags = catalog.blockTags().size() + catalog.itemTags().size() + catalog.fluidTags().size();
+        message.append(ChatText.line(tr("export.registries", "Registries:"))
+                .append(ChatText.count(catalog.blocks().size(), tr("unit.blocks", "blocks"))).append(ChatText.separator())
+                .append(ChatText.count(catalog.items().size(), tr("unit.items", "items"))).append(ChatText.separator())
+                .append(ChatText.count(catalog.fluids().size(), tr("unit.fluids", "fluids"))).append(ChatText.separator())
+                .append(ChatText.count(tags, tr("unit.tags", "tags"))).append(ChatText.separator())
+                .append(ChatText.count(catalog.componentTypes().size(), tr("unit.component_types", "component types"))).append(ChatText.separator())
+                .append(ChatText.count(catalog.mods().size(), tr("unit.mods", "mods"))));
+
+        MutableComponent assetLine = ChatText.line(tr("export.assets", "Assets:"));
+        catalog.assets().ifPresentOrElse(a -> assetLine
+                .append(ChatText.count(a.models().size(), tr("unit.models", "models"))).append(ChatText.separator())
+                .append(ChatText.count(a.textures().size(), tr("unit.textures", "textures"))).append(ChatText.separator())
+                .append(ChatText.count(a.blockstates().size(), tr("unit.blockstates", "blockstates"))).append(ChatText.separator())
+                .append(ChatText.count(a.sounds().size(), tr("unit.sounds", "sounds"))),
+                () -> assetLine.append(tr("export.no_assets", "not included; export in singleplayer to list the models, textures and sounds "
+                        + "of Minecraft and every mod").withStyle(ChatFormatting.YELLOW)));
+        message.append(assetLine);
+
+        String command = "./gradlew :core:validatePack --pack \"" + packRoot.toAbsolutePath() + "\" --catalog \"" + written + "\" --format text";
+        message.append(ChatText.line(tr("export.validate", "Validate offline:")).append(ChatText.action(tr("action.copy_command", "Copy command"),
+                ClickEvent.Action.COPY_TO_CLIPBOARD, command, tr("action.copy_command.hint", "Copies the validatePack command for this pack and catalog"))));
+        return message;
+    }
+
+    private static MutableComponent tr(String key, String fallback, Object... args) {
+        return ChatText.tr(key, fallback, args);
     }
 }

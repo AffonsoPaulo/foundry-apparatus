@@ -49,6 +49,9 @@ public final class CatalogExportGameTests {
         helper.assertTrue(run(helper, "foundry export-catalog") == 0, "a second export without overwrite must be refused");
         helper.assertTrue(Files.readString(file).equals(first), "the refused export must leave the file unchanged");
         helper.assertTrue(run(helper, "foundry export-catalog overwrite") == 1, "overwrite must replace the file");
+        for (String alias : new String[] {"apparatus", "foundryapparatus", "fa"}) {
+            helper.assertTrue(run(helper, alias + " export-catalog overwrite") == 1, "/" + alias + " must work like /foundry");
+        }
 
         PackCatalog catalog = PackCatalogJson.read(file.getFileName().toString(), Files.readAllBytes(file));
         KnownIdCatalog ids = catalog.knownIds();
