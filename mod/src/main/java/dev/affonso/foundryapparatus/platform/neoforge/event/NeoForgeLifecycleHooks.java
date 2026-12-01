@@ -45,6 +45,8 @@ public final class NeoForgeLifecycleHooks {
     public static void register(IEventBus modEventBus) {
         modEventBus.addListener(RegisterEvent.class, NeoForgeLifecycleHooks::onRegister);
         modEventBus.addListener(AddPackFindersEvent.class, NeoForgeLifecycleHooks::onAddPackFinders);
+        modEventBus.addListener(net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent.class,
+                dev.affonso.foundryapparatus.platform.neoforge.capability.CapabilityRegistrar::register);
         NeoForge.EVENT_BUS.addListener(ServerAboutToStartEvent.class, e -> RuntimeSnapshotHolder.onServerAboutToStart(e.getServer()));
         NeoForge.EVENT_BUS.addListener(ServerStoppedEvent.class, e -> RuntimeSnapshotHolder.onServerStopped());
         NeoForge.EVENT_BUS.addListener(RegisterCommandsEvent.class, e -> FoundryCommands.register(e.getDispatcher()));
