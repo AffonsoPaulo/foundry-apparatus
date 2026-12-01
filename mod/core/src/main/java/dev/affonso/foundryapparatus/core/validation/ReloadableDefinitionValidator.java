@@ -103,6 +103,14 @@ public final class ReloadableDefinitionValidator {
         List<ResourceEntry> outputs = new ArrayList<>();
         List<OutputGroup> groups = new ArrayList<>();
         for (ObjectReader o : r.objects("outputs", true)) {
+            rejectTagOutput(o);
+            if (o.raw("one_of").orElse(null) instanceof JsonValue.JsonArray results) {
+                for (JsonValue res : results.elements()) {
+                    if (res instanceof JsonValue.JsonObject ro) {
+                        rejectTagOutput(r.child(ro));
+                    }
+                }
+            }
             if (o.has("one_of")) {
                 outputGroup(o).ifPresent(groups::add);
             } else {
@@ -147,6 +155,14 @@ public final class ReloadableDefinitionValidator {
             return Optional.empty();
         }
         return Optional.of(new OutputGroup(groupChance, results, g.object().span()));
+    }
+
+    /** Item and fluid outputs must name a concrete id: a machine cannot produce "any item of a tag". */
+    private void rejectTagOutput(ObjectReader o) {
+        if (o.object().has("tag") && !o.object().has("id")) {
+            ctx.out().report(DiagnosticCodes.FA_SCH_002, o.spanOf("id"),
+                    Map.of("field", "id", "expected", "string (outputs need a concrete id; tags are only allowed in inputs)"));
+        }
     }
 
     private static String trimNumber(double d) {

@@ -363,4 +363,15 @@ class LogicAndCrossRefTest {
         assertEquals(1, recipe.outputGroups().size());
         assertEquals(3, recipe.allOutputEntries().size());
     }
+
+    @Test
+    void outputsCannotUseTags() {
+        reloadable.recipe(json("""
+                {"schema_version": 1, "id": "mypack:t", "type": "foundry_apparatus:machine_recipe", "machines": ["mypack:mixer"],
+                 "duration": 20, "inputs": [{"type": "item", "tag": "c:ingots/iron", "amount": 2}],
+                 "outputs": [{"type": "item", "tag": "c:ingots/gold", "amount": 1},
+                             {"one_of": [{"type": "item", "tag": "c:gems", "amount": 1, "chance": 10}]}]}
+                """), "recipes/t.json");
+        assertEquals(List.of("/outputs/0/id", "/outputs/1/one_of/0/id"), pointers("FA-SCH-002"));
+    }
 }
