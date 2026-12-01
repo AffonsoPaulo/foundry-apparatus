@@ -585,6 +585,16 @@ public final class FoundryPackLoader {
      */
     public List<ValidationDiagnostic> validateRecipeDocument(String sourceName, String jsonText, RecipeSourceOrigin origin,
             LoadSnapshot context) {
+        return validateRecipe(sourceName, jsonText, origin, context).diagnostics();
+    }
+
+    /** A validated single recipe: the model when it has no errors, and every diagnostic tagged with its origin. */
+    public record RecipeValidation(Optional<RecipeDefinition> recipe, List<ValidationDiagnostic> diagnostics) {
+    }
+
+    /** Same rules as {@link #validateRecipeDocument}, also returning the model when the document has no errors. */
+    public RecipeValidation validateRecipe(String sourceName, String jsonText, RecipeSourceOrigin origin, LoadSnapshot context) {
+        java.util.concurrent.atomic.AtomicReference<RecipeDefinition> model = new java.util.concurrent.atomic.AtomicReference<>();
         ValidationContext ctx = ValidationContext.create(lastEnvironment, lastLimits);
         JsoncParser.ParseResult parsed = JsoncParser.parse(sourceName, jsonText, lastLimits.maxJsonNestingDepth());
         if (!parsed.problems().isEmpty()) {
@@ -594,6 +604,7 @@ public final class FoundryPackLoader {
         } else {
             Optional<Identifier> fallback = origin == RecipeSourceOrigin.PACK_FOLDER ? Optional.empty() : Identifier.tryParse(sourceName);
             new ReloadableDefinitionValidator(ctx).recipe(root, sourceName, fallback).ifPresent(recipe -> {
+                model.set(recipe);
                 new CrossReferenceValidator(ctx).validateRecipes(context.startupModels().machines(), List.of(recipe));
                 Set<String> present = ExternalReferences.presentNamespaces(context.startupModels(), lastEnvironment.loadedModIds());
                 for (ExternalReferences.ExternalRef ref : ExternalReferences.collect(context.startupModels(), List.of(recipe))) {
@@ -606,7 +617,31 @@ public final class FoundryPackLoader {
         List<ValidationDiagnostic> result = new ArrayList<>();
         ctx.out().diagnostics().forEach(d -> result.add(d.withOrigin(origin)));
         result.sort(ValidationDiagnostic.REPORT_ORDER);
-        return result;
+        boolean errors = result.stream().anyMatch(ValidationDiagnostic::isError);
+        return new RecipeValidation(errors ? Optional.empty() : Optional.ofNullable(model.get()), result);
+    }
+
+    /**
+     * A copy of {@code snapshot} whose recipes are {@code recipes} (by game id) — the recipes the game's recipe manager
+     * actually loaded (pack folder through the virtual datapack, plus datapacks) — ready for validation pass 2.
+     */
+    public static LoadSnapshot withRecipes(LoadSnapshot snapshot, SortedMap<Identifier, RecipeDefinition> recipes,
+            List<ValidationDiagnostic> extra) {
+        SortedMap<Identifier, String> json = new TreeMap<>();
+        recipes.keySet().forEach(id -> {
+            String text = snapshot.reloadable().packFolderRecipeJson().get(id);
+            if (text != null) {
+                json.put(id, text);
+            }
+        });
+        List<ValidationDiagnostic> diagnostics = new ArrayList<>(snapshot.diagnostics());
+        diagnostics.addAll(extra);
+        diagnostics.sort(ValidationDiagnostic.REPORT_ORDER);
+        ReloadableRegistry reloadable = new ReloadableRegistry(recipes, json, snapshot.reloadable().guis(), snapshot.reloadable().logic(),
+                snapshot.reloadable().logicPlans());
+        return new LoadSnapshot(snapshot.schemaVersion(), snapshot.pass(), snapshot.contentFingerprint(), snapshot.startup(),
+                snapshot.startupModels(), reloadable, buildIndices(snapshot.startupModels(), recipes), diagnostics,
+                snapshot.disabledElements(), snapshot.metrics());
     }
 
     /** Convenience for tests and tools: decodes a document as UTF-8. */

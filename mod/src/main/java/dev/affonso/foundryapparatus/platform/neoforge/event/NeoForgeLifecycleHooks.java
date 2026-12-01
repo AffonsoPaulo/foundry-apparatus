@@ -6,6 +6,8 @@ import dev.affonso.foundryapparatus.core.api.ResourceTypeRegistry;
 import dev.affonso.foundryapparatus.core.api.SemanticVersion;
 import dev.affonso.foundryapparatus.core.loader.LoadEnvironment;
 import dev.affonso.foundryapparatus.core.model.LoadSnapshot;
+import dev.affonso.foundryapparatus.mod.pack.VirtualPacks;
+import dev.affonso.foundryapparatus.mod.recipe.FoundryRecipeTypes;
 import dev.affonso.foundryapparatus.mod.registry.DynamicContentRegistrar;
 import dev.affonso.foundryapparatus.mod.registry.RuntimeSnapshotHolder;
 import java.nio.file.Path;
@@ -13,10 +15,12 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.server.packs.PackType;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.loading.FMLPaths;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.AddPackFindersEvent;
 import net.neoforged.neoforge.event.server.ServerAboutToStartEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
@@ -24,8 +28,9 @@ import net.neoforged.neoforgespi.language.IModInfo;
 
 /**
  * Registration and server lifecycle on NeoForge: validation pass 1 runs once, in the first registry event this mod
- * receives, then blocks, items, the block entity type and the creative tab are registered from the snapshot. Pass 2
- * and the runtime are built when a server is about to start (registries frozen, tags loaded, levels not loaded yet).
+ * receives, then blocks, items, the block entity type, the machine recipe type and the creative tab are registered from
+ * the snapshot, and the built-in packs are added to both pack stacks. Pass 2 and the runtime are built when a server is
+ * about to start (registries frozen, tags and recipes loaded, levels not loaded yet).
  */
 public final class NeoForgeLifecycleHooks {
 
@@ -34,6 +39,7 @@ public final class NeoForgeLifecycleHooks {
 
     public static void register(IEventBus modEventBus) {
         modEventBus.addListener(RegisterEvent.class, NeoForgeLifecycleHooks::onRegister);
+        modEventBus.addListener(AddPackFindersEvent.class, NeoForgeLifecycleHooks::onAddPackFinders);
         NeoForge.EVENT_BUS.addListener(ServerAboutToStartEvent.class, e -> RuntimeSnapshotHolder.onServerAboutToStart(e.getServer()));
         NeoForge.EVENT_BUS.addListener(ServerStoppedEvent.class, e -> RuntimeSnapshotHolder.onServerStopped());
     }
@@ -46,8 +52,21 @@ public final class NeoForgeLifecycleHooks {
             event.register(Registries.ITEM, helper -> DynamicContentRegistrar.registerItems(helper::register));
         } else if (event.getRegistryKey().equals(Registries.BLOCK_ENTITY_TYPE)) {
             event.register(Registries.BLOCK_ENTITY_TYPE, helper -> DynamicContentRegistrar.registerBlockEntityTypes(helper::register));
+        } else if (event.getRegistryKey().equals(Registries.RECIPE_TYPE)) {
+            event.register(Registries.RECIPE_TYPE, FoundryRecipeTypes.MACHINE_RECIPE, FoundryRecipeTypes::type);
+        } else if (event.getRegistryKey().equals(Registries.RECIPE_SERIALIZER)) {
+            event.register(Registries.RECIPE_SERIALIZER, FoundryRecipeTypes.MACHINE_RECIPE, FoundryRecipeTypes::serializer);
         } else if (event.getRegistryKey().equals(Registries.CREATIVE_MODE_TAB)) {
             event.register(Registries.CREATIVE_MODE_TAB, helper -> DynamicContentRegistrar.registerCreativeTabs(helper::register));
+        }
+    }
+
+    /** The built-in packs generated from the pack folder, at the bottom of both pack stacks. */
+    private static void onAddPackFinders(AddPackFindersEvent event) {
+        if (event.getPackType() == PackType.SERVER_DATA) {
+            event.addRepositorySource(consumer -> VirtualPacks.serverData().ifPresent(consumer));
+        } else if (event.getPackType() == PackType.CLIENT_RESOURCES) {
+            event.addRepositorySource(consumer -> VirtualPacks.clientResources().ifPresent(consumer));
         }
     }
 

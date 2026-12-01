@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "id": "foundry_apparatus_test:declared_name",
+  "type": "foundry_apparatus:machine_recipe",
+  "machines": ["example:electric_furnace"],
+  "duration": 100,
+  "inputs": [
+    { "type": "foundry_apparatus:item", "id": "minecraft:raw_copper", "amount": 1 }
+  ],
+  "outputs": [
+    { "type": "foundry_apparatus:item", "id": "minecraft:copper_ingot", "amount": 1 }
+  ]
+}

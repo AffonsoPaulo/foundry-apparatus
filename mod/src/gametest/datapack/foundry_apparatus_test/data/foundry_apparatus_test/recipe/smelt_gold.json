@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "type": "foundry_apparatus:machine_recipe",
+  "machines": ["example:electric_furnace"],
+  "duration": 100,
+  "inputs": [
+    { "type": "foundry_apparatus:item", "id": "minecraft:raw_gold", "amount": 1 },
+    { "type": "foundry_apparatus:energy", "amount": 20, "consumption": "per_tick" }
+  ],
+  "outputs": [
+    { "type": "foundry_apparatus:item", "id": "minecraft:gold_ingot", "amount": 1 }
+  ]
+}
