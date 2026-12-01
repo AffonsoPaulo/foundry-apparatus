@@ -72,6 +72,7 @@ public final class FoundryPackLoader {
 
     private static final List<String> DEFINITION_CATEGORIES = List.of("machines", "blocks", "items", "recipes", "guis", "logic");
     private static final List<String> OVERLAY_CATEGORIES = List.of("guis", "logic");
+    private static final List<String> CATEGORY_FOLDERS = List.of("machines", "blocks", "items", "recipes", "guis", "logic", "assets");
 
     private final IncrementalPackCache cache = new IncrementalPackCache();
     private LoadEnvironment lastEnvironment = LoadEnvironment.defaults();
@@ -126,16 +127,23 @@ public final class FoundryPackLoader {
         List<Loaded<GuiLayoutDefinition>> guiDefs = new ArrayList<>();
         List<Loaded<LogicDefinition>> logicDefs = new ArrayList<>();
         Set<String> seenPaths = new HashSet<>();
+        Set<String> unknownFolders = new TreeSet<>();
 
         for (PathSecurityGuard.PackFile file : scan.files()) {
             String path = file.relativePath();
             seenPaths.add(path);
             int slash = path.indexOf('/');
             if (slash < 0) {
+                if (path.endsWith(".json")) {
+                    out.report(DiagnosticCodes.FA_PF_015, SourceSpan.file(path), Map.of("path", path, "didYouMean", ""));
+                }
                 continue;
             }
             String category = path.substring(0, slash);
             boolean isAsset = category.equals("assets");
+            if (!isAsset && !DEFINITION_CATEGORIES.contains(category) && path.endsWith(".json")) {
+                unknownFolders.add(category);
+            }
             if (!isAsset && (!path.endsWith(".json") || !DEFINITION_CATEGORIES.contains(category))) {
                 continue;
             }
@@ -180,6 +188,11 @@ public final class FoundryPackLoader {
             }
         }
         cache.retainOnly(seenPaths);
+        for (String folder : unknownFolders) {
+            List<String> candidates = ctx.fuzzy().suggest(folder, CATEGORY_FOLDERS).stream().map(c -> c + "/").toList();
+            String didYouMean = FuzzyIdMatcher.formatCandidates(candidates).map(c -> " (did you mean " + c + "?)").orElse("");
+            out.report(DiagnosticCodes.FA_PF_015, SourceSpan.file(folder), Map.of("path", folder + "/", "didYouMean", didYouMean));
+        }
 
         // load_conditions before duplicate checks; one id space per layer.
         List<Loaded<?>> activeStartup = resolveLayer(startupDefs, env, out);

@@ -188,4 +188,22 @@ class DeterminismAndReloadTest {
         assertTrue(keys(s).size() > 1);
         assertTrue(codes(s).contains("FA-COMPAT-006"));
     }
+
+    @Test
+    void nestedCategorySubfoldersLoadAndUnknownFoldersAreReported() throws IOException {
+        Path root = copyExamples(temp.resolve("pack"), false);
+        write(root, "recipes/applied/ae2/press_quartz.json", "{\"schema_version\": 1, \"id\": \"example:applied/press_quartz\","
+                + " \"type\": \"foundry_apparatus:machine_recipe\", \"machines\": [\"example:electric_furnace\"], \"duration\": 40,"
+                + " \"inputs\": [{\"type\": \"foundry_apparatus:item\", \"id\": \"minecraft:quartz\", \"amount\": 1}], \"outputs\": []}");
+        write(root, "recipe/typo.json", "{}");
+        write(root, "recipe/deeper/typo2.json", "{}");
+        write(root, "notes.json", "{}");
+        write(root, "docs/readme.txt", "not json: ignored silently");
+        LoadSnapshot s = startup(root);
+        assertTrue(s.reloadable().recipes().containsKey(Identifier.parse("example:applied/press_quartz")));
+        var pf015 = s.diagnostics().stream().filter(d -> d.code().equals("FA-PF-015")).toList();
+        assertEquals(List.of("notes.json", "recipe"), pf015.stream().map(d -> d.location().relativePath()).toList());
+        assertTrue(pf015.get(1).suggestion().orElseThrow().contains("(did you mean 'recipes/'?)"), pf015.get(1).suggestion()::toString);
+        assertEquals(List.of("FA-PF-015", "FA-PF-015"), notInfo(s).stream().map(d -> d.code()).toList());
+    }
 }
