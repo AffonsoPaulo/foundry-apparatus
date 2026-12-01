@@ -129,7 +129,8 @@ public final class RuntimeSnapshotHolder {
         Optional<Identifier> declared = parsed.value()
                 .flatMap(v -> v instanceof JsonValue.JsonObject o ? o.get("id") : Optional.empty())
                 .flatMap(v -> v instanceof JsonValue.JsonString s ? Identifier.tryParse(s.value()) : Optional.empty());
-        if (declared.isPresent() && canonical.equals(snapshot.reloadable().packFolderRecipeJson().get(declared.get()))
+        if (declared.isPresent() && parsed.value().isPresent()
+                && sameDocument(parsed.value().get(), snapshot.reloadable().packFolderRecipeJson().get(declared.get()))
                 && snapshot.reloadable().recipes().get(declared.get()) instanceof MachineRecipe model) {
             return DataResult.success(new FoundryMachineRecipe(Optional.of(model), canonical, declared, RecipeSourceOrigin.PACK_FOLDER));
         }
@@ -146,6 +147,32 @@ public final class RuntimeSnapshotHolder {
         return DataResult.error(() -> "Invalid Foundry Apparatus machine recipe: " + errors);
     }
 
+    /**
+     * Whether a decoded document is the pack-folder document: same structure and values, ignoring key order and number
+     * formatting (the game's JSON conversion may rewrite {@code 1} as {@code 1.0}).
+     */
+    static boolean sameDocument(JsonValue decoded, String packFolderJson) {
+        if (packFolderJson == null) {
+            return false;
+        }
+        return JsoncParser.parse(UNNAMED_RECIPE, packFolderJson, DefensiveLimits.defaults().maxJsonNestingDepth()).value()
+                .map(pack -> same(decoded, pack)).orElse(false);
+    }
+
+    private static boolean same(JsonValue a, JsonValue b) {
+        return switch (a) {
+            case JsonValue.JsonObject o when b instanceof JsonValue.JsonObject p -> o.members().keySet().equals(p.members().keySet())
+                    && o.members().keySet().stream().allMatch(k -> same(o.members().get(k).value(), p.members().get(k).value()));
+            case JsonValue.JsonArray x when b instanceof JsonValue.JsonArray y -> x.elements().size() == y.elements().size()
+                    && java.util.stream.IntStream.range(0, x.elements().size()).allMatch(i -> same(x.elements().get(i), y.elements().get(i)));
+            case JsonValue.JsonNumber x when b instanceof JsonValue.JsonNumber y -> x.value().compareTo(y.value()) == 0;
+            case JsonValue.JsonString x when b instanceof JsonValue.JsonString y -> x.value().equals(y.value());
+            case JsonValue.JsonBoolean x when b instanceof JsonValue.JsonBoolean y -> x.value() == y.value();
+            case JsonValue.JsonNull x -> b instanceof JsonValue.JsonNull;
+            default -> false;
+        };
+    }
+
     /** Validation pass 2 (ids, tags, component types and values) and the runtime, before the levels load. */
     public static synchronized void onServerAboutToStart(MinecraftServer server) {
         LoadSnapshot pass1 = startup;
@@ -153,10 +180,12 @@ public final class RuntimeSnapshotHolder {
             active = null;
             return;
         }
-        List<ValidationDiagnostic> extra = new ArrayList<>();
+        // A document decoded more than once (several data loads before a start) is reported once.
+        java.util.Set<ValidationDiagnostic> drained = new java.util.LinkedHashSet<>();
         for (ValidationDiagnostic d; (d = RECIPE_DIAGNOSTICS.poll()) != null; ) {
-            extra.add(d);
+            drained.add(d);
         }
+        List<ValidationDiagnostic> extra = new ArrayList<>(drained);
         SortedMap<Identifier, RecipeDefinition> recipes = new TreeMap<>();
         Map<Identifier, RecipeSourceOrigin> origins = new HashMap<>();
         DiagnosticCollector identity = new DiagnosticCollector(DiagnosticCatalog.bundled());

@@ -155,6 +155,39 @@ public final class VirtualPackGameTests {
         helper.succeed();
     }
 
+    /** The recipe sync to clients: every holder survives the network codec with its model and origin. */
+    @GameTest(template = "empty_3x3x3")
+    public static void machineRecipesSurviveTheNetworkCodec(GameTestHelper helper) {
+        var manager = helper.getLevel().getRecipeManager();
+        for (String id : List.of("example:smelt_iron", "example:ritual_golden_apple", "foundry_apparatus_test:smelt_gold")) {
+            RecipeHolder<?> holder = manager.byKey(rl(id)).orElseThrow();
+            var buffer = new net.minecraft.network.RegistryFriendlyByteBuf(io.netty.buffer.Unpooled.buffer(), helper.getLevel().registryAccess());
+            RecipeHolder.STREAM_CODEC.encode(buffer, holder);
+            RecipeHolder<?> decoded = RecipeHolder.STREAM_CODEC.decode(buffer);
+            var sent = (dev.affonso.foundryapparatus.mod.recipe.FoundryMachineRecipe) holder.value();
+            var received = (dev.affonso.foundryapparatus.mod.recipe.FoundryMachineRecipe) decoded.value();
+            helper.assertTrue(decoded.id().equals(holder.id()) && received.model().isPresent(), id + " must decode on the client");
+            helper.assertTrue(received.origin() == sent.origin(), id + " must keep its origin");
+            helper.assertTrue(received.model().get().equals(sent.model().get()), id + " must decode to the same model");
+        }
+        helper.succeed();
+    }
+
+    /** Unchanged pack-folder recipes reuse their model whatever the number formatting; edited copies are datapack recipes. */
+    @GameTest(template = "empty_3x3x3")
+    public static void packFolderRecipesAreRecognisedByContent(GameTestHelper helper) {
+        String json = RuntimeSnapshotHolder.startup().orElseThrow().reloadable().packFolderRecipeJson()
+                .get(Identifier.parse("example:ritual_golden_apple"));
+        String reformatted = json.replace("\"chance\":25", "\"chance\":25.0").replace("\"duration\":200", "\"duration\":200.00");
+        helper.assertTrue(!reformatted.equals(json), "the test must actually reformat numbers: " + json);
+        helper.assertTrue(RuntimeSnapshotHolder.decodeMachineRecipe(reformatted).getOrThrow().origin() == RecipeSourceOrigin.PACK_FOLDER,
+                "number formatting must not turn a pack-folder recipe into a datapack recipe");
+        String edited = json.replace("\"duration\":200", "\"duration\":300");
+        helper.assertTrue(RuntimeSnapshotHolder.decodeMachineRecipe(edited).getOrThrow().origin() == RecipeSourceOrigin.DATAPACK,
+                "an edited copy with the same id overrides the pack folder as a datapack recipe");
+        helper.succeed();
+    }
+
     private static String text(SortedMap<String, byte[]> files, String path) {
         byte[] bytes = files.get(path);
         if (bytes == null) {
