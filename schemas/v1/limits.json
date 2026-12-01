@@ -1,0 +1,20 @@
+{
+  "validation": {
+    "maxFileSizeBytes": 2097152,
+    "maxJsonNestingDepth": 64,
+    "maxMultiblockAxisSize": 32,
+    "maxMultiblockVolume": 4096,
+    "maxGraphNodes": 256,
+    "maxGraphEdges": 512,
+    "maxFuzzySuggestions": 3,
+    "maxFuzzyEditDistance": 2,
+    "maxCatalogFileBytes": 16777216,
+    "maxCatalogEntries": 200000
+  },
+  "runtime_defaults": {
+    "maxDelayTicks": 6000,
+    "maxPendingScheduledActionsPerMachine": 64,
+    "maxPendingScheduledActionsGlobal": 4096,
+    "maxItemStateBytes": 65536
+  }
+}
