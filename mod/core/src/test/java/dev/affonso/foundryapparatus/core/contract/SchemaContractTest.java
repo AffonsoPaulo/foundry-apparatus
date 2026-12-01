@@ -153,4 +153,59 @@ class SchemaContractTest {
                 + "\"hatch\":{\"resource_type\":\"fluid\",\"direction\":\"in\",\"capacity\":1000}}";
         assertFalse(block.validate(hatchWithCapacity, InputFormat.JSON).isEmpty());
     }
+
+    /**
+     * Schemas and the Java validator agree on the corpus: definition files of cases without structural diagnostics
+     * pass their category schema, and files with FA-SCH-001..005 or FA-SCH-011 diagnostics fail it.
+     */
+    @Test
+    void schemasAgreeWithTheValidatorOnTheCorpus() throws IOException {
+        Path cases = schemasDir().resolve("diagnostics-suite/cases");
+        SchemaRegistry registry = registry();
+        java.util.regex.Pattern codeAndFile = java.util.regex.Pattern.compile("\"code\": \"(FA-[A-Z]+-\\d{3})\", \"file\": \"([^\"]*)\"");
+        List<String> failures = new ArrayList<>();
+        int checked = 0;
+        List<Path> caseDirs;
+        try (Stream<Path> s = Files.list(cases)) {
+            caseDirs = s.filter(Files::isDirectory).sorted().toList();
+        }
+        for (Path caseDir : caseDirs) {
+            String expected = Files.readString(caseDir.resolve("expected-diagnostics.json"));
+            java.util.Map<String, java.util.Set<String>> codesByFile = new java.util.HashMap<>();
+            java.util.regex.Matcher m = codeAndFile.matcher(expected);
+            while (m.find()) {
+                codesByFile.computeIfAbsent(m.group(2), k -> new java.util.TreeSet<>()).add(m.group(1));
+            }
+            boolean structural = codesByFile.values().stream().flatMap(java.util.Set::stream)
+                    .anyMatch(c -> c.startsWith("FA-SYN-") || c.startsWith("FA-SCH-") || c.startsWith("FA-SEC-"));
+            Path pack = caseDir.resolve("foundry_apparatus");
+            for (Map.Entry<String, String> category : CATEGORY_SCHEMAS.entrySet()) {
+                for (Path file : jsonFiles(pack.resolve(category.getKey()))) {
+                    String relative = pack.relativize(file).toString().replace('\\', '/');
+                    JsoncParser.ParseResult parsed = JsoncParser.parse(relative, Files.readAllBytes(file), 64);
+                    if (parsed.value().isEmpty()) {
+                        continue; // syntax cases: not JSON at all
+                    }
+                    java.util.Set<String> codes = codesByFile.getOrDefault(relative, java.util.Set.of());
+                    boolean mustFail = codes.stream().anyMatch(c -> List.of("FA-SCH-001", "FA-SCH-002", "FA-SCH-003", "FA-SCH-004",
+                            "FA-SCH-005", "FA-SCH-011").contains(c));
+                    boolean mustPass = !structural;
+                    if (!mustFail && !mustPass) {
+                        continue;
+                    }
+                    List<Error> errors = registry.getSchema(SchemaLocation.of(ID_BASE + category.getValue()))
+                            .validate(StrictJsonWriter.write(parsed.value().get()), InputFormat.JSON);
+                    if (mustFail && errors.isEmpty()) {
+                        failures.add(caseDir.getFileName() + "/" + relative + ": the validator reports " + codes + " but the schema accepts it");
+                    }
+                    if (mustPass && !errors.isEmpty()) {
+                        failures.add(caseDir.getFileName() + "/" + relative + ": valid for the validator but the schema rejects it: " + errors);
+                    }
+                    checked++;
+                }
+            }
+        }
+        assertTrue(failures.isEmpty(), () -> String.join("\n", failures));
+        assertTrue(checked >= 30, "checked " + checked);
+    }
 }
