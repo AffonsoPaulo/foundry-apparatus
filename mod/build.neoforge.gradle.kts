@@ -93,6 +93,7 @@ neoForge {
 // catalog that validatePack uses by default (covers the minecraft namespace). The date is fixed per game version, so an
 // unchanged game gives an identical file; the old file is removed first and the task fails if it was not written again.
 tasks.matching { it.name == "runVanillaCatalog" }.configureEach {
+    dependsOn("createMinecraftArtifacts", "downloadAssets") // the client resources jar and the asset index it reads
     val output = vanillaCatalogFile
     doFirst { output.delete() }
 }

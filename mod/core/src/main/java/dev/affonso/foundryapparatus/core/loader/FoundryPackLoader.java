@@ -307,6 +307,7 @@ public final class FoundryPackLoader {
             Set<String> known = new TreeSet<>(definitionLocal);
             known.addAll(env.loadedModIds());
             known.add("minecraft");
+            externalAssets.ifPresent(paths -> known.addAll(AssetValidator.namespacesOf(paths)));
             resolveAssets(models, guis, new AssetIndex(plan.assets(), assetResult.unusable(), definitionLocal, known, ctx.fuzzy(), externalAssets),
                     out, disabled);
         }

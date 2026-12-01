@@ -72,7 +72,8 @@ public final class ValidatePackCli {
             if (catalog.isPresent()) {
                 return catalog;
             }
-            if (!vanillaCatalog || environment.isPresent() || previous.isPresent() || datapack.isPresent()) {
+            if (!vanillaCatalog || !level.includes(ValidationLevel.ASSETS) || environment.isPresent() || previous.isPresent()
+                    || datapack.isPresent()) {
                 return Optional.empty();
             }
             return bundledVanillaCatalog(LoadEnvironment.defaults().mcVersion().toString());
@@ -187,7 +188,9 @@ public final class ValidatePackCli {
         PackCatalog catalog = PackCatalogJson.read(file.getFileName().toString(), Files.readAllBytes(file));
         LoadEnvironment defaults = LoadEnvironment.defaults();
         java.util.Set<String> mods = new java.util.TreeSet<>(defaults.loadedModIds());
-        mods.addAll(catalog.namespaces()); // mods, plus namespaces that are not mod ids (realms, resource packs)
+        // Only real mods: the pack's own namespaces must stay local even when the catalog was exported with the pack
+        // loaded. Namespaces that are not mods (realms, resource packs) resolve through the catalog's assets instead.
+        mods.addAll(catalog.mods().keySet());
         Platform platform = catalog.platform().equals("fabric") ? Platform.FABRIC : Platform.NEOFORGE;
         LoadEnvironment env = new LoadEnvironment(SemanticVersion.tryParse(catalog.targetMcVersion()).orElse(defaults.mcVersion()), platform,
                 mods, defaults.activeFeatures(), defaults.resourceTypes(), defaults.vocabulary());

@@ -86,6 +86,7 @@ public final class AssetValidator {
         Set<String> known = new TreeSet<>(localNamespaces);
         known.addAll(loadedModIds);
         known.add("minecraft");
+        known.addAll(externalNamespaces); // namespaces a catalog has assets for can resolve (realms, resource packs)
         this.knownNamespaces = known;
         this.out = out;
         this.fuzzy = fuzzy;
@@ -266,6 +267,9 @@ public final class AssetValidator {
 
     /** Reports a pack-local reference to a missing file; {@code true} when the reference is usable (or external). */
     private boolean require(String referencedPath, Identifier id, JsonValue at) {
+        if (assets.containsKey(referencedPath)) {
+            return !unusable.contains(referencedPath); // a file the pack ships always wins, whatever its namespace
+        }
         if (!knownNamespaces.contains(id.namespace())) {
             unknownNamespace(id, at.span(), knownNamespaces, fuzzy, out);
             return false;
