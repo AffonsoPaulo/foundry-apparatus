@@ -57,6 +57,8 @@ public final class ReloadGameTests {
         @SuppressWarnings("unchecked")
         CompletableFuture<Void>[] reload = new CompletableFuture[1];
         long[] before = {0};
+        net.minecraft.nbt.CompoundTag[] saved = new net.minecraft.nbt.CompoundTag[1];
+        BlockPos second = new BlockPos(1, 1, 0);
         Runnable reloadNow = () -> {
             before[0] = generation();
             reload[0] = server.reloadResources(server.getPackRepository().getSelectedIds());
@@ -90,6 +92,8 @@ public final class ReloadGameTests {
                 .thenWaitUntil(() -> helper.assertTrue(furnace(helper).activeRecipe().map(r -> r.recipeId().equals(PROBE)).orElse(false),
                         "the furnace must be running the new recipe"))
                 .thenExecute(() -> {
+                    // A copy saved while running comes back later (chunk reload, restart) after the recipe is gone.
+                    saved[0] = helper.getBlockEntity(FURNACE).saveWithFullMetadata(helper.getLevel().registryAccess());
                     try {
                         Files.deleteIfExists(probeFile());
                     } catch (IOException e) {
@@ -107,7 +111,93 @@ public final class ReloadGameTests {
                 })
                 .thenExecute(() -> helper.assertTrue(RuntimeSnapshotHolder.runtimeDiagnostics().snapshotForReport().stream()
                         .anyMatch(d -> d.code().equals("FA-RT-006")), "FA-RT-006 must be recorded"))
+                .thenExecute(() -> {
+                    helper.setBlock(second, BuiltInRegistries.BLOCK.get(ResourceLocation.parse("example:electric_furnace")));
+                    helper.getBlockEntity(second).loadWithComponents(saved[0], helper.getLevel().registryAccess());
+                    ApparatusInstance restored = ((SingleApparatusBlockEntity) helper.getBlockEntity(second)).instance().orElseThrow();
+                    helper.assertTrue(restored.activeRecipe().map(r -> r.recipeId().equals(PROBE)).orElse(false),
+                            "the saved copy still names the removed recipe");
+                })
+                .thenWaitUntil(() -> helper.assertTrue(((SingleApparatusBlockEntity) helper.getBlockEntity(second)).instance().orElseThrow()
+                        .activeRecipe().isEmpty(), "a saved machine whose recipe was removed cancels it when it ticks, without crashing"))
                 .thenSucceed();
+    }
+
+    /** A recipe edited while a machine runs it: the machine paid its inputs under the old definition, so it is cancelled. */
+    @GameTest(template = "empty_3x3x3", batch = "reload-edit", timeoutTicks = 2400)
+    public static void recipesEditedWhileRunningAreCancelled(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        @SuppressWarnings("unchecked")
+        CompletableFuture<Void>[] reload = new CompletableFuture[1];
+        long[] before = {0};
+        java.util.function.Consumer<String> writeAndReload = json -> {
+            try {
+                if (json == null) {
+                    Files.deleteIfExists(probeFile());
+                } else {
+                    Files.writeString(probeFile(), json);
+                }
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+            before[0] = generation();
+            reload[0] = server.reloadResources(server.getPackRepository().getSelectedIds());
+        };
+        String probe = """
+                {"schema_version": 1, "id": "example:reload_probe", "type": "foundry_apparatus:machine_recipe",
+                 "machines": ["example:electric_furnace"], "duration": 2000,
+                 "inputs": [{"type": "foundry_apparatus:item", "id": "minecraft:cobblestone", "amount": 1}],
+                 "outputs": [{"type": "foundry_apparatus:item", "id": "minecraft:stone", "amount": 1}]}
+                """;
+        String reformatted = """
+                {
+                  // the same recipe, written differently
+                  "id": "example:reload_probe",
+                  "schema_version": 1,
+                  "type": "foundry_apparatus:machine_recipe",
+                  "machines": [ "example:electric_furnace" ],
+                  "duration": 2000.0,
+                  "outputs": [ { "id": "minecraft:stone", "type": "foundry_apparatus:item", "amount": 1 } ],
+                  "inputs": [ { "type": "foundry_apparatus:item", "id": "minecraft:cobblestone", "amount": 1 } ]
+                }
+                """;
+        helper.startSequence()
+                .thenExecute(() -> writeAndReload.accept(probe))
+                .thenWaitUntil(() -> helper.assertTrue(reload[0].isDone() && generation() > before[0], "waiting for the reload commit"))
+                .thenExecute(() -> {
+                    helper.setBlock(FURNACE, BuiltInRegistries.BLOCK.get(ResourceLocation.parse("example:electric_furnace")));
+                    ApparatusInstance furnace = furnace(helper);
+                    ((ItemResourceStorage) furnace.storage("input").orElseThrow())
+                            .insert(MinecraftVariants.toVariant(new ItemStack(Items.COBBLESTONE), helper.getLevel().registryAccess()), 1, false);
+                })
+                .thenWaitUntil(() -> helper.assertTrue(furnace(helper).activeRecipe().isPresent(), "the furnace must be running the probe"))
+                .thenExecute(() -> writeAndReload.accept(reformatted))
+                .thenWaitUntil(() -> {
+                    helper.assertTrue(reload[0].isDone() && generation() > before[0], "waiting for the second commit");
+                    helper.assertTrue(furnace(helper).activeRecipe().isPresent(), "a reformatted recipe keeps running");
+                })
+                .thenExecute(() -> writeAndReload.accept(probe.replace("minecraft:stone", "minecraft:gravel")))
+                .thenWaitUntil(() -> {
+                    helper.assertTrue(reload[0].isDone() && generation() > before[0], "waiting for the third commit");
+                    helper.assertTrue(furnace(helper).activeRecipe().isEmpty(), "an edited recipe is cancelled");
+                })
+                .thenExecute(() -> writeAndReload.accept(null))
+                .thenWaitUntil(() -> helper.assertTrue(reload[0].isDone() && generation() > before[0], "cleanup reload"))
+                .thenSucceed();
+    }
+
+    /** Datapacks may override GUIs and logic; any other Foundry category in a datapack is refused (FA-COMPAT-005). */
+    @GameTest(template = "empty_3x3x3")
+    public static void datapackOverridesReachTheSnapshot(GameTestHelper helper) {
+        var snapshot = RuntimeSnapshotHolder.active().orElseThrow().snapshot();
+        var gui = snapshot.reloadable().guis().get(Identifier.parse("example:fluid_mixer"));
+        helper.assertTrue(gui != null && gui.width() == 200, "the datapack GUI override must replace the pack GUI");
+        helper.assertTrue(snapshot.diagnostics().stream().anyMatch(d -> d.code().equals("FA-COMPAT-005")
+                && d.location().relativePath().contains("foundry_apparatus_test") && d.location().relativePath().contains("machines/")),
+                "a machine in a datapack must be refused with FA-COMPAT-005 naming the pack: " + snapshot.diagnostics());
+        helper.assertTrue(!snapshot.startupModels().machines().containsKey(Identifier.parse("foundry_apparatus_test:sneaky_machine")),
+                "datapacks cannot add machines");
+        helper.succeed();
     }
 
     /** A startup definition changed on disk: the reload keeps the registered one and asks for a restart (FA-COMPAT-003). */

@@ -52,7 +52,12 @@ public final class NeoForgeLifecycleHooks {
         // After /reload the game syncs data to everyone (player == null) once recipes and tags are applied: commit then.
         NeoForge.EVENT_BUS.addListener(OnDatapackSyncEvent.class, e -> {
             if (e.getPlayer() == null) {
-                RuntimeSnapshotHolder.commitReload(e.getPlayerList().getServer());
+                try {
+                    RuntimeSnapshotHolder.commitReload(e.getPlayerList().getServer());
+                } catch (RuntimeException failure) {
+                    // The game's own reload steps after this event must still run.
+                    org.slf4j.LoggerFactory.getLogger("Foundry Apparatus").error("Foundry Apparatus reload commit failed", failure);
+                }
             }
         });
     }

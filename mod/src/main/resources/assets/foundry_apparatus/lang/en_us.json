@@ -49,5 +49,9 @@
   "command.foundry_apparatus.unit.rebound": "rebound",
   "command.foundry_apparatus.unit.cancelled": "active recipes cancelled",
   "command.foundry_apparatus.unit.errors": "errors",
-  "command.foundry_apparatus.unit.warnings": "warnings"
+  "command.foundry_apparatus.unit.warnings": "warnings",
+  "command.foundry_apparatus.reload.failed": "Reload not applied",
+  "command.foundry_apparatus.reload.failed.detail": "The previous definitions stay in use; the game log has the details (%s).",
+  "command.foundry_apparatus.reload.machine_failures": "Not moved:",
+  "command.foundry_apparatus.unit.machines_failed": "machines (see the game log)"
 }

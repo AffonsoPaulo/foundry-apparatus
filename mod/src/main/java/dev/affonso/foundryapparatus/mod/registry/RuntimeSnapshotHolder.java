@@ -78,9 +78,10 @@ public final class RuntimeSnapshotHolder {
         /**
          * Moves to the new snapshot between ticks.
          *
-         * @return the id of an active recipe that was cancelled because the reload removed it, if any
+         * @param previous the snapshot the machine ran on (an active recipe whose definition changed is cancelled)
+         * @return the id of an active recipe that was cancelled because the reload removed or changed it, if any
          */
-        Optional<Identifier> rebind(Active active, RuntimeDiagnosticsCollector diagnostics);
+        Optional<Identifier> rebind(Active active, Optional<Active> previous, RuntimeDiagnosticsCollector diagnostics);
     }
 
     private static volatile LoadSnapshot startup;
@@ -273,15 +274,29 @@ public final class RuntimeSnapshotHolder {
         if (startup == null) {
             return;
         }
-        rebuild(server);
+        Optional<Active> previous = Optional.ofNullable(active);
+        try {
+            rebuild(server);
+        } catch (RuntimeException e) {
+            // Never break the game's reload: the machines keep running on the previous generation.
+            LOGGER.error("Foundry Apparatus could not apply the reload; the previous definitions stay in use", e);
+            ReloadSummary.failed(server, e);
+            return;
+        }
         Active current = active;
         int cancelled = 0;
+        int failed = 0;
         for (LiveApparatus apparatus : List.copyOf(LIVE)) {
-            if (apparatus.rebind(current, RUNTIME_DIAGNOSTICS).isPresent()) {
-                cancelled++;
+            try {
+                if (apparatus.rebind(current, previous, RUNTIME_DIAGNOSTICS).isPresent()) {
+                    cancelled++;
+                }
+            } catch (RuntimeException e) {
+                failed++;
+                LOGGER.error("Foundry Apparatus could not move a machine to the reloaded definitions", e);
             }
         }
-        ReloadSummary.send(server, current, LIVE.size(), cancelled);
+        ReloadSummary.send(server, current, LIVE.size(), cancelled, failed);
     }
 
     private static void rebuild(MinecraftServer server) {

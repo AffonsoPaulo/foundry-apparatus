@@ -89,7 +89,8 @@ public final class SingleApparatusBlockEntity extends BlockEntity implements Run
 
     /** Follows a reload commit: same definition, new generation and recipe index; a removed active recipe is cancelled. */
     @Override
-    public Optional<Identifier> rebind(RuntimeSnapshotHolder.Active active, RuntimeDiagnosticsCollector diagnostics) {
+    public Optional<Identifier> rebind(RuntimeSnapshotHolder.Active active, Optional<RuntimeSnapshotHolder.Active> previous,
+            RuntimeDiagnosticsCollector diagnostics) {
         if (instance == null || active == null) {
             return Optional.empty();
         }
@@ -98,7 +99,8 @@ public final class SingleApparatusBlockEntity extends BlockEntity implements Run
             return Optional.empty();
         }
         Optional<Identifier> running = instance.activeRecipe().map(r -> r.recipeId());
-        boolean cancelled = active.engine().rebindSnapshot(instance, definition.get(), active.generation(), active.index()).recipeCancelled();
+        boolean cancelled = active.engine().rebindSnapshot(instance, definition.get(), active.generation(), active.index(),
+                previous.map(RuntimeSnapshotHolder.Active::index)).recipeCancelled();
         if (!cancelled || running.isEmpty()) {
             return Optional.empty();
         }
@@ -106,7 +108,7 @@ public final class SingleApparatusBlockEntity extends BlockEntity implements Run
         out.report(DiagnosticCodes.FA_RT_006, definition.get().header().source(), java.util.Map.of("recipe", running.get()));
         String where = level == null ? "" : level.dimension().location() + " " + worldPosition.toShortString();
         out.diagnostics().forEach(d -> diagnostics.report(d, Optional.of(where)));
-        LOGGER.info("Foundry Apparatus cancelled the active recipe {} of {} at {} after the reload; storages were kept", running.get(),
+        LOGGER.info("Foundry Apparatus cancelled the active recipe {} of {} at {} (removed or changed by the reload); storages were kept", running.get(),
                 definitionId(), where);
         return running;
     }

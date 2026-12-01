@@ -20,7 +20,21 @@ public final class ReloadSummary {
     private ReloadSummary() {
     }
 
-    public static void send(MinecraftServer server, RuntimeSnapshotHolder.Active active, int liveMachines, int cancelled) {
+    /** The reload could not be applied: machines keep the previous definitions. */
+    public static void failed(MinecraftServer server, RuntimeException error) {
+        MutableComponent message = ChatText.header(ChatText.tr("reload.failed", "Reload not applied"), ChatFormatting.RED)
+                .append(Component.literal("\n  ")).append(ChatText.tr("reload.failed.detail",
+                        "The previous definitions stay in use; the game log has the details (%s).", String.valueOf(error.getMessage()))
+                        .withStyle(ChatFormatting.GRAY));
+        toOperators(server, message);
+    }
+
+    private static void toOperators(MinecraftServer server, Component message) {
+        server.getPlayerList().getPlayers().stream().filter(player -> player.hasPermissions(2))
+                .forEach(player -> player.sendSystemMessage(message));
+    }
+
+    public static void send(MinecraftServer server, RuntimeSnapshotHolder.Active active, int liveMachines, int cancelled, int failed) {
         if (active == null) {
             return;
         }
@@ -38,6 +52,10 @@ public final class ReloadSummary {
         message.append(ChatText.line(ChatText.tr("reload.machines", "Machines:"))
                 .append(ChatText.count(liveMachines, ChatText.tr("unit.rebound", "rebound"))).append(ChatText.separator())
                 .append(ChatText.count(cancelled, ChatText.tr("unit.cancelled", "active recipes cancelled"))));
+        if (failed > 0) {
+            message.append(ChatText.line(ChatText.tr("reload.machine_failures", "Not moved:"))
+                    .append(ChatText.count(failed, ChatText.tr("unit.machines_failed", "machines (see the game log)")).withStyle(ChatFormatting.RED)));
+        }
         message.append(ChatText.line(ChatText.tr("reload.diagnostics", "Diagnostics:"))
                 .append(ChatText.count(errors, ChatText.tr("unit.errors", "errors")).withStyle(errors > 0 ? ChatFormatting.RED : ChatFormatting.WHITE))
                 .append(ChatText.separator())
@@ -50,7 +68,6 @@ public final class ReloadSummary {
         LOGGER.info("Foundry Apparatus reload: {} machine recipes ({} from datapacks), {} machines rebound, {} active recipes cancelled, "
                 + "{} errors, {} warnings{}", active.index().size(), fromDatapacks, liveMachines, cancelled, errors, warnings,
                 restart ? "; startup definitions changed, restart to apply them" : "");
-        server.getPlayerList().getPlayers().stream().filter(player -> player.hasPermissions(2))
-                .forEach(player -> player.sendSystemMessage(message));
+        toOperators(server, message);
     }
 }
