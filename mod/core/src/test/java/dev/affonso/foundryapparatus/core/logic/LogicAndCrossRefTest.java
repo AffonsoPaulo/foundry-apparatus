@@ -312,4 +312,29 @@ class LogicAndCrossRefTest {
         assertEquals(List.of("/node_graph/edges/2"), pointers("FA-SCH-009"));
         assertTrue(codes().contains("FA-COMPAT-006"));
     }
+
+    @org.junit.jupiter.api.Timeout(10)
+    @Test
+    void sharedGraphNodesCompileOnceNotPerPath() {
+        // Ladder: trigger -> 25 layers of 2 actions, each wired to both actions of the next layer (2^25 paths).
+        StringBuilder nodes = new StringBuilder("{\"id\": \"t\", \"kind\": \"trigger\", \"type\": \"recipe_completed\"}");
+        StringBuilder edges = new StringBuilder("{\"from\": \"t\", \"to\": \"a0\"}, {\"from\": \"t\", \"to\": \"b0\"}");
+        int layers = 25;
+        for (int i = 0; i < layers; i++) {
+            for (String n : List.of("a" + i, "b" + i)) {
+                nodes.append(", {\"id\": \"").append(n)
+                        .append("\", \"kind\": \"action\", \"type\": \"add_variable\", \"params\": {\"variable\": \"heat\", \"amount\": 1}}");
+                if (i + 1 < layers) {
+                    edges.append(", {\"from\": \"").append(n).append("\", \"to\": \"a").append(i + 1).append("\"}");
+                    edges.append(", {\"from\": \"").append(n).append("\", \"to\": \"b").append(i + 1).append("\"}");
+                }
+            }
+        }
+        String graph = "{\"schema_version\": 1, \"id\": \"mypack:ladder\", \"node_graph\": {\"nodes\": [" + nodes + "], \"edges\": [" + edges + "]}}";
+        LogicDefinition g = reloadable.logic(json(graph), "logic/ladder.json").orElseThrow();
+        String m = MACHINE.replace("\"variables\":", "\"logic_refs\": [\"mypack:ladder\"], \"variables\":");
+        ApparatusDefinition def = startup.machine(json(m), "machines/mixer.json").orElseThrow().definition();
+        CrossReferenceValidator.Result result = crossRef(List.of(def), List.of(), Map.of(), Map.of(Identifier.parse("mypack:ladder"), g));
+        assertTrue(result.plans().containsKey(def.id()));
+    }
 }

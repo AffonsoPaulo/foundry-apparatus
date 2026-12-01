@@ -28,12 +28,10 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.TreeMap;
 
 /**
@@ -163,12 +161,14 @@ public final class ExecutableLogicPlanCompiler {
             case NodeGraphDefinition graph -> {
                 Map<String, LogicNodeSpec> nodes = new LinkedHashMap<>();
                 graph.nodes().forEach(n -> nodes.putIfAbsent(n.id(), n));
+                // Each node is compiled once and shared by every path that reaches it (linear plan size on DAGs).
+                Map<String, PlanNode> memo = new HashMap<>();
                 for (LogicNodeSpec node : graph.nodes()) {
                     if (node.kind() != NodeKind.TRIGGER) {
                         continue;
                     }
                     String path = "graph/" + node.id();
-                    List<PlanNode> body = successors(logicKey, graph, nodes, node.id(), "out", variables, new HashSet<>());
+                    List<PlanNode> body = successors(logicKey, graph, nodes, node.id(), "out", variables, memo);
                     CompiledTrigger t = new CompiledTrigger(stepId(logicKey, path), entry(node.entry(), variables), 0, 100, body);
                     byTrigger.computeIfAbsent(node.entry().type(), k -> new ArrayList<>()).add(t);
                 }
@@ -196,29 +196,37 @@ public final class ExecutableLogicPlanCompiler {
     }
 
     private List<PlanNode> successors(String key, NodeGraphDefinition graph, Map<String, LogicNodeSpec> nodes, String from,
-            String port, List<VariableDefinition> variables, Set<String> onPath) {
+            String port, List<VariableDefinition> variables, Map<String, PlanNode> memo) {
         List<PlanNode> result = new ArrayList<>();
         for (LogicEdgeSpec edge : graph.edges()) {
-            if (!edge.from().equals(from) || !edge.fromPort().equals(port) || onPath.contains(edge.to())) {
+            if (!edge.from().equals(from) || !edge.fromPort().equals(port)) {
                 continue;
             }
             LogicNodeSpec target = nodes.get(edge.to());
-            if (target == null) {
+            if (target == null || target.kind() == NodeKind.TRIGGER) {
                 continue;
             }
-            onPath.add(target.id());
-            String id = stepId(key, "graph/" + target.id());
-            if (target.kind() == NodeKind.CONDITION) {
-                result.add(new ConditionStep(id, entry(target.entry(), variables),
-                        successors(key, graph, nodes, target.id(), "true", variables, onPath),
-                        successors(key, graph, nodes, target.id(), "false", variables, onPath)));
-            } else if (target.kind() == NodeKind.ACTION) {
-                result.add(new ActionStep(id, entry(target.entry(), variables),
-                        successors(key, graph, nodes, target.id(), "out", variables, onPath)));
-            }
-            onPath.remove(target.id());
+            result.add(node(key, graph, nodes, target, variables, memo));
         }
         return result;
+    }
+
+    /** Compiles a node once (graphs are acyclic after {@link #validateGraph}). */
+    private PlanNode node(String key, NodeGraphDefinition graph, Map<String, LogicNodeSpec> nodes, LogicNodeSpec target,
+            List<VariableDefinition> variables, Map<String, PlanNode> memo) {
+        PlanNode cached = memo.get(target.id());
+        if (cached != null) {
+            return cached;
+        }
+        String id = stepId(key, "graph/" + target.id());
+        PlanNode compiled = target.kind() == NodeKind.CONDITION
+                ? new ConditionStep(id, entry(target.entry(), variables),
+                        successors(key, graph, nodes, target.id(), "true", variables, memo),
+                        successors(key, graph, nodes, target.id(), "false", variables, memo))
+                : new ActionStep(id, entry(target.entry(), variables),
+                        successors(key, graph, nodes, target.id(), "out", variables, memo));
+        memo.put(target.id(), compiled);
+        return compiled;
     }
 
     private CompiledEntry entry(TypedEntry entry, List<VariableDefinition> variables) {
