@@ -98,6 +98,10 @@ public final class ExternalReferences {
                             kindFor(e.type(), r.tag()).ifPresent(k -> add(refs, packIds, k, r.id(), r.span(), key));
                             addComponents(refs, r.components(), key);
                         });
+                        e.remainder().item().ifPresent(r -> {
+                            add(refs, packIds, Kind.ITEM, r.id(), r.span(), key);
+                            addComponents(refs, r.components(), key);
+                        });
                     }
                 }
                 case AcquisitionCraftingRecipe cr -> {

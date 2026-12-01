@@ -19,14 +19,42 @@ public sealed interface RecipeDefinition permits RecipeDefinition.MachineRecipe,
     enum ConsumptionTiming { START, PER_TICK, END }
 
     /**
+     * What is left after an input item is consumed.
+     *
+     * @param item the explicit remainder ({@link Mode#EXPLICIT} only)
+     */
+    record Remainder(Mode mode, Optional<StorageSlotSpec.ResourceRef> item) {
+
+        /** {@code AUTO} = the game's crafting remainder (water bucket → bucket). */
+        public enum Mode { AUTO, NONE, EXPLICIT }
+
+        public static final Remainder AUTO = new Remainder(Mode.AUTO, Optional.empty());
+        public static final Remainder NONE = new Remainder(Mode.NONE, Optional.empty());
+    }
+
+    /**
      * Resource quantity in the JSON unit of its type.
      *
      * @param resource concrete resource id or tag, when the type needs one (items, fluids)
      * @param storage explicit machine storage, when given
      * @param chance in (0, 100]; outputs only
+     * @param consume inputs only: {@code false} = catalyst (required, never consumed)
+     * @param damage inputs only (items): durability removed instead of consuming the item (tool)
+     * @param remainder inputs only (items): what is left after consumption
      */
     record ResourceEntry(Identifier type, Optional<StorageSlotSpec.ResourceRef> resource, long amount,
-            OptionalDouble chance, ConsumptionTiming consumption, Optional<String> storage, SourceSpan span) {
+            OptionalDouble chance, ConsumptionTiming consumption, Optional<String> storage, boolean consume,
+            java.util.OptionalInt damage, Remainder remainder, SourceSpan span) {
+
+        public ResourceEntry(Identifier type, Optional<StorageSlotSpec.ResourceRef> resource, long amount,
+                OptionalDouble chance, ConsumptionTiming consumption, Optional<String> storage, SourceSpan span) {
+            this(type, resource, amount, chance, consumption, storage, true, java.util.OptionalInt.empty(), Remainder.AUTO, span);
+        }
+
+        /** Whether the entry removes items from the machine (not a catalyst and not a tool). */
+        public boolean consumesItems() {
+            return consume && damage.isEmpty();
+        }
     }
 
     /**

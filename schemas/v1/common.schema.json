@@ -174,6 +174,31 @@
           "$ref": "#/$defs/components_patch"
         },
         "strict": { "description": "Inputs only: require exactly the listed components.", "type": "boolean", "default": false },
+        "consume": {
+          "description": "Inputs only: false makes the item a catalyst (required, never consumed).",
+          "type": "boolean",
+          "default": true
+        },
+        "damage": {
+          "description": "Inputs only (items): use the item as a tool, removing this much durability instead of consuming it; it disappears when it breaks.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "remainder": {
+          "description": "Inputs only (items): what is left after the item is consumed. 'auto' (default) uses the game's crafting remainder (water bucket -> bucket), 'none' leaves nothing, or an explicit item.",
+          "oneOf": [
+            { "enum": ["auto", "none"] },
+            {
+              "type": "object",
+              "required": ["id"],
+              "properties": {
+                "id": { "$ref": "#/$defs/identifier" },
+                "components": { "$ref": "#/$defs/components_patch" }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
         "params": { "type": "object" }
       },
       "not": { "required": ["id", "tag"] },

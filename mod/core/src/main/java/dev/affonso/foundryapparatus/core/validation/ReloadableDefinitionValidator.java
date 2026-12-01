@@ -158,6 +158,34 @@ public final class ReloadableDefinitionValidator {
         return Optional.of(new OutputGroup(groupChance, results, g.object().span()));
     }
 
+    /** {@code "auto"} (default), {@code "none"} or {@code {"id": ..., "components"?: ...}}. */
+    private RecipeDefinition.Remainder remainder(ObjectReader e) {
+        Optional<JsonValue> raw = e.raw("remainder");
+        if (raw.isEmpty()) {
+            return RecipeDefinition.Remainder.AUTO;
+        }
+        if (raw.get() instanceof JsonString s) {
+            return switch (s.value()) {
+                case "auto" -> RecipeDefinition.Remainder.AUTO;
+                case "none" -> RecipeDefinition.Remainder.NONE;
+                default -> {
+                    e.domain("remainder", "'" + s.value() + "'", "'auto', 'none' or an item object");
+                    yield RecipeDefinition.Remainder.AUTO;
+                }
+            };
+        }
+        if (raw.get() instanceof JsonObject o) {
+            ObjectReader r = e.child(o).allow("id", "components");
+            Optional<Identifier> id = r.identifier("id", true);
+            ComponentSpec components = reader.componentSpec(r, true);
+            r.finish();
+            return id.map(i -> new RecipeDefinition.Remainder(RecipeDefinition.Remainder.Mode.EXPLICIT,
+                    Optional.of(new ResourceRef(i, false, components, r.spanOf("id"))))).orElse(RecipeDefinition.Remainder.AUTO);
+        }
+        ctx.out().report(DiagnosticCodes.FA_SCH_002, raw.get().span(), Map.of("field", "remainder", "expected", "'auto', 'none' or object"));
+        return RecipeDefinition.Remainder.AUTO;
+    }
+
     /** Item and fluid outputs must name a concrete id: a machine cannot produce "any item of a tag". */
     private void rejectTagOutput(ObjectReader o) {
         if (o.object().has("tag") && !o.object().has("id")) {
@@ -176,7 +204,8 @@ public final class ReloadableDefinitionValidator {
     private List<ResourceEntry> resourceEntries(List<ObjectReader> readers, boolean outputs) {
         List<ResourceEntry> result = new ArrayList<>();
         for (ObjectReader e : readers) {
-            e.allow("type", "id", "tag", "amount", "chance", "consumption", "storage", "params", "components", "strict");
+            e.allow("type", "id", "tag", "amount", "chance", "consumption", "storage", "params", "components", "strict",
+                    "consume", "damage", "remainder");
             Optional<Identifier> type = e.vocabularyType("type", true);
             ComponentSpec components = reader.componentSpec(e, outputs);
             Optional<ResourceRef> resource = Optional.empty();
@@ -202,9 +231,32 @@ public final class ReloadableDefinitionValidator {
                     .map(t -> ConsumptionTiming.valueOf(t.toUpperCase(Locale.ROOT))).orElse(ConsumptionTiming.START);
             Optional<String> storage = e.localName("storage", false);
             e.object("params", false);
+            boolean isItem = type.isPresent() && type.get().equals(dev.affonso.foundryapparatus.core.api.ResourceTypeDescriptor.ITEM);
+            boolean consume = e.bool("consume", true);
+            java.util.OptionalInt damage = java.util.OptionalInt.empty();
+            OptionalLong rawDamage = e.integer("damage", false, 1, Integer.MAX_VALUE);
+            if (rawDamage.isPresent()) {
+                damage = java.util.OptionalInt.of((int) rawDamage.getAsLong());
+            }
+            RecipeDefinition.Remainder remainder = remainder(e);
+            if (outputs) {
+                for (String inputOnly : List.of("consume", "damage", "remainder", "strict")) {
+                    if (e.object().has(inputOnly)) {
+                        e.domain(inputOnly, "'" + inputOnly + "'", "a field of inputs only");
+                    }
+                }
+            } else if (type.isPresent()) {
+                if (!isItem && (damage.isPresent() || e.object().has("remainder"))) {
+                    e.domain(damage.isPresent() ? "damage" : "remainder", "{...}", "damage and remainder only on item inputs");
+                }
+                if (e.object().has("remainder") && (!consume || damage.isPresent())) {
+                    e.domain("remainder", "'remainder'", "a consumed input (not a catalyst or a tool)");
+                }
+            }
             e.finish();
             if (type.isPresent() && amount.isPresent()) {
-                result.add(new ResourceEntry(type.get(), resource, amount.getAsLong(), chance, timing, storage, e.object().span()));
+                result.add(new ResourceEntry(type.get(), resource, amount.getAsLong(), chance, timing, storage, consume, damage,
+                        remainder, e.object().span()));
             }
         }
         return result;

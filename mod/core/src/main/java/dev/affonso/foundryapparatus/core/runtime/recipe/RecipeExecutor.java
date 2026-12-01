@@ -7,6 +7,7 @@ import dev.affonso.foundryapparatus.core.model.RecipeDefinition.OutputGroup;
 import dev.affonso.foundryapparatus.core.model.RecipeDefinition.ResourceEntry;
 import dev.affonso.foundryapparatus.core.model.StorageSlotSpec;
 import dev.affonso.foundryapparatus.core.runtime.StatusReasonCode;
+import dev.affonso.foundryapparatus.core.runtime.port.ItemBehavior;
 import dev.affonso.foundryapparatus.core.runtime.port.ResourceResolver;
 import dev.affonso.foundryapparatus.core.runtime.recipe.UpgradeModifierAggregator.UpgradeModifiers;
 import dev.affonso.foundryapparatus.core.runtime.storage.EnergyResourceStorage;
@@ -14,6 +15,7 @@ import dev.affonso.foundryapparatus.core.runtime.storage.FluidResourceStorage;
 import dev.affonso.foundryapparatus.core.runtime.storage.FluidUnits;
 import dev.affonso.foundryapparatus.core.runtime.storage.FluidVariant;
 import dev.affonso.foundryapparatus.core.runtime.storage.ItemResourceStorage;
+import dev.affonso.foundryapparatus.core.runtime.storage.ItemStackValue;
 import dev.affonso.foundryapparatus.core.runtime.storage.ItemVariant;
 import dev.affonso.foundryapparatus.core.runtime.storage.RedstoneResourceStorage;
 import dev.affonso.foundryapparatus.core.runtime.storage.ResourceStorage;
@@ -54,12 +56,14 @@ public final class RecipeExecutor {
 
     private final StorageFactory matcher;
     private final ResourceResolver resolver;
+    private final ItemBehavior items;
     private final DoubleSupplier random;
 
     /** @param random uniform values in {@code [0, 1)} used for output chances */
-    public RecipeExecutor(StorageFactory matcher, ResourceResolver resolver, DoubleSupplier random) {
+    public RecipeExecutor(StorageFactory matcher, ResourceResolver resolver, ItemBehavior items, DoubleSupplier random) {
         this.matcher = matcher;
         this.resolver = resolver;
+        this.items = items;
         this.random = random;
     }
 
@@ -184,8 +188,12 @@ public final class RecipeExecutor {
             s.setEventsSuppressed(true, false);
         }
         Attempt result = Attempt.OK;
+        // Consumed inputs first, then catalysts and tools (so a catalyst never counts an item about to be consumed),
+        // then outputs. The sort is stable, keeping the declared order within each group.
+        List<Op> ordered = new ArrayList<>(ops);
+        ordered.sort(java.util.Comparator.comparingInt(op -> !op.input() ? 2 : op.entry().consumesItems() ? 0 : 1));
         try {
-            for (Op op : ops) {
+            for (Op op : ordered) {
                 result = apply(storages, op, modifiers);
                 if (!result.success()) {
                     break;
@@ -226,6 +234,19 @@ public final class RecipeExecutor {
             return Attempt.fail(StatusReasonCode.REDSTONE_DISABLED, firstId);
         }
         long remaining = e.type().equals(ResourceTypeDescriptor.FLUID) ? FluidUnits.fromMillibuckets(amount) : amount;
+        if (op.input() && e.type().equals(ResourceTypeDescriptor.ITEM)) {
+            return applyItemInput(storages, targets, e, amount, firstId);
+        }
+        if (op.input() && !e.consume()) {
+            // Catalyst of a non-item resource: must be present, never consumed.
+            for (ResourceStorage s : targets) {
+                remaining -= Math.min(remaining, available(s, e));
+                if (remaining == 0) {
+                    return Attempt.OK;
+                }
+            }
+            return Attempt.fail(StatusReasonCode.INSUFFICIENT_INPUT, firstId);
+        }
         if (op.input()) {
             for (ResourceStorage s : targets) {
                 remaining -= extract(s, e, remaining);
@@ -246,6 +267,86 @@ public final class RecipeExecutor {
             }
         }
         return Attempt.fail(StatusReasonCode.OUTPUT_FULL, firstId);
+    }
+
+    /**
+     * Item inputs: catalysts must be present ({@code consume: false}); tools lose durability and stay in their storage
+     * ({@code damage}); consumed items leave their remainder in an item output storage, or back in the storage they came
+     * from when the machine has none.
+     */
+    private Attempt applyItemInput(Map<String, ResourceStorage> storages, List<ResourceStorage> targets, ResourceEntry e,
+            long amount, String firstId) {
+        Predicate<ItemVariant> m = e.resource().<Predicate<ItemVariant>>map(ref -> v -> matcher.matches(v, ref)).orElse(v -> true);
+        if (!e.consume() && e.damage().isEmpty()) {
+            long present = 0;
+            for (ResourceStorage s : targets) {
+                present += ((ItemResourceStorage) s).count(m);
+            }
+            return present >= amount ? Attempt.OK : Attempt.fail(StatusReasonCode.INSUFFICIENT_INPUT, firstId);
+        }
+        long remaining = amount;
+        List<Map.Entry<ItemResourceStorage, ItemStackValue>> taken = new ArrayList<>();
+        for (ResourceStorage s : targets) {
+            ItemResourceStorage itemStorage = (ItemResourceStorage) s;
+            for (ItemStackValue stack : itemStorage.extract(m, remaining, false)) {
+                taken.add(Map.entry(itemStorage, stack));
+                remaining -= stack.count();
+            }
+            if (remaining == 0) {
+                break;
+            }
+        }
+        if (remaining > 0) {
+            return Attempt.fail(StatusReasonCode.INSUFFICIENT_INPUT, firstId);
+        }
+        for (Map.Entry<ItemResourceStorage, ItemStackValue> t : taken) {
+            ItemStackValue stack = t.getValue();
+            if (e.damage().isPresent()) {
+                Optional<ItemVariant> damaged = items.damage(stack.variant(), e.damage().getAsInt());
+                if (damaged.isPresent() && t.getKey().insert(damaged.get(), stack.count(), false) < stack.count()) {
+                    return Attempt.fail(StatusReasonCode.OUTPUT_FULL, t.getKey().storageId());
+                }
+                continue;
+            }
+            Optional<ItemVariant> remainder = switch (e.remainder().mode()) {
+                case NONE -> Optional.empty();
+                case AUTO -> items.craftingRemainder(stack.variant());
+                case EXPLICIT -> e.remainder().item().flatMap(ref -> resolver.item(ref.id(), ref.components().json()));
+            };
+            if (remainder.isPresent() && !placeRemainder(storages, t.getKey(), remainder.get(), stack.count())) {
+                return Attempt.fail(StatusReasonCode.OUTPUT_FULL, t.getKey().storageId());
+            }
+        }
+        return Attempt.OK;
+    }
+
+    /** Remainders go to item output storages first, then to bidirectional ones, then back to the source storage. */
+    private static boolean placeRemainder(Map<String, ResourceStorage> storages, ItemResourceStorage source, ItemVariant remainder, long count) {
+        long left = count;
+        for (StorageSlotSpec.Direction direction : List.of(StorageSlotSpec.Direction.OUT, StorageSlotSpec.Direction.BOTH)) {
+            for (ResourceStorage s : storages.values()) {
+                if (s instanceof ItemResourceStorage out && s.direction() == direction) {
+                    left -= out.insert(remainder, left, false);
+                    if (left == 0) {
+                        return true;
+                    }
+                }
+            }
+        }
+        left -= source.insert(remainder, left, false);
+        return left == 0;
+    }
+
+    private long available(ResourceStorage s, ResourceEntry e) {
+        return switch (s) {
+            case FluidResourceStorage fluids -> {
+                Predicate<FluidVariant> m = e.resource().<Predicate<FluidVariant>>map(ref -> v -> matcher.matches(v, ref)).orElse(v -> true);
+                yield fluids.fluid().filter(m).isPresent() ? fluids.droplets() : 0;
+            }
+            case EnergyResourceStorage energy -> energy.stored();
+            case XpResourceStorage xp -> xp.points();
+            default -> 0;
+        };
     }
 
     private Optional<Object> outputVariant(ResourceEntry e) {
