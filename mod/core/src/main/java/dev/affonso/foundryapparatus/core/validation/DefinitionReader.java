@@ -188,8 +188,9 @@ public final class DefinitionReader {
      * are kept as written (decoded later by the game's codecs).
      */
     public ComponentSpec componentSpec(ObjectReader r, boolean allowRemovals) {
-        r.allow("components", "strict");
-        boolean strict = r.bool("strict", false);
+        // "strict" belongs to predicates only: on patches (outputs, results, remainders) it stays an unknown field.
+        r.allow(allowRemovals ? new String[] {"components"} : new String[] {"components", "strict"});
+        boolean strict = !allowRemovals && r.bool("strict", false);
         Optional<JsonObject> object = r.object("components", false);
         if (object.isEmpty()) {
             return ComponentSpec.NONE;

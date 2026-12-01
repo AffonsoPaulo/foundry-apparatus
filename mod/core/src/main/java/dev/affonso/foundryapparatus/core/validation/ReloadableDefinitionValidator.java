@@ -249,6 +249,9 @@ public final class ReloadableDefinitionValidator {
                 if (!isItem && (damage.isPresent() || e.object().has("remainder"))) {
                     e.domain(damage.isPresent() ? "damage" : "remainder", "{...}", "damage and remainder only on item inputs");
                 }
+                if (!consume && damage.isPresent()) {
+                    e.domain("damage", "'damage'", "a consumed input (a tool with consume: false is ambiguous)");
+                }
                 if (e.object().has("remainder") && (!consume || damage.isPresent())) {
                     e.domain("remainder", "'remainder'", "a consumed input (not a catalyst or a tool)");
                 }

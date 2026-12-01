@@ -137,10 +137,22 @@ class ReusableInputTest {
                 {"schema_version": 1, "id": "mypack:bad", "type": "foundry_apparatus:machine_recipe", "machines": ["mypack:m"], "duration": 1,
                  "inputs": [{"type": "energy", "amount": 10, "damage": 1},
                             {"type": "item", "id": "minecraft:stick", "amount": 1, "consume": false, "remainder": "none"},
-                            {"type": "item", "id": "minecraft:stick", "amount": 1, "remainder": "maybe"}],
+                            {"type": "item", "id": "minecraft:stick", "amount": 1, "remainder": "maybe"},
+                            {"type": "item", "id": "minecraft:shears", "amount": 1, "consume": false, "damage": 1}],
                  "outputs": [{"type": "item", "id": "minecraft:clay", "amount": 1, "consume": false}]}
                 """, 64).value().orElseThrow(), "recipes/bad.json");
-        assertEquals(List.of("/inputs/0/damage", "/inputs/1/remainder", "/inputs/2/remainder", "/outputs/0/consume"),
+        assertEquals(List.of("/inputs/0/damage", "/inputs/1/remainder", "/inputs/2/remainder", "/inputs/3/damage", "/outputs/0/consume"),
                 ctx.out().diagnostics().stream().filter(d -> d.code().equals("FA-SCH-004")).map(d -> d.location().fieldPath()).toList());
+    }
+
+    @Test
+    void strictIsRejectedOnPatches() {
+        new ReloadableDefinitionValidator(ctx).recipe((JsonObject) JsoncParser.parse("r.json", """
+                {"schema_version": 1, "id": "mypack:c", "type": "foundry_apparatus:crafting_shapeless",
+                 "ingredients": [{"id": "minecraft:stick"}],
+                 "result": {"id": "minecraft:stick", "strict": true, "components": {"minecraft:rarity": "rare"}}}
+                """, 64).value().orElseThrow(), "recipes/c.json");
+        assertTrue(ctx.out().diagnostics().stream().anyMatch(d -> d.location().fieldPath().equals("/result/strict")),
+                () -> ctx.out().diagnostics().toString());
     }
 }

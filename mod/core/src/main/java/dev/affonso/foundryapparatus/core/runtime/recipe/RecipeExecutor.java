@@ -311,8 +311,18 @@ public final class RecipeExecutor {
             Optional<ItemVariant> remainder = switch (e.remainder().mode()) {
                 case NONE -> Optional.empty();
                 case AUTO -> items.craftingRemainder(stack.variant());
-                case EXPLICIT -> e.remainder().item().flatMap(ref -> resolver.item(ref.id(), ref.components().json()));
+                case EXPLICIT -> {
+                    Optional<ItemVariant> explicit = e.remainder().item().flatMap(ref -> resolver.item(ref.id(), ref.components().json()));
+                    if (explicit.isEmpty()) {
+                        // An unknown item or invalid patch (reported at load): never drop it silently.
+                        yield null;
+                    }
+                    yield explicit;
+                }
             };
+            if (remainder == null) {
+                return Attempt.fail(StatusReasonCode.OUTPUT_FULL, t.getKey().storageId());
+            }
             if (remainder.isPresent() && !placeRemainder(storages, t.getKey(), remainder.get(), stack.count())) {
                 return Attempt.fail(StatusReasonCode.OUTPUT_FULL, t.getKey().storageId());
             }
