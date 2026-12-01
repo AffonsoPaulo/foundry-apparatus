@@ -21,7 +21,7 @@ dependencies {
 
 // Platform classes of other loaders are filtered out by path, never by versioned comments (ADR 0006).
 sourceSets.main {
-    java.exclude("dev/foundryapparatus/platform/fabric/**")
+    java.exclude("dev/affonso/foundryapparatus/platform/fabric/**")
 }
 
 neoForge {

@@ -8,7 +8,7 @@ stonecutter parameters {
         tags(version, loader)
     }
 
-    // Exposes the loader as a constant for versioned comments (allowed only in dev.foundryapparatus.mod.version).
+    // Exposes the loader as a constant for versioned comments (allowed only in dev.affonso.foundryapparatus.mod.version).
     constants {
         match(loader, "fabric", "neoforge")
     }

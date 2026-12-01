@@ -1,7 +1,7 @@
 # Centralized per-target properties (Stonecutter 0.10). Versions are resolved from official sources.
 mod.id = "foundry_apparatus"
 mod.name = "Foundry Apparatus"
-mod.group = "dev.foundryapparatus"
+mod.group = "dev.affonso.foundryapparatus"
 mod.version = "0.1.0"
 mod.license = "PolyForm-Shield-1.0.0"
 

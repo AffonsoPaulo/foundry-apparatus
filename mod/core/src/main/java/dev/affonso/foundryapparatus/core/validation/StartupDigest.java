@@ -1,0 +1,90 @@
+package dev.affonso.foundryapparatus.core.validation;
+
+import dev.affonso.foundryapparatus.core.api.Identifier;
+import dev.affonso.foundryapparatus.core.model.AuxiliaryDefinitions.AuxiliaryBlockDefinition;
+import dev.affonso.foundryapparatus.core.model.AuxiliaryDefinitions.AuxiliaryItemDefinition;
+import dev.affonso.foundryapparatus.core.model.CarrierDefinition;
+import dev.affonso.foundryapparatus.core.model.CarrierDefinition.ItemCarrier;
+import dev.affonso.foundryapparatus.core.model.CarrierDefinition.MultiblockCarrier;
+import dev.affonso.foundryapparatus.core.model.CarrierDefinition.SingleBlockCarrier;
+import dev.affonso.foundryapparatus.core.model.StorageSlotSpec;
+import dev.affonso.foundryapparatus.core.model.VisualDefinition;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
+import java.util.List;
+
+/**
+ * SHA-256 digest of the startup-scoped fields of a definition, computed from the normalized model (never from
+ * the source text), so formatting, key order, comments and explicit defaults do not change it.
+ */
+public final class StartupDigest {
+
+    private StartupDigest() {
+    }
+
+    /** Digest of a machine's startup fields (multiblock pattern/key, GUI, logic and upgrades excluded). */
+    public static String machine(Identifier id, List<Identifier> previousIds, String displayName, CarrierDefinition carrier,
+            List<StorageSlotSpec> storages, boolean keepContents, VisualDefinition visual) {
+        StringBuilder sb = new StringBuilder("machine\n");
+        common(sb, id, previousIds, displayName);
+        switch (carrier) {
+            case SingleBlockCarrier s -> sb.append("single_block|").append(s.properties()).append('|')
+                    .append(s.rotation()).append('|').append(s.defaultSides()).append('|').append(s.allowPlayerSideConfig());
+            case MultiblockCarrier m -> sb.append("multiblock|").append(m.mode()).append('|').append(m.controllerProperties())
+                    .append('|').append(m.allowedRotations()).append('|').append(m.allowMirror()).append('|')
+                    .append(m.assemblyTool()).append('|').append(m.wallSharing()).append('|').append(m.allowPlayerSideConfig());
+            case ItemCarrier i -> sb.append("item|").append(i.operationModes()).append('|').append(i.maxStackSize())
+                    .append('|').append(i.barBinding());
+        }
+        sb.append('\n');
+        for (StorageSlotSpec s : storages) {
+            sb.append("storage|").append(s.id()).append('|').append(s.resourceType()).append('|').append(s.capacity())
+                    .append('|').append(s.direction());
+            s.filter().forEach(f -> sb.append('|').append(f.tag() ? "#" : "").append(f.id()));
+            sb.append('\n');
+        }
+        sb.append("keep_contents|").append(keepContents).append('\n');
+        assets(sb, visual);
+        return sha256(sb.toString());
+    }
+
+    public static String block(AuxiliaryBlockDefinition b) {
+        StringBuilder sb = new StringBuilder("block\n");
+        common(sb, b.header().id(), b.previousIds(), b.displayName());
+        sb.append(b.kind()).append('|').append(b.properties()).append('\n');
+        b.hatch().ifPresent(h -> sb.append("hatch|").append(h.resourceType()).append('|').append(h.storage()).append('|')
+                .append(h.direction()).append('|').append(h.maxTransferPerTick()).append('|').append(h.exclusive()).append('\n'));
+        assets(sb, b.visual());
+        return sha256(sb.toString());
+    }
+
+    public static String item(AuxiliaryItemDefinition i) {
+        StringBuilder sb = new StringBuilder("item\n");
+        common(sb, i.header().id(), i.previousIds(), i.displayName());
+        sb.append(i.kind()).append('|').append(i.maxStackSize()).append('|').append(i.maxDurability()).append('|')
+                .append(i.upgrade()).append('\n');
+        assets(sb, i.visual());
+        return sha256(sb.toString());
+    }
+
+    private static void common(StringBuilder sb, Identifier id, List<Identifier> previousIds, String displayName) {
+        sb.append("id|").append(id).append('\n');
+        sb.append("previous_ids|").append(previousIds.stream().map(Identifier::toString).sorted().toList()).append('\n');
+        sb.append("display_name|").append(displayName).append('\n');
+    }
+
+    private static void assets(StringBuilder sb, VisualDefinition visual) {
+        visual.assetReferences().forEach(a -> sb.append("asset|").append(a.kind()).append('|').append(a.id()).append('\n'));
+    }
+
+    static String sha256(String text) {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            return HexFormat.of().formatHex(digest.digest(text.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 unavailable", e);
+        }
+    }
+}

@@ -2,7 +2,7 @@ plugins {
     `java-library`
 }
 
-group = "dev.foundryapparatus"
+group = "dev.affonso.foundryapparatus"
 version = "0.1.0"
 
 repositories {
@@ -49,7 +49,7 @@ val generateDiagnosticCodes = tasks.register("generateDiagnosticCodes") {
             "    public static final String ${code.replace('-', '_')} = \"$code\";"
         }
         val source = """
-            |package dev.foundryapparatus.core.validation;
+            |package dev.affonso.foundryapparatus.core.validation;
             |
             |import java.util.List;
             |
@@ -66,7 +66,7 @@ val generateDiagnosticCodes = tasks.register("generateDiagnosticCodes") {
             |    }
             |}
             |""".trimMargin()
-        val target = outputDir.get().asFile.resolve("dev/foundryapparatus/core/validation/DiagnosticCodes.java")
+        val target = outputDir.get().asFile.resolve("dev/affonso/foundryapparatus/core/validation/DiagnosticCodes.java")
         target.parentFile.mkdirs()
         target.writeText(source)
     }
