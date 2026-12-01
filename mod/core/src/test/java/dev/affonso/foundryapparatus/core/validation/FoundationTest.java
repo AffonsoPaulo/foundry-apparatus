@@ -162,7 +162,7 @@ class FoundationTest {
     void activeFeatureIsSilent() {
         FeatureGate gate = new FeatureGate(DiagnosticCatalog.bundled(), Set.of("wall_sharing"));
         assertTrue(gate.use(FeatureGate.Construct.WALL_SHARING, SourceSpan.of("machines/a.json", "/x")).isEmpty());
-        assertEquals(8, FeatureGate.table().size());
+        assertEquals(9, FeatureGate.table().size());
     }
 
     // ------------------------------------------------------------------ Fuzzy matching

@@ -113,7 +113,7 @@ class LogicAndCrossRefTest {
         CrossReferenceValidator.Result result = crossRef(machines, recipes, guis, logics);
         List<ValidationDiagnostic> notInfo = ctx.out().diagnostics().stream().filter(d -> d.severity() != DiagnosticSeverity.INFO).toList();
         assertTrue(notInfo.isEmpty(), () -> "unexpected: " + notInfo);
-        assertEquals(7, recipes.size()); // 8 files; the Mekanism recipe is skipped by its load condition
+        assertEquals(8, recipes.size()); // 9 files; the Mekanism recipe is skipped by its load condition
         assertTrue(result.disabledElements().isEmpty(), result.disabledElements()::toString);
         assertTrue(result.plans().containsKey(Identifier.parse("example:fluid_mixer")));
         assertTrue(result.plans().containsKey(Identifier.parse("example:portable_charger")));
@@ -336,5 +336,42 @@ class LogicAndCrossRefTest {
         ApparatusDefinition def = startup.machine(json(m), "machines/mixer.json").orElseThrow().definition();
         CrossReferenceValidator.Result result = crossRef(List.of(def), List.of(), Map.of(), Map.of(Identifier.parse("mypack:ladder"), g));
         assertTrue(result.plans().containsKey(def.id()));
+    }
+
+    @Test
+    void oneOfGroupsValidateTheirSlices() {
+        reloadable.recipe(json("""
+                {"schema_version": 1, "id": "mypack:sieve", "type": "foundry_apparatus:machine_recipe", "machines": ["mypack:mixer"],
+                 "duration": 20, "inputs": [],
+                 "outputs": [{"one_of": [{"type": "item", "id": "minecraft:gravel", "amount": 1, "chance": 60},
+                                         {"type": "item", "id": "minecraft:flint", "amount": 1, "chance": 50.5}]},
+                             {"one_of": [{"type": "item", "id": "minecraft:gravel", "amount": 1, "chance": 60},
+                                         {"type": "item", "id": "minecraft:flint", "amount": 1}], "chance": 30}]}
+                """), "recipes/sieve.json");
+        assertEquals(List.of("/outputs/0/one_of"), pointers("FA-SCH-004"));
+        assertTrue(withCode("FA-SCH-004").get(0).message().contains("110.5%"), withCode("FA-SCH-004").get(0)::message);
+        assertEquals(List.of("/outputs/1/one_of/1/chance"), pointers("FA-SCH-002"));
+        var ok = reloadable.recipe(json("""
+                {"schema_version": 1, "id": "mypack:sieve2", "type": "foundry_apparatus:machine_recipe", "machines": ["mypack:mixer"],
+                 "duration": 20, "inputs": [],
+                 "outputs": [{"type": "item", "id": "minecraft:stone", "amount": 1},
+                             {"one_of": [{"type": "item", "id": "minecraft:gravel", "amount": 1, "chance": 62.5},
+                                         {"type": "item", "id": "minecraft:flint", "amount": 1, "chance": 37.5}], "chance": 30}]}
+                """), "recipes/sieve2.json").orElseThrow();
+        var recipe = (dev.affonso.foundryapparatus.core.model.RecipeDefinition.MachineRecipe) ok;
+        assertEquals(1, recipe.outputs().size());
+        assertEquals(1, recipe.outputGroups().size());
+        assertEquals(3, recipe.allOutputEntries().size());
+    }
+
+    @Test
+    void outputsCannotUseTags() {
+        reloadable.recipe(json("""
+                {"schema_version": 1, "id": "mypack:t", "type": "foundry_apparatus:machine_recipe", "machines": ["mypack:mixer"],
+                 "duration": 20, "inputs": [{"type": "item", "tag": "c:ingots/iron", "amount": 2}],
+                 "outputs": [{"type": "item", "tag": "c:ingots/gold", "amount": 1},
+                             {"one_of": [{"type": "item", "tag": "c:gems", "amount": 1, "chance": 10}]}]}
+                """), "recipes/t.json");
+        assertEquals(List.of("/outputs/0/id", "/outputs/1/one_of/0/id"), pointers("FA-SCH-002"));
     }
 }

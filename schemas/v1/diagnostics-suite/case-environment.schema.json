@@ -19,7 +19,8 @@
         "fluids": { "$ref": "#/$defs/ids" },
         "block_tags": { "$ref": "#/$defs/ids" },
         "item_tags": { "$ref": "#/$defs/ids" },
-        "fluid_tags": { "$ref": "#/$defs/ids" }
+        "fluid_tags": { "$ref": "#/$defs/ids" },
+        "component_types": { "$ref": "#/$defs/ids" }
       },
       "additionalProperties": false
     }

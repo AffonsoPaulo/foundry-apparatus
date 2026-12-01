@@ -29,13 +29,23 @@ sourceSets.main {
     java.exclude("dev/affonso/foundryapparatus/platform/fabric/**")
 }
 
+// GameTests live in the shared tree (mod/src/gametest) and run only on the NeoForge target in this phase.
+val gametest: SourceSet = sourceSets.create("gametest") {
+    java.srcDir(rootProject.file("src/gametest/java"))
+    resources.srcDir(rootProject.file("src/gametest/resources"))
+    compileClasspath += sourceSets.main.get().output + coreMain.output
+    runtimeClasspath += sourceSets.main.get().output + coreMain.output
+}
+
 neoForge {
     version = sc.properties["deps.neo_loader"]
+    addModdingDependenciesTo(gametest)
 
     mods {
         register(sc.properties["mod.id"]) {
             sourceSet(sourceSets.main.get())
             sourceSet(coreMain)
+            sourceSet(gametest)
         }
     }
 
@@ -48,7 +58,24 @@ neoForge {
             gameDirectory = file("../../run/")
             server()
         }
+        // ./gradlew ":1.21.1-neoforge:runGameTestServer" — runs every GameTest and exits (non-zero on failure).
+        register("gameTestServer") {
+            type = "gameTestServer"
+            sourceSet = gametest
+            gameDirectory = file("../../run/gametest/")
+            systemProperty("neoforge.enabledGameTestNamespaces", sc.properties["mod.id"])
+        }
     }
+}
+
+// The GameTest server loads the official example pack as its pack folder (<game dir>/foundry_apparatus), so the tests
+// exercise exactly the documents published with the schema.
+val syncGameTestPack by tasks.registering(Sync::class) {
+    from(rootProject.file("../schemas/v1/examples/foundry_apparatus"))
+    into(file("../../run/gametest/foundry_apparatus"))
+}
+tasks.matching { it.name == "runGameTestServer" }.configureEach {
+    dependsOn(syncGameTestPack)
 }
 
 java {

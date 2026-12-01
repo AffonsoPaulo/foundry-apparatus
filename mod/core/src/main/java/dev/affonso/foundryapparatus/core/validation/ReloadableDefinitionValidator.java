@@ -4,6 +4,7 @@ import dev.affonso.foundryapparatus.core.api.Identifier;
 import dev.affonso.foundryapparatus.core.json.JsonValue;
 import dev.affonso.foundryapparatus.core.json.JsonValue.JsonObject;
 import dev.affonso.foundryapparatus.core.json.JsonValue.JsonString;
+import dev.affonso.foundryapparatus.core.model.ComponentSpec;
 import dev.affonso.foundryapparatus.core.model.DefinitionHeader;
 import dev.affonso.foundryapparatus.core.model.GuiLayoutDefinition;
 import dev.affonso.foundryapparatus.core.model.LogicDefinition;
@@ -12,6 +13,7 @@ import dev.affonso.foundryapparatus.core.model.RecipeDefinition.AcquisitionCraft
 import dev.affonso.foundryapparatus.core.model.RecipeDefinition.ConsumptionTiming;
 import dev.affonso.foundryapparatus.core.model.RecipeDefinition.CraftingKind;
 import dev.affonso.foundryapparatus.core.model.RecipeDefinition.MachineRecipe;
+import dev.affonso.foundryapparatus.core.model.RecipeDefinition.OutputGroup;
 import dev.affonso.foundryapparatus.core.model.RecipeDefinition.ResourceEntry;
 import dev.affonso.foundryapparatus.core.model.StorageSlotSpec.ResourceRef;
 import dev.affonso.foundryapparatus.core.model.TypedEntry;
@@ -98,8 +100,24 @@ public final class ReloadableDefinitionValidator {
             r.domain("machines", "[]", "at least one machine");
         }
         OptionalLong duration = r.integer("duration", true, 1, Integer.MAX_VALUE);
-        List<ResourceEntry> inputs = resourceEntries(r, "inputs");
-        List<ResourceEntry> outputs = resourceEntries(r, "outputs");
+        List<ResourceEntry> inputs = resourceEntries(r.objects("inputs", true), false);
+        List<ResourceEntry> outputs = new ArrayList<>();
+        List<OutputGroup> groups = new ArrayList<>();
+        for (ObjectReader o : r.objects("outputs", true)) {
+            rejectTagOutput(o);
+            if (o.raw("one_of").orElse(null) instanceof JsonValue.JsonArray results) {
+                for (JsonValue res : results.elements()) {
+                    if (res instanceof JsonValue.JsonObject ro) {
+                        rejectTagOutput(r.child(ro));
+                    }
+                }
+            }
+            if (o.has("one_of")) {
+                outputGroup(o).ifPresent(groups::add);
+            } else {
+                outputs.addAll(resourceEntries(List.of(o), true));
+            }
+        }
         List<TypedEntry> conditions = reader.typedEntries(r, "conditions", false);
         for (TypedEntry c : conditions) {
             if (c.params().has("variable")) {
@@ -107,21 +125,105 @@ public final class ReloadableDefinitionValidator {
             }
         }
         return (header, enabled) -> new MachineRecipe(header, enabled, priority, machines,
-                (int) duration.orElse(1), inputs, outputs, conditions);
+                (int) duration.orElse(1), inputs, outputs, groups, conditions);
     }
 
-    private List<ResourceEntry> resourceEntries(ObjectReader parent, String name) {
+    /**
+     * {@code {"one_of": [results], "chance"?}}: every result needs a {@code chance} (an exclusive slice of one roll); the
+     * slices may sum to at most 100 ({@code FA-SCH-004}).
+     */
+    private Optional<OutputGroup> outputGroup(ObjectReader g) {
+        g.allow("one_of", "chance");
+        OptionalDouble groupChance = g.chance("chance");
+        List<ObjectReader> resultReaders = g.objects("one_of", true);
+        if (g.raw("one_of").orElse(null) instanceof JsonValue.JsonArray a && a.elements().isEmpty()) {
+            g.domain("one_of", "[]", "at least one result");
+        }
+        for (ObjectReader res : resultReaders) {
+            if (!res.has("chance")) {
+                ctx.out().report(DiagnosticCodes.FA_SCH_002, res.spanOf("chance"),
+                        Map.of("field", "chance", "expected", "number (each one_of result needs its slice in percent)"));
+            }
+        }
+        List<ResourceEntry> results = resourceEntries(resultReaders, true);
+        g.finish();
+        double sum = results.stream().mapToDouble(e -> e.chance().orElse(0)).sum();
+        if (sum > 100.0 + 1e-9) {
+            g.domain("one_of", trimNumber(sum) + "%", "result chances summing to at most 100");
+            return Optional.empty();
+        }
+        if (results.size() != resultReaders.size() || results.isEmpty()) {
+            return Optional.empty();
+        }
+        return Optional.of(new OutputGroup(groupChance, results, g.object().span()));
+    }
+
+    /** {@code "auto"} (default), {@code "none"} or {@code {"id": ..., "components"?: ...}}. */
+    private RecipeDefinition.Remainder remainder(ObjectReader e) {
+        Optional<JsonValue> raw = e.raw("remainder");
+        if (raw.isEmpty()) {
+            return RecipeDefinition.Remainder.AUTO;
+        }
+        if (raw.get() instanceof JsonString s) {
+            return switch (s.value()) {
+                case "auto" -> RecipeDefinition.Remainder.AUTO;
+                case "none" -> RecipeDefinition.Remainder.NONE;
+                default -> {
+                    e.domain("remainder", "'" + s.value() + "'", "'auto', 'none' or an item object");
+                    yield RecipeDefinition.Remainder.AUTO;
+                }
+            };
+        }
+        if (raw.get() instanceof JsonObject o) {
+            ObjectReader r = e.child(o).allow("id", "components");
+            Optional<Identifier> id = r.identifier("id", true);
+            ComponentSpec components = reader.componentSpec(r, true);
+            r.finish();
+            return id.map(i -> new RecipeDefinition.Remainder(RecipeDefinition.Remainder.Mode.EXPLICIT,
+                    Optional.of(new ResourceRef(i, false, components, r.spanOf("id"))))).orElse(RecipeDefinition.Remainder.AUTO);
+        }
+        ctx.out().report(DiagnosticCodes.FA_SCH_002, raw.get().span(), Map.of("field", "remainder", "expected", "'auto', 'none' or object"));
+        return RecipeDefinition.Remainder.AUTO;
+    }
+
+    /** Item and fluid outputs must name a concrete id: a machine cannot produce "any item of a tag". */
+    private void rejectTagOutput(ObjectReader o) {
+        if (o.object().has("tag") && !o.object().has("id")) {
+            ctx.out().report(DiagnosticCodes.FA_SCH_002, o.spanOf("id"),
+                    Map.of("field", "id", "expected", "string (outputs need a concrete id; tags are only allowed in inputs)"));
+        }
+    }
+
+    private static String trimNumber(double d) {
+        return d == Math.rint(d) ? String.valueOf((long) d) : String.valueOf(d);
+    }
+
+    /**
+     * @param outputs whether the entries are outputs (components are then a patch that may remove defaults with "!id")
+     */
+    private List<ResourceEntry> resourceEntries(List<ObjectReader> readers, boolean outputs) {
         List<ResourceEntry> result = new ArrayList<>();
-        for (ObjectReader e : parent.objects(name, true)) {
-            e.allow("type", "id", "tag", "amount", "chance", "consumption", "storage", "params");
+        for (ObjectReader e : readers) {
+            e.allow("type", "id", "tag", "amount", "chance", "consumption", "storage", "params", "components", "strict",
+                    "consume", "damage", "remainder");
             Optional<Identifier> type = e.vocabularyType("type", true);
+            ComponentSpec components = reader.componentSpec(e, outputs);
             Optional<ResourceRef> resource = Optional.empty();
             if (e.has("id") && e.has("tag")) {
                 ctx.out().report(DiagnosticCodes.FA_SCH_002, e.spanOf("tag"), Map.of("field", "tag", "expected", "only one of 'id' or 'tag'"));
             } else if (e.has("id")) {
-                resource = e.identifier("id", true).map(id -> new ResourceRef(id, false, e.spanOf("id")));
+                resource = e.identifier("id", true).map(id -> new ResourceRef(id, false, components, e.spanOf("id")));
             } else if (e.has("tag")) {
-                resource = e.identifier("tag", true).map(id -> new ResourceRef(id, true, e.spanOf("tag")));
+                resource = e.identifier("tag", true).map(id -> new ResourceRef(id, true, components, e.spanOf("tag")));
+            }
+            if (!components.isEmpty() && type.isPresent()) {
+                boolean item = type.get().equals(dev.affonso.foundryapparatus.core.api.ResourceTypeDescriptor.ITEM);
+                boolean fluid = type.get().equals(dev.affonso.foundryapparatus.core.api.ResourceTypeDescriptor.FLUID);
+                if (!item && !fluid) {
+                    e.domain("components", "{...}", "components only on item or fluid entries");
+                } else if (fluid) {
+                    ctx.gate().use(FeatureGate.Construct.FLUID_COMPONENTS, e.spanOf("components")).ifPresent(ctx.out()::add);
+                }
             }
             OptionalLong amount = e.integer("amount", true, 1, Long.MAX_VALUE);
             OptionalDouble chance = e.chance("chance");
@@ -129,9 +231,35 @@ public final class ReloadableDefinitionValidator {
                     .map(t -> ConsumptionTiming.valueOf(t.toUpperCase(Locale.ROOT))).orElse(ConsumptionTiming.START);
             Optional<String> storage = e.localName("storage", false);
             e.object("params", false);
+            boolean isItem = type.isPresent() && type.get().equals(dev.affonso.foundryapparatus.core.api.ResourceTypeDescriptor.ITEM);
+            boolean consume = e.bool("consume", true);
+            java.util.OptionalInt damage = java.util.OptionalInt.empty();
+            OptionalLong rawDamage = e.integer("damage", false, 1, Integer.MAX_VALUE);
+            if (rawDamage.isPresent()) {
+                damage = java.util.OptionalInt.of((int) rawDamage.getAsLong());
+            }
+            RecipeDefinition.Remainder remainder = remainder(e);
+            if (outputs) {
+                for (String inputOnly : List.of("consume", "damage", "remainder", "strict")) {
+                    if (e.object().has(inputOnly)) {
+                        e.domain(inputOnly, "'" + inputOnly + "'", "a field of inputs only");
+                    }
+                }
+            } else if (type.isPresent()) {
+                if (!isItem && (damage.isPresent() || e.object().has("remainder"))) {
+                    e.domain(damage.isPresent() ? "damage" : "remainder", "{...}", "damage and remainder only on item inputs");
+                }
+                if (!consume && damage.isPresent()) {
+                    e.domain("damage", "'damage'", "a consumed input (a tool with consume: false is ambiguous)");
+                }
+                if (e.object().has("remainder") && (!consume || damage.isPresent())) {
+                    e.domain("remainder", "'remainder'", "a consumed input (not a catalyst or a tool)");
+                }
+            }
             e.finish();
             if (type.isPresent() && amount.isPresent()) {
-                result.add(new ResourceEntry(type.get(), resource, amount.getAsLong(), chance, timing, storage, e.object().span()));
+                result.add(new ResourceEntry(type.get(), resource, amount.getAsLong(), chance, timing, storage, consume, damage,
+                        remainder, e.object().span()));
             }
         }
         return result;
@@ -179,7 +307,8 @@ public final class ReloadableDefinitionValidator {
         }
         Optional<Result> result = result(r);
         return (header, enabled) -> new AcquisitionCraftingRecipe(header, enabled, CraftingKind.SHAPED, pattern, key, List.of(),
-                result.map(Result::id).orElseThrow(), result.map(Result::count).orElse(1));
+                result.map(Result::id).orElseThrow(), result.map(Result::count).orElse(1),
+                result.map(Result::components).orElse(ComponentSpec.NONE));
     }
 
     private RecipeBody shapelessBody(ObjectReader r) {
@@ -196,19 +325,21 @@ public final class ReloadableDefinitionValidator {
         }
         Optional<Result> result = result(r);
         return (header, enabled) -> new AcquisitionCraftingRecipe(header, enabled, CraftingKind.SHAPELESS, List.of(), Map.of(),
-                ingredients, result.map(Result::id).orElseThrow(), result.map(Result::count).orElse(1));
+                ingredients, result.map(Result::id).orElseThrow(), result.map(Result::count).orElse(1),
+                result.map(Result::components).orElse(ComponentSpec.NONE));
     }
 
-    private record Result(Identifier id, int count) {
+    private record Result(Identifier id, int count, ComponentSpec components) {
     }
 
     private Optional<Result> result(ObjectReader r) {
         return r.object("result", true).flatMap(o -> {
-            ObjectReader rr = r.child(o).allow("id", "count");
+            ObjectReader rr = r.child(o).allow("id", "count", "components");
             Optional<Identifier> id = rr.identifier("id", true);
             int count = rr.integer("count", 1, 99, 1);
+            ComponentSpec components = reader.componentSpec(rr, true);
             rr.finish();
-            return id.map(i -> new Result(i, count));
+            return id.map(i -> new Result(i, count, components));
         });
     }
 
