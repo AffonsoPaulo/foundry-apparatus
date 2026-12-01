@@ -94,7 +94,7 @@ public final class VirtualClientResourcePack {
     }
 
     /**
-     * JSON assets are written by authors as JSONC (comments, trailing commas) like definitions, but the game reads models
+     * JSON assets may contain comments (JSONC, like definitions), but the game reads models
      * and blockstates strictly: valid documents are served as strict JSON; invalid ones verbatim (already reported).
      */
     static byte[] servedBytes(String path, byte[] bytes) {

@@ -17,8 +17,15 @@ public sealed interface AssetContent {
     record Json(JsoncParser.ParseResult parsed) implements AssetContent {
     }
 
-    /** A {@code .png} file; {@code problem} is empty for a structurally valid PNG. */
-    record Image(Optional<String> problem, int width, int height) implements AssetContent {
+    /**
+     * A {@code .png} file; {@code problem} is empty for a structurally valid PNG. {@code fatal} problems make the game
+     * refuse the image; a non-fatal one (a wrong chunk checksum, which the game's decoder ignores) only means damage.
+     */
+    record Image(Optional<String> problem, boolean fatal, int width, int height) implements AssetContent {
+
+        static Image fatal(String problem, int width, int height) {
+            return new Image(Optional.of(problem), true, width, height);
+        }
     }
 
     /** An {@code .ogg} file; {@code problem} is empty for an Ogg Vorbis stream. */
@@ -42,15 +49,15 @@ public sealed interface AssetContent {
         return new Other();
     }
 
-    /** Walks the PNG chunks: signature, IHDR first with a valid header, CRCs, at least one IDAT, IEND last. */
+    /** Walks the PNG chunks like the game decoder: signature, IHDR first, at least one IDAT, IEND last; checksums only flag damage. */
     static Image png(byte[] bytes) {
         byte[] signature = {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'};
         if (bytes.length < 8 + 25) {
-            return new Image(Optional.of("the file is too short to be a PNG image"), 0, 0);
+            return Image.fatal("the file is too short to be a PNG image", 0, 0);
         }
         for (int i = 0; i < 8; i++) {
             if (bytes[i] != signature[i]) {
-                return new Image(Optional.of("the file does not start with the PNG signature"), 0, 0);
+                return Image.fatal("the file does not start with the PNG signature", 0, 0);
             }
         }
         ByteBuffer buffer = ByteBuffer.wrap(bytes);
@@ -59,41 +66,44 @@ public sealed interface AssetContent {
         int height = 0;
         boolean idat = false;
         boolean first = true;
+        String damaged = null;
         while (offset + 12 <= bytes.length) {
             long length = Integer.toUnsignedLong(buffer.getInt(offset));
             if (offset + 12 + length > bytes.length) {
-                return new Image(Optional.of("a chunk extends beyond the end of the file (truncated image)"), width, height);
+                return Image.fatal("a chunk extends beyond the end of the file (truncated image)", width, height);
             }
             String type = new String(bytes, offset + 4, 4, StandardCharsets.ISO_8859_1);
             CRC32 crc = new CRC32();
             crc.update(bytes, offset + 4, 4 + (int) length);
             if ((int) crc.getValue() != buffer.getInt(offset + 8 + (int) length)) {
-                return new Image(Optional.of("chunk " + type + " has a wrong checksum (corrupted image)"), width, height);
+                damaged = "chunk " + type + " has a wrong checksum (the file was damaged)";
             }
             if (first) {
                 if (!type.equals("IHDR") || length != 13) {
-                    return new Image(Optional.of("the first chunk is not a valid IHDR header"), 0, 0);
+                    return Image.fatal("the first chunk is not a valid IHDR header", 0, 0);
                 }
                 width = buffer.getInt(offset + 8);
                 height = buffer.getInt(offset + 12);
                 int depth = bytes[offset + 16] & 0xff;
                 int color = bytes[offset + 17] & 0xff;
                 if (width <= 0 || height <= 0) {
-                    return new Image(Optional.of("the image has no pixels (" + width + "x" + height + ")"), 0, 0);
+                    return Image.fatal("the image has no pixels (" + width + "x" + height + ")", 0, 0);
                 }
                 if (!validDepth(color, depth)) {
-                    return new Image(Optional.of("unsupported colour type " + color + " with bit depth " + depth), width, height);
+                    return Image.fatal("unsupported colour type " + color + " with bit depth " + depth, width, height);
                 }
                 first = false;
             } else if (type.equals("IDAT")) {
                 idat = true;
             } else if (type.equals("IEND")) {
-                return idat ? new Image(Optional.empty(), width, height)
-                        : new Image(Optional.of("the image has no pixel data (IDAT)"), width, height);
+                if (!idat) {
+                    return Image.fatal("the image has no pixel data (IDAT)", width, height);
+                }
+                return new Image(Optional.ofNullable(damaged), false, width, height); // the game ignores checksums
             }
             offset += 12 + (int) length;
         }
-        return new Image(Optional.of("the image ends without an IEND chunk (truncated image)"), width, height);
+        return Image.fatal("the image ends without an IEND chunk (truncated image)", width, height);
     }
 
     private static boolean validDepth(int color, int depth) {

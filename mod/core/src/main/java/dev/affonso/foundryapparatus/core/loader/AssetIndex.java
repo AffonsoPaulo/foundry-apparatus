@@ -24,20 +24,27 @@ public final class AssetIndex {
     private final SortedMap<String, String> hashes;
     private final Set<String> unusable;
     private final Set<String> localNamespaces;
+    private final Set<String> knownNamespaces;
+    private final dev.affonso.foundryapparatus.core.validation.FuzzyIdMatcher fuzzy;
 
     /** @param hashes asset path (relative to the pack root, starting with {@code assets/}) → normalized hash */
     public AssetIndex(Map<String, String> hashes) {
-        this(hashes, Set.of(), null);
+        this(hashes, Set.of(), null, null, null);
     }
 
     /**
      * @param unusable asset paths that exist but are broken (already reported by {@link AssetValidator})
      * @param localNamespaces namespaces whose assets must be in the pack; {@code null} = every namespace (legacy)
+     * @param knownNamespaces namespaces that can resolve at all (pack, {@code minecraft}, loaded mods); others are
+     *     reported as {@code FA-COMPAT-001}
      */
-    public AssetIndex(Map<String, String> hashes, Set<String> unusable, Set<String> localNamespaces) {
+    public AssetIndex(Map<String, String> hashes, Set<String> unusable, Set<String> localNamespaces, Set<String> knownNamespaces,
+            dev.affonso.foundryapparatus.core.validation.FuzzyIdMatcher fuzzy) {
         this.hashes = Collections.unmodifiableSortedMap(new TreeMap<>(hashes));
         this.unusable = Set.copyOf(unusable);
         this.localNamespaces = localNamespaces == null ? null : Set.copyOf(localNamespaces);
+        this.knownNamespaces = knownNamespaces == null ? null : Set.copyOf(knownNamespaces);
+        this.fuzzy = fuzzy;
     }
 
     public SortedMap<String, String> hashes() {
@@ -60,6 +67,11 @@ public final class AssetIndex {
      */
     public boolean resolve(String kind, Identifier id, SourceSpan span, DiagnosticCollector out, Set<String> fallbacks) {
         String path = pathOf(kind, id);
+        if (knownNamespaces != null && !knownNamespaces.contains(id.namespace()) && !hashes.containsKey(path)) {
+            AssetValidator.unknownNamespace(id, span, knownNamespaces, fuzzy, out);
+            fallbacks.add("asset:" + kind + ":" + id);
+            return false;
+        }
         if (localNamespaces != null && !localNamespaces.contains(id.namespace()) && !hashes.containsKey(path)) {
             return true; // minecraft or another mod: only the game's resources know (checked by the client)
         }
@@ -70,7 +82,7 @@ public final class AssetIndex {
             }
             return true;
         }
-        out.report(DiagnosticCodes.FA_COMPAT_002, span, Map.of("asset", id + " (" + path + ")"));
+        out.report(DiagnosticCodes.FA_COMPAT_002, span, Map.of("asset", id + " (" + path + ")", "consequence", "the safe fallback is used"));
         fallbacks.add("asset:" + kind + ":" + id);
         return false;
     }

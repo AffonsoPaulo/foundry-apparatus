@@ -50,8 +50,12 @@ class AssetValidationTest {
     }
 
     private List<String> found(LoadSnapshot snapshot) {
-        // Pre-flight findings about the test machine itself (no recipe uses it) are not asset findings.
-        return snapshot.diagnostics().stream().filter(d -> !d.code().startsWith("FA-PF-"))
+        return found(snapshot, false);
+    }
+
+    /** Pre-flight findings about the test machine itself (no recipe uses it) are not asset findings; typo hints are opt-in. */
+    private List<String> found(LoadSnapshot snapshot, boolean typoHints) {
+        return snapshot.diagnostics().stream().filter(d -> !d.code().startsWith("FA-PF-") || (typoHints && d.code().equals("FA-PF-010")))
                 .map(d -> d.code() + " " + d.location().relativePath() + d.location().fieldPath()).sorted().toList();
     }
 
@@ -104,24 +108,39 @@ class AssetValidationTest {
     }
 
     @Test
-    void vanillaAndModReferencesAreLeftToTheClient() throws IOException {
+    void vanillaReferencesAreLeftToTheClient() throws IOException {
         write("machines/press.json", MACHINE.formatted("minecraft:block/furnace"));
-        write("assets/case/models/block/other.json", "{\"parent\": \"minecraft:block/cube_all\", \"textures\": {\"all\": \"create:block/brass\"}}");
+        write("assets/case/models/block/other.json", "{\"parent\": \"minecraft:block/cube_all\", \"textures\": {\"all\": \"minecraft:block/stone\"}}");
         assertEquals(List.of(), found()); // the old validator reported minecraft:block/furnace as missing
+    }
+
+    @Test
+    void namespacesThatCannotExistAreReported() throws IOException {
+        write("machines/press.json", MACHINE.formatted("caes:block/press"));
+        write("assets/case/models/block/press.json", "{\"parent\": \"minecraft:block/cube_all\", \"textures\": {\"all\": \"creat:block/brass\"}}");
+        assertEquals(List.of(
+                "FA-COMPAT-001 assets/case/models/block/press.json/textures/all",
+                "FA-COMPAT-001 machines/press.json/visual/model",
+                "FA-PF-010 machines/press.json/visual/model"), found(load(ValidationLevel.FULL), true));
+        assertTrue(load(ValidationLevel.FULL).diagnostics().stream().anyMatch(d -> d.code().equals("FA-PF-010")
+                && d.suggestion().orElse("").contains("case:block/press")), "a close pack namespace must be suggested");
     }
 
     @Test
     void imagesMustBeValidPngs() throws IOException {
         model("{\"all\": \"case:block/press\"}");
         byte[] good = png(16, 16);
-        byte[] corrupted = good.clone();
-        corrupted[40] ^= 0x55; // inside IHDR or IDAT: the checksum no longer matches
-        write("assets/case/textures/block/press.png", corrupted);
-        write("assets/case/textures/block/truncated.png", java.util.Arrays.copyOf(good, good.length - 10));
-        assertEquals(List.of("FA-COMPAT-007 assets/case/textures/block/press.png", "FA-COMPAT-007 assets/case/textures/block/truncated.png"),
+        byte[] damaged = good.clone();
+        damaged[45] ^= 0x01; // a byte inside the IDAT data: the checksum no longer matches (the game ignores checksums)
+        write("assets/case/textures/block/press.png", java.util.Arrays.copyOf(good, good.length - 10)); // truncated: refused
+        write("assets/case/textures/block/damaged.png", damaged);
+        assertEquals(List.of("FA-COMPAT-007 assets/case/textures/block/damaged.png", "FA-COMPAT-007 assets/case/textures/block/press.png"),
                 found());
         LoadSnapshot snapshot = load(ValidationLevel.FULL);
         assertTrue(snapshot.disabledElements().contains("asset:model:case:block/press"), "the machine must use the fallback model");
+        ValidationDiagnostic damage = snapshot.diagnostics().stream()
+                .filter(d -> d.location().relativePath().endsWith("damaged.png")).findFirst().orElseThrow();
+        assertTrue(damage.message().contains("may still display it"), damage.message());
     }
 
     @Test
@@ -167,13 +186,15 @@ class AssetValidationTest {
                   "faces": {"top": {"texture": "#all"}}}]}
                 """);
         write("assets/case/blockstates/press.json", """
-                {"variants": {"": {"model": "case:block/press", "y": 45}, "facing=north": [{"model": "case:block/nope"}]}}
+                {"variants": {"": {"model": "case:block/press", "y": 45}, "facing=north": [{"model": "case:block/nope"}],
+                  "facing=south": {"model": "case:block/press", "y": -90}, "facing=east": {"model": "case:block/press", "weight": 0}}}
                 """);
         write("assets/case/blockstates/empty.json", "{}");
         assertEquals(List.of(
                 "FA-COMPAT-002 assets/case/blockstates/press.json/variants/facing=north/0/model",
                 "FA-SCH-002 assets/case/blockstates/empty.json",
                 "FA-SCH-004 assets/case/blockstates/press.json/variants//y",
+                "FA-SCH-004 assets/case/blockstates/press.json/variants/facing=east/weight",
                 "FA-SCH-004 assets/case/models/block/shape.json/elements/0/faces/top",
                 "FA-SCH-004 assets/case/models/block/shape.json/elements/0/rotation/angle",
                 "FA-SCH-004 assets/case/models/block/shape.json/elements/0/rotation/axis",
@@ -200,6 +221,20 @@ class AssetValidationTest {
         ValidationDiagnostic misspelled = load(ValidationLevel.FULL).diagnostics().stream()
                 .filter(d -> d.location().relativePath().endsWith("texture/block/x.png")).findFirst().orElseThrow();
         assertEquals("Rename the folder to textures/.", misspelled.suggestion().orElseThrow());
+    }
+
+    @Test
+    void modelsTheGameRefusesAreUnusable() throws IOException {
+        write("assets/case/models/block/press.json", "{\"parent\": \"minecraft:block/cube_all\", \"gui_light\": \"top\", "
+                + "\"textures\": {\"all\": \"minecraft:block/stone\"}}");
+        assertEquals(List.of("FA-SCH-004 assets/case/models/block/press.json/gui_light"), found());
+        assertTrue(load(ValidationLevel.FULL).disabledElements().contains("asset:model:case:block/press"));
+    }
+
+    @Test
+    void syntaxLevelAlreadyChecksFileLayout() throws IOException {
+        write("assets/case/textures/block/Press.png", png(16, 16));
+        assertEquals(List.of("FA-COMPAT-008 assets/case/textures/block/Press.png"), found(load(ValidationLevel.SYNTAX)));
     }
 
     @Test

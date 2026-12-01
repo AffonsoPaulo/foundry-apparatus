@@ -45,7 +45,6 @@ public final class AssetValidator {
     private static final Set<String> FACES = Set.of("down", "up", "north", "south", "east", "west");
     private static final Set<BigDecimal> ANGLES = Set.of(new BigDecimal("-45"), new BigDecimal("-22.5"), BigDecimal.ZERO,
             new BigDecimal("22.5"), new BigDecimal("45"));
-    private static final Set<Integer> ROTATIONS = Set.of(0, 90, 180, 270);
     private static final BigDecimal MIN_COORD = new BigDecimal("-16");
     private static final BigDecimal MAX_COORD = new BigDecimal("32");
 
@@ -55,6 +54,7 @@ public final class AssetValidator {
 
     private final SortedMap<String, AssetContent> assets;
     private final Set<String> localNamespaces;
+    private final Set<String> knownNamespaces;
     private final DiagnosticCollector out;
     private final FuzzyIdMatcher fuzzy;
     private final Set<String> unusable = new TreeSet<>();
@@ -63,12 +63,17 @@ public final class AssetValidator {
 
     /**
      * @param localNamespaces namespaces whose assets must all be in the pack (the pack's own namespaces); references to
-     *     any other namespace are left to the client
+     *     {@code minecraft} and loaded mods are left to the client
+     * @param loadedModIds mods present in the game; a reference to any other namespace can never resolve
      */
-    public AssetValidator(SortedMap<String, AssetContent> assets, Set<String> localNamespaces, DiagnosticCollector out,
-            FuzzyIdMatcher fuzzy) {
+    public AssetValidator(SortedMap<String, AssetContent> assets, Set<String> localNamespaces, Set<String> loadedModIds,
+            DiagnosticCollector out, FuzzyIdMatcher fuzzy) {
         this.assets = assets;
         this.localNamespaces = localNamespaces;
+        Set<String> known = new TreeSet<>(localNamespaces);
+        known.addAll(loadedModIds);
+        known.add("minecraft");
+        this.knownNamespaces = known;
         this.out = out;
         this.fuzzy = fuzzy;
     }
@@ -115,7 +120,7 @@ public final class AssetValidator {
                 case "particles" -> json(path, content).ifPresent(root -> particle(path, root));
                 case "sounds" -> {
                     if (content instanceof AssetContent.Sound sound && sound.problem().isPresent()) {
-                        invalid(path, "Ogg Vorbis sound", sound.problem().get());
+                        invalid(path, "Ogg Vorbis sound", sound.problem().get(), "the game cannot play it");
                     }
                 }
                 default -> {
@@ -125,6 +130,15 @@ public final class AssetValidator {
         }
         resolveModelChains(finalModels);
         return new Result(unusable);
+    }
+
+    /** Syntax level: file locations and names plus JSON syntax, without reading what the documents mean. */
+    public void validateLayout() {
+        for (String path : assets.keySet()) {
+            if (location(path).isPresent() && assets.get(path) instanceof AssetContent.Json json && !json.parsed().problems().isEmpty()) {
+                out.addParseProblems(json.parsed().problems());
+            }
+        }
     }
 
     // ------------------------------------------------------------------------------------------ locations
@@ -187,8 +201,12 @@ public final class AssetValidator {
         out.report(DiagnosticCodes.FA_COMPAT_008, SourceSpan.file(path), Map.of("path", path, "detail", detail, "fix", fix));
     }
 
-    private void invalid(String path, String format, String detail) {
-        out.report(DiagnosticCodes.FA_COMPAT_007, SourceSpan.file(path), Map.of("asset", path, "format", format, "detail", detail));
+    static final String MISSING_TEXTURE = "the game shows the missing texture, and machines using it fall back to the safe model";
+    static final String MISSING_IN_GAME = "the game shows the missing model or texture where it is used";
+
+    private void invalid(String path, String format, String detail, String consequence) {
+        out.report(DiagnosticCodes.FA_COMPAT_007, SourceSpan.file(path),
+                Map.of("asset", path, "format", format, "detail", detail, "consequence", consequence));
         unusable.add(path);
     }
 
@@ -223,14 +241,30 @@ public final class AssetValidator {
 
     /** Reports a pack-local reference to a missing file; {@code true} when the reference is usable (or external). */
     private boolean require(String referencedPath, Identifier id, JsonValue at) {
+        if (!knownNamespaces.contains(id.namespace())) {
+            unknownNamespace(id, at.span(), knownNamespaces, fuzzy, out);
+            return false;
+        }
         if (!local(id)) {
             return true;
         }
         if (!assets.containsKey(referencedPath)) {
-            out.report(DiagnosticCodes.FA_COMPAT_002, at.span(), Map.of("asset", id + " (" + referencedPath + ")"));
+            out.report(DiagnosticCodes.FA_COMPAT_002, at.span(),
+                    Map.of("asset", id + " (" + referencedPath + ")", "consequence", MISSING_IN_GAME));
             return false;
         }
         return !unusable.contains(referencedPath);
+    }
+
+    /**
+     * A namespace that is neither the pack's, {@code minecraft} nor a loaded mod cannot resolve: {@code FA-COMPAT-001},
+     * with a typo suggestion when a known namespace is close.
+     */
+    static void unknownNamespace(Identifier id, SourceSpan span, Set<String> known, FuzzyIdMatcher fuzzy, DiagnosticCollector out) {
+        out.report(DiagnosticCodes.FA_COMPAT_001, span, Map.of("value", id, "mod", id.namespace()));
+        List<String> candidates = fuzzy.suggest(id.namespace(), List.copyOf(known)).stream().map(ns -> ns + ":" + id.path()).toList();
+        FuzzyIdMatcher.formatCandidates(candidates).ifPresent(c ->
+                out.report(DiagnosticCodes.FA_PF_010, span, Map.of("value", id, "candidates", c)));
     }
 
     private void malformedReference(JsonValue at, String text) {
@@ -290,16 +324,18 @@ public final class AssetValidator {
         }
         if (!custom) {
             ok &= elements(root);
-            root.get("gui_light").ifPresent(v -> {
-                if (!(v instanceof JsonString s && (s.value().equals("front") || s.value().equals("side")))) {
-                    out.report(DiagnosticCodes.FA_SCH_004, v.span(), Map.of("field", "gui_light", "value", text(v), "constraint", "'front' or 'side'"));
-                }
-            });
-            root.get("ambientocclusion").ifPresent(v -> {
-                if (!(v instanceof JsonBoolean)) {
-                    out.report(DiagnosticCodes.FA_SCH_002, v.span(), Map.of("field", "ambientocclusion", "expected", "boolean"));
-                }
-            });
+            // The game refuses the whole model for these (IllegalArgumentException / JsonParseException).
+            Optional<JsonValue> guiLight = root.get("gui_light");
+            if (guiLight.isPresent() && !(guiLight.get() instanceof JsonString s && (s.value().equals("front") || s.value().equals("side")))) {
+                out.report(DiagnosticCodes.FA_SCH_004, guiLight.get().span(),
+                        Map.of("field", "gui_light", "value", text(guiLight.get()), "constraint", "'front' or 'side'"));
+                ok = false;
+            }
+            Optional<JsonValue> occlusion = root.get("ambientocclusion");
+            if (occlusion.isPresent() && !(occlusion.get() instanceof JsonBoolean)) {
+                out.report(DiagnosticCodes.FA_SCH_002, occlusion.get().span(), Map.of("field", "ambientocclusion", "expected", "boolean"));
+                ok = false;
+            }
         }
         if (!ok) {
             unusable.add(path);
@@ -513,8 +549,9 @@ public final class AssetValidator {
             }
             for (String axis : List.of("x", "y")) {
                 variant.get(axis).ifPresent(v -> {
-                    if (!(v instanceof JsonNumber n) || !isInt(n) || !ROTATIONS.contains(n.value().intValue())) {
-                        out.report(DiagnosticCodes.FA_SCH_004, v.span(), Map.of("field", axis, "value", text(v), "constraint", "0, 90, 180 or 270"));
+                    // The game reduces the angle modulo 360, so -90 or 450 are fine; only multiples of 90 exist.
+                    if (!(v instanceof JsonNumber n) || !isInt(n) || Math.floorMod(n.value().intValue(), 90) != 0) {
+                        out.report(DiagnosticCodes.FA_SCH_004, v.span(), Map.of("field", axis, "value", text(v), "constraint", "a multiple of 90"));
                         unusable.add(path);
                     }
                 });
@@ -522,6 +559,7 @@ public final class AssetValidator {
             variant.get("weight").ifPresent(v -> {
                 if (!(v instanceof JsonNumber n) || !isInt(n) || n.value().signum() <= 0) {
                     out.report(DiagnosticCodes.FA_SCH_004, v.span(), Map.of("field", "weight", "value", text(v), "constraint", "a positive integer"));
+                    unusable.add(path); // the game refuses the blockstate
                 }
             });
         }
@@ -532,7 +570,12 @@ public final class AssetValidator {
     private void texture(String path, AssetContent content) {
         if (path.endsWith(".png")) {
             if (content instanceof AssetContent.Image image && image.problem().isPresent()) {
-                invalid(path, "PNG image", image.problem().get());
+                if (image.fatal()) {
+                    invalid(path, "PNG image", image.problem().get(), MISSING_TEXTURE);
+                } else {
+                    out.report(DiagnosticCodes.FA_COMPAT_007, SourceSpan.file(path), Map.of("asset", path, "format", "PNG image",
+                            "detail", image.problem().get(), "consequence", "the game may still display it, but its pixels can be damaged"));
+                }
             }
             return;
         }
@@ -547,7 +590,7 @@ public final class AssetValidator {
             return;
         }
         Optional<JsonValue> animation = root.get().get("animation");
-        if (animation.isEmpty() || image.problem().isPresent()) {
+        if (animation.isEmpty() || image.fatal()) {
             return;
         }
         if (!(animation.get() instanceof JsonObject a)) {
@@ -573,7 +616,7 @@ public final class AssetValidator {
         if (image.width() % frameWidth != 0 || image.height() % frameHeight != 0) {
             out.report(DiagnosticCodes.FA_COMPAT_007, a.span(), Map.of("asset", imagePath, "format", "animated texture",
                     "detail", "the image size " + image.width() + "x" + image.height() + " is not a multiple of the frame size "
-                            + frameWidth + "x" + frameHeight));
+                            + frameWidth + "x" + frameHeight, "consequence", MISSING_TEXTURE));
             unusable.add(imagePath);
             return;
         }

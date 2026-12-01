@@ -208,7 +208,8 @@ public final class FoundryPackLoader {
         }
 
         if (!level.includes(ValidationLevel.SCHEMA)) {
-            return syntaxOnly(assets, assetContents, out, read, reused, rejectedFiles, start);
+            new AssetValidator(assetContents, Set.of(), env.loadedModIds(), out, ctx.fuzzy()).validateLayout();
+            return syntaxOnly(assets, out, read, reused, rejectedFiles, start);
         }
 
         // load_conditions before duplicate checks; one id space per layer.
@@ -291,8 +292,14 @@ public final class FoundryPackLoader {
         }
         if (level.includes(ValidationLevel.ASSETS)) {
             Set<String> local = AssetValidator.localNamespaces(assetContents.keySet(), env.loadedModIds());
-            AssetValidator.Result assetResult = new AssetValidator(assetContents, local, out, ctx.fuzzy()).validate(finalModels(models));
-            resolveAssets(models, guis, new AssetIndex(plan.assets(), assetResult.unusable(), definitionNamespaces(models, local)), out, disabled);
+            AssetValidator.Result assetResult = new AssetValidator(assetContents, local, env.loadedModIds(), out, ctx.fuzzy())
+                    .validate(finalModels(models));
+            Set<String> definitionLocal = definitionNamespaces(models, local);
+            Set<String> known = new TreeSet<>(definitionLocal);
+            known.addAll(env.loadedModIds());
+            known.add("minecraft");
+            resolveAssets(models, guis, new AssetIndex(plan.assets(), assetResult.unusable(), definitionLocal, known, ctx.fuzzy()), out,
+                    disabled);
         }
 
         SortedMap<Identifier, RecipeDefinition> usable = new TreeMap<>();
@@ -490,14 +497,9 @@ public final class FoundryPackLoader {
 
     // ------------------------------------------------------------------------------------------ assets and indices
 
-    /** Syntax level: parse problems of definitions and assets only; the snapshot carries no models. */
-    private LoadSnapshot syntaxOnly(SortedMap<String, String> assets, SortedMap<String, AssetContent> assetContents,
-            DiagnosticCollector out, int read, int reused, Set<String> rejectedFiles, long start) {
-        assetContents.values().forEach(content -> {
-            if (content instanceof AssetContent.Json json && !json.parsed().problems().isEmpty()) {
-                out.addParseProblems(json.parsed().problems());
-            }
-        });
+    /** Syntax level: parse problems and asset file layout only; the snapshot carries no models. */
+    private LoadSnapshot syntaxOnly(SortedMap<String, String> assets, DiagnosticCollector out, int read, int reused,
+            Set<String> rejectedFiles, long start) {
         StartupRegistryPlan plan = new StartupRegistryPlan(List.of(), assets);
         StartupModels models = new StartupModels(new TreeMap<>(), new TreeMap<>(), new TreeMap<>());
         List<ValidationDiagnostic> diagnostics = new ArrayList<>(out.diagnostics());

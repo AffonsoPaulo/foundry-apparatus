@@ -32,7 +32,7 @@ import org.slf4j.LoggerFactory;
 /**
  * Client safety net after every model bake: each block and item of the pack must have a baked model that is not the
  * missing model and uses no missing texture. This catches what the offline validator cannot see — models and textures
- * of {@code minecraft} or other mods that do not exist — and reports it as {@code FA-COMPAT-002} in the game log.
+ * of {@code minecraft} or other mods that do not exist — and reports it as {@code FA-COMPAT-009} in the game log (nothing falls back at this point).
  * Client-only: loaded from the client entrypoint.
  */
 public final class ClientAssetCheck {
@@ -82,7 +82,7 @@ public final class ClientAssetCheck {
             String problem = model == missing ? "the block model " + where + " could not be loaded"
                     : usesMissingTexture(model, state) ? "a texture used by the block model " + where + " does not exist" : null;
             if (problem != null) {
-                report(out, source, problem);
+                report(out, id, source, problem);
                 return;
             }
         }
@@ -98,13 +98,13 @@ public final class ClientAssetCheck {
         String problem = model == missing ? "the item model " + where + " could not be loaded"
                 : usesMissingTexture(model, null) ? "a texture used by the item model " + where + " does not exist" : null;
         if (problem != null) {
-            report(out, source, problem);
+            report(out, id, source, problem);
         }
     }
 
-    private static void report(DiagnosticCollector out, SourceSpan source, String problem) {
-        out.report(DiagnosticCodes.FA_COMPAT_002, source.withFieldPath(JsonPointer.child(source.fieldPath(), "visual")),
-                Map.of("asset", problem + " (the game log line 'Missing textures in model' or 'Unable to load model' names it)"));
+    private static void report(DiagnosticCollector out, Identifier id, SourceSpan source, String problem) {
+        out.report(DiagnosticCodes.FA_COMPAT_009, source.withFieldPath(JsonPointer.child(source.fieldPath(), "visual")),
+                Map.of("element", id, "detail", problem));
     }
 
     private static boolean usesMissingTexture(BakedModel model, BlockState state) {
