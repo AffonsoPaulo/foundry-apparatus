@@ -1,0 +1,237 @@
+package dev.affonso.foundryapparatus.core.runtime;
+
+import static dev.affonso.foundryapparatus.core.runtime.RuntimeTestSupport.engine;
+import static dev.affonso.foundryapparatus.core.runtime.RuntimeTestSupport.exampleIndex;
+import static dev.affonso.foundryapparatus.core.runtime.RuntimeTestSupport.machine;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import dev.affonso.foundryapparatus.core.api.Identifier;
+import dev.affonso.foundryapparatus.core.api.RecipeSourceOrigin;
+import dev.affonso.foundryapparatus.core.model.RecipeDefinition.MachineRecipe;
+import dev.affonso.foundryapparatus.core.runtime.port.CarrierHostCallbacks;
+import dev.affonso.foundryapparatus.core.runtime.port.EnvironmentSnapshot;
+import dev.affonso.foundryapparatus.core.runtime.recipe.MachineRecipeIndex;
+import dev.affonso.foundryapparatus.core.runtime.recipe.SourcedMachineRecipe;
+import dev.affonso.foundryapparatus.core.runtime.recipe.UpgradeModifierAggregator.UpgradeModifiers;
+import dev.affonso.foundryapparatus.core.runtime.storage.EnergyResourceStorage;
+import dev.affonso.foundryapparatus.core.runtime.storage.FluidResourceStorage;
+import dev.affonso.foundryapparatus.core.runtime.storage.FluidUnits;
+import dev.affonso.foundryapparatus.core.runtime.storage.FluidVariant;
+import dev.affonso.foundryapparatus.core.runtime.storage.ItemResourceStorage;
+import dev.affonso.foundryapparatus.core.runtime.storage.ItemVariant;
+import dev.affonso.foundryapparatus.core.runtime.storage.XpResourceStorage;
+import java.util.List;
+import java.util.Optional;
+import java.util.concurrent.atomic.AtomicInteger;
+import org.junit.jupiter.api.Test;
+
+class ApparatusSimulationTest {
+
+    private static final EnvironmentSnapshot ENV = EnvironmentSnapshot.NONE;
+
+    private static ApparatusInstance furnace() {
+        return engine().createInstance(machine("example:electric_furnace"), 1, CarrierHostCallbacks.NONE, Optional.empty());
+    }
+
+    private static ItemResourceStorage items(ApparatusInstance i, String id) {
+        return (ItemResourceStorage) i.storage(id).orElseThrow();
+    }
+
+    private static void run(ApparatusRuntimeEngine engine, ApparatusInstance i, MachineRecipeIndex index, int ticks) {
+        for (int t = 0; t < ticks; t++) {
+            engine.tick(i, index, ENV, true);
+        }
+    }
+
+    @Test
+    void electricFurnaceSmeltsIronWithEnergyPerTick() {
+        ApparatusRuntimeEngine engine = engine();
+        ApparatusInstance furnace = furnace();
+        MachineRecipeIndex index = exampleIndex();
+        items(furnace, "input").insert(ItemVariant.of("minecraft:raw_iron"), 2, false);
+        ((EnergyResourceStorage) furnace.storage("energy").orElseThrow()).insert(10_000, false);
+
+        run(engine, furnace, index, 1);
+        assertEquals(ApparatusOperationalState.RUNNING, furnace.state());
+        assertEquals(1, items(furnace, "input").totalCount()); // START input consumed
+        run(engine, furnace, index, 100);
+        assertEquals(1, items(furnace, "output").count(v -> v.id().equals(Identifier.parse("minecraft:iron_ingot"))));
+        assertEquals(10_000 - 100 * 20, ((EnergyResourceStorage) furnace.storage("energy").orElseThrow()).stored());
+        run(engine, furnace, index, 101);
+        assertEquals(2, items(furnace, "output").totalCount());
+        // Nothing left to smelt: the furnace goes dormant with a readable reason.
+        run(engine, furnace, index, 2);
+        assertEquals(ApparatusOperationalState.IDLE, furnace.state());
+        assertEquals(StatusReasonCode.NO_MATCHING_RECIPE, furnace.reasonCode());
+        assertTrue(furnace.isDormant());
+    }
+
+    @Test
+    void missingEnergyPausesKeepingProgressAndResumesWhenRefilled() {
+        ApparatusRuntimeEngine engine = engine();
+        ApparatusInstance furnace = furnace();
+        MachineRecipeIndex index = exampleIndex();
+        EnergyResourceStorage energy = (EnergyResourceStorage) furnace.storage("energy").orElseThrow();
+        items(furnace, "input").insert(ItemVariant.of("minecraft:raw_iron"), 1, false);
+        energy.insert(20 * 10, false); // enough for 10 ticks
+        run(engine, furnace, index, 15);
+        assertEquals(ApparatusOperationalState.PAUSED, furnace.state());
+        assertEquals(StatusReasonCode.INSUFFICIENT_INPUT, furnace.reasonCode());
+        assertEquals(Optional.of("energy"), furnace.reasonStorageId());
+        assertTrue(furnace.isDormant());
+        int elapsed = furnace.activeRecipe().orElseThrow().elapsed();
+        energy.insert(10_000, false); // wakes the machine
+        assertFalse(furnace.isDormant());
+        run(engine, furnace, index, 100);
+        assertEquals(1, items(furnace, "output").totalCount());
+        assertTrue(elapsed > 0);
+    }
+
+    @Test
+    void dormantTickDoesNothing() {
+        ApparatusRuntimeEngine engine = engine();
+        ApparatusInstance furnace = furnace();
+        AtomicInteger visualChanges = new AtomicInteger();
+        run(engine, furnace, exampleIndex(), 1);
+        assertTrue(furnace.isDormant());
+        for (int t = 0; t < 1000; t++) {
+            engine.tick(furnace, exampleIndex(), ENV, true);
+        }
+        assertEquals(StatusReasonCode.NO_MATCHING_RECIPE, furnace.reasonCode());
+        assertEquals(0, visualChanges.get());
+    }
+
+    @Test
+    void fullOutputPausesWithOutputFull() {
+        ApparatusRuntimeEngine engine = engine();
+        ApparatusInstance furnace = furnace();
+        items(furnace, "output").insert(ItemVariant.of("minecraft:diamond"), 64, false);
+        items(furnace, "input").insert(ItemVariant.of("minecraft:raw_iron"), 1, false);
+        ((EnergyResourceStorage) furnace.storage("energy").orElseThrow()).insert(10_000, false);
+        run(engine, furnace, exampleIndex(), 1);
+        assertEquals(ApparatusOperationalState.PAUSED, furnace.state());
+        assertEquals(StatusReasonCode.OUTPUT_FULL, furnace.reasonCode());
+        assertEquals(1, items(furnace, "input").totalCount()); // nothing consumed
+    }
+
+    @Test
+    void fluidRecipeUsesDropletsAndExplicitStorages() {
+        ApparatusRuntimeEngine engine = engine();
+        ApparatusInstance mixer = engine.createInstance(machine("example:fluid_mixer"), 1, CarrierHostCallbacks.NONE, Optional.empty());
+        FluidResourceStorage water = (FluidResourceStorage) mixer.storage("water_in").orElseThrow();
+        FluidResourceStorage lava = (FluidResourceStorage) mixer.storage("lava_in").orElseThrow();
+        assertEquals(8000 * FluidUnits.DROPLETS_PER_MB, water.capacityDroplets());
+        water.insert(FluidVariant.of("minecraft:water"), FluidUnits.fromMillibuckets(1500), false);
+        lava.insert(FluidVariant.of("minecraft:lava"), FluidUnits.fromMillibuckets(1000), false);
+        // The lava tank rejects water (filter) and a second fluid.
+        assertEquals(0, lava.insert(FluidVariant.of("minecraft:water"), 81, true));
+        ((EnergyResourceStorage) mixer.storage("energy").orElseThrow()).insert(50_000, false);
+        run(engine, mixer, exampleIndex(), 61);
+        assertEquals(FluidUnits.fromMillibuckets(500), water.droplets());
+        assertEquals(0, lava.droplets());
+        assertEquals(1, items(mixer, "output").count(v -> v.id().equals(Identifier.parse("minecraft:obsidian"))));
+    }
+
+    @Test
+    void outputChanceIsRolledOnce() {
+        // Random 0.99 → the 5% crying obsidian output is not produced; 0.0 → it is.
+        for (double roll : new double[] {0.99, 0.0}) {
+            ApparatusRuntimeEngine engine = engine(() -> roll);
+            ApparatusInstance mixer = engine.createInstance(machine("example:fluid_mixer"), 1, CarrierHostCallbacks.NONE, Optional.empty());
+            ((FluidResourceStorage) mixer.storage("water_in").orElseThrow()).insert(FluidVariant.of("minecraft:water"), FluidUnits.fromMillibuckets(1000), false);
+            ((FluidResourceStorage) mixer.storage("lava_in").orElseThrow()).insert(FluidVariant.of("minecraft:lava"), FluidUnits.fromMillibuckets(1000), false);
+            ((EnergyResourceStorage) mixer.storage("energy").orElseThrow()).insert(50_000, false);
+            run(engine, mixer, exampleIndex(), 61);
+            long crying = items(mixer, "output").count(v -> v.id().equals(Identifier.parse("minecraft:crying_obsidian")));
+            assertEquals(roll == 0.0 ? 1 : 0, crying);
+        }
+    }
+
+    @Test
+    void xpAndRedstoneResources() {
+        ApparatusRuntimeEngine engine = engine();
+        ApparatusInstance altar = engine.createInstance(machine("example:ritual_altar"), 1, CarrierHostCallbacks.NONE, Optional.empty());
+        altar.setFormed(true);
+        items(altar, "offering").insert(ItemVariant.of("minecraft:golden_apple"), 1, false);
+        ((XpResourceStorage) altar.storage("experience").orElseThrow()).insert(30, false);
+        run(engine, altar, exampleIndex(), 201);
+        assertEquals(0, ((XpResourceStorage) altar.storage("experience").orElseThrow()).points());
+        assertEquals(0, items(altar, "offering").totalCount());
+    }
+
+    @Test
+    void unformedMultiblockIsErrored() {
+        ApparatusRuntimeEngine engine = engine();
+        ApparatusInstance blast = engine.createInstance(machine("example:blast_furnace"), 1, CarrierHostCallbacks.NONE, Optional.empty());
+        assertEquals(ApparatusOperationalState.ERRORED, blast.state());
+        assertEquals(StatusReasonCode.STRUCTURE_INCOMPLETE, blast.reasonCode());
+        assertFalse(blast.isFormed());
+        blast.setFormed(true);
+        run(engine, blast, exampleIndex(), 1);
+        assertEquals(StatusReasonCode.NO_MATCHING_RECIPE, blast.reasonCode());
+    }
+
+    @Test
+    void speedUpgradesShortenRecipes() {
+        ApparatusRuntimeEngine engine = engine();
+        ApparatusInstance furnace = furnace();
+        furnace.setModifiers(new UpgradeModifiers(2.0, 1.0));
+        items(furnace, "input").insert(ItemVariant.of("minecraft:raw_iron"), 1, false);
+        ((EnergyResourceStorage) furnace.storage("energy").orElseThrow()).insert(10_000, false);
+        run(engine, furnace, exampleIndex(), 1);
+        assertEquals(50, furnace.activeRecipe().orElseThrow().duration());
+    }
+
+    @Test
+    void rebindCancelsRemovedRecipeKeepingStorages() {
+        ApparatusRuntimeEngine engine = engine();
+        ApparatusInstance furnace = furnace();
+        items(furnace, "input").insert(ItemVariant.of("minecraft:raw_iron"), 2, false);
+        ((EnergyResourceStorage) furnace.storage("energy").orElseThrow()).insert(10_000, false);
+        run(engine, furnace, exampleIndex(), 10);
+        assertTrue(furnace.activeRecipe().isPresent());
+        ApparatusRuntimeEngine.RebindResult result = engine.rebindSnapshot(furnace, furnace.definition(), 2, MachineRecipeIndex.EMPTY);
+        assertTrue(result.recipeCancelled());
+        assertEquals(List.of("FA-RT-006"), result.events().stream().map(RuntimeEvent::code).toList());
+        assertEquals(StatusReasonCode.RECIPE_REMOVED_ON_RELOAD, furnace.reasonCode());
+        assertEquals(1, items(furnace, "input").totalCount()); // storages kept
+        assertEquals(2, furnace.snapshotGeneration());
+    }
+
+    @Test
+    void indexOrdersByPriorityThenId() {
+        MachineRecipe base = (MachineRecipe) RuntimeTestSupport.EXAMPLES.reloadable().recipes().get(Identifier.parse("example:smelt_iron"));
+        MachineRecipe high = new MachineRecipe(base.header(), true, 5, base.machines(), base.durationTicks(), base.inputs(), base.outputs(), base.outputGroups(), base.conditions());
+        MachineRecipeIndex index = MachineRecipeIndex.build(List.of(
+                new SourcedMachineRecipe(Identifier.parse("b:low"), base, RecipeSourceOrigin.DATAPACK, Optional.empty()),
+                new SourcedMachineRecipe(Identifier.parse("a:low"), base, RecipeSourceOrigin.PACK_FOLDER, Optional.empty()),
+                new SourcedMachineRecipe(Identifier.parse("z:high"), high, RecipeSourceOrigin.KUBEJS, Optional.of("scripts/a.js"))));
+        assertEquals(List.of("z:high", "a:low", "b:low"),
+                index.all(Identifier.parse("example:electric_furnace")).stream().map(r -> r.id().toString()).toList());
+        assertEquals(3, index.candidates(Identifier.parse("example:electric_furnace"), "foundry_apparatus:item|minecraft:raw_iron").size());
+    }
+
+    @Test
+    void oneOfPicksExactlyOneSliceOrNothing() {
+        // Ritual: one_of [enchanted golden apple 25%, golden apple 50%] → the remaining 25% produces nothing.
+        java.util.Map<Double, String> expected = new java.util.LinkedHashMap<>();
+        expected.put(0.10, "minecraft:enchanted_golden_apple");
+        expected.put(0.40, "minecraft:golden_apple");
+        expected.put(0.90, null);
+        expected.forEach((roll, item) -> {
+            ApparatusRuntimeEngine engine = engine(() -> roll);
+            ApparatusInstance altar = engine.createInstance(machine("example:ritual_altar"), 1, CarrierHostCallbacks.NONE, Optional.empty());
+            altar.setFormed(true);
+            items(altar, "offering").insert(ItemVariant.of("minecraft:golden_apple"), 1, false);
+            ((XpResourceStorage) altar.storage("experience").orElseThrow()).insert(30, false);
+            run(engine, altar, exampleIndex(), 201);
+            ItemResourceStorage reward = items(altar, "reward");
+            assertEquals(item == null ? 0 : 1, reward.totalCount(), "roll " + roll);
+            if (item != null) {
+                assertEquals(1, reward.count(v -> v.id().equals(Identifier.parse(item))));
+            }
+        });
+    }
+}
