@@ -68,6 +68,16 @@ neoForge {
     }
 }
 
+// The GameTest server loads the official example pack as its pack folder (<game dir>/foundry_apparatus), so the tests
+// exercise exactly the documents published with the schema.
+val syncGameTestPack by tasks.registering(Sync::class) {
+    from(rootProject.file("../schemas/v1/examples/foundry_apparatus"))
+    into(file("../../run/gametest/foundry_apparatus"))
+}
+tasks.matching { it.name == "runGameTestServer" }.configureEach {
+    dependsOn(syncGameTestPack)
+}
+
 java {
     targetCompatibility = requiredJava
     sourceCompatibility = requiredJava

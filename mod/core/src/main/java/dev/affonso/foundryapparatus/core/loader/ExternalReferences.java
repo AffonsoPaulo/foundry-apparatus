@@ -122,6 +122,54 @@ public final class ExternalReferences {
         return refs;
     }
 
+    /**
+     * A declared component spec: a predicate (inputs, filters, ingredients, tools) or a patch (outputs, results,
+     * explicit remainders), with the element it belongs to.
+     */
+    public record ComponentUse(ComponentSpec spec, boolean patch, String elementKey) {
+    }
+
+    /** Every non-empty component spec of the models and recipes, in deterministic order. */
+    public static List<ComponentUse> componentUses(StartupModels models, Collection<RecipeDefinition> recipes) {
+        List<ComponentUse> uses = new ArrayList<>();
+        for (ApparatusDefinition machine : models.machines().values()) {
+            for (StorageSlotSpec storage : machine.storages()) {
+                for (ResourceRef f : storage.filter()) {
+                    use(uses, f.components(), false, "machine:" + machine.id() + "/storage:" + storage.id());
+                }
+            }
+            if (machine.carrier() instanceof MultiblockCarrier mb) {
+                mb.assemblyTool().ifPresent(tool -> use(uses, tool.components(), false, "machine:" + machine.id() + "/assembly_tool"));
+            }
+        }
+        for (RecipeDefinition recipe : recipes) {
+            String key = "recipe:" + recipe.header().id();
+            switch (recipe) {
+                case MachineRecipe mr -> {
+                    for (ResourceEntry e : mr.inputs()) {
+                        e.resource().ifPresent(r -> use(uses, r.components(), false, key));
+                        e.remainder().item().ifPresent(r -> use(uses, r.components(), true, key));
+                    }
+                    for (ResourceEntry e : mr.allOutputEntries()) {
+                        e.resource().ifPresent(r -> use(uses, r.components(), true, key));
+                    }
+                }
+                case AcquisitionCraftingRecipe cr -> {
+                    cr.key().values().forEach(r -> use(uses, r.components(), false, key));
+                    cr.ingredients().forEach(r -> use(uses, r.components(), false, key));
+                    use(uses, cr.resultComponents(), true, key);
+                }
+            }
+        }
+        return uses;
+    }
+
+    private static void use(List<ComponentUse> uses, ComponentSpec spec, boolean patch, String key) {
+        if (!spec.isEmpty()) {
+            uses.add(new ComponentUse(spec, patch, key));
+        }
+    }
+
     private static void add(List<ExternalRef> refs, Set<Identifier> packIds, Kind kind, Identifier id, SourceSpan span, String key) {
         if (!kind.isTag() && kind != Kind.COMPONENT_TYPE && packIds.contains(id)) {
             return;

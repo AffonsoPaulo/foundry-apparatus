@@ -542,21 +542,36 @@ public final class FoundryPackLoader {
             FuzzyIdMatcher.formatCandidates(candidates).ifPresent(c ->
                     out.report(DiagnosticCodes.FA_PF_010, ref.span(), Map.of("value", ref.id(), "candidates", c)));
         }
+        return withFindings(pass1, ValidationPass.PASS_2, out.diagnostics(), disabled);
+    }
+
+    /**
+     * A copy of {@code snapshot} with extra diagnostics and disabled elements: disabled recipes leave the reloadable
+     * registry and the precomputed indices. Used by pass 2 and by checks only the game can run (component values,
+     * {@code FA-REF-005}).
+     */
+    public static LoadSnapshot withFindings(LoadSnapshot snapshot, ValidationPass pass, List<ValidationDiagnostic> extra,
+            Set<String> disabledElements) {
+        Set<String> disabled = new TreeSet<>(snapshot.disabledElements());
+        disabled.addAll(disabledElements);
         SortedMap<Identifier, RecipeDefinition> recipes = new TreeMap<>();
         SortedMap<Identifier, String> json = new TreeMap<>();
-        pass1.reloadable().recipes().forEach((id, r) -> {
+        snapshot.reloadable().recipes().forEach((id, r) -> {
             if (!disabled.contains("recipe:" + id)) {
                 recipes.put(id, r);
-                json.put(id, pass1.reloadable().packFolderRecipeJson().get(id));
+                String text = snapshot.reloadable().packFolderRecipeJson().get(id);
+                if (text != null) {
+                    json.put(id, text);
+                }
             }
         });
-        List<ValidationDiagnostic> diagnostics = new ArrayList<>(pass1.diagnostics());
-        diagnostics.addAll(out.diagnostics());
+        List<ValidationDiagnostic> diagnostics = new ArrayList<>(snapshot.diagnostics());
+        diagnostics.addAll(extra);
         diagnostics.sort(ValidationDiagnostic.REPORT_ORDER);
-        ReloadableRegistry reloadable = new ReloadableRegistry(recipes, json, pass1.reloadable().guis(), pass1.reloadable().logic(),
-                pass1.reloadable().logicPlans());
-        return new LoadSnapshot(pass1.schemaVersion(), ValidationPass.PASS_2, pass1.contentFingerprint(), pass1.startup(),
-                pass1.startupModels(), reloadable, buildIndices(pass1.startupModels(), recipes), diagnostics, disabled, pass1.metrics());
+        ReloadableRegistry reloadable = new ReloadableRegistry(recipes, json, snapshot.reloadable().guis(), snapshot.reloadable().logic(),
+                snapshot.reloadable().logicPlans());
+        return new LoadSnapshot(snapshot.schemaVersion(), pass, snapshot.contentFingerprint(), snapshot.startup(),
+                snapshot.startupModels(), reloadable, buildIndices(snapshot.startupModels(), recipes), diagnostics, disabled, snapshot.metrics());
     }
 
     // ------------------------------------------------------------------------------------------ single document

@@ -1,0 +1,147 @@
+package dev.affonso.foundryapparatus.mod.block;
+
+import dev.affonso.foundryapparatus.core.api.Identifier;
+import dev.affonso.foundryapparatus.core.model.ApparatusDefinition;
+import dev.affonso.foundryapparatus.core.runtime.ApparatusInstance;
+import dev.affonso.foundryapparatus.core.runtime.ApparatusOperationalState;
+import dev.affonso.foundryapparatus.core.runtime.port.CarrierHostCallbacks;
+import dev.affonso.foundryapparatus.core.runtime.port.EnvironmentSnapshot;
+import dev.affonso.foundryapparatus.mod.persistence.EnvelopeNbt;
+import dev.affonso.foundryapparatus.mod.registry.RuntimeSnapshotHolder;
+import java.util.Optional;
+import net.minecraft.SharedConstants;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LightLayer;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * Hosts the runtime instance of a single-block apparatus. The versioned save envelope lives under {@code envelope}.
+ *
+ * <p>The instance is built lazily on the server, once the active snapshot exists. Until then (or when the definition is
+ * disabled) the saved envelope is kept and written back verbatim, so contents are never wiped by a chunk saved before
+ * its first tick or by a broken definition.
+ */
+public final class SingleApparatusBlockEntity extends BlockEntity {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger("Foundry Apparatus");
+    private static final String ENVELOPE = "envelope";
+
+    private ApparatusInstance instance;
+    private CompoundTag pendingEnvelope;
+
+    public SingleApparatusBlockEntity(BlockPos pos, BlockState state) {
+        super(ApparatusBlockEntities.single(), pos, state);
+    }
+
+    public Identifier definitionId() {
+        return ((SingleApparatusBlock) getBlockState().getBlock()).definitionId();
+    }
+
+    /** The runtime instance, built on first access on the server; empty on the client or without an active snapshot. */
+    public Optional<ApparatusInstance> instance() {
+        if (instance == null && level != null && !level.isClientSide()) {
+            materialize();
+        }
+        return Optional.ofNullable(instance);
+    }
+
+    private void materialize() {
+        Optional<RuntimeSnapshotHolder.Active> active = RuntimeSnapshotHolder.active();
+        if (active.isEmpty()) {
+            return;
+        }
+        Optional<ApparatusDefinition> definition = active.get().machine(definitionId());
+        if (definition.isEmpty()) {
+            return; // disabled definition: the envelope stays untouched
+        }
+        ApparatusInstance created = active.get().engine().createInstance(definition.get(), active.get().generation(), callbacks(),
+                Optional.empty());
+        if (pendingEnvelope != null) {
+            try {
+                created.loadTree(EnvelopeNbt.decode(pendingEnvelope, level.registryAccess()));
+            } catch (RuntimeException e) {
+                LOGGER.error("Foundry Apparatus could not read the saved state of {} at {}; it is kept unchanged", definitionId(),
+                        worldPosition, e);
+                return;
+            }
+            pendingEnvelope = null;
+        }
+        instance = created;
+    }
+
+    public static void serverTick(Level level, BlockPos pos, BlockState state, SingleApparatusBlockEntity entity) {
+        Optional<ApparatusInstance> instance = entity.instance();
+        if (instance.isEmpty() || instance.get().isDormant()) {
+            return; // no environment lookups for idle machines
+        }
+        RuntimeSnapshotHolder.active().ifPresent(active ->
+                active.engine().tick(instance.get(), active.index(), environment(level, pos), true));
+    }
+
+    private static EnvironmentSnapshot environment(Level level, BlockPos pos) {
+        Identifier biome = level.getBiome(pos).unwrapKey().map(k -> id(k.location())).orElse(EnvironmentSnapshot.NONE.biome());
+        return new EnvironmentSnapshot(biome, id(level.dimension().location()), level.isRaining(), level.isThundering(),
+                level.getDayTime(), level.getBrightness(LightLayer.SKY, pos), level.getBrightness(LightLayer.BLOCK, pos),
+                level.getBestNeighborSignal(pos));
+    }
+
+    private static Identifier id(ResourceLocation location) {
+        return Identifier.of(location.getNamespace(), location.getPath());
+    }
+
+    private CarrierHostCallbacks callbacks() {
+        return new CarrierHostCallbacks() {
+            @Override
+            public void onVisualStateChanged(ApparatusOperationalState state, boolean formed) {
+                // Visual block states arrive with the visual tasks (spec 002 T013).
+            }
+
+            @Override
+            public void onPersistDirty() {
+                if (level != null) {
+                    level.blockEntityChanged(worldPosition); // marks the chunk unsaved without neighbour updates
+                }
+            }
+
+            @Override
+            public void onCapabilitiesChanged() {
+                // Capabilities arrive with spec 002 T015.
+            }
+
+            @Override
+            public void onComparatorSignalChanged() {
+                if (level != null) {
+                    level.updateNeighbourForOutputSignal(worldPosition, getBlockState().getBlock());
+                }
+            }
+        };
+    }
+
+    @Override
+    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.saveAdditional(tag, registries);
+        if (instance != null) {
+            int dataVersion = SharedConstants.getCurrentVersion().getDataVersion().getVersion();
+            tag.put(ENVELOPE, EnvelopeNbt.encode(instance.saveTree(dataVersion), registries));
+        } else if (pendingEnvelope != null) {
+            tag.put(ENVELOPE, pendingEnvelope.copy());
+        }
+    }
+
+    @Override
+    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.loadAdditional(tag, registries);
+        if (tag.contains(ENVELOPE, Tag.TAG_COMPOUND)) {
+            pendingEnvelope = tag.getCompound(ENVELOPE).copy();
+            instance = null; // rebuilt from the loaded envelope on next access
+        }
+    }
+}
