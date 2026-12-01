@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://foundryapparatus.affonso.dev/schemas/v1/pack-catalog.schema.json",
   "title": "Foundry Apparatus v1 - pack catalog",
-  "description": "What a game installation knows, exported by '/foundry export-catalog' so that tools (validatePack --catalog, the web editor) can validate game ids, tags, data component types and assets of Minecraft and other mods offline. Arrays are sorted by id; entry tags are sorted. Additive sections never bump catalog_version.",
+  "description": "What a game installation knows, exported by '/foundry export catalog' so that tools (validatePack --catalog, the web editor) can validate game ids, tags, data component types and assets of Minecraft and other mods offline. Arrays are sorted by id; entry tags are sorted. Additive sections never bump catalog_version.",
   "type": "object",
   "required": ["catalog_version", "target_mc_version", "platform", "generated_at_utc"],
   "if": { "not": { "required": ["partial"] } },

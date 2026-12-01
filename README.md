@@ -51,7 +51,7 @@ All third-party integrations load conditionally as optional soft dependencies wi
 ### Dual-Audience Authoring Tools
 - **For Programmers:** Unified `foundry_apparatus/` pack folder, comment-tolerant JSON parsing, official JSON Schemas, deterministic loading with multiplayer fingerprinting, fast `/reload`, and live debug/trace commands.
 - **For Non-Programmers:**
-  - **In-Game Productivity Tools:** Multiblock capture wand, `/foundry export-catalog`, and live execution trace.
+  - **In-Game Productivity Tools:** Multiblock capture wand, `/foundry export catalog`, and live execution trace.
   - **Web Editor (`web-editor/`):** 100% static client-side web app (offline-capable, no backend) with templates, 3D multiblock layer painter, drag-and-drop GUI designer, recipe/rule/Node Graph editors, catalog import, and `.zip` / local-folder export.
   - **In-Game Visual Editor:** Full in-world multiblock editor, GUI designer, and recipe/logic editor writing to the exact same `foundry_apparatus/` format.
 
@@ -130,10 +130,10 @@ Inside `foundry_apparatus/`, each category folder (`machines/`, `blocks/`, `item
 ## Roadmap
 
 - **Phase 0 — Data Contract `v1` & Unified Loader:** Official JSON Schemas, reference examples, multi-level validator, deterministic `foundry_apparatus/` loader, and multi-version repository foundation.
-- **Phase 1 — Unified Runtime MVP (`1.21.1` NeoForge):** Single-block, multiblock (controller & controllerless proxy), and Item Apparatus runtime, native base resources, custom GUIs, auxiliary blocks/items, capture wand, and `/foundry export-catalog`.
+- **Phase 1 — Unified Runtime MVP (`1.21.1` NeoForge):** Single-block, multiblock (controller & controllerless proxy), and Item Apparatus runtime, native base resources, custom GUIs, auxiliary blocks/items, capture wand, and `/foundry export catalog`.
 - **Phase 2 — Action/Reaction, Variables, QoL & 3D Visuals:** Typed variables, event-driven rules + optional Node Graph runtime, holographic preview, missing-block highlighting, auto-builder, `wall_sharing`, upgrades/overclocking/parallelism, and lightweight 3D animations/VFX.
 - **Phase 3 — First-Wave Native Integrations & Public API:** Mekanism, Ars Nouveau, JEI, EMI, Jade, and versioned Public Extension API.
-- **Phase 4 — Web Editor (`web-editor/`):** Offline client-side visual studio sharing `schemas/` and `/foundry export-catalog`.
+- **Phase 4 — Web Editor (`web-editor/`):** Offline client-side visual studio sharing `schemas/` and `/foundry export catalog`.
 - **Phase 5 — Multi-Version Expansion (`26.1` – `26.3`):** Full NeoForge parity and pack portability across `1.21.1` and `26.1`–`26.3`.
 - **Phase 6 — In-Game Visual Editor & Fabric Port:** Complete in-game visual editor and full Fabric port with ecosystem integrations.
 

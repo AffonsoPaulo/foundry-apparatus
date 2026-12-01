@@ -19,7 +19,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
-/** {@code /foundry export-catalog}: the file, the overwrite rule, its content and offline validation against it. */
+/** {@code /foundry export catalog}: the file, the overwrite rule, its content and offline validation against it. */
 @GameTestHolder(FoundryApparatusNeoForge.MOD_ID)
 @PrefixGameTestTemplate(false)
 public final class CatalogExportGameTests {
@@ -40,17 +40,17 @@ public final class CatalogExportGameTests {
         Path file = RuntimeSnapshotHolder.packRoot().resolve(PackCatalogExporter.fileName());
         Files.deleteIfExists(file);
         long start = System.nanoTime();
-        helper.assertTrue(run(helper, "foundry export-catalog") == 1, "the console must be able to export the catalog");
+        helper.assertTrue(run(helper, "foundry export catalog") == 1, "the console must be able to export the catalog");
         long millis = (System.nanoTime() - start) / 1_000_000;
         helper.assertTrue(Files.isRegularFile(file), "expected " + file);
         helper.assertTrue(millis < 3000, "the export must take less than 3 s, took " + millis + " ms");
 
         String first = Files.readString(file);
-        helper.assertTrue(run(helper, "foundry export-catalog") == 0, "a second export without overwrite must be refused");
+        helper.assertTrue(run(helper, "foundry export catalog") == 0, "a second export without overwrite must be refused");
         helper.assertTrue(Files.readString(file).equals(first), "the refused export must leave the file unchanged");
-        helper.assertTrue(run(helper, "foundry export-catalog overwrite") == 1, "overwrite must replace the file");
+        helper.assertTrue(run(helper, "foundry export catalog overwrite") == 1, "overwrite must replace the file");
         for (String alias : new String[] {"apparatus", "foundryapparatus", "fa"}) {
-            helper.assertTrue(run(helper, alias + " export-catalog overwrite") == 1, "/" + alias + " must work like /foundry");
+            helper.assertTrue(run(helper, alias + " export catalog overwrite") == 1, "/" + alias + " must work like /foundry");
         }
 
         PackCatalog catalog = PackCatalogJson.read(file.getFileName().toString(), Files.readAllBytes(file));

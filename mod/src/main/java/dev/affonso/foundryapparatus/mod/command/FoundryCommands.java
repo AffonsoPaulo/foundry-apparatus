@@ -61,12 +61,11 @@ public final class FoundryCommands {
                             .then(Commands.literal("overwrite").executes(context -> export(context.getSource(), only,
                                     Optional.of(StringArgumentType.getString(context, "namespace")), true)))));
         }
-        LiteralCommandNode<CommandSourceStack> root = dispatcher.register(Commands.literal(ROOT)
-                .then(export)
-                // The contract's original name; the web editor looks for the file it writes.
-                .then(Commands.literal("export-catalog").requires(source -> source.hasPermission(2))
-                        .executes(context -> export(context.getSource(), Optional.empty(), Optional.empty(), false))
-                        .then(Commands.literal("overwrite").executes(context -> export(context.getSource(), Optional.empty(), Optional.empty(), true)))));
+        // "export catalog" names the full catalog explicitly, next to the sections; "export" alone does the same.
+        export.then(Commands.literal("catalog")
+                .executes(context -> export(context.getSource(), Optional.empty(), Optional.empty(), false))
+                .then(Commands.literal("overwrite").executes(context -> export(context.getSource(), Optional.empty(), Optional.empty(), true))));
+        LiteralCommandNode<CommandSourceStack> root = dispatcher.register(Commands.literal(ROOT).then(export));
         for (String alias : ALIASES) {
             dispatcher.register(Commands.literal(alias).redirect(root));
         }
