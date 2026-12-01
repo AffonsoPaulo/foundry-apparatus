@@ -2,6 +2,11 @@ plugins {
     alias(libs.plugins.moddevgradle)
 }
 
+// :core (pure Java, zero dependencies) is part of the mod: its classes are packaged in the mod jar and its source
+// set belongs to the mod in development runs.
+evaluationDependsOn(":core")
+val coreMain: SourceSet = project(":core").extensions.getByType<SourceSetContainer>()["main"]
+
 version = "${sc.properties["mod.version"]}+mc${sc.current.version}-neoforge"
 group = sc.properties["mod.group"]
 base.archivesName = sc.properties["mod.id"]
@@ -30,6 +35,7 @@ neoForge {
     mods {
         register(sc.properties["mod.id"]) {
             sourceSet(sourceSets.main.get())
+            sourceSet(coreMain)
         }
     }
 
@@ -75,5 +81,9 @@ tasks {
 
     withType<Jar>().configureEach {
         from("../../../LICENSE") { rename { "LICENSE_foundry_apparatus" } }
+    }
+
+    named<Jar>("jar") {
+        from(coreMain.output)
     }
 }
