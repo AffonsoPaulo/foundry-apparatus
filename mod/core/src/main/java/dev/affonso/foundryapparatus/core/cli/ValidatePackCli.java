@@ -36,7 +36,10 @@ public final class ValidatePackCli {
     public static final int USAGE_ERROR = 2;
 
     private static final String USAGE = "Usage: validatePack --pack <dir> [--format json|text] [--level syntax|schema|references|assets|full]"
-            + " [--catalog <pack-catalog.json>] [--environment <environment.json>] [--previous <dir>] [--datapack <dir>]";
+            + " [--catalog <pack-catalog.json>] [--no-vanilla-catalog] [--environment <environment.json>] [--previous <dir>] [--datapack <dir>]";
+
+    /** Folder of the bundled catalogs ({@code vanilla-<mc>.json}); the Gradle task sets it to {@code schemas/v1/catalogs}. */
+    public static final String CATALOGS_PROPERTY = "foundryapparatus.catalogs";
 
     private ValidatePackCli() {
     }
@@ -48,12 +51,40 @@ public final class ValidatePackCli {
     }
 
     /** Parsed options. */
+    /**
+     * @param vanillaCatalog whether to fall back to the bundled vanilla catalog when no catalog or environment is given
+     *     (command-line runs; tools and the diagnostics corpus leave it off)
+     */
     public record Options(Path pack, String format, Optional<Path> environment, Optional<Path> previous, Optional<Path> datapack,
-            ValidationLevel level, Optional<Path> catalog) {
+            ValidationLevel level, Optional<Path> catalog, boolean vanillaCatalog) {
 
         public Options(Path pack, String format, Optional<Path> environment, Optional<Path> previous, Optional<Path> datapack) {
-            this(pack, format, environment, previous, datapack, ValidationLevel.FULL, Optional.empty());
+            this(pack, format, environment, previous, datapack, ValidationLevel.FULL, Optional.empty(), false);
         }
+
+        public Options(Path pack, String format, Optional<Path> environment, Optional<Path> previous, Optional<Path> datapack,
+                ValidationLevel level, Optional<Path> catalog) {
+            this(pack, format, environment, previous, datapack, level, catalog, false);
+        }
+
+        /** The catalog that judges this run: the one given, or the bundled vanilla catalog when it applies. */
+        public Optional<Path> effectiveCatalog() {
+            if (catalog.isPresent()) {
+                return catalog;
+            }
+            if (!vanillaCatalog || environment.isPresent() || previous.isPresent() || datapack.isPresent()) {
+                return Optional.empty();
+            }
+            return bundledVanillaCatalog(LoadEnvironment.defaults().mcVersion().toString());
+        }
+    }
+
+    /** {@code vanilla-<mc>.json} in the bundled catalogs folder, when present. */
+    public static Optional<Path> bundledVanillaCatalog(String mcVersion) {
+        String folder = System.getProperty(CATALOGS_PROPERTY);
+        Path dir = folder != null ? Path.of(folder) : Path.of("..", "schemas", "v1", "catalogs");
+        Path file = dir.resolve("vanilla-" + mcVersion + ".json");
+        return Files.isRegularFile(file) ? Optional.of(file) : Optional.empty();
     }
 
     /** Runs the validator; never calls {@link System#exit}. */
@@ -92,15 +123,21 @@ public final class ValidatePackCli {
 
     /** What a run with these options leaves out; at full level only what needs the running game. */
     static String notChecked(Options options) {
-        if (options.catalog().isPresent() && options.level() == ValidationLevel.FULL) {
-            boolean assets;
+        Optional<Path> catalogFile = options.effectiveCatalog();
+        if (catalogFile.isPresent() && options.level() == ValidationLevel.FULL) {
+            PackCatalog catalog;
             try {
-                assets = PackCatalogJson.read(options.catalog().get().toString(), Files.readAllBytes(options.catalog().get())).assets().isPresent();
+                catalog = PackCatalogJson.read(catalogFile.get().toString(), Files.readAllBytes(catalogFile.get()));
             } catch (IOException | IllegalArgumentException e) {
-                assets = false;
+                return options.level().notChecked();
             }
-            return assets ? "data component values (they need the running game)"
-                    : "data component values, and assets of minecraft and other mods (the catalog was exported without a client)";
+            String values = "data component values (they need the running game)";
+            if (catalog.covers().isPresent()) {
+                return "ids and assets outside " + String.join(", ", catalog.covers().get()) + " (bundled "
+                        + catalogFile.get().getFileName() + "; export your modpack's catalog with /foundry export to cover them), and " + values;
+            }
+            return catalog.assets().isPresent() ? values
+                    : values + ", and assets of minecraft and other mods (the catalog was exported without a client)";
         }
         boolean gameIds = options.environment().isPresent();
         if (options.level() == ValidationLevel.FULL && gameIds) {
@@ -115,8 +152,9 @@ public final class ValidatePackCli {
             throw new IOException("pack folder not found: " + options.pack());
         }
         DefensiveLimits limits = DefensiveLimits.defaults();
-        if (options.catalog().isPresent()) {
-            return validateAgainstCatalog(options, limits);
+        Optional<Path> catalog = options.effectiveCatalog();
+        if (catalog.isPresent()) {
+            return validateAgainstCatalog(options, catalog.get(), limits);
         }
         CaseEnvironment env = options.environment().isPresent() ? CaseEnvironment.read(options.environment().get()) : CaseEnvironment.defaults();
         LoadSnapshot snapshot;
@@ -142,8 +180,7 @@ public final class ValidatePackCli {
      * its assets (references to minecraft and other mods must exist) and, at full level, validation pass 2 against its
      * registries, tags and data component types.
      */
-    static LoadSnapshot validateAgainstCatalog(Options options, DefensiveLimits limits) throws IOException {
-        Path file = options.catalog().get();
+    static LoadSnapshot validateAgainstCatalog(Options options, Path file, DefensiveLimits limits) throws IOException {
         if (!Files.isRegularFile(file)) {
             throw new IOException("catalog not found: " + file);
         }
@@ -184,7 +221,12 @@ public final class ValidatePackCli {
         Optional<Path> datapack = Optional.empty();
         ValidationLevel level = ValidationLevel.FULL;
         Optional<Path> catalog = Optional.empty();
+        boolean vanillaCatalog = true;
         for (int i = 0; i < args.length; i++) {
+            if (args[i].equals("--no-vanilla-catalog")) {
+                vanillaCatalog = false;
+                continue;
+            }
             String arg = args[i];
             if (i + 1 >= args.length) {
                 throw new IllegalArgumentException("missing value for " + arg);
@@ -216,6 +258,6 @@ public final class ValidatePackCli {
         if (catalog.isPresent() && (environment.isPresent() || previous.isPresent() || datapack.isPresent())) {
             throw new IllegalArgumentException("--catalog cannot be combined with --environment, --previous or --datapack");
         }
-        return new Options(pack, format, environment, previous, datapack, level, catalog);
+        return new Options(pack, format, environment, previous, datapack, level, catalog, vanillaCatalog);
     }
 }

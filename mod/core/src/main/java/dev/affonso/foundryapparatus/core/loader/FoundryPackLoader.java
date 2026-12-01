@@ -608,7 +608,8 @@ public final class FoundryPackLoader {
         FuzzyIdMatcher fuzzy = new FuzzyIdMatcher(limits.maxFuzzyEditDistance(), limits.maxFuzzySuggestions());
         Set<String> disabled = new TreeSet<>(pass1.disabledElements());
         for (ExternalReferences.ExternalRef ref : ExternalReferences.collect(pass1.startupModels(), pass1.reloadable().recipes().values())) {
-            if (pass1.disabledElements().contains(ref.elementKey()) || frozenRegistries.contains(ref.kind(), ref.id())) {
+            if (pass1.disabledElements().contains(ref.elementKey()) || !frozenRegistries.covers(ref.id())
+                    || frozenRegistries.contains(ref.kind(), ref.id())) {
                 continue;
             }
             out.report(DiagnosticCodes.FA_REF_004, ref.span(), Map.of("value", ref.id()));
