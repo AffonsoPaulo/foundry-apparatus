@@ -52,11 +52,26 @@
     {
       "id": "result",
       "type": "foundry_apparatus:item_slot",
-      "x": 106,
+      "x": 98,
       "y": 34,
       "width": 18,
       "height": 18,
-      "target_binding": "output"
+      "target_binding": "output",
+      "params": {
+        "slot": 0
+      }
+    },
+    {
+      "id": "result_extra",
+      "type": "foundry_apparatus:item_slot",
+      "x": 116,
+      "y": 34,
+      "width": 18,
+      "height": 18,
+      "target_binding": "output",
+      "params": {
+        "slot": 1
+      }
     },
     {
       "id": "heat",
@@ -73,7 +88,7 @@
     {
       "id": "upgrade",
       "type": "foundry_apparatus:upgrade_slot",
-      "x": 130,
+      "x": 134,
       "y": 34,
       "width": 18,
       "height": 18

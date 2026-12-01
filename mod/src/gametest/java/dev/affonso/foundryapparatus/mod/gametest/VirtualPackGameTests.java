@@ -195,7 +195,7 @@ public final class VirtualPackGameTests {
         java.nio.file.Files.createDirectories(root.resolve("machines"));
         java.nio.file.Files.writeString(root.resolve("machines/press.json"), """
                 {"schema_version": 1, "id": "case:press", "display_name": "Press", "carrier": {"type": "single_block"},
-                 "storages": [{"id": "in", "resource_type": "foundry_apparatus:item", "capacity": 64}],
+                 "storages": [{"id": "in", "resource_type": "foundry_apparatus:item", "slots": 1}],
                  "visual": {"model": "case:block/press"}}
                 """);
         var snapshot = new dev.affonso.foundryapparatus.core.loader.FoundryPackLoader().loadStartup(root,
@@ -216,7 +216,7 @@ public final class VirtualPackGameTests {
         java.nio.file.Files.createDirectories(root.resolve("assets/case/models/block"));
         java.nio.file.Files.writeString(root.resolve("machines/press.json"), """
                 {"schema_version": 1, "id": "case:press", "display_name": "Press", "carrier": {"type": "single_block"},
-                 "storages": [{"id": "in", "resource_type": "foundry_apparatus:item", "capacity": 64}],
+                 "storages": [{"id": "in", "resource_type": "foundry_apparatus:item", "slots": 1}],
                  "visual": {"model": "case:block/press"}}
                 """);
         String jsonc = """

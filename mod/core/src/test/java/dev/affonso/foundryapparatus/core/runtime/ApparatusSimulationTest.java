@@ -257,10 +257,11 @@ class ApparatusSimulationTest {
         items(furnace, "input").insert(ItemVariant.of("minecraft:raw_iron"), 1, false); // plain: does not satisfy the requirement
         run(engine, furnace, index, 2);
         assertEquals(StatusReasonCode.NO_MATCHING_RECIPE, furnace.reasonCode());
+        assertEquals(1, items(furnace, "input").count(v -> v.components().isEmpty())); // the plain one is untouched
+        items(furnace, "input").extract(v -> true, 64, false); // the furnace input has a single slot: swap the items
         ItemVariant namedIron = new ItemVariant(Identifier.parse("minecraft:raw_iron"), "{\"minecraft:custom_name\":\"x\"}", 64, false);
         items(furnace, "input").insert(namedIron, 1, false);
         run(engine, furnace, index, 102);
-        assertEquals(1, items(furnace, "input").count(v -> v.components().isEmpty())); // the plain one is untouched
         assertEquals(1, items(furnace, "output").count(v -> v.components().equals("{\"minecraft:rarity\":\"rare\"}")));
     }
 }

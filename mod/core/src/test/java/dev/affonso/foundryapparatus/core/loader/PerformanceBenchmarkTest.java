@@ -26,8 +26,8 @@ class PerformanceBenchmarkTest {
                        "allowed_rotations": ["horizontal"], "allow_mirror": true,
                        "pattern": {"layers": [["CCC", "CKC", "CCC"], ["CCC", "C C", "CCC"], ["CCC", "CCC", "CCC"]]},
                        "key": {"C": {"block": "minecraft:stone"}, "K": {"controller": true}}},
-                     "storages": [{"id": "in", "resource_type": "foundry_apparatus:item", "capacity": 64},
-                                  {"id": "out", "resource_type": "foundry_apparatus:item", "capacity": 64}],
+                     "storages": [{"id": "in", "resource_type": "foundry_apparatus:item", "slots": 1},
+                                  {"id": "out", "resource_type": "foundry_apparatus:item", "slots": 1}],
                      "variables": [{"name": "heat", "type": "number", "min": 0, "max": 100, "default": 0}],
                      "logic": {"rules": [{"id": "r", "trigger": {"type": "recipe_completed"},
                        "actions": [{"type": "add_variable", "params": {"variable": "heat", "amount": 1}}]}]}}

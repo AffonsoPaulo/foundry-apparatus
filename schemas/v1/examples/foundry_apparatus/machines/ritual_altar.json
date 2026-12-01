@@ -28,7 +28,8 @@
     {
       "id": "offering",
       "resource_type": "foundry_apparatus:item",
-      "capacity": 1,
+      "slots": 1,
+      "slot_limit": 1,
       "direction": "in"
     },
     {
@@ -40,7 +41,8 @@
     {
       "id": "reward",
       "resource_type": "foundry_apparatus:item",
-      "capacity": 1,
+      "slots": 1,
+      "slot_limit": 1,
       "direction": "out"
     }
   ]

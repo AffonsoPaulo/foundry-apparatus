@@ -30,7 +30,8 @@ public final class StorageFactory {
      */
     public Optional<ResourceStorage> create(StorageSlotSpec spec, boolean itemApparatus) {
         if (spec.resourceType().equals(ResourceTypeDescriptor.ITEM)) {
-            return Optional.of(new ItemResourceStorage(spec.id(), spec.direction(), spec.capacity(), itemFilter(spec.filter()), itemApparatus));
+            return Optional.of(new ItemResourceStorage(spec.id(), spec.direction(), Math.max(1, spec.slots()), spec.slotLimit(),
+                    itemFilter(spec.filter()), itemApparatus));
         }
         if (spec.resourceType().equals(ResourceTypeDescriptor.FLUID)) {
             return Optional.of(new FluidResourceStorage(spec.id(), spec.direction(), FluidUnits.fromMillibuckets(spec.capacity()),

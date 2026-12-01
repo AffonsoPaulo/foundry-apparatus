@@ -124,8 +124,8 @@ public final class WalkingSkeletonGameTests {
                             {"type": "item", "id": "minecraft:shears", "amount": 1, "damage": 1}],
                  "outputs": [{"type": "item", "id": "minecraft:clay_ball", "amount": 1}]}
                 """, 64).value().orElseThrow(), "recipes/quench.json").orElseThrow();
-        ItemResourceStorage in = new ItemResourceStorage("in", Direction.IN, 64, v -> true, false);
-        ItemResourceStorage out = new ItemResourceStorage("out", Direction.OUT, 64, v -> true, false);
+        ItemResourceStorage in = new ItemResourceStorage("in", Direction.IN, 4, java.util.OptionalLong.empty(), v -> true, false);
+        ItemResourceStorage out = new ItemResourceStorage("out", Direction.OUT, 4, java.util.OptionalLong.empty(), v -> true, false);
         Map<String, ResourceStorage> storages = new LinkedHashMap<>(Map.of("in", in, "out", out));
         ItemVariant bucket = MinecraftVariants.toVariant(new ItemStack(Items.BUCKET), registries);
         out.insert(bucket, 1, false);

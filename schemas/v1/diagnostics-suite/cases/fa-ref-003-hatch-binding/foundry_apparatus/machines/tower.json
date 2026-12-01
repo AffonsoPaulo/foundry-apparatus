@@ -34,7 +34,7 @@
     {
       "id": "items",
       "resource_type": "foundry_apparatus:item",
-      "capacity": 64
+      "slots": 1
     }
   ]
 }

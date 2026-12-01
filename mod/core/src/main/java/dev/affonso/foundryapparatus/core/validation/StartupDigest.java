@@ -40,7 +40,7 @@ public final class StartupDigest {
         }
         sb.append('\n');
         for (StorageSlotSpec s : storages) {
-            sb.append("storage|").append(s.id()).append('|').append(s.resourceType()).append('|').append(s.capacity())
+            sb.append("storage|").append(s.id()).append('|').append(s.resourceType()).append('|').append(s.capacity()).append('|').append(s.slots()).append('|').append(s.slotLimit().isPresent() ? s.slotLimit().getAsLong() : -1)
                     .append('|').append(s.direction());
             s.filter().forEach(f -> sb.append('|').append(f.tag() ? "#" : "").append(f.id()));
             sb.append('\n');

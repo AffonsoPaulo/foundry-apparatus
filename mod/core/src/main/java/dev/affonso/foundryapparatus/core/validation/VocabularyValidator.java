@@ -121,8 +121,11 @@ public final class VocabularyValidator {
         }
         String target = widget.targetBinding().get();
         if (descriptor.bindingKind().get() == ReferenceKind.STORAGE) {
-            if (scope.get().storage(target).isEmpty()) {
+            Optional<StorageSlotSpec> storage = scope.get().storage(target);
+            if (storage.isEmpty()) {
                 reportUnknown("storage", target, scope.get().storages().stream().map(StorageSlotSpec::id).toList(), bindingSpan);
+            } else if (widget.type().equals(ITEM_SLOT)) {
+                checkItemSlot(widget, storage.get(), bindingSpan);
             }
         } else if (descriptor.bindingKind().get() == ReferenceKind.VARIABLE) {
             Optional<VariableDefinition> variable = scope.get().variable(target);
@@ -133,6 +136,22 @@ public final class VocabularyValidator {
             } else if (widget.type().equals(VARIABLE_BAR) && !(variable.get() instanceof VariableDefinition.NumberVariable)) {
                 mismatch(bindingSpan, "variable_bar needs a number variable, '" + target + "' is " + variable.get().typeName(), "number");
             }
+        }
+    }
+
+    private static final Identifier ITEM_SLOT = Identifier.of("foundry_apparatus", "item_slot");
+
+    /** An item slot shows one slot of an item storage: the storage must hold items and the slot must exist. */
+    private void checkItemSlot(GuiWidgetDefinition widget, StorageSlotSpec storage, SourceSpan bindingSpan) {
+        if (!storage.resourceType().equals(dev.affonso.foundryapparatus.core.api.ResourceTypeDescriptor.ITEM)) {
+            mismatch(bindingSpan, "item_slot needs an item storage, '" + storage.id() + "' holds " + storage.resourceType(), "item storage");
+            return;
+        }
+        Optional<JsonValue> slot = widget.params().get("slot");
+        if (slot.isPresent() && slot.get() instanceof JsonValue.JsonNumber number
+                && number.value().compareTo(java.math.BigDecimal.valueOf(storage.slots())) >= 0) {
+            ctx.out().report(DiagnosticCodes.FA_SCH_004, number.span(), Map.of("field", "slot", "value", number.lexeme(),
+                    "constraint", "a slot of '" + storage.id() + "', which has " + storage.slots() + " (0 to " + (storage.slots() - 1) + ")"));
         }
     }
 
