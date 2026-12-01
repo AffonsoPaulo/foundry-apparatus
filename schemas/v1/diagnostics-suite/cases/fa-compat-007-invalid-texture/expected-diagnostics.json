@@ -1,0 +1,8 @@
+{
+  "$schema": "../../expected-diagnostics.schema.json",
+  "description": "A texture file is not a valid PNG image; the model using it falls back to the safe model.",
+  "applicability": ["fs", "zip", "browser"],
+  "diagnostics": [
+    {"code": "FA-COMPAT-007", "file": "assets/case/textures/block/press.png", "fieldPath": "", "suggestion": "Fix or re-export the file as a valid PNG image."}
+  ]
+}

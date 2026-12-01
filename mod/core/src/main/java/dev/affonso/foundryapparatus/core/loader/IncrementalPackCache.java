@@ -29,9 +29,10 @@ public final class IncrementalPackCache {
      * @param normalizedSha256 SHA-256 of the content with BOM removed and CRLF normalized (text files) or of the raw
      *     bytes (binary assets)
      * @param parsed parse result for definition files, empty for assets
+     * @param asset inspection of a file under {@code assets/}, empty for definitions
      */
     public record CachedFile(String relativePath, long size, long mtime, String sha256, String normalizedSha256,
-            Optional<JsoncParser.ParseResult> parsed) {
+            Optional<JsoncParser.ParseResult> parsed, Optional<AssetContent> asset) {
     }
 
     /** Outcome of {@link #read}: the entry, whether it was reused, or the read failure. */
@@ -66,7 +67,8 @@ public final class IncrementalPackCache {
         }
         String sha = sha256(bytes);
         if (cached != null && cached.sha256().equals(sha) && cached.parsed().isPresent() == parse) {
-            CachedFile touched = new CachedFile(cached.relativePath(), bytes.length, mtime, sha, cached.normalizedSha256(), cached.parsed());
+            CachedFile touched = new CachedFile(cached.relativePath(), bytes.length, mtime, sha, cached.normalizedSha256(), cached.parsed(),
+                    cached.asset());
             entries.put(file.relativePath(), touched);
             return new ReadResult(Optional.of(touched), true);
         }
@@ -74,7 +76,9 @@ public final class IncrementalPackCache {
         String normalized = text ? sha256(JsoncParser.normalize(new String(bytes, StandardCharsets.UTF_8)).getBytes(StandardCharsets.UTF_8)) : sha;
         Optional<JsoncParser.ParseResult> parsed = parse
                 ? Optional.of(JsoncParser.parse(file.relativePath(), bytes, maxDepth)) : Optional.empty();
-        CachedFile fresh = new CachedFile(file.relativePath(), bytes.length, mtime, sha, normalized, parsed);
+        Optional<AssetContent> asset = !parse && file.relativePath().startsWith("assets/")
+                ? Optional.of(AssetContent.inspect(file.relativePath(), bytes, maxDepth)) : Optional.empty();
+        CachedFile fresh = new CachedFile(file.relativePath(), bytes.length, mtime, sha, normalized, parsed, asset);
         entries.put(file.relativePath(), fresh);
         return new ReadResult(Optional.of(fresh), false);
     }

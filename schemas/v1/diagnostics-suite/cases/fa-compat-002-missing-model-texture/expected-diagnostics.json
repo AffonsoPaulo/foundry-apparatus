@@ -1,0 +1,8 @@
+{
+  "$schema": "../../expected-diagnostics.schema.json",
+  "description": "The referenced model exists, but a texture it uses in the pack's namespace is missing.",
+  "applicability": ["fs", "zip", "browser"],
+  "diagnostics": [
+    {"code": "FA-COMPAT-002", "file": "assets/case/models/block/press.json", "fieldPath": "/textures/all", "suggestion": "Add the asset under foundry_apparatus/assets/ or fix the reference."}
+  ]
+}

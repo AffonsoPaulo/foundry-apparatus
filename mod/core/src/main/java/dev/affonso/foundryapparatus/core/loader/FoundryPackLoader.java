@@ -88,9 +88,17 @@ public final class FoundryPackLoader {
 
     // ------------------------------------------------------------------------------------------ entry points
 
-    /** Validation pass 1 at startup. */
+    /** Validation pass 1 at startup ({@link ValidationLevel#FULL}). */
     public LoadSnapshot loadStartup(Path packRoot, LoadEnvironment env, DefensiveLimits limits) {
-        return load(packRoot, List.of(), Optional.empty(), env, limits);
+        return load(packRoot, List.of(), Optional.empty(), env, limits, ValidationLevel.FULL);
+    }
+
+    /**
+     * Validation pass 1 up to {@code level} (authoring tools). Below {@link ValidationLevel#FULL} the snapshot only
+     * carries what the checked stages produce; the game always loads at full level.
+     */
+    public LoadSnapshot loadStartup(Path packRoot, LoadEnvironment env, DefensiveLimits limits, ValidationLevel level) {
+        return load(packRoot, List.of(), Optional.empty(), env, limits, level);
     }
 
     /**
@@ -99,13 +107,13 @@ public final class FoundryPackLoader {
      */
     public LoadSnapshot loadReload(Path packRoot, List<VirtualOverlaySource> datapackOverlays, LoadSnapshot previousStartup,
             LoadEnvironment env, DefensiveLimits limits) {
-        return load(packRoot, datapackOverlays, Optional.of(previousStartup), env, limits);
+        return load(packRoot, datapackOverlays, Optional.of(previousStartup), env, limits, ValidationLevel.FULL);
     }
 
     // ------------------------------------------------------------------------------------------ pass 1
 
     private LoadSnapshot load(Path packRoot, List<VirtualOverlaySource> overlays, Optional<LoadSnapshot> previous,
-            LoadEnvironment env, DefensiveLimits limits) {
+            LoadEnvironment env, DefensiveLimits limits, ValidationLevel level) {
         long start = System.nanoTime();
         lastEnvironment = env;
         lastLimits = limits;
@@ -122,6 +130,7 @@ public final class FoundryPackLoader {
         int reused = 0;
 
         SortedMap<String, String> assets = new TreeMap<>();
+        SortedMap<String, AssetContent> assetContents = new TreeMap<>();
         List<Loaded<?>> startupDefs = new ArrayList<>();
         List<Loaded<RecipeDefinition>> recipeDefs = new ArrayList<>();
         List<Loaded<GuiLayoutDefinition>> guiDefs = new ArrayList<>();
@@ -160,12 +169,16 @@ public final class FoundryPackLoader {
             }
             if (isAsset) {
                 assets.put(path, rr.file().get().normalizedSha256());
+                rr.file().get().asset().ifPresent(content -> assetContents.put(path, content));
                 continue;
             }
             JsoncParser.ParseResult parsed = rr.file().get().parsed().orElseThrow();
             if (!parsed.problems().isEmpty()) {
                 out.addParseProblems(parsed.problems());
                 rejectedFiles.add(path);
+                continue;
+            }
+            if (!level.includes(ValidationLevel.SCHEMA)) {
                 continue;
             }
             if (!(parsed.value().orElseThrow() instanceof JsonObject root)) {
@@ -192,6 +205,11 @@ public final class FoundryPackLoader {
             List<String> candidates = ctx.fuzzy().suggest(folder, CATEGORY_FOLDERS).stream().map(c -> c + "/").toList();
             String didYouMean = FuzzyIdMatcher.formatCandidates(candidates).map(c -> " (did you mean " + c + "?)").orElse("");
             out.report(DiagnosticCodes.FA_PF_015, SourceSpan.file(folder), Map.of("path", folder + "/", "didYouMean", didYouMean));
+        }
+
+        if (!level.includes(ValidationLevel.SCHEMA)) {
+            new AssetValidator(assetContents, Set.of(), env.loadedModIds(), out, ctx.fuzzy()).validateLayout();
+            return syntaxOnly(assets, out, read, reused, rejectedFiles, start);
         }
 
         // load_conditions before duplicate checks; one id space per layer.
@@ -246,40 +264,52 @@ public final class FoundryPackLoader {
         }
 
         Set<String> disabled = new TreeSet<>();
-        for (Identifier invalid : new HatchBindingValidator(out).validate(models.machines().values(), models.blocks().values())) {
-            disabled.add("machine:" + invalid + "/hatches");
-        }
-        AssetIndex assetIndex = new AssetIndex(plan.assets());
-        resolveAssets(models, guis, assetIndex, out, disabled);
-
         Map<Identifier, GuiLayoutDefinition> guiModels = mapValues(guis);
         Map<Identifier, LogicDefinition> logicModels = mapValues(logics);
         List<RecipeDefinition> recipes = activeRecipes.stream().map(Loaded::model).toList();
-        CrossReferenceValidator.Result crossRef = new CrossReferenceValidator(ctx)
-                .validate(models.machines().values(), recipes, guiModels, logicModels);
-        disabled.addAll(crossRef.disabledElements());
-
-        Set<String> present = ExternalReferences.presentNamespaces(models, env.loadedModIds());
-        for (ExternalReferences.ExternalRef ref : ExternalReferences.collect(models, recipes)) {
-            if (!present.contains(ref.id().namespace())) {
-                out.report(DiagnosticCodes.FA_COMPAT_001, ref.span(), Map.of("value", ref.id(), "mod", ref.id().namespace()));
-                disabled.add(ref.elementKey());
+        CrossReferenceValidator.Result crossRef = new CrossReferenceValidator.Result(new TreeMap<>(), Set.of(), Set.of());
+        PreFlightChecker.Result preFlight = new PreFlightChecker.Result(Set.of(), Set.of());
+        if (level.includes(ValidationLevel.REFERENCES)) {
+            for (Identifier invalid : new HatchBindingValidator(out).validate(models.machines().values(), models.blocks().values())) {
+                disabled.add("machine:" + invalid + "/hatches");
             }
-        }
+            crossRef = new CrossReferenceValidator(ctx).validate(models.machines().values(), recipes, guiModels, logicModels);
+            disabled.addAll(crossRef.disabledElements());
 
-        List<RecipeDefinition> referenceValid = activeRecipes.stream()
-                .filter(r -> !crossRef.invalidRecipes().contains(r.id()) && !disabled.contains("recipe:" + r.id()))
-                .map(Loaded::model).toList();
-        PreFlightChecker.Result preFlight = new PreFlightChecker(ctx)
-                .check(models.machines(), models.items(), referenceValid, guiModels, logicModels);
-        disabled.addAll(preFlight.disabledElements());
+            Set<String> present = ExternalReferences.presentNamespaces(models, env.loadedModIds());
+            for (ExternalReferences.ExternalRef ref : ExternalReferences.collect(models, recipes)) {
+                if (!present.contains(ref.id().namespace())) {
+                    out.report(DiagnosticCodes.FA_COMPAT_001, ref.span(), Map.of("value", ref.id(), "mod", ref.id().namespace()));
+                    disabled.add(ref.elementKey());
+                }
+            }
+            CrossReferenceValidator.Result references = crossRef;
+            List<RecipeDefinition> referenceValid = activeRecipes.stream()
+                    .filter(r -> !references.invalidRecipes().contains(r.id()) && !disabled.contains("recipe:" + r.id()))
+                    .map(Loaded::model).toList();
+            preFlight = new PreFlightChecker(ctx).check(models.machines(), models.items(), referenceValid, guiModels, logicModels);
+            disabled.addAll(preFlight.disabledElements());
+        }
+        if (level.includes(ValidationLevel.ASSETS)) {
+            Set<String> local = AssetValidator.localNamespaces(assetContents.keySet(), env.loadedModIds());
+            AssetValidator.Result assetResult = new AssetValidator(assetContents, local, env.loadedModIds(), out, ctx.fuzzy())
+                    .validate(finalModels(models));
+            Set<String> definitionLocal = definitionNamespaces(models, local);
+            Set<String> known = new TreeSet<>(definitionLocal);
+            known.addAll(env.loadedModIds());
+            known.add("minecraft");
+            resolveAssets(models, guis, new AssetIndex(plan.assets(), assetResult.unusable(), definitionLocal, known, ctx.fuzzy()), out,
+                    disabled);
+        }
 
         SortedMap<Identifier, RecipeDefinition> usable = new TreeMap<>();
         SortedMap<Identifier, String> strictJson = new TreeMap<>();
+        CrossReferenceValidator.Result crossRefResult = crossRef;
+        PreFlightChecker.Result preFlightResult = preFlight;
         for (Loaded<RecipeDefinition> r : activeRecipes) {
             Identifier id = r.id();
-            if (crossRef.invalidRecipes().contains(id) || disabled.contains("recipe:" + id) || !r.model().enabled()
-                    || preFlight.disabledRecipes().contains(id)) {
+            if (crossRefResult.invalidRecipes().contains(id) || disabled.contains("recipe:" + id) || !r.model().enabled()
+                    || preFlightResult.disabledRecipes().contains(id)) {
                 continue;
             }
             usable.put(id, r.model());
@@ -466,6 +496,43 @@ public final class FoundryPackLoader {
     }
 
     // ------------------------------------------------------------------------------------------ assets and indices
+
+    /** Syntax level: parse problems and asset file layout only; the snapshot carries no models. */
+    private LoadSnapshot syntaxOnly(SortedMap<String, String> assets, DiagnosticCollector out, int read, int reused,
+            Set<String> rejectedFiles, long start) {
+        StartupRegistryPlan plan = new StartupRegistryPlan(List.of(), assets);
+        StartupModels models = new StartupModels(new TreeMap<>(), new TreeMap<>(), new TreeMap<>());
+        List<ValidationDiagnostic> diagnostics = new ArrayList<>(out.diagnostics());
+        diagnostics.sort(ValidationDiagnostic.REPORT_ORDER);
+        return new LoadSnapshot(1, ValidationPass.PASS_1, IncrementalPackCache.fingerprint(List.of(), assets), plan, models,
+                new ReloadableRegistry(new TreeMap<>(), new TreeMap<>(), new TreeMap<>(), new TreeMap<>(), new TreeMap<>()),
+                buildIndices(models, new TreeMap<>()), diagnostics, Set.of(),
+                new LoadMetrics(read, reused, rejectedFiles.size(), (System.nanoTime() - start) / 1_000_000));
+    }
+
+    /** Models definitions use as-is: their texture variables must all resolve. */
+    private static Set<Identifier> finalModels(StartupModels models) {
+        Set<Identifier> result = new TreeSet<>();
+        List<VisualDefinition> visuals = new ArrayList<>();
+        models.machines().values().forEach(m -> visuals.add(m.visual()));
+        models.blocks().values().forEach(b -> visuals.add(b.visual()));
+        models.items().values().forEach(i -> visuals.add(i.visual()));
+        visuals.forEach(v -> v.assetReferences().stream().filter(a -> a.kind().equals("model")).forEach(a -> result.add(a.id())));
+        return result;
+    }
+
+    /**
+     * Namespaces whose assets definitions must find in the pack: the pack's asset namespaces plus the namespaces of the
+     * pack's own definitions (a model referenced in the pack's namespace but never added is a missing asset).
+     */
+    private static Set<String> definitionNamespaces(StartupModels models, Set<String> local) {
+        Set<String> result = new TreeSet<>(local);
+        models.machines().keySet().forEach(id -> result.add(id.namespace()));
+        models.blocks().keySet().forEach(id -> result.add(id.namespace()));
+        models.items().keySet().forEach(id -> result.add(id.namespace()));
+        result.remove("minecraft");
+        return result;
+    }
 
     private static void resolveAssets(StartupModels models, Map<Identifier, Loaded<GuiLayoutDefinition>> guis, AssetIndex index,
             DiagnosticCollector out, Set<String> fallbacks) {

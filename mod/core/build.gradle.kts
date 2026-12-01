@@ -103,7 +103,7 @@ tasks.test {
 }
 
 // ----------------------------------------------------------------------------------------------
-// Offline validator: ./gradlew :core:validatePack --pack <dir> [--format json|text]
+// Offline validator: ./gradlew :core:validatePack --pack <dir> [--format json|text] [--level syntax|schema|references|assets|full]
 //   [--environment <environment.json>] [--previous <dir>] [--datapack <dir>]
 // Relative paths resolve against the mod/ folder. Exit code 1 (content errors) fails the task.
 // ----------------------------------------------------------------------------------------------
@@ -113,6 +113,9 @@ abstract class ValidatePackTask : JavaExec() {
 
     @get:Input @get:Optional @get:Option(option = "format", description = "json (default) or text")
     abstract val format: Property<String>
+
+    @get:Input @get:Optional @get:Option(option = "level", description = "syntax, schema, references, assets or full (default)")
+    abstract val level: Property<String>
 
     @get:Input @get:Optional @get:Option(option = "environment", description = "environment.json of a corpus case")
     abstract val environmentFile: Property<String>
@@ -127,6 +130,7 @@ abstract class ValidatePackTask : JavaExec() {
         val cli = mutableListOf<String>()
         pack.orNull?.let { cli += listOf("--pack", it) }
         format.orNull?.let { cli += listOf("--format", it) }
+        level.orNull?.let { cli += listOf("--level", it) }
         environmentFile.orNull?.let { cli += listOf("--environment", it) }
         previous.orNull?.let { cli += listOf("--previous", it) }
         datapack.orNull?.let { cli += listOf("--datapack", it) }
