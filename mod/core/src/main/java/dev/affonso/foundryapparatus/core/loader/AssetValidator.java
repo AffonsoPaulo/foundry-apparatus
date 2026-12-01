@@ -55,6 +55,7 @@ public final class AssetValidator {
     private final SortedMap<String, AssetContent> assets;
     private final Set<String> localNamespaces;
     private final Set<String> knownNamespaces;
+    private final Optional<Set<String>> externalAssets;
     private final DiagnosticCollector out;
     private final FuzzyIdMatcher fuzzy;
     private final Set<String> unusable = new TreeSet<>();
@@ -68,6 +69,16 @@ public final class AssetValidator {
      */
     public AssetValidator(SortedMap<String, AssetContent> assets, Set<String> localNamespaces, Set<String> loadedModIds,
             DiagnosticCollector out, FuzzyIdMatcher fuzzy) {
+        this(assets, localNamespaces, loadedModIds, Optional.empty(), out, fuzzy);
+    }
+
+    /**
+     * @param externalAssets asset paths of {@code minecraft} and the mods, from an exported catalog; when present,
+     *     references outside the pack must be in it
+     */
+    public AssetValidator(SortedMap<String, AssetContent> assets, Set<String> localNamespaces, Set<String> loadedModIds,
+            Optional<Set<String>> externalAssets, DiagnosticCollector out, FuzzyIdMatcher fuzzy) {
+        this.externalAssets = externalAssets;
         this.assets = assets;
         this.localNamespaces = localNamespaces;
         Set<String> known = new TreeSet<>(localNamespaces);
@@ -246,6 +257,11 @@ public final class AssetValidator {
             return false;
         }
         if (!local(id)) {
+            if (externalAssets.isPresent() && !externalAssets.get().contains(referencedPath)) {
+                out.report(DiagnosticCodes.FA_COMPAT_002, at.span(), Map.of("asset", id + " (" + referencedPath + ", not in the exported catalog)",
+                        "consequence", MISSING_IN_GAME));
+                return false;
+            }
             return true;
         }
         if (!assets.containsKey(referencedPath)) {

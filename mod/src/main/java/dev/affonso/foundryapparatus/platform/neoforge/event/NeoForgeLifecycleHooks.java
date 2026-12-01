@@ -6,6 +6,7 @@ import dev.affonso.foundryapparatus.core.api.ResourceTypeRegistry;
 import dev.affonso.foundryapparatus.core.api.SemanticVersion;
 import dev.affonso.foundryapparatus.core.loader.LoadEnvironment;
 import dev.affonso.foundryapparatus.core.model.LoadSnapshot;
+import dev.affonso.foundryapparatus.mod.command.FoundryCommands;
 import dev.affonso.foundryapparatus.mod.pack.VirtualPacks;
 import dev.affonso.foundryapparatus.mod.recipe.FoundryRecipeTypes;
 import dev.affonso.foundryapparatus.mod.registry.DynamicContentRegistrar;
@@ -21,6 +22,7 @@ import net.neoforged.fml.ModList;
 import net.neoforged.fml.loading.FMLPaths;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.AddPackFindersEvent;
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.server.ServerAboutToStartEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
@@ -42,6 +44,7 @@ public final class NeoForgeLifecycleHooks {
         modEventBus.addListener(AddPackFindersEvent.class, NeoForgeLifecycleHooks::onAddPackFinders);
         NeoForge.EVENT_BUS.addListener(ServerAboutToStartEvent.class, e -> RuntimeSnapshotHolder.onServerAboutToStart(e.getServer()));
         NeoForge.EVENT_BUS.addListener(ServerStoppedEvent.class, e -> RuntimeSnapshotHolder.onServerStopped());
+        NeoForge.EVENT_BUS.addListener(RegisterCommandsEvent.class, e -> FoundryCommands.register(e.getDispatcher()));
     }
 
     private static void onRegister(RegisterEvent event) {

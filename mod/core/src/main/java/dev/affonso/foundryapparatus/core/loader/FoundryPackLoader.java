@@ -90,7 +90,7 @@ public final class FoundryPackLoader {
 
     /** Validation pass 1 at startup ({@link ValidationLevel#FULL}). */
     public LoadSnapshot loadStartup(Path packRoot, LoadEnvironment env, DefensiveLimits limits) {
-        return load(packRoot, List.of(), Optional.empty(), env, limits, ValidationLevel.FULL);
+        return load(packRoot, List.of(), Optional.empty(), env, limits, ValidationLevel.FULL, Optional.empty());
     }
 
     /**
@@ -98,7 +98,16 @@ public final class FoundryPackLoader {
      * carries what the checked stages produce; the game always loads at full level.
      */
     public LoadSnapshot loadStartup(Path packRoot, LoadEnvironment env, DefensiveLimits limits, ValidationLevel level) {
-        return load(packRoot, List.of(), Optional.empty(), env, limits, level);
+        return load(packRoot, List.of(), Optional.empty(), env, limits, level, Optional.empty());
+    }
+
+    /**
+     * Validation pass 1 against the assets of an exported catalog: references to {@code minecraft} and other mods must
+     * then exist in {@code externalAssets} (pack paths such as {@code assets/minecraft/models/block/stone.json}).
+     */
+    public LoadSnapshot loadStartup(Path packRoot, LoadEnvironment env, DefensiveLimits limits, ValidationLevel level,
+            Optional<Set<String>> externalAssets) {
+        return load(packRoot, List.of(), Optional.empty(), env, limits, level, externalAssets);
     }
 
     /**
@@ -107,13 +116,13 @@ public final class FoundryPackLoader {
      */
     public LoadSnapshot loadReload(Path packRoot, List<VirtualOverlaySource> datapackOverlays, LoadSnapshot previousStartup,
             LoadEnvironment env, DefensiveLimits limits) {
-        return load(packRoot, datapackOverlays, Optional.of(previousStartup), env, limits, ValidationLevel.FULL);
+        return load(packRoot, datapackOverlays, Optional.of(previousStartup), env, limits, ValidationLevel.FULL, Optional.empty());
     }
 
     // ------------------------------------------------------------------------------------------ pass 1
 
     private LoadSnapshot load(Path packRoot, List<VirtualOverlaySource> overlays, Optional<LoadSnapshot> previous,
-            LoadEnvironment env, DefensiveLimits limits, ValidationLevel level) {
+            LoadEnvironment env, DefensiveLimits limits, ValidationLevel level, Optional<Set<String>> externalAssets) {
         long start = System.nanoTime();
         lastEnvironment = env;
         lastLimits = limits;
@@ -292,14 +301,14 @@ public final class FoundryPackLoader {
         }
         if (level.includes(ValidationLevel.ASSETS)) {
             Set<String> local = AssetValidator.localNamespaces(assetContents.keySet(), env.loadedModIds());
-            AssetValidator.Result assetResult = new AssetValidator(assetContents, local, env.loadedModIds(), out, ctx.fuzzy())
+            AssetValidator.Result assetResult = new AssetValidator(assetContents, local, env.loadedModIds(), externalAssets, out, ctx.fuzzy())
                     .validate(finalModels(models));
             Set<String> definitionLocal = definitionNamespaces(models, local);
             Set<String> known = new TreeSet<>(definitionLocal);
             known.addAll(env.loadedModIds());
             known.add("minecraft");
-            resolveAssets(models, guis, new AssetIndex(plan.assets(), assetResult.unusable(), definitionLocal, known, ctx.fuzzy()), out,
-                    disabled);
+            resolveAssets(models, guis, new AssetIndex(plan.assets(), assetResult.unusable(), definitionLocal, known, ctx.fuzzy(), externalAssets),
+                    out, disabled);
         }
 
         SortedMap<Identifier, RecipeDefinition> usable = new TreeMap<>();

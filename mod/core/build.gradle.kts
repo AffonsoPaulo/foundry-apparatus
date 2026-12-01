@@ -104,6 +104,7 @@ tasks.test {
 
 // ----------------------------------------------------------------------------------------------
 // Offline validator: ./gradlew :core:validatePack --pack <dir> [--format json|text] [--level syntax|schema|references|assets|full]
+//   [--catalog <pack-catalog.json>]
 //   [--environment <environment.json>] [--previous <dir>] [--datapack <dir>]
 // Relative paths resolve against the mod/ folder. Exit code 1 (content errors) fails the task.
 // ----------------------------------------------------------------------------------------------
@@ -116,6 +117,9 @@ abstract class ValidatePackTask : JavaExec() {
 
     @get:Input @get:Optional @get:Option(option = "level", description = "syntax, schema, references, assets or full (default)")
     abstract val level: Property<String>
+
+    @get:Input @get:Optional @get:Option(option = "catalog", description = "pack-catalog-<target>.json exported by /foundry export-catalog")
+    abstract val catalog: Property<String>
 
     @get:Input @get:Optional @get:Option(option = "environment", description = "environment.json of a corpus case")
     abstract val environmentFile: Property<String>
@@ -131,6 +135,7 @@ abstract class ValidatePackTask : JavaExec() {
         pack.orNull?.let { cli += listOf("--pack", it) }
         format.orNull?.let { cli += listOf("--format", it) }
         level.orNull?.let { cli += listOf("--level", it) }
+        catalog.orNull?.let { cli += listOf("--catalog", it) }
         environmentFile.orNull?.let { cli += listOf("--environment", it) }
         previous.orNull?.let { cli += listOf("--previous", it) }
         datapack.orNull?.let { cli += listOf("--datapack", it) }

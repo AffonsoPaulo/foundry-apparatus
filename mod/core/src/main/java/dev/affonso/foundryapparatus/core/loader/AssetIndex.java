@@ -26,10 +26,11 @@ public final class AssetIndex {
     private final Set<String> localNamespaces;
     private final Set<String> knownNamespaces;
     private final dev.affonso.foundryapparatus.core.validation.FuzzyIdMatcher fuzzy;
+    private final java.util.Optional<Set<String>> externalAssets;
 
     /** @param hashes asset path (relative to the pack root, starting with {@code assets/}) → normalized hash */
     public AssetIndex(Map<String, String> hashes) {
-        this(hashes, Set.of(), null, null, null);
+        this(hashes, Set.of(), null, null, null, java.util.Optional.empty());
     }
 
     /**
@@ -40,6 +41,13 @@ public final class AssetIndex {
      */
     public AssetIndex(Map<String, String> hashes, Set<String> unusable, Set<String> localNamespaces, Set<String> knownNamespaces,
             dev.affonso.foundryapparatus.core.validation.FuzzyIdMatcher fuzzy) {
+        this(hashes, unusable, localNamespaces, knownNamespaces, fuzzy, java.util.Optional.empty());
+    }
+
+    /** @param externalAssets asset paths of minecraft and the mods (exported catalog); outside references must be in it */
+    public AssetIndex(Map<String, String> hashes, Set<String> unusable, Set<String> localNamespaces, Set<String> knownNamespaces,
+            dev.affonso.foundryapparatus.core.validation.FuzzyIdMatcher fuzzy, java.util.Optional<Set<String>> externalAssets) {
+        this.externalAssets = externalAssets;
         this.hashes = Collections.unmodifiableSortedMap(new TreeMap<>(hashes));
         this.unusable = Set.copyOf(unusable);
         this.localNamespaces = localNamespaces == null ? null : Set.copyOf(localNamespaces);
@@ -73,6 +81,12 @@ public final class AssetIndex {
             return false;
         }
         if (localNamespaces != null && !localNamespaces.contains(id.namespace()) && !hashes.containsKey(path)) {
+            if (externalAssets.isPresent() && !externalAssets.get().contains(path)) {
+                out.report(DiagnosticCodes.FA_COMPAT_002, span, Map.of("asset", id + " (" + path + ", not in the exported catalog)",
+                        "consequence", "the safe fallback is used"));
+                fallbacks.add("asset:" + kind + ":" + id);
+                return false;
+            }
             return true; // minecraft or another mod: only the game's resources know (checked by the client)
         }
         if (hashes.containsKey(path)) {

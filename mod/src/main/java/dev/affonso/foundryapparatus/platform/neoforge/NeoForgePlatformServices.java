@@ -17,6 +17,13 @@ public final class NeoForgePlatformServices implements PlatformServices {
         return ModList.get().isLoaded(modId);
     }
 
+    @Override
+    public java.util.SortedMap<String, String> loadedMods() {
+        java.util.SortedMap<String, String> mods = new java.util.TreeMap<>();
+        ModList.get().getMods().forEach(m -> mods.put(m.getModId(), m.getVersion().toString()));
+        return mods;
+    }
+
     /** NeoForge's {@code neoforge:components} ingredient (same semantics as Foundry component predicates). */
     @Override
     public JsonObject componentIngredient(String items, JsonObject components, boolean strict) {
