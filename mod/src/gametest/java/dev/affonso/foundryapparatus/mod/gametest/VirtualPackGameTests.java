@@ -188,6 +188,26 @@ public final class VirtualPackGameTests {
         helper.succeed();
     }
 
+    /** A machine whose visual.model is missing (FA-COMPAT-002) really gets the fallback model, as the diagnostic says. */
+    @GameTest(template = "empty_3x3x3")
+    public static void missingModelsUseTheFallback(GameTestHelper helper) throws java.io.IOException {
+        java.nio.file.Path root = java.nio.file.Files.createTempDirectory("fa-missing-model");
+        java.nio.file.Files.createDirectories(root.resolve("machines"));
+        java.nio.file.Files.writeString(root.resolve("machines/press.json"), """
+                {"schema_version": 1, "id": "case:press", "display_name": "Press", "carrier": {"type": "single_block"},
+                 "storages": [{"id": "in", "resource_type": "foundry_apparatus:item", "capacity": 64}],
+                 "visual": {"model": "case:block/press"}}
+                """);
+        var snapshot = new dev.affonso.foundryapparatus.core.loader.FoundryPackLoader().loadStartup(root,
+                dev.affonso.foundryapparatus.core.loader.LoadEnvironment.defaults(),
+                dev.affonso.foundryapparatus.core.loader.DefensiveLimits.defaults());
+        helper.assertTrue(snapshot.diagnostics().stream().anyMatch(d -> d.code().equals("FA-COMPAT-002")), "FA-COMPAT-002 expected");
+        SortedMap<String, byte[]> files = dev.affonso.foundryapparatus.mod.pack.VirtualClientResourcePack.build(snapshot, root, id -> true, id -> true);
+        String blockstate = text(files, "assets/case/blockstates/press.json");
+        helper.assertTrue(blockstate.contains("foundry_apparatus:block/apparatus_fallback"), "the fallback model must be used: " + blockstate);
+        helper.succeed();
+    }
+
     private static String text(SortedMap<String, byte[]> files, String path) {
         byte[] bytes = files.get(path);
         if (bytes == null) {

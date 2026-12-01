@@ -56,18 +56,18 @@ public final class VirtualClientResourcePack {
         Map<String, Map<String, String>> names = new TreeMap<>();
         for (ApparatusDefinition machine : snapshot.startupModels().machines().values()) {
             if (machine.carrier() instanceof SingleBlockCarrier && registeredBlock.test(machine.id())) {
-                block(files, names, machine.id(), machine.displayName(), machine.visual());
+                block(files, names, machine.id(), machine.displayName(), model(snapshot, machine.visual(), FALLBACK_BLOCK_MODEL));
             }
         }
         for (AuxiliaryBlockDefinition block : snapshot.startupModels().blocks().values()) {
             if (registeredBlock.test(block.header().id())) {
-                block(files, names, block.header().id(), block.displayName(), block.visual());
+                block(files, names, block.header().id(), block.displayName(), model(snapshot, block.visual(), FALLBACK_BLOCK_MODEL));
             }
         }
         for (AuxiliaryItemDefinition item : snapshot.startupModels().items().values()) {
             Identifier id = item.header().id();
             if (registeredItem.test(id)) {
-                String model = item.visual().model().map(Identifier::toString).orElse(FALLBACK_ITEM_MODEL);
+                String model = model(snapshot, item.visual(), FALLBACK_ITEM_MODEL);
                 putIfAbsent(files, "assets/" + id.namespace() + "/models/item/" + id.path() + ".json", "{\"parent\":\"" + model + "\"}");
                 names.computeIfAbsent(id.namespace(), k -> new TreeMap<>()).put("item." + id.namespace() + "." + id.path(), item.displayName());
             }
@@ -76,9 +76,14 @@ public final class VirtualClientResourcePack {
         return files;
     }
 
+    /** The declared model, or the fallback when none is declared or the loader reported it missing (FA-COMPAT-002). */
+    private static String model(LoadSnapshot snapshot, VisualDefinition visual, String fallback) {
+        return visual.model().filter(m -> !snapshot.disabledElements().contains("asset:model:" + m))
+                .map(Identifier::toString).orElse(fallback);
+    }
+
     private static void block(SortedMap<String, byte[]> files, Map<String, Map<String, String>> names, Identifier id,
-            String displayName, VisualDefinition visual) {
-        String model = visual.model().map(Identifier::toString).orElse(FALLBACK_BLOCK_MODEL);
+            String displayName, String model) {
         putIfAbsent(files, "assets/" + id.namespace() + "/blockstates/" + id.path() + ".json",
                 "{\"variants\":{\"\":{\"model\":\"" + model + "\"}}}");
         putIfAbsent(files, "assets/" + id.namespace() + "/models/item/" + id.path() + ".json", "{\"parent\":\"" + model + "\"}");
