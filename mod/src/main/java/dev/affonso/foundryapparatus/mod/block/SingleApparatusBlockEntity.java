@@ -10,6 +10,20 @@ import dev.affonso.foundryapparatus.core.validation.DiagnosticCodes;
 import dev.affonso.foundryapparatus.core.validation.DiagnosticCollector;
 import dev.affonso.foundryapparatus.core.runtime.port.CarrierHostCallbacks;
 import dev.affonso.foundryapparatus.core.runtime.port.EnvironmentSnapshot;
+import dev.affonso.foundryapparatus.core.model.CarrierDefinition.RelativeFace;
+import dev.affonso.foundryapparatus.core.model.CarrierDefinition.SideMode;
+import dev.affonso.foundryapparatus.core.model.CarrierDefinition.SingleBlockCarrier;
+import dev.affonso.foundryapparatus.core.runtime.storage.FaceBinding;
+import dev.affonso.foundryapparatus.core.runtime.storage.SideConfigMatrix;
+import dev.affonso.foundryapparatus.platform.PlatformServices;
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import net.minecraft.core.Direction;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.StringTag;
 import dev.affonso.foundryapparatus.core.runtime.storage.ItemResourceStorage;
 import dev.affonso.foundryapparatus.core.runtime.storage.ItemStackValue;
 import dev.affonso.foundryapparatus.core.runtime.storage.ResourceStorage;
@@ -43,8 +57,14 @@ public final class SingleApparatusBlockEntity extends BlockEntity implements Run
     private static final Logger LOGGER = LoggerFactory.getLogger("Foundry Apparatus");
     private static final String ENVELOPE = "envelope";
 
+    private static final String HOST = "host";
+    private static final String SIDE_CONFIG = "side_config";
+
     private ApparatusInstance instance;
     private CompoundTag pendingEnvelope;
+    private SideConfigMatrix sideConfig;
+    /** Saved host data not applied yet (instance not built); written back verbatim until then. */
+    private CompoundTag pendingHost;
 
     public SingleApparatusBlockEntity(BlockPos pos, BlockState state) {
         super(ApparatusBlockEntities.single(), pos, state);
@@ -85,6 +105,73 @@ public final class SingleApparatusBlockEntity extends BlockEntity implements Run
         }
         instance = created;
         RuntimeSnapshotHolder.track(this);
+        PlatformServices.get().invalidateCapabilities(level, worldPosition); // storages now exist on every face
+    }
+
+    /** The side configuration, from the definition's default_sides plus the saved deviations. */
+    private SideConfigMatrix sideConfig() {
+        if (sideConfig == null) {
+            Map<RelativeFace, SideMode> defaults = Map.of();
+            boolean editable = true;
+            if (instance != null && instance.definition().carrier() instanceof SingleBlockCarrier single) {
+                defaults = single.defaultSides();
+                editable = single.allowPlayerSideConfig();
+            }
+            sideConfig = new SideConfigMatrix(defaults, editable);
+            if (pendingHost != null) {
+                sideConfig.restore(readSideConfig(pendingHost.getCompound(SIDE_CONFIG)));
+                pendingHost = null;
+            }
+        }
+        return sideConfig;
+    }
+
+    /**
+     * What a world face exposes to pipes, hoppers and cables ({@code null} = unsided access, every storage within its own
+     * direction). Empty until the machine runs on the server.
+     */
+    public FaceAccess access(Direction side) {
+        Optional<ApparatusInstance> running = instance();
+        if (running.isEmpty()) {
+            return FaceAccess.NONE;
+        }
+        if (side == null) {
+            return FaceAccess.of(FaceBinding.BOTH_ALL, running.get().storages().values());
+        }
+        Direction front = ((SingleApparatusBlock) getBlockState().getBlock()).front(getBlockState());
+        return FaceAccess.of(sideConfig().binding(Faces.relative(front, side)), running.get().storages().values());
+    }
+
+    private static Map<RelativeFace, FaceBinding> readSideConfig(CompoundTag tag) {
+        Map<RelativeFace, FaceBinding> out = new EnumMap<>(RelativeFace.class);
+        for (String key : tag.getAllKeys()) {
+            try {
+                CompoundTag face = tag.getCompound(key);
+                List<String> storages = new ArrayList<>();
+                ListTag list = face.getList("storages", Tag.TAG_STRING);
+                for (int i = 0; i < list.size(); i++) {
+                    storages.add(list.getString(i));
+                }
+                out.put(RelativeFace.valueOf(key.toUpperCase(Locale.ROOT)),
+                        new FaceBinding(SideMode.valueOf(face.getString("mode").toUpperCase(Locale.ROOT)), storages));
+            } catch (IllegalArgumentException e) {
+                LOGGER.warn("Foundry Apparatus ignored an unreadable side configuration entry '{}'", key);
+            }
+        }
+        return out;
+    }
+
+    private static CompoundTag writeSideConfig(Map<RelativeFace, FaceBinding> deviations) {
+        CompoundTag tag = new CompoundTag();
+        deviations.forEach((face, binding) -> {
+            CompoundTag entry = new CompoundTag();
+            entry.putString("mode", binding.mode().name().toLowerCase(Locale.ROOT));
+            ListTag storages = new ListTag();
+            binding.storageIds().forEach(id -> storages.add(StringTag.valueOf(id)));
+            entry.put("storages", storages);
+            tag.put(face.name().toLowerCase(Locale.ROOT), entry);
+        });
+        return tag;
     }
 
     /** Follows a reload commit: same definition, new generation and recipe index; a removed active recipe is cancelled. */
@@ -177,7 +264,9 @@ public final class SingleApparatusBlockEntity extends BlockEntity implements Run
 
             @Override
             public void onCapabilitiesChanged() {
-                // Capabilities arrive with spec 002 T015.
+                if (level != null) {
+                    PlatformServices.get().invalidateCapabilities(level, worldPosition);
+                }
             }
 
             @Override
@@ -198,6 +287,16 @@ public final class SingleApparatusBlockEntity extends BlockEntity implements Run
         } else if (pendingEnvelope != null) {
             tag.put(ENVELOPE, pendingEnvelope.copy());
         }
+        if (sideConfig != null) {
+            Map<RelativeFace, FaceBinding> deviations = sideConfig.deviations();
+            if (!deviations.isEmpty()) {
+                CompoundTag host = new CompoundTag();
+                host.put(SIDE_CONFIG, writeSideConfig(deviations));
+                tag.put(HOST, host);
+            }
+        } else if (pendingHost != null) {
+            tag.put(HOST, pendingHost.copy());
+        }
     }
 
     @Override
@@ -206,6 +305,10 @@ public final class SingleApparatusBlockEntity extends BlockEntity implements Run
         if (tag.contains(ENVELOPE, Tag.TAG_COMPOUND)) {
             pendingEnvelope = tag.getCompound(ENVELOPE).copy();
             instance = null; // rebuilt from the loaded envelope on next access
+        }
+        if (tag.contains(HOST, Tag.TAG_COMPOUND)) {
+            pendingHost = tag.getCompound(HOST).copy();
+            sideConfig = null;
         }
     }
 }

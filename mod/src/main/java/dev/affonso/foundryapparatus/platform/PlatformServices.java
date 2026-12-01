@@ -17,6 +17,9 @@ public interface PlatformServices {
     /** Whether a mod with the given id is loaded. */
     boolean isModLoaded(String modId);
 
+    /** Tells pipes and cables that what a block exposes changed (storages appeared, side configuration changed). */
+    void invalidateCapabilities(net.minecraft.world.level.Level level, net.minecraft.core.BlockPos pos);
+
     /** Every loaded mod, id to version, in id order. */
     java.util.SortedMap<String, String> loadedMods();
 

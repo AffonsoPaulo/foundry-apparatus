@@ -10,6 +10,7 @@ import dev.affonso.foundryapparatus.core.loader.DefensiveLimits;
 import dev.affonso.foundryapparatus.core.model.ApparatusDefinition;
 import dev.affonso.foundryapparatus.core.model.AuxiliaryDefinitions.AuxiliaryBlockDefinition;
 import dev.affonso.foundryapparatus.core.model.AuxiliaryDefinitions.AuxiliaryItemDefinition;
+import dev.affonso.foundryapparatus.core.model.CarrierDefinition.RotationMode;
 import dev.affonso.foundryapparatus.core.model.CarrierDefinition.SingleBlockCarrier;
 import dev.affonso.foundryapparatus.core.model.LoadSnapshot;
 import dev.affonso.foundryapparatus.core.model.VisualDefinition;
@@ -59,12 +60,14 @@ public final class VirtualClientResourcePack {
         Map<String, Map<String, String>> names = new TreeMap<>();
         for (ApparatusDefinition machine : snapshot.startupModels().machines().values()) {
             if (machine.carrier() instanceof SingleBlockCarrier && registeredBlock.test(machine.id())) {
-                block(files, names, machine.id(), machine.displayName(), model(snapshot, machine.visual(), FALLBACK_BLOCK_MODEL));
+                block(files, names, machine.id(), machine.displayName(), model(snapshot, machine.visual(), FALLBACK_BLOCK_MODEL),
+                        ((SingleBlockCarrier) machine.carrier()).rotation());
             }
         }
         for (AuxiliaryBlockDefinition block : snapshot.startupModels().blocks().values()) {
             if (registeredBlock.test(block.header().id())) {
-                block(files, names, block.header().id(), block.displayName(), model(snapshot, block.visual(), FALLBACK_BLOCK_MODEL));
+                block(files, names, block.header().id(), block.displayName(), model(snapshot, block.visual(), FALLBACK_BLOCK_MODEL),
+                        RotationMode.NONE);
             }
         }
         for (AuxiliaryItemDefinition item : snapshot.startupModels().items().values()) {
@@ -86,9 +89,8 @@ public final class VirtualClientResourcePack {
     }
 
     private static void block(SortedMap<String, byte[]> files, Map<String, Map<String, String>> names, Identifier id,
-            String displayName, String model) {
-        putIfAbsent(files, "assets/" + id.namespace() + "/blockstates/" + id.path() + ".json",
-                "{\"variants\":{\"\":{\"model\":\"" + model + "\"}}}");
+            String displayName, String model, RotationMode rotation) {
+        putIfAbsent(files, "assets/" + id.namespace() + "/blockstates/" + id.path() + ".json", blockstate(model, rotation));
         putIfAbsent(files, "assets/" + id.namespace() + "/models/item/" + id.path() + ".json", "{\"parent\":\"" + model + "\"}");
         names.computeIfAbsent(id.namespace(), k -> new TreeMap<>()).put("block." + id.namespace() + "." + id.path(), displayName);
     }
@@ -106,6 +108,22 @@ public final class VirtualClientResourcePack {
             return bytes;
         }
         return StrictJsonWriter.write(parsed.value().get()).getBytes(StandardCharsets.UTF_8);
+    }
+
+    /**
+     * One variant per facing, turning the model like the vanilla furnace and dispenser: the model's front faces north,
+     * {@code y} turns it horizontally and {@code x} points it up or down.
+     */
+    static String blockstate(String model, RotationMode rotation) {
+        String m = "\"model\":\"" + model + "\"";
+        return switch (rotation) {
+            case NONE -> "{\"variants\":{\"\":{" + m + "}}}";
+            case HORIZONTAL -> "{\"variants\":{\"facing=north\":{" + m + "},\"facing=east\":{" + m + ",\"y\":90},"
+                    + "\"facing=south\":{" + m + ",\"y\":180},\"facing=west\":{" + m + ",\"y\":270}}}";
+            case ALL_DIRECTIONS -> "{\"variants\":{\"facing=north\":{" + m + "},\"facing=east\":{" + m + ",\"y\":90},"
+                    + "\"facing=south\":{" + m + ",\"y\":180},\"facing=west\":{" + m + ",\"y\":270},"
+                    + "\"facing=up\":{" + m + ",\"x\":270},\"facing=down\":{" + m + ",\"x\":90}}}";
+        };
     }
 
     private static void putIfAbsent(SortedMap<String, byte[]> files, String path, String json) {
