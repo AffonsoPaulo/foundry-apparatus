@@ -70,12 +70,18 @@ neoForge {
 
 // The GameTest server loads the official example pack as its pack folder (<game dir>/foundry_apparatus), so the tests
 // exercise exactly the documents published with the schema.
-val syncGameTestPack by tasks.registering(Sync::class) {
+val syncGameTestPack = tasks.register<Sync>("syncGameTestPack") {
     from(rootProject.file("../schemas/v1/examples/foundry_apparatus"))
     into(file("../../run/gametest/foundry_apparatus"))
 }
+// Datapack fixtures (machine recipes from a datapack, some broken on purpose) go to the GameTest world only, so they
+// never show up in the development client or server.
+val syncGameTestDatapack = tasks.register<Sync>("syncGameTestDatapack") {
+    from(rootProject.file("src/gametest/datapack"))
+    into(file("../../run/gametest/world/datapacks"))
+}
 tasks.matching { it.name == "runGameTestServer" }.configureEach {
-    dependsOn(syncGameTestPack)
+    dependsOn(syncGameTestPack, syncGameTestDatapack)
 }
 
 java {
