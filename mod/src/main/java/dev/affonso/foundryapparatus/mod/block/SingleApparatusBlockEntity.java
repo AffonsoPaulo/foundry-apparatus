@@ -6,7 +6,11 @@ import dev.affonso.foundryapparatus.core.runtime.ApparatusInstance;
 import dev.affonso.foundryapparatus.core.runtime.ApparatusOperationalState;
 import dev.affonso.foundryapparatus.core.runtime.port.CarrierHostCallbacks;
 import dev.affonso.foundryapparatus.core.runtime.port.EnvironmentSnapshot;
+import dev.affonso.foundryapparatus.core.runtime.storage.ItemResourceStorage;
+import dev.affonso.foundryapparatus.core.runtime.storage.ItemStackValue;
+import dev.affonso.foundryapparatus.core.runtime.storage.ResourceStorage;
 import dev.affonso.foundryapparatus.mod.persistence.EnvelopeNbt;
+import dev.affonso.foundryapparatus.mod.persistence.MinecraftVariants;
 import dev.affonso.foundryapparatus.mod.registry.RuntimeSnapshotHolder;
 import java.util.Optional;
 import net.minecraft.SharedConstants;
@@ -15,6 +19,7 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.Containers;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -75,6 +80,28 @@ public final class SingleApparatusBlockEntity extends BlockEntity {
             pendingEnvelope = null;
         }
         instance = created;
+    }
+
+    /** Drops every stored item at the block, split into stacks the game can hold. */
+    public void dropItemContents() {
+        if (level == null || level.isClientSide()) {
+            return;
+        }
+        instance().ifPresent(running -> {
+            for (ResourceStorage storage : running.storages().values()) {
+                if (storage instanceof ItemResourceStorage items) {
+                    for (ItemStackValue stack : items.extract(v -> true, Long.MAX_VALUE, false)) {
+                        long left = stack.count();
+                        while (left > 0) {
+                            int count = (int) Math.min(left, stack.variant().maxStackSize());
+                            Containers.dropItemStack(level, worldPosition.getX(), worldPosition.getY(), worldPosition.getZ(),
+                                    MinecraftVariants.toStack(stack.variant(), count, level.registryAccess()));
+                            left -= count;
+                        }
+                    }
+                }
+            }
+        });
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, SingleApparatusBlockEntity entity) {

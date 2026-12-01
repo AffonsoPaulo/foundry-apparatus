@@ -35,8 +35,11 @@ public final class SingleApparatusBlock extends BaseEntityBlock {
     }
 
     private static BlockBehaviour.Properties properties(ApparatusDefinition definition) {
-        BlockPhysicalProperties physical = definition.carrier() instanceof SingleBlockCarrier single
-                ? single.properties() : BlockPhysicalProperties.DEFAULT;
+        return properties(definition.carrier() instanceof SingleBlockCarrier single ? single.properties() : BlockPhysicalProperties.DEFAULT);
+    }
+
+    /** Game block properties from the JSON physical properties; the loot table is the default {@code <ns>:blocks/<path>}. */
+    static BlockBehaviour.Properties properties(BlockPhysicalProperties physical) {
         BlockBehaviour.Properties properties = BlockBehaviour.Properties.of()
                 .strength((float) physical.hardness(), (float) physical.blastResistance())
                 .lightLevel(state -> physical.lightLevel())
@@ -65,6 +68,15 @@ public final class SingleApparatusBlock extends BaseEntityBlock {
     @Override
     protected RenderShape getRenderShape(BlockState state) {
         return RenderShape.MODEL;
+    }
+
+    /** Breaking the machine drops the items it holds (other resources are lost; {@code keep_contents} arrives with T013a). */
+    @Override
+    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+        if (!state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof SingleApparatusBlockEntity entity) {
+            entity.dropItemContents();
+        }
+        super.onRemove(state, level, pos, newState, movedByPiston);
     }
 
     @Override

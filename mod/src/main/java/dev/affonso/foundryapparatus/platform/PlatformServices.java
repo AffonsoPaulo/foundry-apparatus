@@ -17,6 +17,12 @@ public interface PlatformServices {
     /** Whether a mod with the given id is loaded. */
     boolean isModLoaded(String modId);
 
+    /**
+     * JSON of the loader's ingredient matching items (an id or {@code #tag}) with data components: partial match, or
+     * exact when {@code strict}.
+     */
+    com.google.gson.JsonObject componentIngredient(String items, com.google.gson.JsonObject components, boolean strict);
+
     /** The implementation installed by the running loader. */
     static PlatformServices get() {
         PlatformServices services = Holder.instance;

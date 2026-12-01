@@ -1,0 +1,165 @@
+package dev.affonso.foundryapparatus.mod.gametest;
+
+import dev.affonso.foundryapparatus.core.api.Identifier;
+import dev.affonso.foundryapparatus.core.api.RecipeSourceOrigin;
+import dev.affonso.foundryapparatus.core.runtime.recipe.SourcedMachineRecipe;
+import dev.affonso.foundryapparatus.core.runtime.storage.ItemResourceStorage;
+import dev.affonso.foundryapparatus.core.validation.ValidationDiagnostic;
+import dev.affonso.foundryapparatus.mod.block.SingleApparatusBlockEntity;
+import dev.affonso.foundryapparatus.mod.pack.InMemoryPackResources;
+import dev.affonso.foundryapparatus.mod.pack.VirtualPacks;
+import dev.affonso.foundryapparatus.mod.persistence.MinecraftVariants;
+import dev.affonso.foundryapparatus.mod.recipe.FoundryRecipeTypes;
+import dev.affonso.foundryapparatus.mod.registry.RuntimeSnapshotHolder;
+import dev.affonso.foundryapparatus.platform.neoforge.FoundryApparatusNeoForge;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Optional;
+import java.util.SortedMap;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.packs.PackResources;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.CraftingInput;
+import net.minecraft.world.item.crafting.RecipeHolder;
+import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.phys.AABB;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+/** The built-in datapack and resource pack, machine recipes through the game's recipe manager, loot and mining tags. */
+@GameTestHolder(FoundryApparatusNeoForge.MOD_ID)
+@PrefixGameTestTemplate(false)
+public final class VirtualPackGameTests {
+
+    private VirtualPackGameTests() {
+    }
+
+    private static ResourceLocation rl(String id) {
+        return ResourceLocation.parse(id);
+    }
+
+    private static Item item(String id) {
+        return BuiltInRegistries.ITEM.get(rl(id));
+    }
+
+    private static Optional<SourcedMachineRecipe> indexed(String id) {
+        return RuntimeSnapshotHolder.active().orElseThrow().index().find(Identifier.parse(id));
+    }
+
+    @GameTest(template = "empty_3x3x3")
+    public static void builtInDatapackIsTheLowestLayer(GameTestHelper helper) {
+        var repository = helper.getLevel().getServer().getPackRepository();
+        helper.assertTrue(repository.getSelectedIds().contains(VirtualPacks.PACK_ID), "the built-in datapack must be enabled");
+        // The GameTest server enables every available pack in its own order, so replay the selection of a brand-new world
+        // (newly discovered bottom packs are moved below vanilla), then restore the running selection.
+        List<String> running = List.copyOf(repository.getSelectedIds());
+        List<String> selection;
+        try {
+            net.minecraft.server.MinecraftServer.configurePackRepository(repository, net.minecraft.world.level.WorldDataConfiguration.DEFAULT,
+                    false, false);
+            selection = List.copyOf(repository.getSelectedIds());
+        } finally {
+            repository.setSelected(running);
+        }
+        helper.assertTrue(selection.indexOf(VirtualPacks.PACK_ID) == 0, "the built-in datapack must be the lowest layer: " + selection);
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty_3x3x3")
+    public static void machineRecipesComeFromTheRecipeManager(GameTestHelper helper) {
+        var manager = helper.getLevel().getRecipeManager();
+        Optional<RecipeHolder<?>> smelt = manager.byKey(rl("example:smelt_iron"));
+        helper.assertTrue(smelt.isPresent() && smelt.get().value().getType() == FoundryRecipeTypes.type(),
+                "example:smelt_iron must be a foundry_apparatus:machine_recipe in the recipe manager");
+        helper.assertTrue(indexed("example:smelt_iron").map(SourcedMachineRecipe::origin).orElse(null) == RecipeSourceOrigin.PACK_FOLDER,
+                "pack-folder recipes keep their origin");
+        helper.assertTrue(indexed("foundry_apparatus_test:smelt_gold").map(SourcedMachineRecipe::origin).orElse(null)
+                == RecipeSourceOrigin.DATAPACK, "a datapack recipe without id is indexed under its game id");
+        helper.assertTrue(indexed("foundry_apparatus_test:renamed").isPresent(), "the game id wins over a declared id");
+        helper.assertTrue(manager.byKey(rl("foundry_apparatus_test:broken")).isEmpty(), "an invalid datapack recipe is refused");
+
+        List<ValidationDiagnostic> diagnostics = RuntimeSnapshotHolder.active().orElseThrow().snapshot().diagnostics();
+        helper.assertTrue(diagnostics.stream().anyMatch(d -> d.code().equals("FA-PF-014")
+                && d.origin().orElse(null) == RecipeSourceOrigin.DATAPACK), "FA-PF-014 expected for the renamed recipe");
+        helper.assertTrue(diagnostics.stream().anyMatch(d -> d.code().startsWith("FA-SCH") && d.location().fieldPath().contains("colour")
+                && d.origin().orElse(null) == RecipeSourceOrigin.DATAPACK), "the broken recipe must be reported with its origin: " + diagnostics);
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty_3x3x3")
+    public static void craftingRecipesAreServedToTheGame(GameTestHelper helper) {
+        var level = helper.getLevel();
+        ItemStack iron = new ItemStack(Items.IRON_INGOT);
+        ItemStack stick = new ItemStack(Items.STICK);
+        CraftingInput wrenchGrid = CraftingInput.of(3, 3, List.of(
+                ItemStack.EMPTY, iron, ItemStack.EMPTY,
+                ItemStack.EMPTY, stick, iron,
+                stick, ItemStack.EMPTY, ItemStack.EMPTY));
+        ItemStack wrench = level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING, wrenchGrid, level)
+                .map(r -> r.value().assemble(wrenchGrid, level.registryAccess())).orElse(ItemStack.EMPTY);
+        helper.assertTrue(wrench.is(item("example:assembly_wrench")), "the shaped recipe must craft the assembly wrench: " + wrench);
+        CraftingInput upgradeGrid = CraftingInput.of(2, 2, List.of(new ItemStack(Items.REDSTONE), new ItemStack(Items.SUGAR), iron, ItemStack.EMPTY));
+        ItemStack upgrade = level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING, upgradeGrid, level)
+                .map(r -> r.value().assemble(upgradeGrid, level.registryAccess())).orElse(ItemStack.EMPTY);
+        helper.assertTrue(upgrade.is(item("example:speed_upgrade")), "the shapeless recipe (with a tag) must craft the upgrade: " + upgrade);
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty_3x3x3")
+    public static void breakingAMachineDropsItAndItsItems(GameTestHelper helper) {
+        BlockPos pos = new BlockPos(1, 1, 1);
+        Block furnace = BuiltInRegistries.BLOCK.get(rl("example:electric_furnace"));
+        helper.setBlock(pos, furnace);
+        var entity = (SingleApparatusBlockEntity) helper.getBlockEntity(pos);
+        var input = (ItemResourceStorage) entity.instance().orElseThrow().storage("input").orElseThrow();
+        input.insert(MinecraftVariants.toVariant(new ItemStack(Items.RAW_IRON), helper.getLevel().registryAccess()), 64, false);
+        helper.getLevel().destroyBlock(helper.absolutePos(pos), true); // with drops, like a player breaking it
+        AABB area = new AABB(helper.absolutePos(pos)).inflate(2);
+        List<ItemEntity> drops = helper.getLevel().getEntitiesOfClass(ItemEntity.class, area);
+        int rawIron = drops.stream().filter(e -> e.getItem().is(Items.RAW_IRON)).mapToInt(e -> e.getItem().getCount()).sum();
+        boolean machine = drops.stream().anyMatch(e -> e.getItem().is(furnace.asItem()));
+        helper.assertTrue(rawIron == 64, "all stored items must drop, got " + rawIron);
+        helper.assertTrue(machine, "the loot table must drop the machine item");
+        helper.assertTrue(BuiltInRegistries.BLOCK.get(rl("example:fluid_mixer")).defaultBlockState().is(BlockTags.MINEABLE_WITH_PICKAXE),
+                "mining_tool pickaxe must add the block to minecraft:mineable/pickaxe");
+        helper.assertTrue(BuiltInRegistries.BLOCK.get(rl("example:steel_casing")).defaultBlockState().is(BlockTags.MINEABLE_WITH_PICKAXE),
+                "auxiliary blocks get mining tags too");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty_3x3x3")
+    public static void resourcePackHasAssetsModelsAndNames(GameTestHelper helper) {
+        try (PackResources pack = VirtualPacks.clientResources().orElseThrow().open()) {
+            SortedMap<String, byte[]> files = ((InMemoryPackResources) pack).files();
+            helper.assertTrue(text(files, "assets/example/blockstates/electric_furnace.json").contains("foundry_apparatus:block/apparatus_fallback"),
+                    "a machine without visual.model uses the fallback model");
+            helper.assertTrue(text(files, "assets/example/blockstates/fluid_mixer.json").contains("example:block/fluid_mixer"),
+                    "visual.model is used for the blockstate");
+            helper.assertTrue(files.containsKey("assets/example/models/block/fluid_mixer.json"), "author assets are served verbatim");
+            helper.assertTrue(files.containsKey("assets/example/models/item/speed_upgrade.json"), "auxiliary items get an item model");
+            String lang = text(files, "assets/example/lang/en_us.json");
+            helper.assertTrue(lang.contains("\"block.example.electric_furnace\":\"Electric Furnace\""), "display_name becomes the English name: " + lang);
+            int[] models = {0};
+            pack.listResources(net.minecraft.server.packs.PackType.CLIENT_RESOURCES, "example", "models", (id, stream) -> models[0]++);
+            helper.assertTrue(models[0] >= 3, "models must be listed by the pack: " + models[0]);
+        }
+        helper.succeed();
+    }
+
+    private static String text(SortedMap<String, byte[]> files, String path) {
+        byte[] bytes = files.get(path);
+        if (bytes == null) {
+            throw new IllegalStateException("missing " + path + " in " + files.keySet());
+        }
+        return new String(bytes, StandardCharsets.UTF_8);
+    }
+}

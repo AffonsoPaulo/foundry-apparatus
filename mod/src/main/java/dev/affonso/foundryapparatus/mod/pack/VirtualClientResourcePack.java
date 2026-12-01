@@ -1,0 +1,109 @@
+package dev.affonso.foundryapparatus.mod.pack;
+
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import dev.affonso.foundryapparatus.core.api.Identifier;
+import dev.affonso.foundryapparatus.core.model.ApparatusDefinition;
+import dev.affonso.foundryapparatus.core.model.AuxiliaryDefinitions.AuxiliaryBlockDefinition;
+import dev.affonso.foundryapparatus.core.model.AuxiliaryDefinitions.AuxiliaryItemDefinition;
+import dev.affonso.foundryapparatus.core.model.CarrierDefinition.SingleBlockCarrier;
+import dev.affonso.foundryapparatus.core.model.LoadSnapshot;
+import dev.affonso.foundryapparatus.core.model.VisualDefinition;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Map;
+import java.util.SortedMap;
+import java.util.TreeMap;
+import java.util.function.Predicate;
+import net.minecraft.server.packs.PackType;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * Contents of the built-in resource pack {@code foundry_apparatus:pack_folder} (lowest layer, so resource packs can
+ * override it): the files of {@code foundry_apparatus/assets/} verbatim, plus what an author did not provide for each
+ * registered block and item — a blockstate and item model pointing at the declared {@code visual.model} or at the
+ * built-in fallback models, and English names from {@code display_name} (author language entries win).
+ */
+public final class VirtualClientResourcePack {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger("Foundry Apparatus");
+    public static final String FALLBACK_BLOCK_MODEL = "foundry_apparatus:block/apparatus_fallback";
+    public static final String FALLBACK_ITEM_MODEL = "foundry_apparatus:item/apparatus_item_fallback";
+
+    private VirtualClientResourcePack() {
+    }
+
+    public static SortedMap<String, byte[]> build(LoadSnapshot snapshot, Path packRoot, Predicate<Identifier> registeredBlock,
+            Predicate<Identifier> registeredItem) {
+        SortedMap<String, byte[]> files = new TreeMap<>();
+        files.put("pack.mcmeta", VirtualServerDataPack.packMeta("Foundry Apparatus pack folder assets", PackType.CLIENT_RESOURCES));
+        Path root = packRoot.toAbsolutePath().normalize();
+        for (String path : snapshot.startup().assets().keySet()) {
+            Path file = root.resolve(path).normalize();
+            if (!file.startsWith(root) || !Files.isRegularFile(file)) {
+                continue; // the loader validated the paths; a file removed since startup is simply skipped
+            }
+            try {
+                files.put(path, Files.readAllBytes(file));
+            } catch (IOException e) {
+                LOGGER.warn("Foundry Apparatus could not read asset {}: {}", path, e.getMessage());
+            }
+        }
+        Map<String, Map<String, String>> names = new TreeMap<>();
+        for (ApparatusDefinition machine : snapshot.startupModels().machines().values()) {
+            if (machine.carrier() instanceof SingleBlockCarrier && registeredBlock.test(machine.id())) {
+                block(files, names, machine.id(), machine.displayName(), machine.visual());
+            }
+        }
+        for (AuxiliaryBlockDefinition block : snapshot.startupModels().blocks().values()) {
+            if (registeredBlock.test(block.header().id())) {
+                block(files, names, block.header().id(), block.displayName(), block.visual());
+            }
+        }
+        for (AuxiliaryItemDefinition item : snapshot.startupModels().items().values()) {
+            Identifier id = item.header().id();
+            if (registeredItem.test(id)) {
+                String model = item.visual().model().map(Identifier::toString).orElse(FALLBACK_ITEM_MODEL);
+                putIfAbsent(files, "assets/" + id.namespace() + "/models/item/" + id.path() + ".json", "{\"parent\":\"" + model + "\"}");
+                names.computeIfAbsent(id.namespace(), k -> new TreeMap<>()).put("item." + id.namespace() + "." + id.path(), item.displayName());
+            }
+        }
+        names.forEach((namespace, generated) -> mergeLanguage(files, "assets/" + namespace + "/lang/en_us.json", generated));
+        return files;
+    }
+
+    private static void block(SortedMap<String, byte[]> files, Map<String, Map<String, String>> names, Identifier id,
+            String displayName, VisualDefinition visual) {
+        String model = visual.model().map(Identifier::toString).orElse(FALLBACK_BLOCK_MODEL);
+        putIfAbsent(files, "assets/" + id.namespace() + "/blockstates/" + id.path() + ".json",
+                "{\"variants\":{\"\":{\"model\":\"" + model + "\"}}}");
+        putIfAbsent(files, "assets/" + id.namespace() + "/models/item/" + id.path() + ".json", "{\"parent\":\"" + model + "\"}");
+        names.computeIfAbsent(id.namespace(), k -> new TreeMap<>()).put("block." + id.namespace() + "." + id.path(), displayName);
+    }
+
+    private static void putIfAbsent(SortedMap<String, byte[]> files, String path, String json) {
+        files.putIfAbsent(path, json.getBytes(StandardCharsets.UTF_8));
+    }
+
+    /** Generated names under the author's own language file: an author entry always wins. */
+    private static void mergeLanguage(SortedMap<String, byte[]> files, String path, Map<String, String> generated) {
+        JsonObject merged = new JsonObject();
+        generated.forEach(merged::addProperty);
+        byte[] author = files.get(path);
+        if (author != null) {
+            try {
+                JsonElement parsed = JsonParser.parseString(new String(author, StandardCharsets.UTF_8));
+                if (parsed.isJsonObject()) {
+                    parsed.getAsJsonObject().entrySet().forEach(e -> merged.add(e.getKey(), e.getValue()));
+                }
+            } catch (RuntimeException e) {
+                LOGGER.warn("Foundry Apparatus could not read language file {}; generated names are used", path);
+            }
+        }
+        files.put(path, merged.toString().getBytes(StandardCharsets.UTF_8));
+    }
+}

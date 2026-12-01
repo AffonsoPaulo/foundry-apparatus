@@ -78,7 +78,8 @@ public final class WalkingSkeletonGameTests {
                 "smelt_iron must survive pass 2: " + active.snapshot().disabledElements());
         helper.assertTrue(active.snapshot().reloadable().recipes().containsKey(Identifier.parse("example:temper_steel_sword")),
                 "components, remainders, tools and catalysts must pass the game-side checks");
-        helper.assertTrue(!active.snapshot().hasErrors(), "the example pack must have no errors after pass 2");
+        helper.assertTrue(active.snapshot().diagnostics().stream().noneMatch(d -> d.isError() && d.origin().isEmpty()),
+                "the example pack must have no errors after pass 2 (the GameTest datapack adds a broken recipe on purpose)");
         helper.assertTrue(active.index().find(Identifier.parse("example:smelt_iron")).isPresent(), "smelt_iron must be indexed");
         helper.succeed();
     }
