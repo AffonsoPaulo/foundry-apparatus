@@ -1,0 +1,8 @@
+{
+  "$schema": "../../expected-diagnostics.schema.json",
+  "description": "Two variants of one id with partially overlapping mc_version ranges.",
+  "applicability": ["fs", "zip", "browser"],
+  "diagnostics": [
+    {"code": "FA-COMPAT-004", "file": "guis/next/main.json", "fieldPath": "/load_conditions/0/range", "suggestion": "Make the mc_version ranges disjoint."}
+  ]
+}

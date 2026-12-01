@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "id": "case:fluid_hatch",
+  "display_name": "Fluid Hatch",
+  "kind": "hatch",
+  "hatch": {
+    "resource_type": "foundry_apparatus:fluid",
+    "storage": "tnak",
+    "direction": "in"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "$schema": "../../expected-diagnostics.schema.json",
+  "description": "File name differs from the id path.",
+  "applicability": ["fs", "zip", "browser"],
+  "diagnostics": [
+    {"code": "FA-PF-011", "file": "guis/main_screen.json", "fieldPath": "/id", "suggestion": "Rename the file to 'main.json' or change the id."}
+  ]
+}

@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "id": "case:tower",
+  "display_name": "Tower",
+  "carrier": {
+    "type": "multiblock",
+    "mode": "controller",
+    "controller_properties": {},
+    "pattern": {
+      "layers": [
+        [
+          "HKC"
+        ]
+      ]
+    },
+    "key": {
+      "C": {
+        "block": "minecraft:stone"
+      },
+      "K": {
+        "controller": true
+      },
+      "H": {
+        "block": "case:fluid_hatch"
+      }
+    }
+  },
+  "storages": [
+    {
+      "id": "tank",
+      "resource_type": "foundry_apparatus:fluid",
+      "capacity": 4000
+    },
+    {
+      "id": "items",
+      "resource_type": "foundry_apparatus:item",
+      "capacity": 64
+    }
+  ]
+}

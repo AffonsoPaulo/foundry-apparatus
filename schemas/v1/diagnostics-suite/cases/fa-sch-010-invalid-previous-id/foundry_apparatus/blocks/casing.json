@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "id": "case:casing",
+  "previous_ids": [
+    "case:old_casing",
+    "case:old_casing"
+  ],
+  "display_name": "Casing",
+  "kind": "casing"
+}

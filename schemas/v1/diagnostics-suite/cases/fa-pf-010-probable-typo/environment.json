@@ -1,0 +1,9 @@
+{
+  "$schema": "../../case-environment.schema.json",
+  "known_ids": {
+    "items": [
+      "minecraft:cobblestone",
+      "minecraft:stone"
+    ]
+  }
+}

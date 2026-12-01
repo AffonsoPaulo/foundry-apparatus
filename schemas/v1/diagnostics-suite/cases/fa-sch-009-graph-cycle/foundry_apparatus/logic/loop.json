@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "id": "case:loop",
+  "node_graph": {
+    "nodes": [
+      {
+        "id": "start",
+        "kind": "trigger",
+        "type": "foundry_apparatus:recipe_completed"
+      },
+      {
+        "id": "a",
+        "kind": "action",
+        "type": "foundry_apparatus:add_variable",
+        "params": {
+          "variable": "heat",
+          "amount": 1
+        }
+      },
+      {
+        "id": "b",
+        "kind": "action",
+        "type": "foundry_apparatus:add_variable",
+        "params": {
+          "variable": "heat",
+          "amount": 2
+        }
+      }
+    ],
+    "edges": [
+      {
+        "from": "start",
+        "to": "a"
+      },
+      {
+        "from": "a",
+        "to": "b"
+      },
+      {
+        "from": "b",
+        "to": "a"
+      }
+    ]
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "$schema": "../../expected-diagnostics.schema.json",
+  "description": "Two recipes with identical inputs and equal priority.",
+  "applicability": ["fs", "zip", "browser"],
+  "diagnostics": [
+    {"code": "FA-PF-007", "file": "recipes/press_stone_copy.json", "fieldPath": "/inputs", "suggestion": "Give one of the recipes a different priority or different inputs."}
+  ]
+}

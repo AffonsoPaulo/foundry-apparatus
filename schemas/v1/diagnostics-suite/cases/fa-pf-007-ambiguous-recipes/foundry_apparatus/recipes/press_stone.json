@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "id": "case:press_stone",
+  "type": "foundry_apparatus:machine_recipe",
+  "machines": [
+    "case:press"
+  ],
+  "duration": 20,
+  "inputs": [
+    {
+      "type": "foundry_apparatus:item",
+      "id": "minecraft:cobblestone",
+      "amount": 1
+    }
+  ],
+  "outputs": [
+    {
+      "type": "foundry_apparatus:item",
+      "id": "minecraft:stone",
+      "amount": 1
+    }
+  ],
+  "priority": 1
+}

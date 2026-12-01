@@ -1,0 +1,95 @@
+// Single-block machine: fluids, energy, side configuration, kept contents,
+// typed variables, a reusable GUI and reusable rules. Comments are allowed (JSONC).
+{
+  "schema_version": 1,
+  "id": "example:fluid_mixer",
+  "display_name": "Fluid Mixer",
+  "carrier": {
+    "type": "single_block",
+    "properties": {
+      "hardness": 3.5,
+      "blast_resistance": 6,
+      "mining_tool": "pickaxe",
+      "requires_correct_tool": true
+    },
+    "rotation": "horizontal",
+    "default_sides": {
+      "left": "in",
+      "right": "in",
+      "back": "in",
+      "bottom": "out",
+      "front": "none",
+      "top": "none"
+    },
+    "allow_player_side_config": true
+  },
+  "storages": [
+    {
+      "id": "water_in",
+      "resource_type": "foundry_apparatus:fluid",
+      "capacity": 8000,
+      "direction": "in",
+      "filter": [
+        {
+          "id": "minecraft:water"
+        }
+      ]
+    },
+    {
+      "id": "lava_in",
+      "resource_type": "foundry_apparatus:fluid",
+      "capacity": 8000,
+      "direction": "in",
+      "filter": [
+        {
+          "id": "minecraft:lava"
+        }
+      ]
+    },
+    {
+      "id": "energy",
+      "resource_type": "foundry_apparatus:energy",
+      "capacity": 50000,
+      "direction": "in"
+    },
+    {
+      "id": "output",
+      "resource_type": "foundry_apparatus:item",
+      "capacity": 64,
+      "direction": "out"
+    }
+  ],
+  "keep_contents": true,
+  "variables": [
+    {
+      "name": "heat",
+      "type": "number",
+      "min": 0,
+      "max": 1000,
+      "default": 0,
+      "hud_visible": true,
+      "unit": "°C"
+    },
+    {
+      "name": "mode",
+      "type": "string",
+      "default": "eco",
+      "allowed_values": [
+        "eco",
+        "fast"
+      ]
+    }
+  ],
+  "gui": "example:fluid_mixer",
+  "logic_refs": [
+    "example:overheat_rules"
+  ],
+  "visual": {
+    "model": "example:block/fluid_mixer",
+    "states": {
+      "running": {
+        "model": "example:block/fluid_mixer_running"
+      }
+    }
+  }
+}

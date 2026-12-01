@@ -1,0 +1,9 @@
+{
+  "$schema": "../../expected-diagnostics.schema.json",
+  "description": "Folder 'recipe/' is not a category (typo of 'recipes/') and a .json file sits at the pack root; nested category subfolders such as recipes/applied/ are valid.",
+  "applicability": ["fs", "zip", "browser"],
+  "diagnostics": [
+    {"code": "FA-PF-015", "file": "notes.json", "fieldPath": "", "suggestion": "Move the files into machines/, blocks/, items/, recipes/, guis/, logic/ or assets/; subfolders inside a category are allowed."},
+    {"code": "FA-PF-015", "file": "recipe", "fieldPath": "", "suggestion": "Move the files into machines/, blocks/, items/, recipes/, guis/, logic/ or assets/ (did you mean 'recipes/'?); subfolders inside a category are allowed."}
+  ]
+}

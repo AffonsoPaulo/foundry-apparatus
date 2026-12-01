@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "case:main",
+  "width": 176,
+  "height": 166,
+  "widgets": [
+    {
+      "id": "inventory",
+      "type": "foundry_apparatus:player_inventory",
+      "x": 7,
+      "y": 83,
+      "width": 162,
+      "height": 76
+    }
+  ],
+  "load_conditions": [
+    {
+      "type": "mc_version",
+      "range": ">=1.21 <26.1"
+    }
+  ]
+}

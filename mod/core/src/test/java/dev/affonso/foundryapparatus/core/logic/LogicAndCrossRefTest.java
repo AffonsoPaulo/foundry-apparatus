@@ -1,0 +1,340 @@
+package dev.affonso.foundryapparatus.core.logic;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import dev.affonso.foundryapparatus.core.api.Identifier;
+import dev.affonso.foundryapparatus.core.api.LoadCondition;
+import dev.affonso.foundryapparatus.core.json.JsonValue.JsonObject;
+import dev.affonso.foundryapparatus.core.json.JsoncParser;
+import dev.affonso.foundryapparatus.core.loader.DefensiveLimits;
+import dev.affonso.foundryapparatus.core.loader.LoadEnvironment;
+import dev.affonso.foundryapparatus.core.model.ApparatusDefinition;
+import dev.affonso.foundryapparatus.core.model.GuiLayoutDefinition;
+import dev.affonso.foundryapparatus.core.model.LogicDefinition;
+import dev.affonso.foundryapparatus.core.model.RecipeDefinition;
+import dev.affonso.foundryapparatus.core.validation.ApparatusValidator;
+import dev.affonso.foundryapparatus.core.validation.CrossReferenceValidator;
+import dev.affonso.foundryapparatus.core.validation.DiagnosticSeverity;
+import dev.affonso.foundryapparatus.core.validation.ReloadableDefinitionValidator;
+import dev.affonso.foundryapparatus.core.validation.ValidationContext;
+import dev.affonso.foundryapparatus.core.validation.ValidationDiagnostic;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.Test;
+
+class LogicAndCrossRefTest {
+
+    private final ValidationContext ctx = ValidationContext.create(LoadEnvironment.defaults(), DefensiveLimits.defaults());
+    private final ApparatusValidator startup = new ApparatusValidator(ctx);
+    private final ReloadableDefinitionValidator reloadable = new ReloadableDefinitionValidator(ctx);
+
+    private static JsonObject json(String text) {
+        return (JsonObject) JsoncParser.parse("test.json", text, 64).value().orElseThrow();
+    }
+
+    private List<String> codes() {
+        return ctx.out().diagnostics().stream().map(ValidationDiagnostic::code).toList();
+    }
+
+    private List<ValidationDiagnostic> withCode(String code) {
+        return ctx.out().diagnostics().stream().filter(d -> d.code().equals(code)).toList();
+    }
+
+    private List<String> pointers(String code) {
+        return withCode(code).stream().map(d -> d.location().fieldPath()).toList();
+    }
+
+    private static Path examples() {
+        return Path.of(System.getProperty("foundry.repoRoot", "../..")).resolve("schemas/v1/examples/foundry_apparatus");
+    }
+
+    private static List<Path> files(String category) throws IOException {
+        try (Stream<Path> s = Files.walk(examples().resolve(category))) {
+            return s.filter(p -> p.toString().endsWith(".json")).sorted().toList();
+        }
+    }
+
+    private static JsonObject read(Path file) throws IOException {
+        return (JsonObject) JsoncParser.parse(file.getFileName().toString(), Files.readAllBytes(file), 64).value().orElseThrow();
+    }
+
+    private static String rel(Path f) {
+        return examples().relativize(f).toString().replace('\\', '/');
+    }
+
+    private static final String MACHINE = """
+            {"schema_version": 1, "id": "mypack:mixer", "display_name": "Mixer", "carrier": {"type": "single_block"},
+             "storages": [{"id": "water", "resource_type": "foundry_apparatus:fluid", "capacity": 1000},
+                          {"id": "out", "resource_type": "foundry_apparatus:item", "capacity": 64}],
+             "variables": [{"name": "heat", "type": "number", "min": 0, "max": 100, "default": 0},
+                           {"name": "on", "type": "boolean", "default": false},
+                           {"name": "mode", "type": "string", "default": "eco", "allowed_values": ["eco", "fast"]}]}
+            """;
+
+    private ApparatusDefinition machine() {
+        return startup.machine(json(MACHINE), "machines/mixer.json").orElseThrow().definition();
+    }
+
+    private CrossReferenceValidator.Result crossRef(List<ApparatusDefinition> machines, List<RecipeDefinition> recipes,
+            Map<Identifier, GuiLayoutDefinition> guis, Map<Identifier, LogicDefinition> logics) {
+        return new CrossReferenceValidator(ctx).validate(machines, recipes, guis, logics);
+    }
+
+    // ------------------------------------------------------------------ official pack
+
+    @Test
+    void officialPackHasNoCrossReferenceErrorsOrWarnings() throws IOException {
+        LoadEnvironment env = LoadEnvironment.defaults();
+        List<ApparatusDefinition> machines = new ArrayList<>();
+        for (Path f : files("machines")) {
+            startup.machine(read(f), rel(f)).ifPresent(p -> machines.add(p.definition()));
+        }
+        List<RecipeDefinition> recipes = new ArrayList<>();
+        for (Path f : files("recipes")) {
+            reloadable.recipe(read(f), rel(f))
+                    .filter(r -> new LoadCondition.AllOf(r.header().loadConditions()).test(env))
+                    .ifPresent(recipes::add);
+        }
+        Map<Identifier, GuiLayoutDefinition> guis = new TreeMap<>();
+        for (Path f : files("guis")) {
+            reloadable.gui(read(f), rel(f)).ifPresent(g -> guis.put(g.header().orElseThrow().id(), g));
+        }
+        Map<Identifier, LogicDefinition> logics = new TreeMap<>();
+        for (Path f : files("logic")) {
+            reloadable.logic(read(f), rel(f)).ifPresent(l -> logics.put(l.header().orElseThrow().id(), l));
+        }
+        CrossReferenceValidator.Result result = crossRef(machines, recipes, guis, logics);
+        List<ValidationDiagnostic> notInfo = ctx.out().diagnostics().stream().filter(d -> d.severity() != DiagnosticSeverity.INFO).toList();
+        assertTrue(notInfo.isEmpty(), () -> "unexpected: " + notInfo);
+        assertEquals(7, recipes.size()); // 8 files; the Mekanism recipe is skipped by its load condition
+        assertTrue(result.disabledElements().isEmpty(), result.disabledElements()::toString);
+        assertTrue(result.plans().containsKey(Identifier.parse("example:fluid_mixer")));
+        assertTrue(result.plans().containsKey(Identifier.parse("example:portable_charger")));
+        // heat is variable 0 of the fluid mixer
+        var plan = result.plans().get(Identifier.parse("example:fluid_mixer"));
+        var completed = plan.stepsByTrigger().get(Identifier.parse("foundry_apparatus:recipe_completed")).get(0);
+        var add = (ExecutableLogicPlan.ActionStep) completed.body().get(0);
+        assertEquals(Map.of("variable", 0), add.action().variableIndices());
+    }
+
+    // ------------------------------------------------------------------ rules vs node graph parity
+
+    @Test
+    void rulesAndEquivalentGraphCompileToTheSamePlan() {
+        String rules = """
+                {"schema_version": 1, "id": "mypack:rules", "rules": [
+                  {"id": "heat", "trigger": {"type": "recipe_completed"},
+                   "conditions": [{"type": "variable_compare", "params": {"variable": "heat", "operator": "<", "value": 100}}],
+                   "actions": [{"type": "add_variable", "params": {"variable": "heat", "amount": 5}}],
+                   "else_actions": [{"type": "set_variable", "params": {"variable": "on", "value": false}}]}]}
+                """;
+        String graph = """
+                {"schema_version": 1, "id": "mypack:graph", "node_graph": {
+                  "nodes": [{"id": "t", "kind": "trigger", "type": "foundry_apparatus:recipe_completed"},
+                            {"id": "c", "kind": "condition", "type": "foundry_apparatus:variable_compare",
+                             "params": {"variable": "heat", "operator": "<", "value": 100}},
+                            {"id": "a", "kind": "action", "type": "foundry_apparatus:add_variable", "params": {"variable": "heat", "amount": 5}},
+                            {"id": "e", "kind": "action", "type": "foundry_apparatus:set_variable", "params": {"variable": "on", "value": false}}],
+                  "edges": [{"from": "t", "to": "c"}, {"from": "c", "from_port": "true", "to": "a"}, {"from": "c", "from_port": "false", "to": "e"}]}}
+                """;
+        ApparatusDefinition m = machine();
+        LogicDefinition r = reloadable.logic(json(rules), "logic/rules.json").orElseThrow();
+        LogicDefinition g = reloadable.logic(json(graph), "logic/graph.json").orElseThrow();
+        ExecutableLogicPlanCompiler compiler = new ExecutableLogicPlanCompiler(ctx.out(), ctx.environment().vocabulary(), 256, 512);
+        assertTrue(compiler.validateGraph((LogicDefinition.NodeGraphDefinition) g));
+        String a = compiler.compile(m.id(), "mypack:rules", r, m.variables()).shape();
+        String b = compiler.compile(m.id(), "mypack:graph", g, m.variables()).shape();
+        assertEquals(a, b);
+        assertTrue(a.contains("{variable=0}"), a);
+        assertEquals(ExecutableLogicPlanCompiler.stepId("mypack:rules", "rules/heat"),
+                compiler.compile(m.id(), "mypack:rules", r, m.variables()).stepsByTrigger().values().iterator().next().get(0).stepId());
+        assertEquals(16, ExecutableLogicPlanCompiler.stepId("x", "y").length());
+    }
+
+    // ------------------------------------------------------------------ vocabulary
+
+    private void logicOnMixer(String rulesJson) {
+        String m = MACHINE.replace("\"variables\":", "\"logic\": {\"rules\": " + rulesJson + "}, \"variables\":");
+        ApparatusDefinition def = startup.machine(json(m), "machines/mixer.json").orElseThrow().definition();
+        crossRef(List.of(def), List.of(), Map.of(), Map.of());
+    }
+
+    @Test
+    void unknownTriggerTypeSuggestsTheClosestId() {
+        logicOnMixer("[{\"id\": \"r\", \"trigger\": {\"type\": \"recipe_complete\"}, \"actions\": [{\"type\": \"set_variable\", \"params\": {\"variable\": \"on\", \"value\": true}}]}]");
+        ValidationDiagnostic d = withCode("FA-REF-001").get(0);
+        assertEquals("/logic/rules/0/trigger/type", d.location().fieldPath());
+        assertEquals("Did you mean 'foundry_apparatus:recipe_completed'?", d.suggestion().orElseThrow());
+    }
+
+    @Test
+    void paramsAreValidatedAgainstDescriptors() {
+        logicOnMixer("""
+                [{"id": "r", "trigger": {"type": "recipe_completed", "params": {"recipee": "mypack:x"}},
+                  "conditions": [{"type": "variable_compare", "params": {"variable": "heat", "operator": "=>", "value": 1}}],
+                  "actions": [{"type": "set_variable", "params": {"value": 1}}]}]
+                """);
+        assertEquals(List.of("/logic/rules/0/trigger/params/recipee"), pointers("FA-SCH-011"));
+        assertEquals(List.of("/logic/rules/0/conditions/0/params/operator"), pointers("FA-SCH-004"));
+        assertEquals(List.of("/logic/rules/0/actions/0/params/variable"), pointers("FA-SCH-002"));
+    }
+
+    @Test
+    void variableReferencesAndTypes() {
+        logicOnMixer("""
+                [{"id": "r", "trigger": {"type": "recipe_completed"},
+                  "conditions": [{"type": "variable_compare", "params": {"variable": "mode", "operator": ">", "value": "eco"}}],
+                  "actions": [{"type": "set_variable", "params": {"variable": "heat", "value": "hot"}},
+                              {"type": "add_variable", "params": {"variable": "on", "amount": 1}},
+                              {"type": "set_variable", "params": {"variable": "heta", "value": 1}},
+                              {"type": "set_variable", "params": {"variable": "mode", "value": "turbo"}}]}]
+                """);
+        assertEquals(List.of("/logic/rules/0/conditions/0/params/operator", "/logic/rules/0/actions/0/params/value",
+                "/logic/rules/0/actions/1/params/variable"), pointers("FA-REF-002"));
+        ValidationDiagnostic unknown = withCode("FA-REF-001").get(0);
+        assertEquals("/logic/rules/0/actions/2/params/variable", unknown.location().fieldPath());
+        assertEquals("Did you mean 'heat'?", unknown.suggestion().orElseThrow());
+        assertEquals(List.of("/logic/rules/0/actions/3/params/value"), pointers("FA-SCH-004"));
+    }
+
+    // ------------------------------------------------------------------ GUI
+
+    @Test
+    void guiBindingsAndGates() {
+        String gui = """
+                {"schema_version": 1, "id": "mypack:main", "width": 176, "height": 166, "widgets": [
+                  {"id": "g", "type": "resource_gauge", "x": 0, "y": 0, "width": 16, "height": 60, "target_binding": "watr"},
+                  {"id": "b", "type": "button_toggle", "x": 20, "y": 0, "width": 20, "height": 20, "target_binding": "heat"},
+                  {"id": "v", "type": "variable_bar", "x": 50, "y": 0, "width": 50, "height": 6},
+                  {"id": "w", "type": "item_slots", "x": 60, "y": 30, "width": 18, "height": 18}]}
+                """;
+        GuiLayoutDefinition g = reloadable.gui(json(gui), "guis/main.json").orElseThrow();
+        String m = MACHINE.replace("\"variables\":", "\"gui\": \"mypack:main\", \"variables\":");
+        ApparatusDefinition def = startup.machine(json(m), "machines/mixer.json").orElseThrow().definition();
+        crossRef(List.of(def), List.of(), Map.of(Identifier.parse("mypack:main"), g), Map.of());
+        assertEquals(List.of("/widgets/3/type", "/widgets/0/target_binding"), pointers("FA-REF-001"));
+        assertEquals("Did you mean 'water'?", withCode("FA-REF-001").get(1).suggestion().orElseThrow());
+        assertEquals(List.of("/widgets/1/target_binding"), pointers("FA-REF-002"));
+        assertEquals(List.of("/widgets/2/target_binding"), pointers("FA-SCH-002"));
+        assertEquals(List.of("/widgets/1/type", "/widgets/2/type"), pointers("FA-COMPAT-006"));
+    }
+
+    @Test
+    void unknownGuiReferenceIsRef001() {
+        String m = MACHINE.replace("\"variables\":", "\"gui\": \"mypack:mian\", \"variables\":");
+        ApparatusDefinition def = startup.machine(json(m), "machines/mixer.json").orElseThrow().definition();
+        GuiLayoutDefinition g = reloadable.gui(json("{\"schema_version\":1,\"id\":\"mypack:main\",\"width\":10,\"height\":10,\"widgets\":[]}"), "guis/main.json").orElseThrow();
+        CrossReferenceValidator.Result result = crossRef(List.of(def), List.of(), Map.of(Identifier.parse("mypack:main"), g), Map.of());
+        assertEquals(List.of("/gui"), pointers("FA-REF-001"));
+        assertEquals("Did you mean 'mypack:main'?", withCode("FA-REF-001").get(0).suggestion().orElseThrow());
+        assertTrue(result.disabledElements().contains("gui:mypack:mixer"));
+    }
+
+    // ------------------------------------------------------------------ recipes
+
+    @Test
+    void recipeDomainsAreSch004() {
+        reloadable.recipe(json("""
+                {"schema_version": 1, "id": "mypack:r", "type": "foundry_apparatus:machine_recipe", "machines": [],
+                 "duration": 0, "inputs": [{"type": "foundry_apparatus:item", "id": "minecraft:stone", "amount": 0}],
+                 "outputs": [{"type": "foundry_apparatus:item", "id": "minecraft:stone", "amount": 1, "chance": 0}]}
+                """), "recipes/r.json");
+        assertEquals(List.of("/machines", "/duration", "/inputs/0/amount", "/outputs/0/chance"), pointers("FA-SCH-004"));
+    }
+
+    @Test
+    void recipeCrossReferences() {
+        ApparatusDefinition m = machine();
+        RecipeDefinition unknownMachine = reloadable.recipe(json("""
+                {"schema_version": 1, "id": "mypack:a", "type": "foundry_apparatus:machine_recipe", "machines": ["mypack:mixr"],
+                 "duration": 20, "inputs": [], "outputs": []}
+                """), "recipes/a.json").orElseThrow();
+        RecipeDefinition wrongStorage = reloadable.recipe(json("""
+                {"schema_version": 1, "id": "mypack:b", "type": "foundry_apparatus:machine_recipe", "machines": ["mypack:mixer"],
+                 "duration": 20, "inputs": [{"type": "foundry_apparatus:item", "id": "minecraft:stone", "amount": 1, "storage": "water"}],
+                 "outputs": []}
+                """), "recipes/b.json").orElseThrow();
+        RecipeDefinition optionalMod = reloadable.recipe(json("""
+                {"schema_version": 1, "id": "mypack:c", "type": "foundry_apparatus:machine_recipe", "machines": ["mypack:mixer"],
+                 "duration": 20, "inputs": [{"type": "mekanism:chemical", "id": "mekanism:oxygen", "amount": 10}], "outputs": []}
+                """), "recipes/c.json").orElseThrow();
+        RecipeDefinition unknownType = reloadable.recipe(json("""
+                {"schema_version": 1, "id": "mypack:d", "type": "foundry_apparatus:machine_recipe", "machines": ["mypack:mixer"],
+                 "duration": 20, "inputs": [{"type": "fluidd", "id": "minecraft:water", "amount": 10}], "outputs": []}
+                """), "recipes/d.json").orElseThrow();
+        CrossReferenceValidator.Result result = crossRef(List.of(m), List.of(unknownMachine, wrongStorage, optionalMod, unknownType), Map.of(), Map.of());
+        assertEquals(List.of("/machines/0", "/inputs/0/type"), pointers("FA-REF-001"));
+        assertEquals("Did you mean 'mypack:mixer'?", withCode("FA-REF-001").get(0).suggestion().orElseThrow());
+        assertEquals("Did you mean 'foundry_apparatus:fluid'?", withCode("FA-REF-001").get(1).suggestion().orElseThrow());
+        assertEquals(List.of("/inputs/0/storage"), pointers("FA-REF-002"));
+        assertEquals(List.of("/inputs/0/type"), pointers("FA-COMPAT-001"));
+        assertEquals(DiagnosticSeverity.WARNING, withCode("FA-COMPAT-001").get(0).severity());
+        assertTrue(result.disabledElements().contains("recipe:mypack:c"));
+        assertEquals(3, result.invalidRecipes().size());
+    }
+
+    // ------------------------------------------------------------------ node graph structure
+
+    @Test
+    void graphStructuralErrorsAreSch009() {
+        String graph = """
+                {"schema_version": 1, "id": "mypack:g", "node_graph": {
+                  "nodes": [{"id": "t", "kind": "trigger", "type": "recipe_completed"},
+                            {"id": "c", "kind": "condition", "type": "variable_compare", "params": {"variable": "heat", "operator": "<", "value": 1}},
+                            {"id": "a", "kind": "action", "type": "set_variable", "params": {"variable": "on", "value": true}},
+                            {"id": "a", "kind": "action", "type": "set_variable", "params": {"variable": "on", "value": true}}],
+                  "edges": [{"from": "t", "to": "c"}, {"from": "c", "to": "a"}, {"from": "a", "to": "t"}, {"from": "x", "to": "a"}]}}
+                """;
+        LogicDefinition g = reloadable.logic(json(graph), "logic/g.json").orElseThrow();
+        crossRef(List.of(), List.of(), Map.of(), Map.of(Identifier.parse("mypack:g"), g));
+        assertEquals(List.of("/node_graph/nodes/3/id", "/node_graph/edges/1/from_port", "/node_graph/edges/2/to",
+                "/node_graph/edges/3/from"), pointers("FA-SCH-009"));
+    }
+
+    @Test
+    void graphCycleIsSch009() {
+        String graph = """
+                {"schema_version": 1, "id": "mypack:g", "node_graph": {
+                  "nodes": [{"id": "t", "kind": "trigger", "type": "recipe_completed"},
+                            {"id": "a", "kind": "action", "type": "set_variable", "params": {"variable": "on", "value": true}},
+                            {"id": "b", "kind": "action", "type": "set_variable", "params": {"variable": "on", "value": false}}],
+                  "edges": [{"from": "t", "to": "a"}, {"from": "a", "to": "b"}, {"from": "b", "to": "a"}]}}
+                """;
+        LogicDefinition g = reloadable.logic(json(graph), "logic/g.json").orElseThrow();
+        crossRef(List.of(), List.of(), Map.of(), Map.of(Identifier.parse("mypack:g"), g));
+        assertEquals(List.of("/node_graph/edges/2"), pointers("FA-SCH-009"));
+        assertTrue(codes().contains("FA-COMPAT-006"));
+    }
+
+    @org.junit.jupiter.api.Timeout(10)
+    @Test
+    void sharedGraphNodesCompileOnceNotPerPath() {
+        // Ladder: trigger -> 25 layers of 2 actions, each wired to both actions of the next layer (2^25 paths).
+        StringBuilder nodes = new StringBuilder("{\"id\": \"t\", \"kind\": \"trigger\", \"type\": \"recipe_completed\"}");
+        StringBuilder edges = new StringBuilder("{\"from\": \"t\", \"to\": \"a0\"}, {\"from\": \"t\", \"to\": \"b0\"}");
+        int layers = 25;
+        for (int i = 0; i < layers; i++) {
+            for (String n : List.of("a" + i, "b" + i)) {
+                nodes.append(", {\"id\": \"").append(n)
+                        .append("\", \"kind\": \"action\", \"type\": \"add_variable\", \"params\": {\"variable\": \"heat\", \"amount\": 1}}");
+                if (i + 1 < layers) {
+                    edges.append(", {\"from\": \"").append(n).append("\", \"to\": \"a").append(i + 1).append("\"}");
+                    edges.append(", {\"from\": \"").append(n).append("\", \"to\": \"b").append(i + 1).append("\"}");
+                }
+            }
+        }
+        String graph = "{\"schema_version\": 1, \"id\": \"mypack:ladder\", \"node_graph\": {\"nodes\": [" + nodes + "], \"edges\": [" + edges + "]}}";
+        LogicDefinition g = reloadable.logic(json(graph), "logic/ladder.json").orElseThrow();
+        String m = MACHINE.replace("\"variables\":", "\"logic_refs\": [\"mypack:ladder\"], \"variables\":");
+        ApparatusDefinition def = startup.machine(json(m), "machines/mixer.json").orElseThrow().definition();
+        CrossReferenceValidator.Result result = crossRef(List.of(def), List.of(), Map.of(), Map.of(Identifier.parse("mypack:ladder"), g));
+        assertTrue(result.plans().containsKey(def.id()));
+    }
+}

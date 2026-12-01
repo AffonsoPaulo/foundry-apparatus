@@ -1,0 +1,24 @@
+version: 2
+updates:
+  # GitHub Actions used by the workflows.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "ci(ci)"
+    groups:
+      github-actions:
+        patterns: ["*"]
+
+  # Gradle build of the mod (version catalog, settings plugins and wrapper).
+  # Note: per-target loader versions in mod/stonecutter.properties.toml are not read by Dependabot.
+  - package-ecosystem: gradle
+    directory: /mod
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "build(gradle)"
+    groups:
+      gradle-dependencies:
+        patterns: ["*"]

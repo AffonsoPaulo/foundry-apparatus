@@ -1,0 +1,8 @@
+{
+  "$schema": "../../expected-diagnostics.schema.json",
+  "description": "Malformed mc_version range.",
+  "applicability": ["fs", "zip", "browser"],
+  "diagnostics": [
+    {"code": "FA-SCH-005", "file": "guis/main.json", "fieldPath": "/load_conditions/0/range", "suggestion": "Use a valid condition such as {\"type\": \"mod_loaded\", \"mod\": \"mekanism\"} or a version range like \">=1.21 <1.22\"."}
+  ]
+}

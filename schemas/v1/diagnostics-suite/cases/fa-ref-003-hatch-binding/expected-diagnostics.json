@@ -1,0 +1,8 @@
+{
+  "$schema": "../../expected-diagnostics.schema.json",
+  "description": "Hatch bound to a storage the machine does not declare.",
+  "applicability": ["fs", "zip", "browser"],
+  "diagnostics": [
+    {"code": "FA-REF-003", "file": "machines/tower.json", "fieldPath": "/carrier/key/H", "suggestion": "Set 'storage' on the hatch to one storage of machine 'case:tower' with resource type 'foundry_apparatus:fluid'."}
+  ]
+}

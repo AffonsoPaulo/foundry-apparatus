@@ -1,0 +1,8 @@
+{
+  "$schema": "../../expected-diagnostics.schema.json",
+  "description": "File above maxFileSizeBytes (2 MiB).",
+  "applicability": ["fs", "zip", "browser"],
+  "diagnostics": [
+    {"code": "FA-SYN-004", "file": "guis/huge.json", "fieldPath": "", "line": 1, "col": 1, "suggestion": "Split the definition into smaller files or remove unused content."}
+  ]
+}

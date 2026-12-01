@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "id": "example:fluid_input_hatch",
+  "display_name": "Fluid Input Hatch",
+  "kind": "hatch",
+  "properties": {
+    "hardness": 5,
+    "blast_resistance": 12,
+    "mining_tool": "pickaxe"
+  },
+  "hatch": {
+    "resource_type": "foundry_apparatus:fluid",
+    "storage": "fuel",
+    "direction": "in",
+    "max_transfer_per_tick": 1000
+  }
+}

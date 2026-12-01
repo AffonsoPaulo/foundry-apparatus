@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "case:press",
+  "display_name": "Press",
+  "carrier": {
+    "type": "single_block"
+  },
+  "storages": [
+    {
+      "id": "input",
+      "resource_type": "foundry_apparatus:item",
+      "capacity": 128,
+      "direction": "in"
+    },
+    {
+      "id": "output",
+      "resource_type": "foundry_apparatus:item",
+      "capacity": 64,
+      "direction": "out"
+    }
+  ]
+}

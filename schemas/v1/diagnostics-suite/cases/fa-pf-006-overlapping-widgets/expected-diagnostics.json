@@ -1,0 +1,8 @@
+{
+  "$schema": "../../expected-diagnostics.schema.json",
+  "description": "Two interactive widgets overlap.",
+  "applicability": ["fs", "zip", "browser"],
+  "diagnostics": [
+    {"code": "FA-PF-006", "file": "guis/main.json", "fieldPath": "/widgets/1", "suggestion": "Move or resize 'upgrade' so it stays inside the GUI and does not overlap other interactive widgets."}
+  ]
+}

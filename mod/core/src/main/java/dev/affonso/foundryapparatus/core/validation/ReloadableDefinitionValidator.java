@@ -1,0 +1,265 @@
+package dev.affonso.foundryapparatus.core.validation;
+
+import dev.affonso.foundryapparatus.core.api.Identifier;
+import dev.affonso.foundryapparatus.core.json.JsonValue;
+import dev.affonso.foundryapparatus.core.json.JsonValue.JsonObject;
+import dev.affonso.foundryapparatus.core.json.JsonValue.JsonString;
+import dev.affonso.foundryapparatus.core.model.DefinitionHeader;
+import dev.affonso.foundryapparatus.core.model.GuiLayoutDefinition;
+import dev.affonso.foundryapparatus.core.model.LogicDefinition;
+import dev.affonso.foundryapparatus.core.model.RecipeDefinition;
+import dev.affonso.foundryapparatus.core.model.RecipeDefinition.AcquisitionCraftingRecipe;
+import dev.affonso.foundryapparatus.core.model.RecipeDefinition.ConsumptionTiming;
+import dev.affonso.foundryapparatus.core.model.RecipeDefinition.CraftingKind;
+import dev.affonso.foundryapparatus.core.model.RecipeDefinition.MachineRecipe;
+import dev.affonso.foundryapparatus.core.model.RecipeDefinition.ResourceEntry;
+import dev.affonso.foundryapparatus.core.model.StorageSlotSpec.ResourceRef;
+import dev.affonso.foundryapparatus.core.model.TypedEntry;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.OptionalDouble;
+import java.util.OptionalLong;
+
+/**
+ * Parses and structurally validates reloadable definitions: recipes ({@code recipes/}), GUI layouts
+ * ({@code guis/}) and logic ({@code logic/}). Cross-references and vocabulary are checked later
+ * ({@link CrossReferenceValidator}, {@link VocabularyValidator}).
+ */
+public final class ReloadableDefinitionValidator {
+
+    public static final String MACHINE_RECIPE = "foundry_apparatus:machine_recipe";
+    public static final String CRAFTING_SHAPED = "foundry_apparatus:crafting_shaped";
+    public static final String CRAFTING_SHAPELESS = "foundry_apparatus:crafting_shapeless";
+
+    private final ValidationContext ctx;
+    private final DefinitionReader reader;
+    private final IdentityValidator identity;
+
+    public ReloadableDefinitionValidator(ValidationContext ctx) {
+        this.ctx = ctx;
+        this.reader = new DefinitionReader(ctx);
+        this.identity = new IdentityValidator(ctx.out());
+    }
+
+    // ------------------------------------------------------------------------------------------ recipes
+
+    public Optional<RecipeDefinition> recipe(JsonObject root, String relativePath) {
+        return recipe(root, relativePath, Optional.empty());
+    }
+
+    /**
+     * Recipe with an optional fallback id (datapack/script recipes: the game id); identity file-name checks only
+     * apply to pack-folder recipes.
+     */
+    public Optional<RecipeDefinition> recipe(JsonObject root, String relativePath, Optional<Identifier> fallbackId) {
+        int mark = ctx.out().size();
+        ObjectReader r = ctx.reader(root);
+        if (!reader.checkSchemaVersion(r)) {
+            return Optional.empty();
+        }
+        Optional<DefinitionReader.HeaderParts> parts = reader.header(r, fallbackId);
+        if (fallbackId.isEmpty()) {
+            parts.ifPresent(p -> identity.checkDeclaration(p.id(), root, relativePath));
+        }
+        r.allow("type", "enabled");
+        Optional<String> type = r.enumValue("type", true, List.of(MACHINE_RECIPE, CRAFTING_SHAPED, CRAFTING_SHAPELESS));
+        boolean enabled = r.bool("enabled", true);
+        RecipeBody body = null;
+        if (type.isPresent()) {
+            body = switch (type.get()) {
+                case MACHINE_RECIPE -> machineRecipeBody(r);
+                case CRAFTING_SHAPED -> shapedBody(r);
+                default -> shapelessBody(r);
+            };
+        }
+        Optional<DefinitionHeader> header = parts.map(p -> reader.finishHeader(p, r));
+        if (header.isEmpty()) {
+            r.finish();
+        }
+        if (ctx.out().hasErrorsSince(mark) || header.isEmpty() || body == null) {
+            return Optional.empty();
+        }
+        return Optional.of(body.build(header.get(), enabled));
+    }
+
+    private interface RecipeBody {
+        RecipeDefinition build(DefinitionHeader header, boolean enabled);
+    }
+
+    private RecipeBody machineRecipeBody(ObjectReader r) {
+        r.allow("priority", "machines", "duration", "inputs", "outputs", "conditions");
+        int priority = (int) r.integer("priority", false, Integer.MIN_VALUE, Integer.MAX_VALUE).orElse(0);
+        List<Identifier> machines = r.identifiers("machines", true);
+        if (r.raw("machines").orElse(null) instanceof JsonValue.JsonArray a && a.elements().isEmpty()) {
+            r.domain("machines", "[]", "at least one machine");
+        }
+        OptionalLong duration = r.integer("duration", true, 1, Integer.MAX_VALUE);
+        List<ResourceEntry> inputs = resourceEntries(r, "inputs");
+        List<ResourceEntry> outputs = resourceEntries(r, "outputs");
+        List<TypedEntry> conditions = reader.typedEntries(r, "conditions", false);
+        for (TypedEntry c : conditions) {
+            if (c.params().has("variable")) {
+                ctx.gate().use(FeatureGate.Construct.RECIPE_VARIABLE_CONDITION, c.span()).ifPresent(ctx.out()::add);
+            }
+        }
+        return (header, enabled) -> new MachineRecipe(header, enabled, priority, machines,
+                (int) duration.orElse(1), inputs, outputs, conditions);
+    }
+
+    private List<ResourceEntry> resourceEntries(ObjectReader parent, String name) {
+        List<ResourceEntry> result = new ArrayList<>();
+        for (ObjectReader e : parent.objects(name, true)) {
+            e.allow("type", "id", "tag", "amount", "chance", "consumption", "storage", "params");
+            Optional<Identifier> type = e.vocabularyType("type", true);
+            Optional<ResourceRef> resource = Optional.empty();
+            if (e.has("id") && e.has("tag")) {
+                ctx.out().report(DiagnosticCodes.FA_SCH_002, e.spanOf("tag"), Map.of("field", "tag", "expected", "only one of 'id' or 'tag'"));
+            } else if (e.has("id")) {
+                resource = e.identifier("id", true).map(id -> new ResourceRef(id, false, e.spanOf("id")));
+            } else if (e.has("tag")) {
+                resource = e.identifier("tag", true).map(id -> new ResourceRef(id, true, e.spanOf("tag")));
+            }
+            OptionalLong amount = e.integer("amount", true, 1, Long.MAX_VALUE);
+            OptionalDouble chance = e.chance("chance");
+            ConsumptionTiming timing = e.enumValue("consumption", false, List.of("start", "per_tick", "end"))
+                    .map(t -> ConsumptionTiming.valueOf(t.toUpperCase(Locale.ROOT))).orElse(ConsumptionTiming.START);
+            Optional<String> storage = e.localName("storage", false);
+            e.object("params", false);
+            e.finish();
+            if (type.isPresent() && amount.isPresent()) {
+                result.add(new ResourceEntry(type.get(), resource, amount.getAsLong(), chance, timing, storage, e.object().span()));
+            }
+        }
+        return result;
+    }
+
+    private RecipeBody shapedBody(ObjectReader r) {
+        r.allow("pattern", "key", "result");
+        List<String> pattern = r.strings("pattern", true);
+        if (pattern.isEmpty() || pattern.size() > 3) {
+            r.domain("pattern", pattern.size() + " rows", "1 to 3 rows");
+        }
+        int width = pattern.isEmpty() ? 0 : pattern.get(0).length();
+        for (int i = 0; i < pattern.size(); i++) {
+            String row = pattern.get(i);
+            if (row.isEmpty() || row.length() > 3 || row.length() != width) {
+                ctx.out().report(DiagnosticCodes.FA_SCH_004, r.spanOf("pattern").withFieldPath(r.pointer() + "/pattern/" + i),
+                        Map.of("field", "pattern", "value", "'" + row + "'", "constraint", "rows of equal length between 1 and 3"));
+            }
+        }
+        Map<Character, ResourceRef> key = new LinkedHashMap<>();
+        r.object("key", true).ifPresent(k -> {
+            for (JsonObject.Member m : k.members().values()) {
+                if (m.name().length() != 1 || m.name().equals(" ")) {
+                    ctx.out().report(DiagnosticCodes.FA_SCH_004, m.keySpan(), Map.of("field", "key", "value", "'" + m.name() + "'",
+                            "constraint", "a single non-space character"));
+                    continue;
+                }
+                if (!(m.value() instanceof JsonObject o)) {
+                    ctx.out().report(DiagnosticCodes.FA_SCH_002, m.value().span(), Map.of("field", m.name(), "expected", "object"));
+                    continue;
+                }
+                ObjectReader kr = r.child(o).allow("id", "tag");
+                reader.resourceRef(kr).ifPresent(ref -> key.put(m.name().charAt(0), ref));
+                kr.finish();
+            }
+        });
+        for (int i = 0; i < pattern.size(); i++) {
+            for (char c : pattern.get(i).toCharArray()) {
+                if (c != ' ' && !key.containsKey(c) && !(r.object().get("key").orElse(null) instanceof JsonObject ko && ko.has(String.valueOf(c)))) {
+                    ctx.out().report(DiagnosticCodes.FA_SCH_004, r.spanOf("pattern").withFieldPath(r.pointer() + "/pattern/" + i),
+                            Map.of("field", "pattern", "value", "'" + c + "'", "constraint", "every symbol declared in key"));
+                    break;
+                }
+            }
+        }
+        Optional<Result> result = result(r);
+        return (header, enabled) -> new AcquisitionCraftingRecipe(header, enabled, CraftingKind.SHAPED, pattern, key, List.of(),
+                result.map(Result::id).orElseThrow(), result.map(Result::count).orElse(1));
+    }
+
+    private RecipeBody shapelessBody(ObjectReader r) {
+        r.allow("ingredients", "result");
+        List<ResourceRef> ingredients = new ArrayList<>();
+        List<ObjectReader> list = r.objects("ingredients", true);
+        if (r.has("ingredients") && (list.isEmpty() || list.size() > 9)) {
+            r.domain("ingredients", list.size() + " ingredients", "1 to 9 ingredients");
+        }
+        for (ObjectReader i : list) {
+            i.allow("id", "tag");
+            reader.resourceRef(i).ifPresent(ingredients::add);
+            i.finish();
+        }
+        Optional<Result> result = result(r);
+        return (header, enabled) -> new AcquisitionCraftingRecipe(header, enabled, CraftingKind.SHAPELESS, List.of(), Map.of(),
+                ingredients, result.map(Result::id).orElseThrow(), result.map(Result::count).orElse(1));
+    }
+
+    private record Result(Identifier id, int count) {
+    }
+
+    private Optional<Result> result(ObjectReader r) {
+        return r.object("result", true).flatMap(o -> {
+            ObjectReader rr = r.child(o).allow("id", "count");
+            Optional<Identifier> id = rr.identifier("id", true);
+            int count = rr.integer("count", 1, 99, 1);
+            rr.finish();
+            return id.map(i -> new Result(i, count));
+        });
+    }
+
+    // ------------------------------------------------------------------------------------------ GUIs and logic
+
+    public Optional<GuiLayoutDefinition> gui(JsonObject root, String relativePath) {
+        int mark = ctx.out().size();
+        ObjectReader r = ctx.reader(root);
+        if (!reader.checkSchemaVersion(r)) {
+            return Optional.empty();
+        }
+        Optional<DefinitionReader.HeaderParts> parts = reader.header(r);
+        parts.ifPresent(p -> identity.checkDeclaration(p.id(), root, relativePath));
+        Optional<GuiLayoutDefinition> layout = reader.guiLayout(r, Optional.empty());
+        Optional<DefinitionHeader> header = parts.map(p -> reader.finishHeader(p, r));
+        if (header.isEmpty()) {
+            r.finish();
+        }
+        if (ctx.out().hasErrorsSince(mark) || header.isEmpty() || layout.isEmpty()) {
+            return Optional.empty();
+        }
+        GuiLayoutDefinition l = layout.get();
+        return Optional.of(new GuiLayoutDefinition(header, l.width(), l.height(), l.backgroundTexture(), l.theme(), l.widgets(), l.span()));
+    }
+
+    public Optional<LogicDefinition> logic(JsonObject root, String relativePath) {
+        int mark = ctx.out().size();
+        ObjectReader r = ctx.reader(root);
+        if (!reader.checkSchemaVersion(r)) {
+            return Optional.empty();
+        }
+        Optional<DefinitionReader.HeaderParts> parts = reader.header(r);
+        parts.ifPresent(p -> identity.checkDeclaration(p.id(), root, relativePath));
+        Optional<LogicDefinition> body = reader.logicBody(r, Optional.empty());
+        String field = r.has("rules") ? "rules" : "node_graph";
+        ctx.gate().use(FeatureGate.Construct.LOGIC, r.spanOf(field)).ifPresent(ctx.out()::add);
+        Optional<DefinitionHeader> header = parts.map(p -> reader.finishHeader(p, r));
+        if (header.isEmpty()) {
+            r.finish();
+        }
+        if (ctx.out().hasErrorsSince(mark) || header.isEmpty() || body.isEmpty()) {
+            return Optional.empty();
+        }
+        return Optional.of(switch (body.get()) {
+            case LogicDefinition.StructuredRuleSet s -> new LogicDefinition.StructuredRuleSet(header, s.rules(), s.span());
+            case LogicDefinition.NodeGraphDefinition g -> new LogicDefinition.NodeGraphDefinition(header, g.nodes(), g.edges(), g.uiLayout(), g.span());
+        });
+    }
+
+    /** String value helper. */
+    static Optional<String> text(JsonValue v) {
+        return v instanceof JsonString s ? Optional.of(s.value()) : Optional.empty();
+    }
+}

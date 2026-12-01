@@ -1,0 +1,9 @@
+{
+  "$schema": "../../virtual-files.schema.json",
+  "files": [
+    {
+      "path": "guis/escape.json",
+      "symlink": "../../outside.json"
+    }
+  ]
+}

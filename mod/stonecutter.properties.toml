@@ -1,0 +1,13 @@
+# Centralized per-target properties (Stonecutter 0.10). Versions are resolved from official sources.
+mod.id = "foundry_apparatus"
+mod.name = "Foundry Apparatus"
+mod.group = "dev.affonso.foundryapparatus"
+mod.version = "0.1.0"
+mod.license = "PolyForm-Shield-1.0.0"
+
+["1.21.1"]
+mod.mc_releases = ["1.21", "1.21.1"]
+
+[neoforge."1.21.1"]
+mod.mc_compat = "[1.21, 1.21.1]"
+deps.neo_loader = "21.1.268"

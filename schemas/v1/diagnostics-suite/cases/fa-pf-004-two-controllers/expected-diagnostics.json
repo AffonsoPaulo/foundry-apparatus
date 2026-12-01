@@ -1,0 +1,8 @@
+{
+  "$schema": "../../expected-diagnostics.schema.json",
+  "description": "Controller-mode multiblock with two controller cells.",
+  "applicability": ["fs", "zip", "browser"],
+  "diagnostics": [
+    {"code": "FA-PF-004", "file": "machines/tower.json", "fieldPath": "/carrier/pattern", "suggestion": "Place exactly one controller symbol in the pattern."}
+  ]
+}

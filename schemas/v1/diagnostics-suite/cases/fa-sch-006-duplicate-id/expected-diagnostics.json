@@ -1,0 +1,9 @@
+{
+  "$schema": "../../expected-diagnostics.schema.json",
+  "description": "Two active GUIs with the same id.",
+  "applicability": ["fs", "zip", "browser"],
+  "diagnostics": [
+    {"code": "FA-SCH-006", "file": "guis/copy/main.json", "fieldPath": "/id", "suggestion": "Give each definition a unique id or make their load_conditions mutually exclusive."},
+    {"code": "FA-SCH-006", "file": "guis/main.json", "fieldPath": "/id", "suggestion": "Give each definition a unique id or make their load_conditions mutually exclusive."}
+  ]
+}

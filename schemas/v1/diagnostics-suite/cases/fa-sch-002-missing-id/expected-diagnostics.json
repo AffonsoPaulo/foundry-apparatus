@@ -1,0 +1,8 @@
+{
+  "$schema": "../../expected-diagnostics.schema.json",
+  "description": "The mandatory id is missing.",
+  "applicability": ["fs", "zip", "browser"],
+  "diagnostics": [
+    {"code": "FA-SCH-002", "file": "guis/main.json", "fieldPath": "/id", "suggestion": "Add 'id' with a value of type string."}
+  ]
+}

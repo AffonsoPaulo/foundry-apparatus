@@ -1,0 +1,8 @@
+{
+  "$schema": "../../expected-diagnostics.schema.json",
+  "description": "Assembly tool declared in the pack without an acquisition recipe.",
+  "applicability": ["fs", "zip", "browser"],
+  "diagnostics": [
+    {"code": "FA-PF-005", "file": "machines/tower.json", "fieldPath": "/carrier/assembly_tool/item", "suggestion": "Declare 'case:wrench' in items/ and add a crafting recipe for it."}
+  ]
+}
