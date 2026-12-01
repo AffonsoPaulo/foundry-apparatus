@@ -1,0 +1,141 @@
+package dev.affonso.foundryapparatus.core.cli;
+
+import dev.affonso.foundryapparatus.core.loader.DefensiveLimits;
+import dev.affonso.foundryapparatus.core.loader.FoundryPackLoader;
+import dev.affonso.foundryapparatus.core.loader.VirtualOverlaySource;
+import dev.affonso.foundryapparatus.core.model.LoadSnapshot;
+import dev.affonso.foundryapparatus.core.validation.DiagnosticReportFormatter;
+import java.io.IOException;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.stream.Stream;
+
+/**
+ * Offline validator: {@code validatePack --pack <dir> [--format json|text] [--environment <environment.json>]
+ * [--previous <dir>] [--datapack <dir>]}.
+ *
+ * <p>Runs validation pass 1 (as a reload when {@code --previous} or {@code --datapack} is given) and pass 2 when the
+ * environment declares {@code known_ids}. Prints the report to stdout. Exit codes: {@code 0} no errors, {@code 1}
+ * content errors, {@code 2} usage or I/O error.
+ */
+public final class ValidatePackCli {
+
+    public static final int OK = 0;
+    public static final int CONTENT_ERRORS = 1;
+    public static final int USAGE_ERROR = 2;
+
+    private static final String USAGE = "Usage: validatePack --pack <dir> [--format json|text] [--environment <environment.json>]"
+            + " [--previous <dir>] [--datapack <dir>]";
+
+    private ValidatePackCli() {
+    }
+
+    public static void main(String[] args) {
+        PrintStream out = new PrintStream(System.out, true, StandardCharsets.UTF_8);
+        PrintStream err = new PrintStream(System.err, true, StandardCharsets.UTF_8);
+        System.exit(run(args, out, err));
+    }
+
+    /** Parsed options. */
+    public record Options(Path pack, String format, Optional<Path> environment, Optional<Path> previous, Optional<Path> datapack) {
+    }
+
+    /** Runs the validator; never calls {@link System#exit}. */
+    public static int run(String[] args, PrintStream out, PrintStream err) {
+        Options options;
+        try {
+            options = parse(args);
+        } catch (IllegalArgumentException e) {
+            err.println(e.getMessage());
+            err.println(USAGE);
+            return USAGE_ERROR;
+        }
+        try {
+            LoadSnapshot snapshot = validate(options);
+            out.print("text".equals(options.format())
+                    ? DiagnosticReportFormatter.formatReadableReport(snapshot)
+                    : DiagnosticReportFormatter.formatJsonReport(snapshot));
+            out.flush();
+            return snapshot.hasErrors() ? CONTENT_ERRORS : OK;
+        } catch (IOException | IllegalArgumentException e) {
+            err.println("validatePack: " + e.getMessage());
+            return USAGE_ERROR;
+        }
+    }
+
+    /** Runs the loader for the given options (shared with the diagnostics corpus test). */
+    public static LoadSnapshot validate(Options options) throws IOException {
+        if (!Files.isDirectory(options.pack())) {
+            throw new IOException("pack folder not found: " + options.pack());
+        }
+        CaseEnvironment env = options.environment().isPresent() ? CaseEnvironment.read(options.environment().get()) : CaseEnvironment.defaults();
+        DefensiveLimits limits = DefensiveLimits.defaults();
+        LoadSnapshot snapshot;
+        if (options.previous().isPresent() || options.datapack().isPresent()) {
+            Path previousRoot = options.previous().orElse(options.pack());
+            if (!Files.isDirectory(previousRoot)) {
+                throw new IOException("previous pack folder not found: " + previousRoot);
+            }
+            LoadSnapshot previous = new FoundryPackLoader().loadStartup(previousRoot, env.environment(), limits);
+            List<VirtualOverlaySource> overlays = options.datapack().isPresent() ? List.of(readOverlay(options.datapack().get())) : List.of();
+            snapshot = new FoundryPackLoader().loadReload(options.pack(), overlays, previous, env.environment(), limits);
+        } else {
+            snapshot = new FoundryPackLoader().loadStartup(options.pack(), env.environment(), limits);
+        }
+        if (env.knownIds().isPresent()) {
+            snapshot = new FoundryPackLoader().resolveExternalReferences(snapshot, env.knownIds().get(), limits);
+        }
+        return snapshot;
+    }
+
+    /** Reads a datapack folder (containing {@code data/...}) as one overlay named {@code datapack}, order 0. */
+    static VirtualOverlaySource readOverlay(Path root) throws IOException {
+        if (!Files.isDirectory(root)) {
+            throw new IOException("datapack folder not found: " + root);
+        }
+        List<VirtualOverlaySource.OverlayEntry> entries = new ArrayList<>();
+        try (Stream<Path> files = Files.walk(root)) {
+            for (Path f : files.filter(Files::isRegularFile).sorted().toList()) {
+                entries.add(new VirtualOverlaySource.OverlayEntry(root.relativize(f).toString().replace('\\', '/'), Files.readAllBytes(f)));
+            }
+        }
+        return new VirtualOverlaySource("datapack", 0, entries);
+    }
+
+    public static Options parse(String[] args) {
+        Path pack = null;
+        String format = "json";
+        Optional<Path> environment = Optional.empty();
+        Optional<Path> previous = Optional.empty();
+        Optional<Path> datapack = Optional.empty();
+        for (int i = 0; i < args.length; i++) {
+            String arg = args[i];
+            if (i + 1 >= args.length) {
+                throw new IllegalArgumentException("missing value for " + arg);
+            }
+            String value = args[++i];
+            switch (arg) {
+                case "--pack" -> pack = Path.of(value);
+                case "--format" -> {
+                    if (!value.equals("json") && !value.equals("text")) {
+                        throw new IllegalArgumentException("--format must be json or text");
+                    }
+                    format = value;
+                }
+                case "--environment" -> environment = Optional.of(Path.of(value));
+                case "--previous" -> previous = Optional.of(Path.of(value));
+                case "--datapack" -> datapack = Optional.of(Path.of(value));
+                default -> throw new IllegalArgumentException("unknown option " + arg);
+            }
+        }
+        if (pack == null) {
+            throw new IllegalArgumentException("--pack is required");
+        }
+        return new Options(pack, format, environment, previous, datapack);
+    }
+}

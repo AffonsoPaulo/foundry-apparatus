@@ -41,6 +41,7 @@ import dev.affonso.foundryapparatus.core.validation.DiagnosticCollector;
 import dev.affonso.foundryapparatus.core.validation.FuzzyIdMatcher;
 import dev.affonso.foundryapparatus.core.validation.HatchBindingValidator;
 import dev.affonso.foundryapparatus.core.validation.IdentityValidator;
+import dev.affonso.foundryapparatus.core.validation.PreFlightChecker;
 import dev.affonso.foundryapparatus.core.validation.ReloadableDefinitionValidator;
 import dev.affonso.foundryapparatus.core.validation.ValidationContext;
 import dev.affonso.foundryapparatus.core.validation.ValidationDiagnostic;
@@ -253,11 +254,19 @@ public final class FoundryPackLoader {
             }
         }
 
+        List<RecipeDefinition> referenceValid = activeRecipes.stream()
+                .filter(r -> !crossRef.invalidRecipes().contains(r.id()) && !disabled.contains("recipe:" + r.id()))
+                .map(Loaded::model).toList();
+        PreFlightChecker.Result preFlight = new PreFlightChecker(ctx)
+                .check(models.machines(), models.items(), referenceValid, guiModels, logicModels);
+        disabled.addAll(preFlight.disabledElements());
+
         SortedMap<Identifier, RecipeDefinition> usable = new TreeMap<>();
         SortedMap<Identifier, String> strictJson = new TreeMap<>();
         for (Loaded<RecipeDefinition> r : activeRecipes) {
             Identifier id = r.id();
-            if (crossRef.invalidRecipes().contains(id) || disabled.contains("recipe:" + id) || !r.model().enabled()) {
+            if (crossRef.invalidRecipes().contains(id) || disabled.contains("recipe:" + id) || !r.model().enabled()
+                    || preFlight.disabledRecipes().contains(id)) {
                 continue;
             }
             usable.put(id, r.model());
