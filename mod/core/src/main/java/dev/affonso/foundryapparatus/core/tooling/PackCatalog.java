@@ -68,6 +68,26 @@ public record PackCatalog(String targetMcVersion, String platform, Optional<Stri
         return entries.stream().sorted(java.util.Comparator.comparing(Entry::id)).toList();
     }
 
+    /** Every namespace the installation knows: its mods and every namespace of its entries, tags and assets. */
+    public Set<String> namespaces() {
+        Set<String> namespaces = new TreeSet<>(mods.keySet());
+        java.util.function.Consumer<Identifier> add = id -> namespaces.add(id.namespace());
+        blocks.forEach(e -> add.accept(e.id()));
+        items.forEach(e -> add.accept(e.id()));
+        fluids.forEach(e -> add.accept(e.id()));
+        blockTags.forEach(add);
+        itemTags.forEach(add);
+        fluidTags.forEach(add);
+        componentTypes.forEach(add);
+        assets.ifPresent(a -> {
+            a.models().forEach(add);
+            a.textures().forEach(add);
+            a.blockstates().forEach(add);
+            a.sounds().forEach(add);
+        });
+        return namespaces;
+    }
+
     /** The ids validation pass 2 checks against. */
     public KnownIdCatalog knownIds() {
         Map<KnownIdCatalog.Kind, Set<Identifier>> ids = new EnumMap<>(KnownIdCatalog.Kind.class);

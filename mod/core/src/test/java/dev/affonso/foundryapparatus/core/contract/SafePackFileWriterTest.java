@@ -64,6 +64,8 @@ class SafePackFileWriterTest {
         }
         SafePackFileWriter writer = new SafePackFileWriter(root);
         assertEquals(Outcome.REJECTED_PATH, writer.write("exports/x.json", "{}", false, console).outcome());
+        assertEquals(Outcome.REJECTED_PATH, writer.write("exports/nested/deeper/x.json", "{}", false, console).outcome());
         assertTrue(Files.notExists(outside.resolve("x.json")));
+        assertTrue(Files.notExists(outside.resolve("nested")), "no folder may be created through the link");
     }
 }

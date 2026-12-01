@@ -45,9 +45,17 @@ public final class SafePackFileWriter {
     }
 
     private final Path packRoot;
+    private final java.util.function.Consumer<String> audit;
 
+    /** Audits through {@code java.util.logging} (command-line tools). */
     public SafePackFileWriter(Path packRoot) {
+        this(packRoot, line -> AUDIT.info("[FoundryApparatus/WriteAudit] " + line));
+    }
+
+    /** @param audit where each audit line goes; the game passes its own logger so lines reach its log file */
+    public SafePackFileWriter(Path packRoot, java.util.function.Consumer<String> audit) {
         this.packRoot = packRoot.toAbsolutePath().normalize();
+        this.audit = audit;
     }
 
     /**
@@ -55,7 +63,7 @@ public final class SafePackFileWriter {
      */
     public Result write(String relative, String content, boolean overwrite, Requester requester) {
         Result result = attempt(relative, content, overwrite, requester);
-        AUDIT.info(String.format(Locale.ROOT, "[FoundryApparatus/WriteAudit] %s by %s (%s): %s%s", result.outcome(), requester.name(),
+        audit.accept(String.format(Locale.ROOT, "%s by %s (%s): %s%s", result.outcome(), requester.name(),
                 requester.player() ? "player" : "console", relative, result.detail().isEmpty() ? "" : " - " + result.detail()));
         return result;
     }
@@ -76,9 +84,17 @@ public final class SafePackFileWriter {
         }
         try {
             Path parent = target.getParent();
-            Files.createDirectories(parent);
-            // Every existing folder on the way must really be inside the pack folder (no link out of it).
+            // The deepest folder that already exists must really be inside the pack folder (no link out of it), checked
+            // before anything is created, so a link can never make this create folders elsewhere.
             Path realRoot = packRoot.toRealPath();
+            Path existing = parent;
+            while (existing != null && !Files.exists(existing, LinkOption.NOFOLLOW_LINKS)) {
+                existing = existing.getParent();
+            }
+            if (existing == null || !existing.toRealPath().startsWith(realRoot)) {
+                return new Result(Outcome.REJECTED_PATH, null, "the destination folder links outside the pack folder");
+            }
+            Files.createDirectories(parent);
             if (!parent.toRealPath().startsWith(realRoot)) {
                 return new Result(Outcome.REJECTED_PATH, null, "the destination folder links outside the pack folder");
             }

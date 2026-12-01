@@ -125,6 +125,22 @@ class PackCatalogTest {
     }
 
     @Test
+    void namespacesThatAreNotModIdsStillResolve() throws IOException {
+        PackCatalog base = sample(true);
+        PackCatalog withRealms = new PackCatalog(base.targetMcVersion(), base.platform(), base.target(), base.generatedAtUtc(),
+                base.contentFingerprint(), base.mods(), base.blocks(), base.items(), base.fluids(), base.blockTags(), base.itemTags(),
+                base.fluidTags(), base.componentTypes(), Optional.of(new PackCatalog.Assets(ids("minecraft:block/cube_all", "realms:block/x"),
+                        ids("minecraft:block/stonee"), ids(), ids())));
+        Path root = pack();
+        Files.writeString(root.resolve("assets/case/models/block/press.json"), "{\"parent\": \"realms:block/x\"}");
+        Path file = temp.resolve("realms-catalog.json");
+        Files.writeString(file, PackCatalogJson.write(withRealms, LoadEnvironment.defaults()));
+        List<String> found = found(ValidatePackCli.validate(new ValidatePackCli.Options(root, "json", Optional.empty(), Optional.empty(),
+                Optional.empty(), ValidationLevel.ASSETS, Optional.of(file))));
+        assertTrue(found.stream().noneMatch(f -> f.startsWith("FA-COMPAT-001") || f.startsWith("FA-COMPAT-002")), found.toString());
+    }
+
+    @Test
     void notCatalogsAreRefusedWithAReadableMessage() {
         IllegalArgumentException e = org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
                 () -> PackCatalogJson.read("x.json", "{\"catalog_version\": 2}"));

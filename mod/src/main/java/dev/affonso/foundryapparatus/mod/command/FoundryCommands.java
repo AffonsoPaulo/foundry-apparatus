@@ -16,6 +16,8 @@ import net.minecraft.server.MinecraftServer;
 /** The {@code /foundry} command tree (spec 002 §1); permission levels are per subcommand. */
 public final class FoundryCommands {
 
+    private static final org.slf4j.Logger AUDIT = org.slf4j.LoggerFactory.getLogger("FoundryApparatus/WriteAudit");
+
     private FoundryCommands() {
     }
 
@@ -40,7 +42,7 @@ public final class FoundryCommands {
         Optional<PackCatalog.Assets> assets = server.isDedicatedServer() ? Optional.empty() : ClientAssets.list();
         PackCatalog catalog = PackCatalogExporter.build(assets);
         String file = PackCatalogExporter.fileName();
-        SafePackFileWriter.Result result = new SafePackFileWriter(packRoot).write(file, PackCatalogExporter.json(catalog), overwrite,
+        SafePackFileWriter.Result result = new SafePackFileWriter(packRoot, AUDIT::info).write(file, PackCatalogExporter.json(catalog), overwrite,
                 new SafePackFileWriter.Requester(source.getTextName(), source.isPlayer(), server.isDedicatedServer()));
         switch (result.outcome()) {
             case WRITTEN -> {

@@ -150,7 +150,7 @@ public final class ValidatePackCli {
         PackCatalog catalog = PackCatalogJson.read(file.getFileName().toString(), Files.readAllBytes(file));
         LoadEnvironment defaults = LoadEnvironment.defaults();
         java.util.Set<String> mods = new java.util.TreeSet<>(defaults.loadedModIds());
-        mods.addAll(catalog.mods().keySet());
+        mods.addAll(catalog.namespaces()); // mods, plus namespaces that are not mod ids (realms, resource packs)
         Platform platform = catalog.platform().equals("fabric") ? Platform.FABRIC : Platform.NEOFORGE;
         LoadEnvironment env = new LoadEnvironment(SemanticVersion.tryParse(catalog.targetMcVersion()).orElse(defaults.mcVersion()), platform,
                 mods, defaults.activeFeatures(), defaults.resourceTypes(), defaults.vocabulary());
