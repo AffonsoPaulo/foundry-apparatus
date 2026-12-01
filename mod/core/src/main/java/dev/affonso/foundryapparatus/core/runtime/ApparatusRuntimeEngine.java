@@ -8,6 +8,7 @@ import dev.affonso.foundryapparatus.core.runtime.persistence.VersionedSaveEnvelo
 import dev.affonso.foundryapparatus.core.runtime.port.CarrierHostCallbacks;
 import dev.affonso.foundryapparatus.core.runtime.port.EnvironmentSnapshot;
 import dev.affonso.foundryapparatus.core.runtime.recipe.MachineRecipeIndex;
+import dev.affonso.foundryapparatus.core.runtime.recipe.RecipeFingerprint;
 import dev.affonso.foundryapparatus.core.runtime.recipe.RecipeExecutor;
 import dev.affonso.foundryapparatus.core.runtime.recipe.RecipeExecutor.Attempt;
 import dev.affonso.foundryapparatus.core.runtime.recipe.SourcedMachineRecipe;
@@ -174,6 +175,16 @@ public final class ApparatusRuntimeEngine {
      */
     public RebindResult rebindSnapshot(ApparatusInstance instance, ApparatusDefinition newDefinition, long generation,
             MachineRecipeIndex newIndex) {
+        return rebindSnapshot(instance, newDefinition, generation, newIndex, Optional.empty());
+    }
+
+    /**
+     * Same as {@link #rebindSnapshot(ApparatusInstance, ApparatusDefinition, long, MachineRecipeIndex)}; with the index
+     * the machine ran on, an active recipe whose definition changed (inputs, outputs, duration...; formatting ignored) is
+     * cancelled too, since the machine paid its inputs under the old definition.
+     */
+    public RebindResult rebindSnapshot(ApparatusInstance instance, ApparatusDefinition newDefinition, long generation,
+            MachineRecipeIndex newIndex, Optional<MachineRecipeIndex> previousIndex) {
         ApparatusDefinition old = instance.definition();
         boolean guiChanged = !old.guiRef().equals(newDefinition.guiRef()) || !old.inlineGui().equals(newDefinition.inlineGui());
         boolean patternChanged = old.carrier() instanceof MultiblockCarrier a && newDefinition.carrier() instanceof MultiblockCarrier b
@@ -183,8 +194,12 @@ public final class ApparatusRuntimeEngine {
         boolean cancelled = false;
         Optional<ActiveRecipeState> active = instance.activeRecipe();
         if (active.isPresent()) {
-            boolean stillValid = newIndex.find(active.get().recipeId())
-                    .filter(r -> r.recipe().machines().contains(newDefinition.id())).isPresent();
+            Optional<SourcedMachineRecipe> current = newIndex.find(active.get().recipeId())
+                    .filter(r -> r.recipe().machines().contains(newDefinition.id()));
+            boolean unchanged = previousIndex.flatMap(p -> p.find(active.get().recipeId()))
+                    .map(before -> current.map(now -> RecipeFingerprint.of(now.recipe()).equals(RecipeFingerprint.of(before.recipe()))).orElse(false))
+                    .orElse(true);
+            boolean stillValid = current.isPresent() && unchanged;
             if (!stillValid) {
                 events.addAll(cancelActive(instance));
                 cancelled = true;

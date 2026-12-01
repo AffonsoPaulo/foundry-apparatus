@@ -1,0 +1,7 @@
+{
+  "schema_version": 1,
+  "id": "foundry_apparatus_test:sneaky_machine",
+  "display_name": "Sneaky Machine",
+  "carrier": { "type": "single_block" },
+  "storages": []
+}

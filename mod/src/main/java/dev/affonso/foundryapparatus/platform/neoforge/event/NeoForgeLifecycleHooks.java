@@ -11,6 +11,7 @@ import dev.affonso.foundryapparatus.mod.pack.VirtualPacks;
 import dev.affonso.foundryapparatus.mod.recipe.FoundryRecipeTypes;
 import dev.affonso.foundryapparatus.mod.registry.DynamicContentRegistrar;
 import dev.affonso.foundryapparatus.mod.registry.RuntimeSnapshotHolder;
+import dev.affonso.foundryapparatus.mod.reload.FoundryReloadListener;
 import java.nio.file.Path;
 import java.util.Optional;
 import java.util.Set;
@@ -22,6 +23,8 @@ import net.neoforged.fml.ModList;
 import net.neoforged.fml.loading.FMLPaths;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.AddPackFindersEvent;
+import net.neoforged.neoforge.event.AddReloadListenerEvent;
+import net.neoforged.neoforge.event.OnDatapackSyncEvent;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.server.ServerAboutToStartEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
@@ -45,6 +48,18 @@ public final class NeoForgeLifecycleHooks {
         NeoForge.EVENT_BUS.addListener(ServerAboutToStartEvent.class, e -> RuntimeSnapshotHolder.onServerAboutToStart(e.getServer()));
         NeoForge.EVENT_BUS.addListener(ServerStoppedEvent.class, e -> RuntimeSnapshotHolder.onServerStopped());
         NeoForge.EVENT_BUS.addListener(RegisterCommandsEvent.class, e -> FoundryCommands.register(e.getDispatcher()));
+        NeoForge.EVENT_BUS.addListener(AddReloadListenerEvent.class, e -> e.addListener(new FoundryReloadListener()));
+        // After /reload the game syncs data to everyone (player == null) once recipes and tags are applied: commit then.
+        NeoForge.EVENT_BUS.addListener(OnDatapackSyncEvent.class, e -> {
+            if (e.getPlayer() == null) {
+                try {
+                    RuntimeSnapshotHolder.commitReload(e.getPlayerList().getServer());
+                } catch (RuntimeException failure) {
+                    // The game's own reload steps after this event must still run.
+                    org.slf4j.LoggerFactory.getLogger("Foundry Apparatus").error("Foundry Apparatus reload commit failed", failure);
+                }
+            }
+        });
     }
 
     private static void onRegister(RegisterEvent event) {

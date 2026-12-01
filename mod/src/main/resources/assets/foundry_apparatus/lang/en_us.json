@@ -38,5 +38,20 @@
   "command.foundry_apparatus.export.empty": "No %s from '%s' were found.",
   "command.foundry_apparatus.export.bad_namespace": "'%s' is not a valid namespace.",
   "command.foundry_apparatus.export.no_client_assets": "Assets can only be listed in a game with a client (singleplayer).",
-  "command.foundry_apparatus.unit.assets": "assets"
+  "command.foundry_apparatus.unit.assets": "assets",
+  "command.foundry_apparatus.reload.done": "Definitions reloaded",
+  "command.foundry_apparatus.reload.recipes": "Machine recipes:",
+  "command.foundry_apparatus.reload.machines": "Machines:",
+  "command.foundry_apparatus.reload.diagnostics": "Diagnostics:",
+  "command.foundry_apparatus.reload.restart": "Some startup definitions changed (machines, blocks or items); restart the game or server to apply them.",
+  "command.foundry_apparatus.unit.recipes": "recipes",
+  "command.foundry_apparatus.unit.from_datapacks": "from datapacks",
+  "command.foundry_apparatus.unit.rebound": "rebound",
+  "command.foundry_apparatus.unit.cancelled": "active recipes cancelled",
+  "command.foundry_apparatus.unit.errors": "errors",
+  "command.foundry_apparatus.unit.warnings": "warnings",
+  "command.foundry_apparatus.reload.failed": "Reload not applied",
+  "command.foundry_apparatus.reload.failed.detail": "The previous definitions stay in use; the game log has the details (%s).",
+  "command.foundry_apparatus.reload.machine_failures": "Not moved:",
+  "command.foundry_apparatus.unit.machines_failed": "machines (see the game log)"
 }
