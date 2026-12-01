@@ -148,6 +148,20 @@ public final class CrossReferenceValidator {
             }
         }
 
+        RecipeOutcome outcome = validateRecipes(machinesById, recipes);
+        disabled.addAll(outcome.disabled());
+        invalidRecipes.addAll(outcome.invalid());
+        return new Result(plans, disabled, invalidRecipes);
+    }
+
+    /** Disabled and invalid recipes. */
+    public record RecipeOutcome(Set<String> disabled, Set<Identifier> invalid) {
+    }
+
+    /** Validates recipes only, against the given machines (used for single-document validation as well). */
+    public RecipeOutcome validateRecipes(Map<Identifier, ApparatusDefinition> machinesById, Collection<RecipeDefinition> recipes) {
+        Set<String> disabled = new TreeSet<>();
+        Set<Identifier> invalidRecipes = new TreeSet<>();
         for (RecipeDefinition recipe : recipes) {
             if (!(recipe instanceof MachineRecipe mr)) {
                 continue;
@@ -202,7 +216,7 @@ public final class CrossReferenceValidator {
                 disabled.add("recipe:" + mr.header().id());
             }
         }
-        return new Result(plans, disabled, invalidRecipes);
+        return new RecipeOutcome(disabled, invalidRecipes);
     }
 
     /** Graph structure and context-free vocabulary checks. */

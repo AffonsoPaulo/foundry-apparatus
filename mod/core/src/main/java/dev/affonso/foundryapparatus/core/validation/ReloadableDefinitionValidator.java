@@ -48,13 +48,23 @@ public final class ReloadableDefinitionValidator {
     // ------------------------------------------------------------------------------------------ recipes
 
     public Optional<RecipeDefinition> recipe(JsonObject root, String relativePath) {
+        return recipe(root, relativePath, Optional.empty());
+    }
+
+    /**
+     * Recipe with an optional fallback id (datapack/script recipes: the game id); identity file-name checks only
+     * apply to pack-folder recipes.
+     */
+    public Optional<RecipeDefinition> recipe(JsonObject root, String relativePath, Optional<Identifier> fallbackId) {
         int mark = ctx.out().size();
         ObjectReader r = ctx.reader(root);
         if (!reader.checkSchemaVersion(r)) {
             return Optional.empty();
         }
-        Optional<DefinitionReader.HeaderParts> parts = reader.header(r);
-        parts.ifPresent(p -> identity.checkDeclaration(p.id(), root, relativePath));
+        Optional<DefinitionReader.HeaderParts> parts = reader.header(r, fallbackId);
+        if (fallbackId.isEmpty()) {
+            parts.ifPresent(p -> identity.checkDeclaration(p.id(), root, relativePath));
+        }
         r.allow("type", "enabled");
         Optional<String> type = r.enumValue("type", true, List.of(MACHINE_RECIPE, CRAFTING_SHAPED, CRAFTING_SHAPELESS));
         boolean enabled = r.bool("enabled", true);

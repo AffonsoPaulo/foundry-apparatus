@@ -3,7 +3,7 @@
   "id": "example:fluid_mixer",
   "width": 176,
   "height": 166,
-  "background_texture": "example:textures/gui/fluid_mixer.png",
+  "background_texture": "example:gui/fluid_mixer",
   "widgets": [
     {
       "id": "water",

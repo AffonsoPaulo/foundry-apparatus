@@ -70,8 +70,16 @@ public final class DefinitionReader {
 
     /** Reads {@code id}, {@code load_conditions} and the {@code $schema} hint. */
     public Optional<HeaderParts> header(ObjectReader r) {
+        return header(r, Optional.empty());
+    }
+
+    /**
+     * Same as {@link #header(ObjectReader)}; when {@code id} is absent and {@code fallbackId} is present (datapack or
+     * script recipes, whose game id is their resource location), the fallback is used without a diagnostic.
+     */
+    public Optional<HeaderParts> header(ObjectReader r, Optional<Identifier> fallbackId) {
         r.allow("$schema", "schema_version");
-        Optional<Identifier> id = r.identifier("id", true);
+        Optional<Identifier> id = !r.has("id") && fallbackId.isPresent() ? fallbackId : r.identifier("id", true);
         List<LoadCondition> conditions = List.of();
         Optional<JsonValue> rawConditions = r.raw("load_conditions");
         boolean conditionsOk = true;
