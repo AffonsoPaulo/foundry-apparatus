@@ -63,6 +63,8 @@ public final class SingleApparatusBlockEntity extends BlockEntity implements Run
     private ApparatusInstance instance;
     private CompoundTag pendingEnvelope;
     private SideConfigMatrix sideConfig;
+    /** The client's empty, read-only view of the storages (see {@link FaceAccess#clientShape}). */
+    private FaceAccess clientShape;
     /** Saved host data not applied yet (instance not built); written back verbatim until then. */
     private CompoundTag pendingHost;
 
@@ -128,9 +130,16 @@ public final class SingleApparatusBlockEntity extends BlockEntity implements Run
 
     /**
      * What a world face exposes to pipes, hoppers and cables ({@code null} = unsided access, every storage within its own
-     * direction). Empty until the machine runs on the server.
+     * direction). Empty until the machine runs on the server; on the client, the definition's storages empty and read-only.
      */
     public FaceAccess access(Direction side) {
+        if (level != null && level.isClientSide()) {
+            if (clientShape == null) {
+                clientShape = RuntimeSnapshotHolder.startup().map(snapshot -> snapshot.startupModels().machines().get(definitionId()))
+                        .map(FaceAccess::clientShape).orElse(FaceAccess.NONE);
+            }
+            return clientShape;
+        }
         Optional<ApparatusInstance> running = instance();
         // A read-only protected machine writes its original saved data back untouched: anything moved in or out through
         // a pipe would vanish or come back on save, so it exposes nothing.
