@@ -141,6 +141,23 @@ class PackCatalogTest {
     }
 
     @Test
+    void partialListsAreSchemaValidFilteredAndRefusedByValidation() throws IOException {
+        String items = PackCatalogJson.writePartial(sample(true), PackCatalog.Section.ITEMS, Optional.of("minecraft"), LoadEnvironment.defaults());
+        assertEquals(List.of(), schema().validate(items, InputFormat.JSON));
+        assertTrue(items.contains("\"partial\": {\"section\": \"items\", \"namespace\": \"minecraft\"}"), items);
+        assertTrue(items.contains("minecraft:iron_ingot") && !items.contains("\"blocks\"") && !items.contains("\"resource_types\""), items);
+        String tags = PackCatalogJson.writePartial(sample(true), PackCatalog.Section.TAGS, Optional.of("c"), LoadEnvironment.defaults());
+        assertEquals(List.of(), schema().validate(tags, InputFormat.JSON));
+        assertTrue(tags.contains("c:ingots/iron") && !tags.contains("minecraft:water"), tags);
+        assertEquals(2, sample(true).only(PackCatalog.Section.ITEMS, Optional.empty()).size(PackCatalog.Section.ITEMS));
+
+        IllegalArgumentException refused = org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+                () -> PackCatalogJson.read("items-minecraft.json", items));
+        assertTrue(refused.getMessage().contains("partial list (items of minecraft)") && refused.getMessage().contains("/foundry export"),
+                refused.getMessage());
+    }
+
+    @Test
     void notCatalogsAreRefusedWithAReadableMessage() {
         IllegalArgumentException e = org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
                 () -> PackCatalogJson.read("x.json", "{\"catalog_version\": 2}"));

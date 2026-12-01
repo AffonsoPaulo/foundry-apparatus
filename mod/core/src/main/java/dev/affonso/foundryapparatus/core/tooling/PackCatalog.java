@@ -24,6 +24,66 @@ public record PackCatalog(String targetMcVersion, String platform, Optional<Stri
 
     public static final int CATALOG_VERSION = 1;
 
+    /** A part of the catalog that can be exported on its own (a reference list, never a catalog for validation). */
+    public enum Section {
+        BLOCKS, ITEMS, FLUIDS, TAGS, COMPONENTS, MODS, ASSETS;
+
+        public String id() {
+            return name().toLowerCase(java.util.Locale.ROOT);
+        }
+
+        public static Optional<Section> parse(String text) {
+            for (Section s : values()) {
+                if (s.id().equals(text)) {
+                    return Optional.of(s);
+                }
+            }
+            return Optional.empty();
+        }
+    }
+
+    /** Only {@code section}, optionally only ids of {@code namespace} (a mod); every other section is empty. */
+    public PackCatalog only(Section section, Optional<String> namespace) {
+        java.util.function.Predicate<Identifier> keep = id -> namespace.isEmpty() || id.namespace().equals(namespace.get());
+        java.util.function.Function<List<Entry>, List<Entry>> entries = list -> list.stream().filter(e -> keep.test(e.id())).toList();
+        java.util.function.Function<SortedSet<Identifier>, SortedSet<Identifier>> ids = set -> {
+            SortedSet<Identifier> out = new TreeSet<>();
+            set.stream().filter(keep).forEach(out::add);
+            return out;
+        };
+        SortedSet<Identifier> none = new TreeSet<>();
+        SortedMap<String, String> modsKept = new TreeMap<>();
+        mods.forEach((id, version) -> {
+            if (namespace.isEmpty() || namespace.get().equals(id)) {
+                modsKept.put(id, version);
+            }
+        });
+        return new PackCatalog(targetMcVersion, platform, target, generatedAtUtc, contentFingerprint,
+                section == Section.MODS ? modsKept : new TreeMap<>(),
+                section == Section.BLOCKS ? entries.apply(blocks) : List.of(),
+                section == Section.ITEMS ? entries.apply(items) : List.of(),
+                section == Section.FLUIDS ? entries.apply(fluids) : List.of(),
+                section == Section.TAGS ? ids.apply(blockTags) : none,
+                section == Section.TAGS ? ids.apply(itemTags) : none,
+                section == Section.TAGS ? ids.apply(fluidTags) : none,
+                section == Section.COMPONENTS ? ids.apply(componentTypes) : none,
+                section == Section.ASSETS ? assets.map(a -> new Assets(ids.apply(a.models()), ids.apply(a.textures()),
+                        ids.apply(a.blockstates()), ids.apply(a.sounds()))) : Optional.empty());
+    }
+
+    /** How many entries a section holds. */
+    public int size(Section section) {
+        return switch (section) {
+            case BLOCKS -> blocks.size();
+            case ITEMS -> items.size();
+            case FLUIDS -> fluids.size();
+            case TAGS -> blockTags.size() + itemTags.size() + fluidTags.size();
+            case COMPONENTS -> componentTypes.size();
+            case MODS -> mods.size();
+            case ASSETS -> assets.map(a -> a.models().size() + a.textures().size() + a.blockstates().size() + a.sounds().size()).orElse(0);
+        };
+    }
+
     /** A registry entry. */
     public record Entry(Identifier id, String displayName, SortedSet<Identifier> tags) {
         public Entry {

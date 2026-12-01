@@ -41,6 +41,19 @@ public final class PackCatalogJson {
     // ------------------------------------------------------------------------------------------ writing
 
     public static String write(PackCatalog catalog, LoadEnvironment env) {
+        return write(catalog, env, Optional.empty(), Optional.empty());
+    }
+
+    /**
+     * A reference list of one section ({@code /foundry export <section> [namespace]}), marked {@code partial} so that
+     * validators refuse it.
+     */
+    public static String writePartial(PackCatalog catalog, PackCatalog.Section section, Optional<String> namespace, LoadEnvironment env) {
+        return write(catalog.only(section, namespace), env, Optional.of(section), namespace);
+    }
+
+    private static String write(PackCatalog catalog, LoadEnvironment env, Optional<PackCatalog.Section> partial, Optional<String> namespace) {
+        java.util.function.Predicate<PackCatalog.Section> show = s -> partial.isEmpty() || partial.get() == s;
         StringBuilder sb = new StringBuilder("{\n");
         field(sb, "catalog_version", String.valueOf(PackCatalog.CATALOG_VERSION));
         field(sb, "target_mc_version", quote(catalog.targetMcVersion()));
@@ -48,17 +61,34 @@ public final class PackCatalogJson {
         catalog.target().ifPresent(t -> field(sb, "target", quote(t)));
         field(sb, "generated_at_utc", quote(catalog.generatedAtUtc()));
         catalog.contentFingerprint().ifPresent(f -> field(sb, "content_fingerprint", quote(f)));
-        field(sb, "mods", array(catalog.mods().entrySet(), m -> "{\"id\": " + quote(m.getKey())
-                + (m.getValue().isEmpty() ? "" : ", \"version\": " + quote(m.getValue())) + "}"));
-        field(sb, "blocks", entries(catalog.blocks()));
-        field(sb, "items", entries(catalog.items()));
-        field(sb, "fluids", entries(catalog.fluids()));
-        field(sb, "block_tags", ids(catalog.blockTags()));
-        field(sb, "item_tags", ids(catalog.itemTags()));
-        field(sb, "fluid_tags", ids(catalog.fluidTags()));
-        field(sb, "component_types", ids(catalog.componentTypes()));
-        catalog.assets().ifPresent(a -> field(sb, "assets", "{\"models\": " + inlineIds(a.models()) + ", \"textures\": " + inlineIds(a.textures())
+        partial.ifPresent(s -> field(sb, "partial", "{\"section\": " + quote(s.id()) + namespace.map(n -> ", \"namespace\": " + quote(n)).orElse("") + "}"));
+        if (show.test(PackCatalog.Section.MODS)) {
+            field(sb, "mods", array(catalog.mods().entrySet(), m -> "{\"id\": " + quote(m.getKey())
+                    + (m.getValue().isEmpty() ? "" : ", \"version\": " + quote(m.getValue())) + "}"));
+        }
+        if (show.test(PackCatalog.Section.BLOCKS)) {
+            field(sb, "blocks", entries(catalog.blocks()));
+        }
+        if (show.test(PackCatalog.Section.ITEMS)) {
+            field(sb, "items", entries(catalog.items()));
+        }
+        if (show.test(PackCatalog.Section.FLUIDS)) {
+            field(sb, "fluids", entries(catalog.fluids()));
+        }
+        if (show.test(PackCatalog.Section.TAGS)) {
+            field(sb, "block_tags", ids(catalog.blockTags()));
+            field(sb, "item_tags", ids(catalog.itemTags()));
+            field(sb, "fluid_tags", ids(catalog.fluidTags()));
+        }
+        if (show.test(PackCatalog.Section.COMPONENTS)) {
+            field(sb, "component_types", ids(catalog.componentTypes()));
+        }
+        if (show.test(PackCatalog.Section.ASSETS)) catalog.assets().ifPresent(a -> field(sb, "assets", "{\"models\": " + inlineIds(a.models()) + ", \"textures\": " + inlineIds(a.textures())
                 + ", \"blockstates\": " + inlineIds(a.blockstates()) + ", \"sounds\": " + inlineIds(a.sounds()) + "}"));
+        if (partial.isPresent()) {
+            sb.setLength(sb.length() - 2); // last ",\n"
+            return sb.append("\n}\n").toString();
+        }
         field(sb, "resource_types", array(sortedTypes(env), PackCatalogJson::resourceType));
         field(sb, "conditions", array(sortedIds(env.vocabulary().conditionIds()),
                 id -> descriptor(id, env.vocabulary().findCondition(id).map(ConditionDescriptor::parameterSchema).orElse(List.of()),
@@ -207,6 +237,11 @@ public final class PackCatalogJson {
         }
         if (!(root.get("catalog_version").orElse(null) instanceof JsonNumber v) || v.value().intValue() != PackCatalog.CATALOG_VERSION) {
             throw new IllegalArgumentException(sourceName + " is not a pack catalog v1 (catalog_version 1 expected)");
+        }
+        if (root.get("partial").orElse(null) instanceof JsonObject partial) {
+            String what = string(partial, "section").orElse("?") + string(partial, "namespace").map(n -> " of " + n).orElse("");
+            throw new IllegalArgumentException(sourceName + " is a partial list (" + what + ") for reference; validation needs the full catalog "
+                    + "exported with /foundry export");
         }
         SortedMap<String, String> mods = new TreeMap<>();
         array(root, "mods").forEach(m -> {

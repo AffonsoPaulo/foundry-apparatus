@@ -115,7 +115,7 @@ cd mod
 ./gradlew :core:validatePack --pack ../schemas/v1/examples/foundry_apparatus --format text --level syntax
 ```
 
-To also check game ids, tags, data component types and assets of Minecraft and other mods without the game, export a catalog from your installation with `/foundry export-catalog` (it writes `foundry_apparatus/exports/pack-catalog-<target>.json`; run it in singleplayer to include every model, texture and sound) and pass it to the validator:
+To also check game ids, tags, data component types and assets of Minecraft and other mods without the game, export a catalog from your installation with `/foundry export` (aliases `/fa`, `/apparatus`, `/foundryapparatus`; it writes `foundry_apparatus/exports/pack-catalog-<target>.json`; run it in singleplayer to include every model, texture and sound). `/foundry export <blocks|items|fluids|tags|components|mods|assets> [mod]` writes a smaller reference list, for example the items of one mod and pass it to the validator:
 
 ```bash
 ./gradlew :core:validatePack --pack <your pack folder> --format text --catalog <path>/pack-catalog-1.21.1-neoforge.json

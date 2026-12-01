@@ -79,4 +79,30 @@ public final class CatalogExportGameTests {
         helper.assertTrue(snapshot.diagnostics().stream().noneMatch(d -> d.code().equals("FA-REF-004")), "every game id must be known");
         helper.succeed();
     }
+
+    @GameTest(template = "empty_3x3x3")
+    public static void sectionsCanBeExportedAsReferenceLists(GameTestHelper helper) throws IOException {
+        Path root = RuntimeSnapshotHolder.packRoot();
+        helper.assertTrue(run(helper, "foundry export overwrite") == 1, "/foundry export writes the full catalog");
+        helper.assertTrue(run(helper, "fa export items minecraft overwrite") == 1, "a section of one namespace");
+        Path items = root.resolve(PackCatalogExporter.partialFileName(PackCatalog.Section.ITEMS, Optional.of("minecraft")));
+        String text = Files.readString(items);
+        helper.assertTrue(text.contains("\"partial\": {\"section\": \"items\", \"namespace\": \"minecraft\"}"), "partial marker");
+        helper.assertTrue(text.contains("minecraft:iron_ingot") && !text.contains("example:assembly_wrench") && !text.contains("\"blocks\""),
+                "only the minecraft items");
+        boolean refused;
+        try {
+            PackCatalogJson.read(items.getFileName().toString(), Files.readAllBytes(items));
+            refused = false;
+        } catch (IllegalArgumentException e) {
+            refused = e.getMessage().contains("partial list");
+        }
+        helper.assertTrue(refused, "validation must refuse a partial list");
+        helper.assertTrue(run(helper, "foundry export tags c overwrite") == 1, "common tags");
+        helper.assertTrue(Files.readString(root.resolve(PackCatalogExporter.partialFileName(PackCatalog.Section.TAGS, Optional.of("c"))))
+                .contains("c:ingots/iron"), "tags of the c namespace");
+        helper.assertTrue(run(helper, "foundry export blocks no_such_mod") == 0, "an empty list is not written");
+        helper.assertTrue(run(helper, "foundry export assets") == 0, "assets need a client");
+        helper.succeed();
+    }
 }

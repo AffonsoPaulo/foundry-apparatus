@@ -4,13 +4,25 @@
   "title": "Foundry Apparatus v1 - pack catalog",
   "description": "What a game installation knows, exported by '/foundry export-catalog' so that tools (validatePack --catalog, the web editor) can validate game ids, tags, data component types and assets of Minecraft and other mods offline. Arrays are sorted by id; entry tags are sorted. Additive sections never bump catalog_version.",
   "type": "object",
-  "required": ["catalog_version", "target_mc_version", "platform", "generated_at_utc", "blocks", "items", "fluids"],
+  "required": ["catalog_version", "target_mc_version", "platform", "generated_at_utc"],
+  "if": { "not": { "required": ["partial"] } },
+  "then": { "required": ["blocks", "items", "fluids"] },
   "properties": {
     "catalog_version": { "const": 1 },
     "target_mc_version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+(\\.[0-9]+)?$" },
     "platform": { "enum": ["neoforge", "fabric"] },
     "target": { "description": "Build target that exported the catalog, for example '1.21.1-neoforge'.", "type": "string" },
     "generated_at_utc": { "type": "string", "format": "date-time" },
+    "partial": {
+      "description": "Present on a list exported with '/foundry export <section> [namespace]': only that section, for reference. Validators need a full catalog and refuse partial ones.",
+      "type": "object",
+      "required": ["section"],
+      "properties": {
+        "section": { "enum": ["blocks", "items", "fluids", "tags", "components", "mods", "assets"] },
+        "namespace": { "type": "string", "pattern": "^[a-z0-9_.-]+$" }
+      },
+      "additionalProperties": false
+    },
     "content_fingerprint": { "description": "Fingerprint of the startup definitions of the pack folder the game had loaded.", "type": "string", "pattern": "^[0-9a-f]{64}$" },
     "mods": {
       "description": "Mods present in the game; their namespaces can resolve.",

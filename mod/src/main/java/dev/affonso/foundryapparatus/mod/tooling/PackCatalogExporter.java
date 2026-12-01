@@ -43,6 +43,17 @@ public final class PackCatalogExporter {
         return "exports/pack-catalog-" + target() + ".json";
     }
 
+    /** {@code exports/<section>[-<namespace>]-<target>.json}. */
+    public static String partialFileName(PackCatalog.Section section, Optional<String> namespace) {
+        return "exports/" + section.id() + namespace.map(n -> "-" + n).orElse("") + "-" + target() + ".json";
+    }
+
+    /** A reference list of one section, marked partial so that validators refuse it. */
+    public static String partialJson(PackCatalog catalog, PackCatalog.Section section, Optional<String> namespace) {
+        return PackCatalogJson.writePartial(catalog, section, namespace,
+                RuntimeSnapshotHolder.startupEnvironment().orElse(LoadEnvironment.defaults()));
+    }
+
     public static PackCatalog build(Optional<PackCatalog.Assets> assets) {
         LoadEnvironment env = RuntimeSnapshotHolder.startupEnvironment().orElse(LoadEnvironment.defaults());
         return new PackCatalog(env.mcVersion().toString(), PlatformServices.get().platformName(), Optional.of(target()),
