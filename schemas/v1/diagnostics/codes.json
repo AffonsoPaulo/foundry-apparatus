@@ -1166,7 +1166,7 @@
       "severity": "ERROR",
       "category": "tooling",
       "message": "Catalog does not match the official schema or has an unsupported version.",
-      "suggestion": "Export the catalog again with /foundry export-catalog.",
+      "suggestion": "Export the catalog again with /foundry export catalog.",
       "docs_slug": "fa-tool-010",
       "since": "0.1.0",
       "scope": "tooling"

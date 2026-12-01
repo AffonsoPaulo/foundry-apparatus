@@ -17,6 +17,9 @@ public interface PlatformServices {
     /** Whether a mod with the given id is loaded. */
     boolean isModLoaded(String modId);
 
+    /** Every loaded mod, id to version, in id order. */
+    java.util.SortedMap<String, String> loadedMods();
+
     /**
      * JSON of the loader's ingredient matching items (an id or {@code #tag}) with data components: partial match, or
      * exact when {@code strict}.

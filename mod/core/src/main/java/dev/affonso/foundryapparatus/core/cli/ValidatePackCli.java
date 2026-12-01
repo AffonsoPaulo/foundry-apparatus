@@ -1,7 +1,12 @@
 package dev.affonso.foundryapparatus.core.cli;
 
 import dev.affonso.foundryapparatus.core.loader.DefensiveLimits;
+import dev.affonso.foundryapparatus.core.api.Platform;
+import dev.affonso.foundryapparatus.core.api.SemanticVersion;
 import dev.affonso.foundryapparatus.core.loader.FoundryPackLoader;
+import dev.affonso.foundryapparatus.core.loader.LoadEnvironment;
+import dev.affonso.foundryapparatus.core.tooling.PackCatalog;
+import dev.affonso.foundryapparatus.core.tooling.PackCatalogJson;
 import dev.affonso.foundryapparatus.core.loader.ValidationLevel;
 import dev.affonso.foundryapparatus.core.loader.VirtualOverlaySource;
 import dev.affonso.foundryapparatus.core.model.LoadSnapshot;
@@ -31,7 +36,7 @@ public final class ValidatePackCli {
     public static final int USAGE_ERROR = 2;
 
     private static final String USAGE = "Usage: validatePack --pack <dir> [--format json|text] [--level syntax|schema|references|assets|full]"
-            + " [--environment <environment.json>] [--previous <dir>] [--datapack <dir>]";
+            + " [--catalog <pack-catalog.json>] [--environment <environment.json>] [--previous <dir>] [--datapack <dir>]";
 
     private ValidatePackCli() {
     }
@@ -44,10 +49,10 @@ public final class ValidatePackCli {
 
     /** Parsed options. */
     public record Options(Path pack, String format, Optional<Path> environment, Optional<Path> previous, Optional<Path> datapack,
-            ValidationLevel level) {
+            ValidationLevel level, Optional<Path> catalog) {
 
         public Options(Path pack, String format, Optional<Path> environment, Optional<Path> previous, Optional<Path> datapack) {
-            this(pack, format, environment, previous, datapack, ValidationLevel.FULL);
+            this(pack, format, environment, previous, datapack, ValidationLevel.FULL, Optional.empty());
         }
     }
 
@@ -87,6 +92,16 @@ public final class ValidatePackCli {
 
     /** What a run with these options leaves out; at full level only what needs the running game. */
     static String notChecked(Options options) {
+        if (options.catalog().isPresent() && options.level() == ValidationLevel.FULL) {
+            boolean assets;
+            try {
+                assets = PackCatalogJson.read(options.catalog().get().toString(), Files.readAllBytes(options.catalog().get())).assets().isPresent();
+            } catch (IOException | IllegalArgumentException e) {
+                assets = false;
+            }
+            return assets ? "data component values (they need the running game)"
+                    : "data component values, and assets of minecraft and other mods (the catalog was exported without a client)";
+        }
         boolean gameIds = options.environment().isPresent();
         if (options.level() == ValidationLevel.FULL && gameIds) {
             return "assets of minecraft and other mods (they need the game client)";
@@ -99,8 +114,11 @@ public final class ValidatePackCli {
         if (!Files.isDirectory(options.pack())) {
             throw new IOException("pack folder not found: " + options.pack());
         }
-        CaseEnvironment env = options.environment().isPresent() ? CaseEnvironment.read(options.environment().get()) : CaseEnvironment.defaults();
         DefensiveLimits limits = DefensiveLimits.defaults();
+        if (options.catalog().isPresent()) {
+            return validateAgainstCatalog(options, limits);
+        }
+        CaseEnvironment env = options.environment().isPresent() ? CaseEnvironment.read(options.environment().get()) : CaseEnvironment.defaults();
         LoadSnapshot snapshot;
         if (options.previous().isPresent() || options.datapack().isPresent()) {
             Path previousRoot = options.previous().orElse(options.pack());
@@ -115,6 +133,31 @@ public final class ValidatePackCli {
         }
         if (env.knownIds().isPresent() && options.level() == ValidationLevel.FULL) {
             snapshot = new FoundryPackLoader().resolveExternalReferences(snapshot, env.knownIds().get(), limits);
+        }
+        return snapshot;
+    }
+
+    /**
+     * Validates against an exported {@code PackCatalogExport}: the game version, platform and mods of that installation,
+     * its assets (references to minecraft and other mods must exist) and, at full level, validation pass 2 against its
+     * registries, tags and data component types.
+     */
+    static LoadSnapshot validateAgainstCatalog(Options options, DefensiveLimits limits) throws IOException {
+        Path file = options.catalog().get();
+        if (!Files.isRegularFile(file)) {
+            throw new IOException("catalog not found: " + file);
+        }
+        PackCatalog catalog = PackCatalogJson.read(file.getFileName().toString(), Files.readAllBytes(file));
+        LoadEnvironment defaults = LoadEnvironment.defaults();
+        java.util.Set<String> mods = new java.util.TreeSet<>(defaults.loadedModIds());
+        mods.addAll(catalog.namespaces()); // mods, plus namespaces that are not mod ids (realms, resource packs)
+        Platform platform = catalog.platform().equals("fabric") ? Platform.FABRIC : Platform.NEOFORGE;
+        LoadEnvironment env = new LoadEnvironment(SemanticVersion.tryParse(catalog.targetMcVersion()).orElse(defaults.mcVersion()), platform,
+                mods, defaults.activeFeatures(), defaults.resourceTypes(), defaults.vocabulary());
+        FoundryPackLoader loader = new FoundryPackLoader();
+        LoadSnapshot snapshot = loader.loadStartup(options.pack(), env, limits, options.level(), catalog.assets().map(PackCatalog.Assets::paths));
+        if (options.level() == ValidationLevel.FULL) {
+            snapshot = loader.resolveExternalReferences(snapshot, catalog.knownIds(), limits);
         }
         return snapshot;
     }
@@ -140,6 +183,7 @@ public final class ValidatePackCli {
         Optional<Path> previous = Optional.empty();
         Optional<Path> datapack = Optional.empty();
         ValidationLevel level = ValidationLevel.FULL;
+        Optional<Path> catalog = Optional.empty();
         for (int i = 0; i < args.length; i++) {
             String arg = args[i];
             if (i + 1 >= args.length) {
@@ -157,6 +201,7 @@ public final class ValidatePackCli {
                 case "--environment" -> environment = Optional.of(Path.of(value));
                 case "--previous" -> previous = Optional.of(Path.of(value));
                 case "--datapack" -> datapack = Optional.of(Path.of(value));
+                case "--catalog" -> catalog = Optional.of(Path.of(value));
                 case "--level" -> level = ValidationLevel.parse(value).orElseThrow(() ->
                         new IllegalArgumentException("--level must be syntax, schema, references, assets or full"));
                 default -> throw new IllegalArgumentException("unknown option " + arg);
@@ -168,6 +213,9 @@ public final class ValidatePackCli {
         if (level != ValidationLevel.FULL && (previous.isPresent() || datapack.isPresent())) {
             throw new IllegalArgumentException("--level applies to a single validation; --previous and --datapack always run at full level");
         }
-        return new Options(pack, format, environment, previous, datapack, level);
+        if (catalog.isPresent() && (environment.isPresent() || previous.isPresent() || datapack.isPresent())) {
+            throw new IllegalArgumentException("--catalog cannot be combined with --environment, --previous or --datapack");
+        }
+        return new Options(pack, format, environment, previous, datapack, level, catalog);
     }
 }
