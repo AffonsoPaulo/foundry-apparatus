@@ -81,8 +81,9 @@ public final class AssetIndex {
             return false;
         }
         if (localNamespaces != null && !localNamespaces.contains(id.namespace()) && !hashes.containsKey(path)) {
-            if (externalAssets.isPresent() && !externalAssets.get().contains(path)) {
-                out.report(DiagnosticCodes.FA_COMPAT_002, span, Map.of("asset", id + " (" + path + ", not in the exported catalog)",
+            if (externalAssets.isPresent() && AssetValidator.namespacesOf(externalAssets.get()).contains(id.namespace())
+                    && !externalAssets.get().contains(path)) {
+                out.report(DiagnosticCodes.FA_COMPAT_002, span, Map.of("asset", id + " (" + path + ", not in the catalog)",
                         "consequence", "the safe fallback is used"));
                 fallbacks.add("asset:" + kind + ":" + id);
                 return false;

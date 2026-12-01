@@ -157,6 +157,32 @@ class PackCatalogTest {
                 refused.getMessage());
     }
 
+    /** A catalog exported with the pack loaded lists the pack's own namespace: the pack's files must still decide. */
+    @Test
+    void thePacksOwnFilesWinOverTheCatalog() throws IOException {
+        Path root = pack();
+        Files.createDirectories(root.resolve("assets/case/textures/block"));
+        Files.createDirectories(root.resolve("assets/minecraft/textures/block"));
+        Files.writeString(root.resolve("assets/case/models/block/press.json"),
+                "{\"parent\": \"minecraft:block/cube_all\", \"textures\": {\"all\": \"case:block/new\", \"side\": \"case:block/deleted\", "
+                        + "\"top\": \"minecraft:block/custom\"}}");
+        Files.write(root.resolve("assets/case/textures/block/new.png"), dev.affonso.foundryapparatus.core.loader.AssetValidationTest.png(16, 16));
+        Files.write(root.resolve("assets/minecraft/textures/block/custom.png"), dev.affonso.foundryapparatus.core.loader.AssetValidationTest.png(16, 16));
+        PackCatalog base = sample(true);
+        PackCatalog exportedWithPack = new PackCatalog(base.targetMcVersion(), base.platform(), base.target(), base.generatedAtUtc(),
+                base.contentFingerprint(), base.mods(), base.blocks(), base.items(), base.fluids(), base.blockTags(), base.itemTags(),
+                base.fluidTags(), base.componentTypes(), Optional.of(new PackCatalog.Assets(ids("minecraft:block/cube_all", "case:block/press"),
+                        ids("minecraft:block/stone", "case:block/deleted"), ids(), ids())));
+        Path file = temp.resolve("with-pack.json");
+        Files.writeString(file, PackCatalogJson.write(exportedWithPack, LoadEnvironment.defaults()));
+        List<String> found = found(ValidatePackCli.validate(new ValidatePackCli.Options(root, "json", Optional.empty(), Optional.empty(),
+                Optional.empty(), ValidationLevel.ASSETS, Optional.of(file))));
+        assertTrue(found.contains("FA-COMPAT-002 assets/case/models/block/press.json/textures/side"),
+                "a texture deleted from the pack is missing even if an older catalog lists it: " + found);
+        assertTrue(found.stream().noneMatch(f -> f.endsWith("/textures/all") || f.endsWith("/textures/top")),
+                "a new pack texture and a pack file under minecraft: are present: " + found);
+    }
+
     @Test
     void notCatalogsAreRefusedWithAReadableMessage() {
         IllegalArgumentException e = org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,

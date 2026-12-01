@@ -56,6 +56,7 @@ public final class AssetValidator {
     private final Set<String> localNamespaces;
     private final Set<String> knownNamespaces;
     private final Optional<Set<String>> externalAssets;
+    private final Set<String> externalNamespaces;
     private final DiagnosticCollector out;
     private final FuzzyIdMatcher fuzzy;
     private final Set<String> unusable = new TreeSet<>();
@@ -79,14 +80,28 @@ public final class AssetValidator {
     public AssetValidator(SortedMap<String, AssetContent> assets, Set<String> localNamespaces, Set<String> loadedModIds,
             Optional<Set<String>> externalAssets, DiagnosticCollector out, FuzzyIdMatcher fuzzy) {
         this.externalAssets = externalAssets;
+        this.externalNamespaces = externalAssets.map(AssetValidator::namespacesOf).orElse(Set.of());
         this.assets = assets;
         this.localNamespaces = localNamespaces;
         Set<String> known = new TreeSet<>(localNamespaces);
         known.addAll(loadedModIds);
         known.add("minecraft");
+        known.addAll(externalNamespaces); // namespaces a catalog has assets for can resolve (realms, resource packs)
         this.knownNamespaces = known;
         this.out = out;
         this.fuzzy = fuzzy;
+    }
+
+    /** Namespaces an external asset list knows; references to other namespaces are not judged by it. */
+    static Set<String> namespacesOf(Set<String> assetPaths) {
+        Set<String> namespaces = new java.util.TreeSet<>();
+        for (String path : assetPaths) {
+            String[] parts = path.split("/", 3);
+            if (parts.length > 2) {
+                namespaces.add(parts[1]);
+            }
+        }
+        return namespaces;
     }
 
     /** Pack namespaces: every namespace under {@code assets/} except {@code minecraft} and loaded mods. */
@@ -252,13 +267,16 @@ public final class AssetValidator {
 
     /** Reports a pack-local reference to a missing file; {@code true} when the reference is usable (or external). */
     private boolean require(String referencedPath, Identifier id, JsonValue at) {
+        if (assets.containsKey(referencedPath)) {
+            return !unusable.contains(referencedPath); // a file the pack ships always wins, whatever its namespace
+        }
         if (!knownNamespaces.contains(id.namespace())) {
             unknownNamespace(id, at.span(), knownNamespaces, fuzzy, out);
             return false;
         }
         if (!local(id)) {
-            if (externalAssets.isPresent() && !externalAssets.get().contains(referencedPath)) {
-                out.report(DiagnosticCodes.FA_COMPAT_002, at.span(), Map.of("asset", id + " (" + referencedPath + ", not in the exported catalog)",
+            if (externalAssets.isPresent() && externalNamespaces.contains(id.namespace()) && !externalAssets.get().contains(referencedPath)) {
+                out.report(DiagnosticCodes.FA_COMPAT_002, at.span(), Map.of("asset", id + " (" + referencedPath + ", not in the catalog)",
                         "consequence", MISSING_IN_GAME));
                 return false;
             }

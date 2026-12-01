@@ -11,6 +11,14 @@ version = "${sc.properties["mod.version"]}+mc${sc.current.version}-neoforge"
 group = sc.properties["mod.group"]
 base.archivesName = sc.properties["mod.id"]
 
+// Bundled vanilla catalog of this game version: where it lives and its fixed date (the game version's release date).
+val vanillaCatalogDir: File = rootProject.file("../schemas/v1/catalogs")
+val vanillaCatalogFile: File = vanillaCatalogDir.resolve("vanilla-${sc.current.version}.json")
+val vanillaCatalogDate = when (sc.current.version) {
+    "1.21.1" -> "2024-08-08T00:00:00Z"
+    else -> error("Add the release date of ${sc.current.version} for its vanilla catalog")
+}
+
 val requiredJava = when {
     sc.current.parsed >= "26.1" -> JavaVersion.VERSION_25
     else -> JavaVersion.VERSION_21
@@ -64,7 +72,38 @@ neoForge {
             sourceSet = gametest
             gameDirectory = file("../../run/gametest/")
             systemProperty("neoforge.enabledGameTestNamespaces", sc.properties["mod.id"])
+            systemProperty("foundryapparatus.catalogs", vanillaCatalogDir.absolutePath)
         }
+        // Generation of the bundled vanilla catalog (see generateVanillaCatalog), from a clean game directory.
+        register("vanillaCatalog") {
+            type = "gameTestServer"
+            sourceSet = gametest
+            gameDirectory = file("../../run/vanilla-catalog/")
+            systemProperty("neoforge.enabledGameTestNamespaces", "foundry_apparatus_catalog")
+            systemProperty("foundryapparatus.vanillaCatalog.out", vanillaCatalogFile.absolutePath)
+            systemProperty("foundryapparatus.vanillaCatalog.artifacts", layout.buildDirectory.dir("moddev/artifacts").get().asFile.absolutePath)
+            systemProperty("foundryapparatus.vanillaCatalog.assetProperties",
+                    layout.buildDirectory.file("moddev/minecraft_assets.properties").get().asFile.absolutePath)
+            systemProperty("foundryapparatus.vanillaCatalog.generatedAt", vanillaCatalogDate)
+        }
+    }
+}
+
+// ./gradlew ":1.21.1-neoforge:generateVanillaCatalog" — rewrites schemas/v1/catalogs/vanilla-<mc>.json, the bundled
+// catalog that validatePack uses by default (covers the minecraft namespace). The date is fixed per game version, so an
+// unchanged game gives an identical file; the old file is removed first and the task fails if it was not written again.
+tasks.matching { it.name == "runVanillaCatalog" }.configureEach {
+    dependsOn("createMinecraftArtifacts", "downloadAssets") // the client resources jar and the asset index it reads
+    val output = vanillaCatalogFile
+    doFirst { output.delete() }
+}
+tasks.register("generateVanillaCatalog") {
+    group = "foundry apparatus"
+    description = "Regenerates the bundled vanilla catalog of this game version."
+    dependsOn("runVanillaCatalog")
+    val output = vanillaCatalogFile
+    doLast {
+        check(output.isFile) { "the vanilla catalog was not written: $output" }
     }
 }
 

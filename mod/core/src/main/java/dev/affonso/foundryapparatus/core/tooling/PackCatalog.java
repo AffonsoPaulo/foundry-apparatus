@@ -20,7 +20,7 @@ import java.util.TreeSet;
 public record PackCatalog(String targetMcVersion, String platform, Optional<String> target, String generatedAtUtc,
         Optional<String> contentFingerprint, SortedMap<String, String> mods, List<Entry> blocks, List<Entry> items, List<Entry> fluids,
         SortedSet<Identifier> blockTags, SortedSet<Identifier> itemTags, SortedSet<Identifier> fluidTags,
-        SortedSet<Identifier> componentTypes, Optional<Assets> assets) {
+        SortedSet<Identifier> componentTypes, Optional<Assets> assets, Optional<SortedSet<String>> covers) {
 
     public static final int CATALOG_VERSION = 1;
 
@@ -68,7 +68,7 @@ public record PackCatalog(String targetMcVersion, String platform, Optional<Stri
                 section == Section.TAGS ? ids.apply(fluidTags) : none,
                 section == Section.COMPONENTS ? ids.apply(componentTypes) : none,
                 section == Section.ASSETS ? assets.map(a -> new Assets(ids.apply(a.models()), ids.apply(a.textures()),
-                        ids.apply(a.blockstates()), ids.apply(a.sounds()))) : Optional.empty());
+                        ids.apply(a.blockstates()), ids.apply(a.sounds()))) : Optional.empty(), covers);
     }
 
     /** How many entries a section holds. */
@@ -113,7 +113,17 @@ public record PackCatalog(String targetMcVersion, String platform, Optional<Stri
         }
     }
 
+    /** A complete catalog (it knows every namespace of its installation). */
+    public PackCatalog(String targetMcVersion, String platform, Optional<String> target, String generatedAtUtc,
+            Optional<String> contentFingerprint, SortedMap<String, String> mods, List<Entry> blocks, List<Entry> items, List<Entry> fluids,
+            SortedSet<Identifier> blockTags, SortedSet<Identifier> itemTags, SortedSet<Identifier> fluidTags,
+            SortedSet<Identifier> componentTypes, Optional<Assets> assets) {
+        this(targetMcVersion, platform, target, generatedAtUtc, contentFingerprint, mods, blocks, items, fluids, blockTags, itemTags, fluidTags,
+                componentTypes, assets, Optional.empty());
+    }
+
     public PackCatalog {
+        covers = covers.map(TreeSet::new);
         mods = new TreeMap<>(mods);
         blocks = sorted(blocks);
         items = sorted(items);
@@ -126,6 +136,32 @@ public record PackCatalog(String targetMcVersion, String platform, Optional<Stri
 
     private static List<Entry> sorted(List<Entry> entries) {
         return entries.stream().sorted(java.util.Comparator.comparing(Entry::id)).toList();
+    }
+
+    /**
+     * Keeps only what belongs to {@code namespaces} and records that the catalog covers exactly them (a bundled catalog
+     * of one game version, which knows nothing about mods).
+     */
+    public PackCatalog covering(Set<String> namespaces) {
+        java.util.function.Predicate<Identifier> keep = id -> namespaces.contains(id.namespace());
+        java.util.function.Function<SortedSet<Identifier>, SortedSet<Identifier>> ids = set -> {
+            SortedSet<Identifier> out = new TreeSet<>();
+            set.stream().filter(keep).forEach(out::add);
+            return out;
+        };
+        // Entry tags of other namespaces (for example the loader's c: tags) are not part of what the catalog covers.
+        java.util.function.Function<List<Entry>, List<Entry>> entries = list -> list.stream().filter(e -> keep.test(e.id()))
+                .map(e -> new Entry(e.id(), e.displayName(), ids.apply(e.tags()))).toList();
+        SortedMap<String, String> modsKept = new TreeMap<>();
+        mods.forEach((id, version) -> {
+            if (namespaces.contains(id)) {
+                modsKept.put(id, version);
+            }
+        });
+        return new PackCatalog(targetMcVersion, platform, target, generatedAtUtc, contentFingerprint, modsKept, entries.apply(blocks),
+                entries.apply(items), entries.apply(fluids), ids.apply(blockTags), ids.apply(itemTags), ids.apply(fluidTags),
+                ids.apply(componentTypes), assets.map(a -> new Assets(ids.apply(a.models()), ids.apply(a.textures()), ids.apply(a.blockstates()),
+                        ids.apply(a.sounds()))), Optional.of(new TreeSet<>(namespaces)));
     }
 
     /** Every namespace the installation knows: its mods and every namespace of its entries, tags and assets. */
@@ -158,7 +194,7 @@ public record PackCatalog(String targetMcVersion, String platform, Optional<Stri
         ids.put(KnownIdCatalog.Kind.ITEM_TAG, itemTags);
         ids.put(KnownIdCatalog.Kind.FLUID_TAG, fluidTags);
         ids.put(KnownIdCatalog.Kind.COMPONENT_TYPE, componentTypes);
-        return KnownIdCatalog.of(ids);
+        return covers.isPresent() ? KnownIdCatalog.covering(ids, covers.get()) : KnownIdCatalog.of(ids);
     }
 
     private static Set<Identifier> idsOf(List<Entry> entries) {

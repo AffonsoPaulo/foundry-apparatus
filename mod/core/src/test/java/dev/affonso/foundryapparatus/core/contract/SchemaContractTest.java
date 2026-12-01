@@ -208,4 +208,22 @@ class SchemaContractTest {
         assertTrue(failures.isEmpty(), () -> String.join("\n", failures));
         assertTrue(checked >= 30, "checked " + checked);
     }
+
+    /** Every bundled catalog stays valid and declares what it covers, so tools never judge namespaces it does not know. */
+    @org.junit.jupiter.api.Test
+    void bundledCatalogsAreValidAndDeclareTheirCoverage() throws IOException {
+        Path dir = repoRoot().resolve("schemas/v1/catalogs");
+        com.networknt.schema.Schema schema = registry().getSchema(com.networknt.schema.SchemaLocation.of(ID_BASE + "pack-catalog.schema.json"));
+        List<Path> files;
+        try (var stream = Files.list(dir)) {
+            files = stream.filter(f -> f.getFileName().toString().endsWith(".json")).sorted().toList();
+        }
+        assertFalse(files.isEmpty(), "at least one bundled catalog is expected in " + dir);
+        for (Path f : files) {
+            String text = Files.readString(f);
+            assertEquals(List.of(), schema.validate(text, com.networknt.schema.InputFormat.JSON), f.toString());
+            assertTrue(dev.affonso.foundryapparatus.core.tooling.PackCatalogJson.read(f.getFileName().toString(), text).covers().isPresent(),
+                    f + " must declare covers");
+        }
+    }
 }
