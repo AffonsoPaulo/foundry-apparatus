@@ -71,6 +71,7 @@ public final class RuntimeSnapshotHolder {
     }
 
     private static volatile LoadSnapshot startup;
+    private static volatile LoadEnvironment startupEnvironment;
     private static volatile Path packRoot;
     private static volatile Active active;
     private static long generations;
@@ -84,6 +85,7 @@ public final class RuntimeSnapshotHolder {
     public static synchronized LoadSnapshot loadStartup(Path root, LoadEnvironment environment) {
         if (startup == null) {
             packRoot = root;
+            startupEnvironment = environment;
             try {
                 LoadSnapshot snapshot = LOADER.loadStartup(root, environment, DefensiveLimits.defaults());
                 log("Loaded " + snapshot.startup().entries().size() + " startup definitions and " + snapshot.reloadable().recipes().size()
@@ -98,6 +100,11 @@ public final class RuntimeSnapshotHolder {
 
     public static Optional<LoadSnapshot> startup() {
         return Optional.ofNullable(startup);
+    }
+
+    /** The environment the startup load ran with (game version, platform, mods, vocabulary). */
+    public static Optional<LoadEnvironment> startupEnvironment() {
+        return Optional.ofNullable(startupEnvironment);
     }
 
     /** The pack folder ({@code <game dir>/foundry_apparatus}). */

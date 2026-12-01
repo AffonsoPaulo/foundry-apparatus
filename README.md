@@ -115,6 +115,12 @@ cd mod
 ./gradlew :core:validatePack --pack ../schemas/v1/examples/foundry_apparatus --format text --level syntax
 ```
 
+To also check game ids, tags, data component types and assets of Minecraft and other mods without the game, export a catalog from your installation with `/foundry export-catalog` (it writes `foundry_apparatus/exports/pack-catalog-<target>.json`; run it in singleplayer to include every model, texture and sound) and pass it to the validator:
+
+```bash
+./gradlew :core:validatePack --pack <your pack folder> --format text --catalog <path>/pack-catalog-1.21.1-neoforge.json
+```
+
 Validation levels are cumulative: `syntax` (JSON/JSONC, file layout and names), `schema` (fields, types, identifiers), `references` (links between pack files), `assets` (models, textures, blockstates, animations, languages, sounds) and `full`. Every report states its level and what it did not check. The game always validates at `full` and then checks game ids, tags and data components; assets of Minecraft or other mods can only be checked by the game client, which logs any block or item that renders with a missing model or texture.
 
 Inside `foundry_apparatus/`, each category folder (`machines/`, `blocks/`, `items/`, `recipes/`, `guis/`, `logic/`, `assets/`) may contain any number of nested subfolders, e.g. `recipes/applied/press_quartz.json`.
