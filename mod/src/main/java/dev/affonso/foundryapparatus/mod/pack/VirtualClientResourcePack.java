@@ -114,7 +114,7 @@ public final class VirtualClientResourcePack {
      * One variant per facing, turning the model like the vanilla furnace and dispenser: the model's front faces north,
      * {@code y} turns it horizontally and {@code x} points it up or down.
      */
-    static String blockstate(String model, RotationMode rotation) {
+    public static String blockstate(String model, RotationMode rotation) {
         String m = "\"model\":\"" + model + "\"";
         return switch (rotation) {
             case NONE -> "{\"variants\":{\"\":{" + m + "}}}";

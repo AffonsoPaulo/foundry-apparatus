@@ -132,7 +132,9 @@ public final class SingleApparatusBlockEntity extends BlockEntity implements Run
      */
     public FaceAccess access(Direction side) {
         Optional<ApparatusInstance> running = instance();
-        if (running.isEmpty()) {
+        // A read-only protected machine writes its original saved data back untouched: anything moved in or out through
+        // a pipe would vanish or come back on save, so it exposes nothing.
+        if (running.isEmpty() || running.get().isReadOnlyProtected()) {
             return FaceAccess.NONE;
         }
         if (side == null) {
@@ -211,7 +213,7 @@ public final class SingleApparatusBlockEntity extends BlockEntity implements Run
         if (level == null || level.isClientSide()) {
             return;
         }
-        instance().ifPresent(running -> {
+        instance().filter(running -> !running.isReadOnlyProtected()).ifPresent(running -> {
             for (ResourceStorage storage : running.storages().values()) {
                 if (storage instanceof ItemResourceStorage items) {
                     for (ItemStackValue stack : items.extract(v -> true, Long.MAX_VALUE, false)) {
@@ -303,8 +305,12 @@ public final class SingleApparatusBlockEntity extends BlockEntity implements Run
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
         if (tag.contains(ENVELOPE, Tag.TAG_COMPOUND)) {
+            boolean hadInstance = instance != null;
             pendingEnvelope = tag.getCompound(ENVELOPE).copy();
             instance = null; // rebuilt from the loaded envelope on next access
+            if (hadInstance && level != null && !level.isClientSide()) {
+                PlatformServices.get().invalidateCapabilities(level, worldPosition); // cached handlers point at the old storages
+            }
         }
         if (tag.contains(HOST, Tag.TAG_COMPOUND)) {
             pendingHost = tag.getCompound(HOST).copy();

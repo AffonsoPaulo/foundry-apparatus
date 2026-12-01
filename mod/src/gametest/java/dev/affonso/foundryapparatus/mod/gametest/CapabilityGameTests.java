@@ -90,6 +90,61 @@ public final class CapabilityGameTests {
         });
     }
 
+    /**
+     * Relative faces agree with how the generated blockstates turn the model (same rotation the game applies to a
+     * blockstate variant): for every facing, each model face lands on the world side Faces names.
+     */
+    @GameTest(template = "empty_3x3x3")
+    public static void relativeFacesMatchTheRotatedModel(GameTestHelper helper) {
+        java.util.Map<Direction, dev.affonso.foundryapparatus.core.model.CarrierDefinition.RelativeFace> modelFaces = java.util.Map.of(
+                Direction.NORTH, dev.affonso.foundryapparatus.core.model.CarrierDefinition.RelativeFace.FRONT,
+                Direction.SOUTH, dev.affonso.foundryapparatus.core.model.CarrierDefinition.RelativeFace.BACK,
+                Direction.UP, dev.affonso.foundryapparatus.core.model.CarrierDefinition.RelativeFace.TOP,
+                Direction.DOWN, dev.affonso.foundryapparatus.core.model.CarrierDefinition.RelativeFace.BOTTOM,
+                Direction.EAST, dev.affonso.foundryapparatus.core.model.CarrierDefinition.RelativeFace.LEFT,
+                Direction.WEST, dev.affonso.foundryapparatus.core.model.CarrierDefinition.RelativeFace.RIGHT);
+        var variants = com.google.gson.JsonParser.parseString(dev.affonso.foundryapparatus.mod.pack.VirtualClientResourcePack.blockstate(
+                "m:x", dev.affonso.foundryapparatus.core.model.CarrierDefinition.RotationMode.ALL_DIRECTIONS)).getAsJsonObject()
+                .getAsJsonObject("variants");
+        for (Direction facing : Direction.values()) {
+            var variant = variants.getAsJsonObject("facing=" + facing.getName());
+            int x = variant.has("x") ? variant.get("x").getAsInt() : 0;
+            int y = variant.has("y") ? variant.get("y").getAsInt() : 0;
+            org.joml.Matrix4f rotation = new org.joml.Matrix4f().rotation(new org.joml.Quaternionf()
+                    .rotateYXZ((float) Math.toRadians(-y), (float) Math.toRadians(-x), 0.0F));
+            modelFaces.forEach((modelFace, relative) -> {
+                Direction world = Direction.rotate(rotation, modelFace);
+                helper.assertTrue(dev.affonso.foundryapparatus.mod.block.Faces.relative(facing, world) == relative,
+                        "facing " + facing + ": the model's " + relative + " is on " + world + " but Faces says "
+                                + dev.affonso.foundryapparatus.mod.block.Faces.relative(facing, world));
+            });
+        }
+        helper.succeed();
+    }
+
+    /** A read-only protected machine (saved by a newer version) exposes nothing and keeps its saved data untouched. */
+    @GameTest(template = "empty_3x3x3")
+    public static void protectedMachinesExposeNothing(GameTestHelper helper) {
+        BlockPos pos = new BlockPos(1, 1, 1);
+        helper.setBlock(pos, block("example:electric_furnace"));
+        var registries = helper.getLevel().registryAccess();
+        IItemHandler items = capability(helper, Capabilities.ItemHandler.BLOCK, pos, Direction.UP);
+        ItemHandlerHelper.insertItem(items, new ItemStack(Items.RAW_IRON, 5), false);
+        var tag = helper.getBlockEntity(pos).saveWithFullMetadata(registries);
+        tag.getCompound("envelope").putInt("envelope_version", 99); // written by a newer Foundry Apparatus
+        var original = tag.getCompound("envelope").copy();
+        helper.getBlockEntity(pos).loadWithComponents(tag, registries);
+        var entity = (dev.affonso.foundryapparatus.mod.block.SingleApparatusBlockEntity) helper.getBlockEntity(pos);
+        helper.assertTrue(entity.instance().orElseThrow().isReadOnlyProtected(), "the machine must be read-only protected");
+        for (Direction side : Direction.values()) {
+            helper.assertTrue(capability(helper, Capabilities.ItemHandler.BLOCK, pos, side) == null
+                    && capability(helper, Capabilities.EnergyStorage.BLOCK, pos, side) == null, side + " must expose nothing");
+        }
+        var saved = helper.getBlockEntity(pos).saveWithFullMetadata(registries);
+        helper.assertTrue(saved.getCompound("envelope").equals(original), "the saved data must stay exactly as it was");
+        helper.succeed();
+    }
+
     /** A saved side configuration (host.side_config) is applied on load and written back on save. */
     @GameTest(template = "empty_3x3x3")
     public static void savedSideConfigurationIsAppliedAndKept(GameTestHelper helper) {
