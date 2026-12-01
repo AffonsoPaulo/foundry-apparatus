@@ -24,5 +24,6 @@
       "capacity": 10000,
       "direction": "in"
     }
-  ]
+  ],
+  "gui": "example:electric_furnace"
 }

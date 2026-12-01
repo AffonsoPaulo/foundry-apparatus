@@ -296,6 +296,11 @@ public final class RuntimeSnapshotHolder {
                 LOGGER.error("Foundry Apparatus could not move a machine to the reloaded definitions", e);
             }
         }
+        try {
+            dev.affonso.foundryapparatus.mod.menu.RuntimeMenu.afterReload(server.getPlayerList().getPlayers());
+        } catch (RuntimeException e) {
+            LOGGER.error("Foundry Apparatus could not refresh open machine menus after the reload", e);
+        }
         ReloadSummary.send(server, current, LIVE.size(), cancelled, failed);
     }
 

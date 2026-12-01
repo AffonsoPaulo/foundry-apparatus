@@ -17,6 +17,14 @@ public interface PlatformServices {
     /** Whether a mod with the given id is loaded. */
     boolean isModLoaded(String modId);
 
+    /** Opens a menu whose client half is built from extra opening data written by {@code extraData}. */
+    void openMenu(net.minecraft.server.level.ServerPlayer player, net.minecraft.world.MenuProvider provider,
+            java.util.function.Consumer<net.minecraft.network.RegistryFriendlyByteBuf> extraData);
+
+    /** Sends a play payload to one player. */
+    void sendToPlayer(net.minecraft.server.level.ServerPlayer player,
+            net.minecraft.network.protocol.common.custom.CustomPacketPayload payload);
+
     /** Tells pipes and cables that what a block exposes changed (storages appeared, side configuration changed). */
     void invalidateCapabilities(net.minecraft.world.level.Level level, net.minecraft.core.BlockPos pos);
 

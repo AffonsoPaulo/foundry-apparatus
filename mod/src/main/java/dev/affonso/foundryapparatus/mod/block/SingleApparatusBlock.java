@@ -7,7 +7,12 @@ import dev.affonso.foundryapparatus.core.model.BlockPhysicalProperties;
 import dev.affonso.foundryapparatus.core.model.CarrierDefinition.RotationMode;
 import dev.affonso.foundryapparatus.core.model.CarrierDefinition.SingleBlockCarrier;
 import java.util.Optional;
+import dev.affonso.foundryapparatus.mod.menu.RuntimeMenu;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.block.Block;
@@ -43,6 +48,7 @@ public final class SingleApparatusBlock extends BaseEntityBlock {
     private final Identifier definitionId;
     private final String displayName;
     private final RotationMode rotation;
+    private final boolean hasGui;
 
     public SingleApparatusBlock(ApparatusDefinition definition) {
         super(constructing(definition));
@@ -50,6 +56,7 @@ public final class SingleApparatusBlock extends BaseEntityBlock {
         this.definitionId = definition.id();
         this.displayName = definition.displayName();
         this.rotation = rotationOf(definition);
+        this.hasGui = definition.guiRef().isPresent() || definition.inlineGui().isPresent();
         Optional<DirectionProperty> facing = facingProperty(rotation);
         facing.ifPresent(property -> registerDefaultState(stateDefinition.any().setValue(property, Direction.NORTH)));
     }
@@ -148,6 +155,18 @@ public final class SingleApparatusBlock extends BaseEntityBlock {
             entity.dropItemContents();
         }
         super.onRemove(state, level, pos, newState, movedByPiston);
+    }
+
+    /** Opens the machine's GUI; a machine without a {@code gui} does nothing on use. */
+    @Override
+    protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
+        if (!hasGui) {
+            return InteractionResult.PASS;
+        }
+        if (player instanceof ServerPlayer serverPlayer && level.getBlockEntity(pos) instanceof SingleApparatusBlockEntity entity) {
+            RuntimeMenu.open(serverPlayer, entity);
+        }
+        return InteractionResult.sidedSuccess(level.isClientSide());
     }
 
     @Override

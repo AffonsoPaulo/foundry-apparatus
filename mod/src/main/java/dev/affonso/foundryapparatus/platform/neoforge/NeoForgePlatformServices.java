@@ -18,6 +18,18 @@ public final class NeoForgePlatformServices implements PlatformServices {
     }
 
     @Override
+    public void openMenu(net.minecraft.server.level.ServerPlayer player, net.minecraft.world.MenuProvider provider,
+            java.util.function.Consumer<net.minecraft.network.RegistryFriendlyByteBuf> extraData) {
+        player.openMenu(provider, extraData);
+    }
+
+    @Override
+    public void sendToPlayer(net.minecraft.server.level.ServerPlayer player,
+            net.minecraft.network.protocol.common.custom.CustomPacketPayload payload) {
+        net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player, payload);
+    }
+
+    @Override
     public void invalidateCapabilities(net.minecraft.world.level.Level level, net.minecraft.core.BlockPos pos) {
         level.invalidateCapabilities(pos);
     }
