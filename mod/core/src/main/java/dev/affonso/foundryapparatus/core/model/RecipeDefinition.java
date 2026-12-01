@@ -19,24 +19,76 @@ public sealed interface RecipeDefinition permits RecipeDefinition.MachineRecipe,
     enum ConsumptionTiming { START, PER_TICK, END }
 
     /**
+     * What is left after an input item is consumed.
+     *
+     * @param item the explicit remainder ({@link Mode#EXPLICIT} only)
+     */
+    record Remainder(Mode mode, Optional<StorageSlotSpec.ResourceRef> item) {
+
+        /** {@code AUTO} = the game's crafting remainder (water bucket → bucket). */
+        public enum Mode { AUTO, NONE, EXPLICIT }
+
+        public static final Remainder AUTO = new Remainder(Mode.AUTO, Optional.empty());
+        public static final Remainder NONE = new Remainder(Mode.NONE, Optional.empty());
+    }
+
+    /**
      * Resource quantity in the JSON unit of its type.
      *
      * @param resource concrete resource id or tag, when the type needs one (items, fluids)
      * @param storage explicit machine storage, when given
      * @param chance in (0, 100]; outputs only
+     * @param consume inputs only: {@code false} = catalyst (required, never consumed)
+     * @param damage inputs only (items): durability removed instead of consuming the item (tool)
+     * @param remainder inputs only (items): what is left after consumption
      */
     record ResourceEntry(Identifier type, Optional<StorageSlotSpec.ResourceRef> resource, long amount,
-            OptionalDouble chance, ConsumptionTiming consumption, Optional<String> storage, SourceSpan span) {
+            OptionalDouble chance, ConsumptionTiming consumption, Optional<String> storage, boolean consume,
+            java.util.OptionalInt damage, Remainder remainder, SourceSpan span) {
+
+        public ResourceEntry(Identifier type, Optional<StorageSlotSpec.ResourceRef> resource, long amount,
+                OptionalDouble chance, ConsumptionTiming consumption, Optional<String> storage, SourceSpan span) {
+            this(type, resource, amount, chance, consumption, storage, true, java.util.OptionalInt.empty(), Remainder.AUTO, span);
+        }
+
+        /** Whether the entry removes items from the machine (not a catalyst and not a tool). */
+        public boolean consumesItems() {
+            return consume && damage.isEmpty();
+        }
     }
 
+    /**
+     * {@code one_of} output group: exactly one result per completion. Each result's {@code chance} is an exclusive slice of
+     * one roll (slices sum to at most 100; the remainder produces nothing).
+     *
+     * @param chance probability that the group rolls at all, in (0, 100]; absent means always
+     */
+    record OutputGroup(OptionalDouble chance, List<ResourceEntry> results, SourceSpan span) {
+        public OutputGroup {
+            results = List.copyOf(results);
+        }
+    }
+
+    /**
+     * @param outputs outputs always produced or rolled independently with their {@code chance}
+     * @param outputGroups {@code one_of} groups
+     */
     record MachineRecipe(DefinitionHeader header, boolean enabled, int priority, List<Identifier> machines,
-            int durationTicks, List<ResourceEntry> inputs, List<ResourceEntry> outputs, List<TypedEntry> conditions)
-            implements RecipeDefinition {
+            int durationTicks, List<ResourceEntry> inputs, List<ResourceEntry> outputs, List<OutputGroup> outputGroups,
+            List<TypedEntry> conditions) implements RecipeDefinition {
         public MachineRecipe {
             machines = List.copyOf(machines);
             inputs = List.copyOf(inputs);
             outputs = List.copyOf(outputs);
+            outputGroups = List.copyOf(outputGroups);
             conditions = List.copyOf(conditions);
+        }
+
+        /** Every output entry, including the results of {@code one_of} groups. */
+        public List<ResourceEntry> allOutputEntries() {
+            List<ResourceEntry> all = new java.util.ArrayList<>(outputs);
+            outputGroups.forEach(g -> all.addAll(g.results()));
+            return List.copyOf(all);
         }
     }
 
@@ -44,7 +96,7 @@ public sealed interface RecipeDefinition permits RecipeDefinition.MachineRecipe,
 
     record AcquisitionCraftingRecipe(DefinitionHeader header, boolean enabled, CraftingKind kind, List<String> pattern,
             Map<Character, StorageSlotSpec.ResourceRef> key, List<StorageSlotSpec.ResourceRef> ingredients,
-            Identifier result, int resultCount) implements RecipeDefinition {
+            Identifier result, int resultCount, ComponentSpec resultComponents) implements RecipeDefinition {
         public AcquisitionCraftingRecipe {
             pattern = List.copyOf(pattern);
             key = Collections.unmodifiableMap(new TreeMap<>(key));

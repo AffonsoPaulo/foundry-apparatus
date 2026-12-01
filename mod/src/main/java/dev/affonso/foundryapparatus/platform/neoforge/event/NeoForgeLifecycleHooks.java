@@ -1,0 +1,63 @@
+package dev.affonso.foundryapparatus.platform.neoforge.event;
+
+import dev.affonso.foundryapparatus.core.api.BuiltinVocabulary;
+import dev.affonso.foundryapparatus.core.api.Platform;
+import dev.affonso.foundryapparatus.core.api.ResourceTypeRegistry;
+import dev.affonso.foundryapparatus.core.api.SemanticVersion;
+import dev.affonso.foundryapparatus.core.loader.LoadEnvironment;
+import dev.affonso.foundryapparatus.core.model.LoadSnapshot;
+import dev.affonso.foundryapparatus.mod.registry.DynamicContentRegistrar;
+import dev.affonso.foundryapparatus.mod.registry.RuntimeSnapshotHolder;
+import java.nio.file.Path;
+import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
+import net.minecraft.core.registries.Registries;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.ModList;
+import net.neoforged.fml.loading.FMLPaths;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.server.ServerAboutToStartEvent;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
+import net.neoforged.neoforge.registries.RegisterEvent;
+import net.neoforged.neoforgespi.language.IModInfo;
+
+/**
+ * Registration and server lifecycle on NeoForge: validation pass 1 runs once, in the first registry event this mod
+ * receives, then blocks, items, the block entity type and the creative tab are registered from the snapshot. Pass 2
+ * and the runtime are built when a server is about to start (registries frozen, tags loaded, levels not loaded yet).
+ */
+public final class NeoForgeLifecycleHooks {
+
+    private NeoForgeLifecycleHooks() {
+    }
+
+    public static void register(IEventBus modEventBus) {
+        modEventBus.addListener(RegisterEvent.class, NeoForgeLifecycleHooks::onRegister);
+        NeoForge.EVENT_BUS.addListener(ServerAboutToStartEvent.class, e -> RuntimeSnapshotHolder.onServerAboutToStart(e.getServer()));
+        NeoForge.EVENT_BUS.addListener(ServerStoppedEvent.class, e -> RuntimeSnapshotHolder.onServerStopped());
+    }
+
+    private static void onRegister(RegisterEvent event) {
+        if (event.getRegistryKey().equals(Registries.BLOCK)) {
+            startup().ifPresent(snapshot -> event.register(Registries.BLOCK,
+                    helper -> DynamicContentRegistrar.registerBlocks(snapshot, helper::register)));
+        } else if (event.getRegistryKey().equals(Registries.ITEM)) {
+            event.register(Registries.ITEM, helper -> DynamicContentRegistrar.registerItems(helper::register));
+        } else if (event.getRegistryKey().equals(Registries.BLOCK_ENTITY_TYPE)) {
+            event.register(Registries.BLOCK_ENTITY_TYPE, helper -> DynamicContentRegistrar.registerBlockEntityTypes(helper::register));
+        } else if (event.getRegistryKey().equals(Registries.CREATIVE_MODE_TAB)) {
+            event.register(Registries.CREATIVE_MODE_TAB, helper -> DynamicContentRegistrar.registerCreativeTabs(helper::register));
+        }
+    }
+
+    private static Optional<LoadSnapshot> startup() {
+        Path packRoot = FMLPaths.GAMEDIR.get().resolve("foundry_apparatus");
+        String mcVersion = ModList.get().getModContainerById("minecraft")
+                .map(c -> c.getModInfo().getVersion().toString()).orElse("1.21.1");
+        Set<String> mods = ModList.get().getMods().stream().map(IModInfo::getModId).collect(Collectors.toSet());
+        LoadEnvironment environment = new LoadEnvironment(SemanticVersion.tryParse(mcVersion).orElse(SemanticVersion.parse("1.21.1")),
+                Platform.NEOFORGE, mods, Set.of(), ResourceTypeRegistry.baseTypes(), BuiltinVocabulary.registry());
+        return Optional.ofNullable(RuntimeSnapshotHolder.loadStartup(packRoot, environment));
+    }
+}

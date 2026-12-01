@@ -29,6 +29,7 @@ import dev.affonso.foundryapparatus.core.model.CarrierDefinition.RotationMode;
 import dev.affonso.foundryapparatus.core.model.CarrierDefinition.SideMode;
 import dev.affonso.foundryapparatus.core.model.CarrierDefinition.SingleBlockCarrier;
 import dev.affonso.foundryapparatus.core.model.CarrierDefinition.StructurePattern;
+import dev.affonso.foundryapparatus.core.model.ComponentSpec;
 import dev.affonso.foundryapparatus.core.model.DefinitionHeader;
 import dev.affonso.foundryapparatus.core.model.GuiLayoutDefinition;
 import dev.affonso.foundryapparatus.core.model.LogicDefinition;
@@ -282,7 +283,7 @@ public final class ApparatusValidator {
         });
         boolean mirror = r.bool("allow_mirror", false);
         Optional<AssemblyToolRequirement> tool = r.object("assembly_tool", false).flatMap(o -> {
-            ObjectReader t = r.child(o).allow("item", "tag", "consume_durability", "damage_amount");
+            ObjectReader t = r.child(o).allow("item", "tag", "consume_durability", "damage_amount", "components", "strict");
             boolean hasItem = t.has("item");
             boolean hasTag = t.has("tag");
             if (hasItem == hasTag) {
@@ -293,8 +294,9 @@ public final class ApparatusValidator {
             Optional<Identifier> tag = t.identifier("tag", false);
             boolean consume = t.bool("consume_durability", false);
             int damage = t.integer("damage_amount", 0, Integer.MAX_VALUE, 0);
+            ComponentSpec components = reader.componentSpec(t, false);
             t.finish();
-            return hasItem == hasTag ? Optional.empty() : Optional.of(new AssemblyToolRequirement(item, tag, consume, damage));
+            return hasItem == hasTag ? Optional.empty() : Optional.of(new AssemblyToolRequirement(item, tag, components, consume, damage));
         });
         boolean wallSharing = r.bool("wall_sharing", false);
         if (wallSharing) {
@@ -324,9 +326,19 @@ public final class ApparatusValidator {
                 ctx.out().report(DiagnosticCodes.FA_SCH_002, m.value().span(), Map.of("field", m.name(), "expected", "object"));
                 continue;
             }
-            ObjectReader e = r.child(entryObject).allow("block", "tag", "controller", "key_block");
+            ObjectReader e = r.child(entryObject).allow("block", "tag", "properties", "controller", "key_block");
             Optional<Identifier> block = e.identifier("block", false);
             Optional<Identifier> tag = e.identifier("tag", false);
+            Map<String, String> properties = new java.util.TreeMap<>();
+            e.object("properties", false).ifPresent(props -> {
+                for (JsonObject.Member p : props.members().values()) {
+                    if (p.value() instanceof JsonString value) {
+                        properties.put(p.name(), value.value());
+                    } else {
+                        ctx.out().report(DiagnosticCodes.FA_SCH_002, p.value().span(), Map.of("field", p.name(), "expected", "string"));
+                    }
+                }
+            });
             boolean controller = e.bool("controller", false);
             boolean keyBlock = e.bool("key_block", false);
             e.finish();
@@ -351,7 +363,7 @@ public final class ApparatusValidator {
                 patternError(span, "key_block symbol '" + m.name() + "' is only allowed in controllerless mode");
                 continue;
             }
-            key.put(m.name().charAt(0), new PatternKeyEntry(block, tag, controller, keyBlock, span));
+            key.put(m.name().charAt(0), new PatternKeyEntry(block, tag, properties, controller, keyBlock, span));
         }
         return key;
     }

@@ -86,20 +86,29 @@ class CatalogConsistencyTest {
     @Test
     void everyCodeUsedByCoreAndTheCorpusExistsInTheCatalog() throws IOException {
         Set<String> used = new TreeSet<>(corpusCodes());
-        try (Stream<Path> s = Files.walk(repo().resolve("mod/core/src/main/java"))) {
+        Set<String> runtimeUsed = new TreeSet<>();
+        Path coreSources = repo().resolve("mod/core/src/main/java");
+        try (Stream<Path> s = Files.walk(coreSources)) {
             for (Path f : s.filter(p -> p.toString().endsWith(".java")).toList()) {
+                boolean runtime = coreSources.relativize(f).toString().replace('\\', '/')
+                        .startsWith("dev/affonso/foundryapparatus/core/runtime/");
                 Matcher m = CONSTANT.matcher(Files.readString(f));
                 while (m.find()) {
-                    used.add(m.group(1).replace('_', '-'));
+                    (runtime ? runtimeUsed : used).add(m.group(1).replace('_', '-'));
                 }
             }
         }
         Set<String> unknown = new TreeSet<>(used);
+        unknown.addAll(runtimeUsed);
         unknown.removeAll(DiagnosticCatalog.bundled().entries().keySet());
         assertTrue(unknown.isEmpty(), "codes missing from codes.json: " + unknown);
-        // Codes emitted by the pure validator are shared (never mod- or tooling-scoped).
+        // The pure validator (everything outside core.runtime) emits shared codes only; the runtime (spec 002+)
+        // may also emit mod-scoped codes (FA-RT-*), never tooling-scoped ones.
         for (String code : used) {
-            assertEquals("shared", DiagnosticCatalog.bundled().find(code).orElseThrow().scope(), code + " is emitted by :core");
+            assertEquals("shared", DiagnosticCatalog.bundled().find(code).orElseThrow().scope(), code + " is emitted by the validator");
+        }
+        for (String code : runtimeUsed) {
+            assertTrue(!DiagnosticCatalog.bundled().find(code).orElseThrow().scope().equals("tooling"), code + " is emitted by the runtime");
         }
     }
 

@@ -1,0 +1,196 @@
+package dev.affonso.foundryapparatus.core.runtime;
+
+import dev.affonso.foundryapparatus.core.model.ApparatusDefinition;
+import dev.affonso.foundryapparatus.core.model.CarrierDefinition.ItemCarrier;
+import dev.affonso.foundryapparatus.core.model.CarrierDefinition.MultiblockCarrier;
+import dev.affonso.foundryapparatus.core.model.StorageSlotSpec;
+import dev.affonso.foundryapparatus.core.runtime.persistence.VersionedSaveEnvelope.ActiveRecipeState;
+import dev.affonso.foundryapparatus.core.runtime.port.CarrierHostCallbacks;
+import dev.affonso.foundryapparatus.core.runtime.port.EnvironmentSnapshot;
+import dev.affonso.foundryapparatus.core.runtime.recipe.MachineRecipeIndex;
+import dev.affonso.foundryapparatus.core.runtime.recipe.RecipeExecutor;
+import dev.affonso.foundryapparatus.core.runtime.recipe.RecipeExecutor.Attempt;
+import dev.affonso.foundryapparatus.core.runtime.recipe.SourcedMachineRecipe;
+import dev.affonso.foundryapparatus.core.runtime.storage.ResourceStorage;
+import dev.affonso.foundryapparatus.core.runtime.storage.StorageFactory;
+import dev.affonso.foundryapparatus.core.validation.DiagnosticCodes;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+
+/**
+ * Creates and ticks apparatus instances. All methods run on the server thread.
+ *
+ * <p>{@link #tick} returns immediately ({@code O(1)}) for dormant, inactive or read-only protected instances. Otherwise
+ * it evaluates the machine's recipes in index order (last matched recipe first), runs the recipe phases atomically and
+ * sets state and reason; an instance that cannot progress becomes dormant until a storage, redstone, structure,
+ * upgrade or reload event wakes it.
+ */
+public final class ApparatusRuntimeEngine {
+
+    /** Outcome of a reload rebind. */
+    public record RebindResult(boolean recipeCancelled, boolean guiChanged, boolean patternChanged, List<RuntimeEvent> events) {
+        public RebindResult {
+            events = List.copyOf(events);
+        }
+    }
+
+    private final StorageFactory storageFactory;
+    private final RecipeExecutor executor;
+
+    public ApparatusRuntimeEngine(StorageFactory storageFactory, RecipeExecutor executor) {
+        this.storageFactory = storageFactory;
+        this.executor = executor;
+    }
+
+    /** Creates an instance with one storage per declared storage of a natively supported type. */
+    public ApparatusInstance createInstance(ApparatusDefinition definition, long snapshotGeneration, CarrierHostCallbacks callbacks,
+            Optional<UUID> ownerUuid) {
+        boolean itemApparatus = definition.carrier() instanceof ItemCarrier;
+        Map<String, ResourceStorage> storages = new LinkedHashMap<>();
+        for (StorageSlotSpec spec : definition.storages()) {
+            storageFactory.create(spec, itemApparatus).ifPresent(s -> storages.put(spec.id(), s));
+        }
+        ApparatusInstance instance = new ApparatusInstance(definition, snapshotGeneration, callbacks, ownerUuid, storages);
+        if (definition.carrier() instanceof MultiblockCarrier) {
+            instance.setFormed(false);
+            instance.setStatus(ApparatusOperationalState.ERRORED, StatusReasonCode.STRUCTURE_INCOMPLETE, Optional.empty());
+            instance.setDormant(true);
+        }
+        return instance;
+    }
+
+    /**
+     * Advances an instance by one tick.
+     *
+     * @param hostActive {@code false} when the host cannot operate (item outside its active mode, unloaded chunks)
+     */
+    public void tick(ApparatusInstance instance, MachineRecipeIndex index, EnvironmentSnapshot environment, boolean hostActive) {
+        if (instance.isDormant() || !hostActive || instance.isReadOnlyProtected()) {
+            return;
+        }
+        if (!instance.isFormed()) {
+            instance.setStatus(ApparatusOperationalState.ERRORED, StatusReasonCode.STRUCTURE_INCOMPLETE, Optional.empty());
+            instance.setDormant(true);
+            return;
+        }
+        Optional<ActiveRecipeState> active = instance.activeRecipe();
+        if (active.isEmpty()) {
+            evaluate(instance, index);
+            return;
+        }
+        Optional<SourcedMachineRecipe> recipe = index.find(active.get().recipeId())
+                .filter(r -> r.recipe().machines().contains(instance.definitionId()));
+        if (recipe.isEmpty()) {
+            cancelActive(instance);
+            return;
+        }
+        Attempt perTick = executor.perTick(instance.storages(), recipe.get().recipe(), instance.modifiers());
+        if (!perTick.success()) {
+            pause(instance, perTick);
+            return;
+        }
+        ActiveRecipeState progressed = new ActiveRecipeState(active.get().recipeId(), active.get().elapsed() + 1,
+                active.get().duration(), active.get().batchCount(), active.get().overclockTier());
+        instance.setActiveRecipe(Optional.of(progressed));
+        instance.setStatus(ApparatusOperationalState.RUNNING, StatusReasonCode.NONE, Optional.empty());
+        if (progressed.elapsed() < progressed.duration()) {
+            return;
+        }
+        Attempt done = executor.complete(instance.storages(), recipe.get().recipe(), instance.modifiers());
+        if (!done.success()) {
+            pause(instance, done);
+            return;
+        }
+        instance.setActiveRecipe(Optional.empty());
+        instance.setLastMatchedRecipeId(Optional.of(recipe.get().id()));
+        // Re-evaluate on the next tick without waiting for an event.
+        instance.setStatus(ApparatusOperationalState.IDLE, StatusReasonCode.NONE, Optional.empty());
+    }
+
+    private void evaluate(ApparatusInstance instance, MachineRecipeIndex index) {
+        List<SourcedMachineRecipe> ordered = new ArrayList<>(index.all(instance.definitionId()));
+        instance.lastMatchedRecipeId().flatMap(index::find).ifPresent(last -> {
+            if (ordered.remove(last)) {
+                ordered.add(0, last);
+            }
+        });
+        Attempt best = null;
+        for (SourcedMachineRecipe candidate : ordered) {
+            Attempt check = executor.canStart(instance.storages(), candidate.recipe(), instance.modifiers());
+            if (check.success()) {
+                Attempt started = executor.start(instance.storages(), candidate.recipe(), instance.modifiers());
+                if (!started.success()) {
+                    best = started;
+                    continue;
+                }
+                int duration = instance.modifiers().duration(candidate.recipe().durationTicks());
+                instance.setActiveRecipe(Optional.of(new ActiveRecipeState(candidate.id(), 0, duration, 1, 0)));
+                instance.setLastMatchedRecipeId(Optional.of(candidate.id()));
+                instance.setStatus(ApparatusOperationalState.RUNNING, StatusReasonCode.NONE, Optional.empty());
+                return;
+            }
+            if (best == null || rank(check) > rank(best)) {
+                best = check;
+            }
+        }
+        if (best == null || best.reason() == StatusReasonCode.NO_MATCHING_RECIPE) {
+            instance.setStatus(ApparatusOperationalState.IDLE, StatusReasonCode.NO_MATCHING_RECIPE, Optional.empty());
+        } else {
+            instance.setStatus(ApparatusOperationalState.PAUSED, best.reason(), best.storageId());
+        }
+        instance.setDormant(true);
+    }
+
+    /** More specific failures win when reporting why nothing runs. */
+    private static int rank(Attempt a) {
+        return switch (a.reason()) {
+            case OUTPUT_FULL -> 3;
+            case INSUFFICIENT_INPUT, REDSTONE_DISABLED -> 2;
+            default -> 1;
+        };
+    }
+
+    private static void pause(ApparatusInstance instance, Attempt failure) {
+        instance.setStatus(ApparatusOperationalState.PAUSED, failure.reason(), failure.storageId());
+        instance.setDormant(true);
+    }
+
+    private static List<RuntimeEvent> cancelActive(ApparatusInstance instance) {
+        Optional<ActiveRecipeState> active = instance.activeRecipe();
+        instance.setActiveRecipe(Optional.empty());
+        instance.setStatus(ApparatusOperationalState.PAUSED, StatusReasonCode.RECIPE_REMOVED_ON_RELOAD, Optional.empty());
+        instance.wake();
+        return active.map(a -> List.of(RuntimeEvent.of(DiagnosticCodes.FA_RT_006, "recipe " + a.recipeId() + " cancelled")))
+                .orElse(List.of());
+    }
+
+    /**
+     * Rebinds an instance to a new snapshot generation (reload commit, server thread, between ticks). The active recipe
+     * is cancelled when it was removed, disabled or no longer targets this machine (storages kept, {@code FA-RT-006}).
+     */
+    public RebindResult rebindSnapshot(ApparatusInstance instance, ApparatusDefinition newDefinition, long generation,
+            MachineRecipeIndex newIndex) {
+        ApparatusDefinition old = instance.definition();
+        boolean guiChanged = !old.guiRef().equals(newDefinition.guiRef()) || !old.inlineGui().equals(newDefinition.inlineGui());
+        boolean patternChanged = old.carrier() instanceof MultiblockCarrier a && newDefinition.carrier() instanceof MultiblockCarrier b
+                && !a.pattern().layers().equals(b.pattern().layers());
+        instance.rebind(newDefinition, generation);
+        List<RuntimeEvent> events = new ArrayList<>();
+        boolean cancelled = false;
+        Optional<ActiveRecipeState> active = instance.activeRecipe();
+        if (active.isPresent()) {
+            boolean stillValid = newIndex.find(active.get().recipeId())
+                    .filter(r -> r.recipe().machines().contains(newDefinition.id())).isPresent();
+            if (!stillValid) {
+                events.addAll(cancelActive(instance));
+                cancelled = true;
+            }
+        }
+        instance.wake();
+        return new RebindResult(cancelled, guiChanged, patternChanged, events);
+    }
+}

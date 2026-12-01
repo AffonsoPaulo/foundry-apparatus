@@ -180,7 +180,7 @@ public final class CrossReferenceValidator {
                     targets.add(machine);
                 }
             }
-            for (ResourceEntry entry : concat(mr.inputs(), mr.outputs())) {
+            for (ResourceEntry entry : concat(mr.inputs(), mr.allOutputEntries())) {
                 int before = ctx.out().size();
                 if (!resolveResourceType(entry.type(), child(entry.span(), "type"))) {
                     optionalMissing |= !ctx.out().hasErrorsSince(before);
