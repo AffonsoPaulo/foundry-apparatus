@@ -13,6 +13,12 @@
     "platform": { "enum": ["neoforge", "fabric"] },
     "target": { "description": "Build target that exported the catalog, for example '1.21.1-neoforge'.", "type": "string" },
     "generated_at_utc": { "type": "string", "format": "date-time" },
+    "covers": {
+      "description": "Namespaces this catalog knows completely (a bundled catalog of one game version covers minecraft). Validators judge only ids and assets of these namespaces; without it the catalog covers its whole installation.",
+      "type": "array",
+      "items": { "type": "string", "pattern": "^[a-z0-9_.-]+$" },
+      "uniqueItems": true
+    },
     "partial": {
       "description": "Present on a list exported with '/foundry export <section> [namespace]': only that section, for reference. Validators need a full catalog and refuse partial ones.",
       "type": "object",

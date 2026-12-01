@@ -59,6 +59,31 @@ class ValidatePackCliTest {
     }
 
     @Test
+    void bundledVanillaCatalogJudgesOnlyMinecraftByDefault(@org.junit.jupiter.api.io.TempDir java.nio.file.Path temp) throws IOException {
+        java.nio.file.Path pack = temp.resolve("pack");
+        java.nio.file.Files.createDirectories(pack.resolve("machines"));
+        java.nio.file.Files.createDirectories(pack.resolve("recipes"));
+        java.nio.file.Files.writeString(pack.resolve("machines/press.json"), """
+                {"schema_version": 1, "id": "mypack:press", "display_name": "Press", "carrier": {"type": "single_block"},
+                 "storages": [{"id": "in", "resource_type": "foundry_apparatus:item", "capacity": 64},
+                              {"id": "out", "resource_type": "foundry_apparatus:item", "capacity": 64, "direction": "out"}]}
+                """);
+        java.nio.file.Files.writeString(pack.resolve("recipes/r.json"), """
+                {"schema_version": 1, "id": "mypack:r", "type": "foundry_apparatus:machine_recipe", "machines": ["mypack:press"], "duration": 20,
+                 "inputs": [{"type": "foundry_apparatus:item", "tag": "mypack:gears", "amount": 1},
+                            {"type": "foundry_apparatus:item", "id": "minecraft:raw_irn", "amount": 1, "components": {"mypack:charge": 3}}],
+                 "outputs": [{"type": "foundry_apparatus:item", "id": "mypack:plate", "amount": 1}]}
+                """);
+        Run on = run("--pack", pack.toString(), "--format", "text");
+        assertTrue(on.out().contains("[FA-REF-004] External id 'minecraft:raw_irn'"), on.out());
+        assertTrue(!on.out().contains("mypack:gears") && !on.out().contains("mypack:charge") && !on.out().contains("'mypack:plate'"),
+                "the pack's own namespace is not covered by the vanilla catalog: " + on.out());
+        assertTrue(on.out().contains("bundled vanilla-1.21.1.json"), on.out());
+        Run off = run("--pack", pack.toString(), "--format", "text", "--no-vanilla-catalog");
+        assertTrue(!off.out().contains("FA-REF-004"), "without the bundled catalog game ids are not judged: " + off.out());
+    }
+
+    @Test
     void officialExamplesExitZeroWithAValidJsonReport() throws IOException {
         Run r = run("--pack", repo().resolve("schemas/v1/examples/foundry_apparatus").toString());
         assertEquals(0, r.exit(), r.err());

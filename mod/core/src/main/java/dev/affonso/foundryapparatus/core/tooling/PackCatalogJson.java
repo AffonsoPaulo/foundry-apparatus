@@ -45,6 +45,14 @@ public final class PackCatalogJson {
     }
 
     /**
+     * Game data only, without the Foundry vocabulary sections: the bundled catalog of a game version describes the game,
+     * not a Foundry build.
+     */
+    public static String writeGameData(PackCatalog catalog) {
+        return write(catalog, null, Optional.empty(), Optional.empty());
+    }
+
+    /**
      * A reference list of one section ({@code /foundry export <section> [namespace]}), marked {@code partial} so that
      * validators refuse it.
      */
@@ -61,6 +69,7 @@ public final class PackCatalogJson {
         catalog.target().ifPresent(t -> field(sb, "target", quote(t)));
         field(sb, "generated_at_utc", quote(catalog.generatedAtUtc()));
         catalog.contentFingerprint().ifPresent(f -> field(sb, "content_fingerprint", quote(f)));
+        catalog.covers().ifPresent(c -> field(sb, "covers", inlineStrings(new ArrayList<>(c))));
         partial.ifPresent(s -> field(sb, "partial", "{\"section\": " + quote(s.id()) + namespace.map(n -> ", \"namespace\": " + quote(n)).orElse("") + "}"));
         if (show.test(PackCatalog.Section.MODS)) {
             field(sb, "mods", array(catalog.mods().entrySet(), m -> "{\"id\": " + quote(m.getKey())
@@ -85,7 +94,7 @@ public final class PackCatalogJson {
         }
         if (show.test(PackCatalog.Section.ASSETS)) catalog.assets().ifPresent(a -> field(sb, "assets", "{\"models\": " + inlineIds(a.models()) + ", \"textures\": " + inlineIds(a.textures())
                 + ", \"blockstates\": " + inlineIds(a.blockstates()) + ", \"sounds\": " + inlineIds(a.sounds()) + "}"));
-        if (partial.isPresent()) {
+        if (partial.isPresent() || env == null) {
             sb.setLength(sb.length() - 2); // last ",\n"
             return sb.append("\n}\n").toString();
         }
@@ -256,7 +265,16 @@ public final class PackCatalogJson {
         return new PackCatalog(required(root, "target_mc_version", sourceName), required(root, "platform", sourceName),
                 string(root, "target"), required(root, "generated_at_utc", sourceName), string(root, "content_fingerprint"), mods,
                 readEntries(root, "blocks"), readEntries(root, "items"), readEntries(root, "fluids"),
-                idSet(root, "block_tags"), idSet(root, "item_tags"), idSet(root, "fluid_tags"), idSet(root, "component_types"), assets);
+                idSet(root, "block_tags"), idSet(root, "item_tags"), idSet(root, "fluid_tags"), idSet(root, "component_types"), assets,
+                root.get("covers").filter(c -> c instanceof JsonArray).map(c -> {
+                    SortedSet<String> namespaces = new TreeSet<>();
+                    ((JsonArray) c).elements().forEach(e -> {
+                        if (e instanceof JsonString s) {
+                            namespaces.add(s.value());
+                        }
+                    });
+                    return namespaces;
+                }));
     }
 
     private static String required(JsonObject o, String name, String sourceName) {

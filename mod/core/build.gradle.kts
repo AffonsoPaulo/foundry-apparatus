@@ -95,6 +95,7 @@ dependencies {
 
 tasks.test {
     useJUnitPlatform()
+    systemProperty("foundryapparatus.catalogs", rootProject.file("../schemas/v1/catalogs").absolutePath)
     // Lets repository-level tests (architecture, schemas, corpus) locate files outside the module.
     systemProperty("foundry.repoRoot", rootDir.parentFile.absolutePath)
     // ./gradlew :core:test -PcorpusWrite=true rewrites the corpus expected files (review every change by hand).
@@ -121,6 +122,9 @@ abstract class ValidatePackTask : JavaExec() {
     @get:Input @get:Optional @get:Option(option = "catalog", description = "pack-catalog-<target>.json exported by /foundry export-catalog")
     abstract val catalog: Property<String>
 
+    @get:Input @get:Optional @get:Option(option = "no-vanilla-catalog", description = "Do not use the bundled vanilla catalog")
+    abstract val noVanillaCatalog: Property<Boolean>
+
     @get:Input @get:Optional @get:Option(option = "environment", description = "environment.json of a corpus case")
     abstract val environmentFile: Property<String>
 
@@ -136,6 +140,9 @@ abstract class ValidatePackTask : JavaExec() {
         format.orNull?.let { cli += listOf("--format", it) }
         level.orNull?.let { cli += listOf("--level", it) }
         catalog.orNull?.let { cli += listOf("--catalog", it) }
+        if (noVanillaCatalog.getOrElse(false)) {
+            cli += "--no-vanilla-catalog"
+        }
         environmentFile.orNull?.let { cli += listOf("--environment", it) }
         previous.orNull?.let { cli += listOf("--previous", it) }
         datapack.orNull?.let { cli += listOf("--datapack", it) }
@@ -149,5 +156,6 @@ tasks.register<ValidatePackTask>("validatePack") {
     description = "Validates a foundry_apparatus/ folder offline and prints the diagnostic report."
     classpath = sourceSets.main.get().runtimeClasspath
     mainClass = "dev.affonso.foundryapparatus.core.cli.ValidatePackCli"
+    systemProperty("foundryapparatus.catalogs", rootProject.file("../schemas/v1/catalogs").absolutePath)
     workingDir = rootDir
 }

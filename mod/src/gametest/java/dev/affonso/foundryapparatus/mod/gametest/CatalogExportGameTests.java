@@ -105,4 +105,24 @@ public final class CatalogExportGameTests {
         helper.assertTrue(run(helper, "foundry export assets") == 0, "assets need a client");
         helper.succeed();
     }
+
+    /** The bundled vanilla catalog must describe the running game exactly (it is regenerated with generateVanillaCatalog). */
+    @GameTest(template = "empty_3x3x3")
+    public static void bundledVanillaCatalogMatchesTheGame(GameTestHelper helper) throws IOException {
+        Path file = ValidatePackCli.bundledVanillaCatalog("1.21.1").orElseThrow(() -> new IllegalStateException("bundled vanilla catalog not found"));
+        PackCatalog bundled = PackCatalogJson.read(file.getFileName().toString(), Files.readAllBytes(file));
+        PackCatalog live = PackCatalogExporter.build(Optional.empty()).covering(bundled.covers().orElseThrow());
+        for (KnownIdCatalog.Kind kind : KnownIdCatalog.Kind.values()) {
+            helper.assertTrue(bundled.knownIds().ids(kind).equals(live.knownIds().ids(kind)),
+                    kind + " differ from the running game; run ./gradlew \":1.21.1-neoforge:generateVanillaCatalog\"");
+        }
+        java.util.function.Function<java.util.List<PackCatalog.Entry>, java.util.Map<Identifier, java.util.SortedSet<Identifier>>> tags = entries -> {
+            java.util.Map<Identifier, java.util.SortedSet<Identifier>> map = new java.util.TreeMap<>();
+            entries.forEach(e -> map.put(e.id(), e.tags()));
+            return map;
+        };
+        helper.assertTrue(tags.apply(bundled.items()).equals(tags.apply(live.items())) && tags.apply(bundled.blocks()).equals(tags.apply(live.blocks())),
+                "entry tags differ from the running game");
+        helper.succeed();
+    }
 }

@@ -19,7 +19,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /** Every asset rule, the validation levels and the fallbacks they lead to. */
-class AssetValidationTest {
+public class AssetValidationTest {
 
     private static final String MACHINE = """
             {"schema_version": 1, "id": "case:press", "display_name": "Press", "carrier": {"type": "single_block"},
@@ -64,7 +64,7 @@ class AssetValidationTest {
     }
 
     /** A real PNG of the given size (RGBA, all pixels transparent). */
-    static byte[] png(int width, int height) {
+    public static byte[] png(int width, int height) {
         ByteArrayOutputStream raw = new ByteArrayOutputStream();
         for (int y = 0; y < height; y++) {
             raw.write(0);

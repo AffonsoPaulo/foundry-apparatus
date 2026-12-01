@@ -136,6 +136,8 @@ class DiagnosticsSuiteTest {
         if (Files.isDirectory(work.resolve("datapack"))) {
             args.addAll(List.of("--datapack", work.resolve("datapack").toString()));
         }
+        // The corpus is a contract shared with validators that have no bundled vanilla catalog: it is judged without it.
+        args.add("--no-vanilla-catalog");
         LoadSnapshot snapshot = ValidatePackCli.validate(ValidatePackCli.parse(args.toArray(String[]::new)));
         List<Tuple> actual = snapshot.diagnostics().stream().map(Tuple::of).toList();
 
