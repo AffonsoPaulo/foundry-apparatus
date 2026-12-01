@@ -145,6 +145,21 @@ public final class CapabilityGameTests {
         helper.succeed();
     }
 
+    /** The client sees the definition's storages empty and read-only, so tools like Jade know to ask the server. */
+    @GameTest(template = "empty_3x3x3")
+    public static void clientShapeListsEmptyReadOnlyStorages(GameTestHelper helper) {
+        var definition = dev.affonso.foundryapparatus.mod.registry.RuntimeSnapshotHolder.startup().orElseThrow().startupModels().machines()
+                .get(dev.affonso.foundryapparatus.core.api.Identifier.parse("example:fluid_mixer"));
+        var shape = dev.affonso.foundryapparatus.mod.block.FaceAccess.clientShape(definition);
+        helper.assertTrue(!shape.of(dev.affonso.foundryapparatus.core.runtime.storage.FluidResourceStorage.class).isEmpty()
+                && !shape.of(dev.affonso.foundryapparatus.core.runtime.storage.ItemResourceStorage.class).isEmpty()
+                && !shape.of(dev.affonso.foundryapparatus.core.runtime.storage.EnergyResourceStorage.class).isEmpty(),
+                "the client shape must list the fluid mixer's fluid, item and energy storages: " + shape);
+        helper.assertTrue(shape.entries().stream().noneMatch(e -> e.insert() || e.extract() || !e.storage().isEmpty()),
+                "every client storage must be empty and read-only");
+        helper.succeed();
+    }
+
     /** A saved side configuration (host.side_config) is applied on load and written back on save. */
     @GameTest(template = "empty_3x3x3")
     public static void savedSideConfigurationIsAppliedAndKept(GameTestHelper helper) {

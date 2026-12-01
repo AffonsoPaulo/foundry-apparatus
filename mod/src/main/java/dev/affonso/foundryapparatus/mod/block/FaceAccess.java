@@ -1,6 +1,12 @@
 package dev.affonso.foundryapparatus.mod.block;
 
+import dev.affonso.foundryapparatus.core.api.ResourceTypeDescriptor;
+import dev.affonso.foundryapparatus.core.model.ApparatusDefinition;
 import dev.affonso.foundryapparatus.core.model.StorageSlotSpec;
+import dev.affonso.foundryapparatus.core.runtime.storage.EnergyResourceStorage;
+import dev.affonso.foundryapparatus.core.runtime.storage.FluidResourceStorage;
+import dev.affonso.foundryapparatus.core.runtime.storage.FluidUnits;
+import dev.affonso.foundryapparatus.core.runtime.storage.ItemResourceStorage;
 import dev.affonso.foundryapparatus.core.runtime.storage.FaceBinding;
 import dev.affonso.foundryapparatus.core.runtime.storage.ResourceStorage;
 import java.util.ArrayList;
@@ -32,6 +38,29 @@ public record FaceAccess(List<Entry> entries) {
             boolean extract = binding.allowsExtraction() && storage.direction() != StorageSlotSpec.Direction.IN;
             if (insert || extract) {
                 entries.add(new Entry(storage, insert, extract));
+            }
+        }
+        return new FaceAccess(entries);
+    }
+
+    /**
+     * The client's view of a machine: its storages have no contents there (they live on the server), so it exposes the
+     * definition's item, fluid and energy storages empty and read-only. Tools that ask the client whether a block has
+     * storage before requesting the real contents from the server (Jade) then see that there is something to request.
+     */
+    public static FaceAccess clientShape(ApparatusDefinition definition) {
+        List<Entry> entries = new ArrayList<>();
+        for (StorageSlotSpec spec : definition.storages()) {
+            ResourceStorage storage = null;
+            if (spec.resourceType().equals(ResourceTypeDescriptor.ITEM)) {
+                storage = new ItemResourceStorage(spec.id(), spec.direction(), spec.capacity(), v -> false, false);
+            } else if (spec.resourceType().equals(ResourceTypeDescriptor.FLUID)) {
+                storage = new FluidResourceStorage(spec.id(), spec.direction(), FluidUnits.fromMillibuckets(spec.capacity()), v -> false);
+            } else if (spec.resourceType().equals(ResourceTypeDescriptor.ENERGY)) {
+                storage = new EnergyResourceStorage(spec.id(), spec.direction(), spec.capacity());
+            }
+            if (storage != null) {
+                entries.add(new Entry(storage, false, false));
             }
         }
         return new FaceAccess(entries);
