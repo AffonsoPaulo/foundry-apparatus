@@ -4,6 +4,10 @@ import dev.affonso.foundryapparatus.core.api.Identifier;
 import dev.affonso.foundryapparatus.core.model.ApparatusDefinition;
 import dev.affonso.foundryapparatus.core.runtime.ApparatusInstance;
 import dev.affonso.foundryapparatus.core.runtime.ApparatusOperationalState;
+import dev.affonso.foundryapparatus.core.runtime.RuntimeDiagnosticsCollector;
+import dev.affonso.foundryapparatus.core.validation.DiagnosticCatalog;
+import dev.affonso.foundryapparatus.core.validation.DiagnosticCodes;
+import dev.affonso.foundryapparatus.core.validation.DiagnosticCollector;
 import dev.affonso.foundryapparatus.core.runtime.port.CarrierHostCallbacks;
 import dev.affonso.foundryapparatus.core.runtime.port.EnvironmentSnapshot;
 import dev.affonso.foundryapparatus.core.runtime.storage.ItemResourceStorage;
@@ -34,7 +38,7 @@ import org.slf4j.LoggerFactory;
  * disabled) the saved envelope is kept and written back verbatim, so contents are never wiped by a chunk saved before
  * its first tick or by a broken definition.
  */
-public final class SingleApparatusBlockEntity extends BlockEntity {
+public final class SingleApparatusBlockEntity extends BlockEntity implements RuntimeSnapshotHolder.LiveApparatus {
 
     private static final Logger LOGGER = LoggerFactory.getLogger("Foundry Apparatus");
     private static final String ENVELOPE = "envelope";
@@ -80,6 +84,39 @@ public final class SingleApparatusBlockEntity extends BlockEntity {
             pendingEnvelope = null;
         }
         instance = created;
+        RuntimeSnapshotHolder.track(this);
+    }
+
+    /** Follows a reload commit: same definition, new generation and recipe index; a removed active recipe is cancelled. */
+    @Override
+    public Optional<Identifier> rebind(RuntimeSnapshotHolder.Active active, Optional<RuntimeSnapshotHolder.Active> previous,
+            RuntimeDiagnosticsCollector diagnostics) {
+        if (instance == null || active == null) {
+            return Optional.empty();
+        }
+        Optional<ApparatusDefinition> definition = active.machine(definitionId());
+        if (definition.isEmpty()) {
+            return Optional.empty();
+        }
+        Optional<Identifier> running = instance.activeRecipe().map(r -> r.recipeId());
+        boolean cancelled = active.engine().rebindSnapshot(instance, definition.get(), active.generation(), active.index(),
+                previous.map(RuntimeSnapshotHolder.Active::index)).recipeCancelled();
+        if (!cancelled || running.isEmpty()) {
+            return Optional.empty();
+        }
+        DiagnosticCollector out = new DiagnosticCollector(DiagnosticCatalog.bundled());
+        out.report(DiagnosticCodes.FA_RT_006, definition.get().header().source(), java.util.Map.of("recipe", running.get()));
+        String where = level == null ? "" : level.dimension().location() + " " + worldPosition.toShortString();
+        out.diagnostics().forEach(d -> diagnostics.report(d, Optional.of(where)));
+        LOGGER.info("Foundry Apparatus cancelled the active recipe {} of {} at {} (removed or changed by the reload); storages were kept", running.get(),
+                definitionId(), where);
+        return running;
+    }
+
+    @Override
+    public void setRemoved() {
+        super.setRemoved();
+        RuntimeSnapshotHolder.untrack(this);
     }
 
     /** Drops every stored item at the block, split into stacks the game can hold. */

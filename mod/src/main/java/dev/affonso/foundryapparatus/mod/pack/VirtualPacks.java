@@ -32,7 +32,7 @@ public final class VirtualPacks {
     /** The datapack, or empty when no definitions were loaded. */
     public static Optional<Pack> serverData() {
         return RuntimeSnapshotHolder.startup().map(snapshot -> pack(PackType.SERVER_DATA, "Foundry Apparatus pack folder",
-                () -> VirtualServerDataPack.build(snapshot,
+                () -> VirtualServerDataPack.build(java.util.Objects.requireNonNullElse(RuntimeSnapshotHolder.datapackSnapshot(), snapshot),
                         VirtualPacks::itemExists, VirtualPacks::blockExists)));
     }
 

@@ -93,4 +93,9 @@ public final class MachineRecipeIndex {
     public int size() {
         return byId.size();
     }
+
+    /** Every indexed recipe, by id. */
+    public java.util.Collection<SourcedMachineRecipe> recipes() {
+        return byId.values();
+    }
 }
