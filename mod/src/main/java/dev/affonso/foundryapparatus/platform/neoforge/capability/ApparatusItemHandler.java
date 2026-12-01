@@ -1,0 +1,91 @@
+package dev.affonso.foundryapparatus.platform.neoforge.capability;
+
+import dev.affonso.foundryapparatus.core.runtime.storage.ItemResourceStorage;
+import dev.affonso.foundryapparatus.core.runtime.storage.ItemStackValue;
+import dev.affonso.foundryapparatus.core.runtime.storage.ItemVariant;
+import dev.affonso.foundryapparatus.mod.block.FaceAccess;
+import dev.affonso.foundryapparatus.mod.persistence.MinecraftVariants;
+import java.util.List;
+import java.util.Optional;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.items.IItemHandler;
+
+/**
+ * The item storages one face exposes, as NeoForge item slots: every stored item is one slot (a count may exceed a stack;
+ * a slot hands out at most one stack at a time) plus one empty slot while there is room. Insertion and extraction follow
+ * the face's side mode and each storage's direction.
+ */
+final class ApparatusItemHandler implements IItemHandler {
+
+    private final List<FaceAccess.Entry> storages;
+    private final HolderLookup.Provider registries;
+
+    ApparatusItemHandler(List<FaceAccess.Entry> storages, HolderLookup.Provider registries) {
+        this.storages = storages;
+        this.registries = registries;
+    }
+
+    private record Slot(FaceAccess.Entry entry, ItemResourceStorage storage, int index) {
+    }
+
+    private Optional<Slot> slot(int slot) {
+        int remaining = slot;
+        for (FaceAccess.Entry entry : storages) {
+            ItemResourceStorage storage = (ItemResourceStorage) entry.storage();
+            if (remaining < storage.slotCount()) {
+                return Optional.of(new Slot(entry, storage, remaining));
+            }
+            remaining -= storage.slotCount();
+        }
+        return Optional.empty();
+    }
+
+    @Override
+    public int getSlots() {
+        return storages.stream().mapToInt(e -> ((ItemResourceStorage) e.storage()).slotCount()).sum();
+    }
+
+    @Override
+    public ItemStack getStackInSlot(int slot) {
+        return slot(slot).flatMap(s -> s.storage().slot(s.index()))
+                .map(v -> MinecraftVariants.toStack(v.variant(), (int) Math.min(v.count(), v.variant().maxStackSize()), registries))
+                .orElse(ItemStack.EMPTY);
+    }
+
+    @Override
+    public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
+        if (stack.isEmpty()) {
+            return stack;
+        }
+        Optional<Slot> target = slot(slot).filter(s -> s.entry().insert());
+        if (target.isEmpty()) {
+            return stack;
+        }
+        ItemVariant variant = MinecraftVariants.toVariant(stack, registries);
+        long inserted = target.get().storage().insertIntoSlot(target.get().index(), variant, stack.getCount(), simulate);
+        return inserted == 0 ? stack : stack.copyWithCount(stack.getCount() - (int) inserted);
+    }
+
+    @Override
+    public ItemStack extractItem(int slot, int amount, boolean simulate) {
+        if (amount <= 0) {
+            return ItemStack.EMPTY;
+        }
+        return slot(slot).filter(s -> s.entry().extract())
+                .flatMap(s -> s.storage().extractFromSlot(s.index(), amount, simulate))
+                .map((ItemStackValue v) -> MinecraftVariants.toStack(v.variant(), (int) v.count(), registries))
+                .orElse(ItemStack.EMPTY);
+    }
+
+    @Override
+    public int getSlotLimit(int slot) {
+        return slot(slot).map(s -> (int) Math.min(Integer.MAX_VALUE, s.storage().capacity())).orElse(0);
+    }
+
+    @Override
+    public boolean isItemValid(int slot, ItemStack stack) {
+        return slot(slot).filter(s -> s.entry().insert()).map(s -> s.storage().accepts(MinecraftVariants.toVariant(stack, registries)))
+                .orElse(false);
+    }
+}

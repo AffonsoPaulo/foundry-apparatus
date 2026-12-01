@@ -18,6 +18,11 @@ public final class NeoForgePlatformServices implements PlatformServices {
     }
 
     @Override
+    public void invalidateCapabilities(net.minecraft.world.level.Level level, net.minecraft.core.BlockPos pos) {
+        level.invalidateCapabilities(pos);
+    }
+
+    @Override
     public java.util.SortedMap<String, String> loadedMods() {
         java.util.SortedMap<String, String> mods = new java.util.TreeMap<>();
         ModList.get().getMods().forEach(m -> mods.put(m.getModId(), m.getVersion().toString()));
