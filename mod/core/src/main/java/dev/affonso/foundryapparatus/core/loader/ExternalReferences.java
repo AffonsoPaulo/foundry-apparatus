@@ -3,9 +3,12 @@ package dev.affonso.foundryapparatus.core.loader;
 import dev.affonso.foundryapparatus.core.api.Identifier;
 import dev.affonso.foundryapparatus.core.api.ResourceTypeDescriptor;
 import dev.affonso.foundryapparatus.core.json.JsonPointer;
+import dev.affonso.foundryapparatus.core.json.JsonValue;
+import dev.affonso.foundryapparatus.core.json.JsoncParser;
 import dev.affonso.foundryapparatus.core.json.SourceSpan;
 import dev.affonso.foundryapparatus.core.loader.KnownIdCatalog.Kind;
 import dev.affonso.foundryapparatus.core.model.ApparatusDefinition;
+import dev.affonso.foundryapparatus.core.model.ComponentSpec;
 import dev.affonso.foundryapparatus.core.model.CarrierDefinition.MultiblockCarrier;
 import dev.affonso.foundryapparatus.core.model.CarrierDefinition.PatternKeyEntry;
 import dev.affonso.foundryapparatus.core.model.LoadSnapshot.StartupModels;
@@ -65,8 +68,9 @@ public final class ExternalReferences {
         for (ApparatusDefinition machine : models.machines().values()) {
             for (StorageSlotSpec storage : machine.storages()) {
                 for (ResourceRef f : storage.filter()) {
-                    kindFor(storage.resourceType(), f.tag()).ifPresent(k ->
-                            add(refs, packIds, k, f.id(), f.span(), "machine:" + machine.id() + "/storage:" + storage.id()));
+                    String elementKey = "machine:" + machine.id() + "/storage:" + storage.id();
+                    kindFor(storage.resourceType(), f.tag()).ifPresent(k -> add(refs, packIds, k, f.id(), f.span(), elementKey));
+                    addComponents(refs, f.components(), elementKey);
                 }
             }
             if (machine.carrier() instanceof MultiblockCarrier mb) {
@@ -75,6 +79,7 @@ public final class ExternalReferences {
                     e.tag().ifPresent(t -> add(refs, packIds, Kind.BLOCK_TAG, t, child(e.span(), "tag"), "machine:" + machine.id() + "/structure"));
                 }
                 mb.assemblyTool().ifPresent(tool -> {
+                    addComponents(refs, tool.components(), "machine:" + machine.id() + "/assembly_tool");
                     SourceSpan root = machine.header().source();
                     String toolPtr = JsonPointer.child(JsonPointer.child(root.fieldPath(), "carrier"), "assembly_tool");
                     tool.item().ifPresent(i -> add(refs, packIds, Kind.ITEM, i, root.withFieldPath(JsonPointer.child(toolPtr, "item")),
@@ -89,12 +94,22 @@ public final class ExternalReferences {
             switch (recipe) {
                 case MachineRecipe mr -> {
                     for (ResourceEntry e : concat(mr.inputs(), mr.allOutputEntries())) {
-                        e.resource().ifPresent(r -> kindFor(e.type(), r.tag()).ifPresent(k -> add(refs, packIds, k, r.id(), r.span(), key)));
+                        e.resource().ifPresent(r -> {
+                            kindFor(e.type(), r.tag()).ifPresent(k -> add(refs, packIds, k, r.id(), r.span(), key));
+                            addComponents(refs, r.components(), key);
+                        });
                     }
                 }
                 case AcquisitionCraftingRecipe cr -> {
-                    cr.key().values().forEach(r -> add(refs, packIds, r.tag() ? Kind.ITEM_TAG : Kind.ITEM, r.id(), r.span(), key));
-                    cr.ingredients().forEach(r -> add(refs, packIds, r.tag() ? Kind.ITEM_TAG : Kind.ITEM, r.id(), r.span(), key));
+                    cr.key().values().forEach(r -> {
+                        add(refs, packIds, r.tag() ? Kind.ITEM_TAG : Kind.ITEM, r.id(), r.span(), key);
+                        addComponents(refs, r.components(), key);
+                    });
+                    cr.ingredients().forEach(r -> {
+                        add(refs, packIds, r.tag() ? Kind.ITEM_TAG : Kind.ITEM, r.id(), r.span(), key);
+                        addComponents(refs, r.components(), key);
+                    });
+                    addComponents(refs, cr.resultComponents(), key);
                     SourceSpan root = cr.header().source();
                     add(refs, packIds, Kind.ITEM, cr.result(), root.withFieldPath(JsonPointer.child(JsonPointer.child(root.fieldPath(), "result"), "id")), key);
                 }
@@ -104,10 +119,26 @@ public final class ExternalReferences {
     }
 
     private static void add(List<ExternalRef> refs, Set<Identifier> packIds, Kind kind, Identifier id, SourceSpan span, String key) {
-        if (!kind.isTag() && packIds.contains(id)) {
+        if (!kind.isTag() && kind != Kind.COMPONENT_TYPE && packIds.contains(id)) {
             return;
         }
         refs.add(new ExternalRef(kind, id, span, key));
+    }
+
+    /** Component type ids declared in a component spec ({@code "!id"} removals included). */
+    private static void addComponents(List<ExternalRef> refs, ComponentSpec spec, String key) {
+        if (spec.isEmpty()) {
+            return;
+        }
+        JsoncParser.parse("components", spec.json(), 64).value().ifPresent(v -> {
+            if (v instanceof JsonValue.JsonObject o) {
+                for (String name : o.members().keySet()) {
+                    String idText = name.startsWith("!") ? name.substring(1) : name;
+                    Identifier.tryParse(idText).ifPresent(id -> refs.add(new ExternalRef(Kind.COMPONENT_TYPE, id,
+                            spec.span().withFieldPath(JsonPointer.child(spec.span().fieldPath(), name)), key)));
+                }
+            }
+        });
     }
 
     private static Optional<Kind> kindFor(Identifier resourceType, boolean tag) {

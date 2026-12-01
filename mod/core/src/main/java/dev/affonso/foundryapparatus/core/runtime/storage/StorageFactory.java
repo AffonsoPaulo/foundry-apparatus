@@ -3,6 +3,7 @@ package dev.affonso.foundryapparatus.core.runtime.storage;
 import dev.affonso.foundryapparatus.core.api.ResourceTypeDescriptor;
 import dev.affonso.foundryapparatus.core.model.StorageSlotSpec;
 import dev.affonso.foundryapparatus.core.model.StorageSlotSpec.ResourceRef;
+import dev.affonso.foundryapparatus.core.runtime.port.ComponentMatcher;
 import dev.affonso.foundryapparatus.core.runtime.port.TagLookup;
 import java.util.List;
 import java.util.Optional;
@@ -16,9 +17,11 @@ import java.util.function.Predicate;
 public final class StorageFactory {
 
     private final TagLookup tags;
+    private final ComponentMatcher components;
 
-    public StorageFactory(TagLookup tags) {
+    public StorageFactory(TagLookup tags, ComponentMatcher components) {
         this.tags = tags;
+        this.components = components;
     }
 
     /**
@@ -45,14 +48,16 @@ public final class StorageFactory {
         return Optional.empty();
     }
 
-    /** Whether an item matches a reference (id or tag). */
+    /** Whether an item matches a reference: id or tag, plus its declared data components. */
     public boolean matches(ItemVariant variant, ResourceRef ref) {
-        return ref.tag() ? tags.itemHasTag(variant.id(), ref.id()) : variant.id().equals(ref.id());
+        boolean base = ref.tag() ? tags.itemHasTag(variant.id(), ref.id()) : variant.id().equals(ref.id());
+        return base && components.matches(variant, ref.components());
     }
 
-    /** Whether a fluid matches a reference (id or tag). */
+    /** Whether a fluid matches a reference: id or tag, plus its declared data components. */
     public boolean matches(FluidVariant variant, ResourceRef ref) {
-        return ref.tag() ? tags.fluidHasTag(variant.id(), ref.id()) : variant.id().equals(ref.id());
+        boolean base = ref.tag() ? tags.fluidHasTag(variant.id(), ref.id()) : variant.id().equals(ref.id());
+        return base && components.matches(variant, ref.components());
     }
 
     private Predicate<ItemVariant> itemFilter(List<ResourceRef> filter) {

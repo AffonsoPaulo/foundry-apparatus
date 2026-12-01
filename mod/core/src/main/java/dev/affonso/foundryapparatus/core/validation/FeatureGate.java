@@ -23,7 +23,9 @@ public final class FeatureGate {
         CURIO_TRINKET("curio_trinket", "curio_trinket"),
         WALL_SHARING("wall_sharing", "wall_sharing"),
         VARIABLE_WIDGET("variable widget", "variable_widgets"),
-        ANIMATED_VISUALS("animated visuals", "animated_visuals");
+        ANIMATED_VISUALS("animated visuals", "animated_visuals"),
+        /** Data components on fluids need the loader's fluid stack; accepted and validated, matched once activated. */
+        FLUID_COMPONENTS("fluid components", "fluid_components");
 
         private final String label;
         private final String featureKey;

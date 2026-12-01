@@ -52,8 +52,11 @@ public sealed interface CarrierDefinition
      * @param keyBlock whether the symbol is the formation proxy (controllerless mode)
      * @param span location of the key entry
      */
-    record PatternKeyEntry(Optional<Identifier> block, Optional<Identifier> tag, boolean controller, boolean keyBlock,
-            dev.affonso.foundryapparatus.core.json.SourceSpan span) {
+    record PatternKeyEntry(Optional<Identifier> block, Optional<Identifier> tag, Map<String, String> properties,
+            boolean controller, boolean keyBlock, dev.affonso.foundryapparatus.core.json.SourceSpan span) {
+        public PatternKeyEntry {
+            properties = Collections.unmodifiableMap(new TreeMap<>(properties));
+        }
     }
 
     /**
@@ -107,7 +110,8 @@ public sealed interface CarrierDefinition
     }
 
     /** Assembly tool requirement of a multiblock. */
-    record AssemblyToolRequirement(Optional<Identifier> item, Optional<Identifier> tag, boolean consumeDurability, int damageAmount) {
+    record AssemblyToolRequirement(Optional<Identifier> item, Optional<Identifier> tag, ComponentSpec components,
+            boolean consumeDurability, int damageAmount) {
     }
 
     /** A machine formed by a multiblock structure. */

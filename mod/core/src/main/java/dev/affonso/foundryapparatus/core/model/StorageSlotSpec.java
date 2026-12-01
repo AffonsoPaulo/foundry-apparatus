@@ -18,8 +18,15 @@ public record StorageSlotSpec(String id, Identifier resourceType, long capacity,
 
     public enum Direction { IN, OUT, BOTH }
 
-    /** A resource referenced by id or by tag. */
-    public record ResourceRef(Identifier id, boolean tag, SourceSpan span) {
+    /**
+     * A resource referenced by id or by tag, optionally with data components (a predicate on inputs and filters, a patch on
+     * outputs).
+     */
+    public record ResourceRef(Identifier id, boolean tag, ComponentSpec components, SourceSpan span) {
+
+        public ResourceRef(Identifier id, boolean tag, SourceSpan span) {
+            this(id, tag, ComponentSpec.NONE, span);
+        }
     }
 
     public StorageSlotSpec {

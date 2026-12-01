@@ -8,20 +8,22 @@ import java.util.Optional;
 /** Turns recipe output ids into concrete variants (the platform knows max stack sizes and default components). */
 public interface ResourceResolver {
 
-    Optional<ItemVariant> item(Identifier id);
+    /** Output item with the given component patch applied ({@code ""} for none). */
+    Optional<ItemVariant> item(Identifier id, String componentsPatch);
 
-    Optional<FluidVariant> fluid(Identifier id);
+    /** Output fluid with the given component patch applied ({@code ""} for none). */
+    Optional<FluidVariant> fluid(Identifier id, String componentsPatch);
 
     /** Resolver that accepts any id with a max stack size of 64 (tests). */
     ResourceResolver SIMPLE = new ResourceResolver() {
         @Override
-        public Optional<ItemVariant> item(Identifier id) {
-            return Optional.of(new ItemVariant(id, "", 64, false));
+        public Optional<ItemVariant> item(Identifier id, String componentsPatch) {
+            return Optional.of(new ItemVariant(id, componentsPatch, 64, false));
         }
 
         @Override
-        public Optional<FluidVariant> fluid(Identifier id) {
-            return Optional.of(new FluidVariant(id, ""));
+        public Optional<FluidVariant> fluid(Identifier id, String componentsPatch) {
+            return Optional.of(new FluidVariant(id, componentsPatch));
         }
     };
 }

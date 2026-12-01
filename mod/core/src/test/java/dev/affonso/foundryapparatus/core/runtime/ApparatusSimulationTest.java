@@ -234,4 +234,33 @@ class ApparatusSimulationTest {
             }
         });
     }
+
+    @Test
+    void componentRequirementsSelectInputsAndPatchesApplyToOutputs() {
+        var base = (MachineRecipe) RuntimeTestSupport.EXAMPLES.reloadable().recipes().get(Identifier.parse("example:smelt_iron"));
+        var in = base.inputs().get(0);
+        var named = new dev.affonso.foundryapparatus.core.model.ComponentSpec("{\"minecraft:custom_name\":\"x\"}", false, in.span());
+        var input = new dev.affonso.foundryapparatus.core.model.RecipeDefinition.ResourceEntry(in.type(),
+                java.util.Optional.of(new dev.affonso.foundryapparatus.core.model.StorageSlotSpec.ResourceRef(in.resource().orElseThrow().id(), false, named, in.span())),
+                in.amount(), in.chance(), in.consumption(), in.storage(), in.span());
+        var out = base.outputs().get(0);
+        var patch = new dev.affonso.foundryapparatus.core.model.ComponentSpec("{\"minecraft:rarity\":\"rare\"}", false, out.span());
+        var output = new dev.affonso.foundryapparatus.core.model.RecipeDefinition.ResourceEntry(out.type(),
+                java.util.Optional.of(new dev.affonso.foundryapparatus.core.model.StorageSlotSpec.ResourceRef(out.resource().orElseThrow().id(), false, patch, out.span())),
+                out.amount(), out.chance(), out.consumption(), out.storage(), out.span());
+        MachineRecipe recipe = new MachineRecipe(base.header(), true, 0, base.machines(), base.durationTicks(),
+                List.of(input, base.inputs().get(1)), List.of(output), List.of(), List.of());
+        MachineRecipeIndex index = MachineRecipeIndex.build(List.of(new SourcedMachineRecipe(recipe.header().id(), recipe, RecipeSourceOrigin.PACK_FOLDER, Optional.empty())));
+        ApparatusRuntimeEngine engine = engine();
+        ApparatusInstance furnace = furnace();
+        ((EnergyResourceStorage) furnace.storage("energy").orElseThrow()).insert(10_000, false);
+        items(furnace, "input").insert(ItemVariant.of("minecraft:raw_iron"), 1, false); // plain: does not satisfy the requirement
+        run(engine, furnace, index, 2);
+        assertEquals(StatusReasonCode.NO_MATCHING_RECIPE, furnace.reasonCode());
+        ItemVariant namedIron = new ItemVariant(Identifier.parse("minecraft:raw_iron"), "{\"minecraft:custom_name\":\"x\"}", 64, false);
+        items(furnace, "input").insert(namedIron, 1, false);
+        run(engine, furnace, index, 102);
+        assertEquals(1, items(furnace, "input").count(v -> v.components().isEmpty())); // the plain one is untouched
+        assertEquals(1, items(furnace, "output").count(v -> v.components().equals("{\"minecraft:rarity\":\"rare\"}")));
+    }
 }

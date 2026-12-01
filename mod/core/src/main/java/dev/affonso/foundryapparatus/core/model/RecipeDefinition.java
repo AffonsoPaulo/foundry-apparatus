@@ -68,7 +68,7 @@ public sealed interface RecipeDefinition permits RecipeDefinition.MachineRecipe,
 
     record AcquisitionCraftingRecipe(DefinitionHeader header, boolean enabled, CraftingKind kind, List<String> pattern,
             Map<Character, StorageSlotSpec.ResourceRef> key, List<StorageSlotSpec.ResourceRef> ingredients,
-            Identifier result, int resultCount) implements RecipeDefinition {
+            Identifier result, int resultCount, ComponentSpec resultComponents) implements RecipeDefinition {
         public AcquisitionCraftingRecipe {
             pattern = List.copyOf(pattern);
             key = Collections.unmodifiableMap(new TreeMap<>(key));

@@ -262,6 +262,16 @@
       "scope": "shared"
     },
     {
+      "code": "FA-REF-005",
+      "severity": "ERROR",
+      "category": "reference",
+      "message": "Invalid data component value in '{field}': {detail}.",
+      "suggestion": "Fix the value: data components use the same JSON format as the /give command and vanilla recipe results.",
+      "docs_slug": "fa-ref-005",
+      "since": "0.1.0",
+      "scope": "mod"
+    },
+    {
       "code": "FA-COMPAT-001",
       "severity": "WARNING",
       "category": "compat",

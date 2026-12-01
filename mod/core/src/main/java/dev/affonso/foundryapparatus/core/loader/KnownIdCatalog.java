@@ -16,7 +16,9 @@ public final class KnownIdCatalog {
 
     /** Registry an external id belongs to. */
     public enum Kind {
-        BLOCK("blocks"), ITEM("items"), FLUID("fluids"), BLOCK_TAG("block_tags"), ITEM_TAG("item_tags"), FLUID_TAG("fluid_tags");
+        BLOCK("blocks"), ITEM("items"), FLUID("fluids"), BLOCK_TAG("block_tags"), ITEM_TAG("item_tags"), FLUID_TAG("fluid_tags"),
+        /** Data component types ({@code minecraft:damage}, addon components). */
+        COMPONENT_TYPE("component_types");
 
         private final String jsonName;
 

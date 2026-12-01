@@ -1,7 +1,6 @@
 package dev.affonso.foundryapparatus.mod.world;
 
 import dev.affonso.foundryapparatus.core.api.Identifier;
-import dev.affonso.foundryapparatus.core.runtime.port.ResourceResolver;
 import dev.affonso.foundryapparatus.core.runtime.port.TagLookup;
 import dev.affonso.foundryapparatus.core.runtime.storage.FluidVariant;
 import dev.affonso.foundryapparatus.core.runtime.storage.ItemVariant;
@@ -15,10 +14,11 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.material.Fluids;
 
 /**
- * Tag membership and output resolution backed by the game registries ("ore dictionary" = item/fluid tags such as the
- * common {@code c:ingots/iron}). Tags are only bound after the server loaded its data.
+ * Tag membership backed by the game registries ("ore dictionary" = item/fluid tags such as the common
+ * {@code c:ingots/iron}), plus plain id resolution. Tags are only bound after the server loaded its data. Component-aware
+ * output resolution lives in {@link MinecraftComponents}.
  */
-public final class MinecraftTagLookup implements TagLookup, ResourceResolver {
+public final class MinecraftTagLookup implements TagLookup {
 
     public static final MinecraftTagLookup INSTANCE = new MinecraftTagLookup();
 
@@ -39,13 +39,13 @@ public final class MinecraftTagLookup implements TagLookup, ResourceResolver {
                 .orElse(false);
     }
 
-    @Override
+    /** Output item without components. */
     public Optional<ItemVariant> item(Identifier id) {
         return BuiltInRegistries.ITEM.getOptional(MinecraftVariants.location(id)).filter(i -> i != Items.AIR)
                 .map(i -> new ItemVariant(id, "", new ItemStack(i).getMaxStackSize(), false));
     }
 
-    @Override
+    /** Output fluid without components. */
     public Optional<FluidVariant> fluid(Identifier id) {
         return BuiltInRegistries.FLUID.getOptional(MinecraftVariants.location(id)).filter(f -> f != Fluids.EMPTY)
                 .map(f -> new FluidVariant(id, ""));

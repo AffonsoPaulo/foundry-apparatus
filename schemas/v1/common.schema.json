@@ -28,6 +28,21 @@
       "items": { "$ref": "#/$defs/identifier" },
       "uniqueItems": true
     },
+    "component_id": {
+      "description": "Data component type id; a bare name resolves to the minecraft namespace.",
+      "type": "string",
+      "pattern": "^([a-z0-9_.-]+:)?[a-z0-9_./-]+$"
+    },
+    "components_predicate": {
+      "description": "Data components the item must have (same JSON values as /give); other components are ignored unless 'strict' is true.",
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/component_id" }
+    },
+    "components_patch": {
+      "description": "Data components applied to a produced item (same JSON as vanilla recipe results); a key prefixed with '!' removes a default component.",
+      "type": "object",
+      "propertyNames": { "type": "string", "pattern": "^!?([a-z0-9_.-]+:)?[a-z0-9_./-]+$" }
+    },
     "chance": {
       "description": "Probability in percent, in (0, 100].",
       "type": "number",
@@ -133,7 +148,9 @@
       "type": "object",
       "properties": {
         "id": { "$ref": "#/$defs/identifier" },
-        "tag": { "$ref": "#/$defs/identifier" }
+        "tag": { "$ref": "#/$defs/identifier" },
+        "components": { "$ref": "#/$defs/components_predicate" },
+        "strict": { "description": "Require exactly the listed components and no others.", "type": "boolean", "default": false }
       },
       "oneOf": [
         { "required": ["id"], "not": { "required": ["tag"] } },
@@ -152,6 +169,11 @@
         "chance": { "$ref": "#/$defs/chance" },
         "consumption": { "enum": ["start", "per_tick", "end"] },
         "storage": { "$ref": "#/$defs/local_name" },
+        "components": {
+          "description": "Inputs: components the resource must have (predicate). Outputs: components applied to the produced resource (patch; '!' removes a default).",
+          "$ref": "#/$defs/components_patch"
+        },
+        "strict": { "description": "Inputs only: require exactly the listed components.", "type": "boolean", "default": false },
         "params": { "type": "object" }
       },
       "not": { "required": ["id", "tag"] },

@@ -253,9 +253,10 @@ public final class RecipeExecutor {
             if (e.resource().isEmpty() || e.resource().get().tag()) {
                 return Optional.empty(); // outputs need a concrete id
             }
+            String patch = e.resource().get().components().json();
             return e.type().equals(ResourceTypeDescriptor.ITEM)
-                    ? resolver.item(e.resource().get().id()).map(v -> (Object) v)
-                    : resolver.fluid(e.resource().get().id()).map(v -> (Object) v);
+                    ? resolver.item(e.resource().get().id(), patch).map(v -> (Object) v)
+                    : resolver.fluid(e.resource().get().id(), patch).map(v -> (Object) v);
         }
         return Optional.of(e.type());
     }

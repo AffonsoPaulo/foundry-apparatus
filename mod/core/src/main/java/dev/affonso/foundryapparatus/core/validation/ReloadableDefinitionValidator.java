@@ -4,6 +4,7 @@ import dev.affonso.foundryapparatus.core.api.Identifier;
 import dev.affonso.foundryapparatus.core.json.JsonValue;
 import dev.affonso.foundryapparatus.core.json.JsonValue.JsonObject;
 import dev.affonso.foundryapparatus.core.json.JsonValue.JsonString;
+import dev.affonso.foundryapparatus.core.model.ComponentSpec;
 import dev.affonso.foundryapparatus.core.model.DefinitionHeader;
 import dev.affonso.foundryapparatus.core.model.GuiLayoutDefinition;
 import dev.affonso.foundryapparatus.core.model.LogicDefinition;
@@ -99,7 +100,7 @@ public final class ReloadableDefinitionValidator {
             r.domain("machines", "[]", "at least one machine");
         }
         OptionalLong duration = r.integer("duration", true, 1, Integer.MAX_VALUE);
-        List<ResourceEntry> inputs = resourceEntries(r.objects("inputs", true));
+        List<ResourceEntry> inputs = resourceEntries(r.objects("inputs", true), false);
         List<ResourceEntry> outputs = new ArrayList<>();
         List<OutputGroup> groups = new ArrayList<>();
         for (ObjectReader o : r.objects("outputs", true)) {
@@ -114,7 +115,7 @@ public final class ReloadableDefinitionValidator {
             if (o.has("one_of")) {
                 outputGroup(o).ifPresent(groups::add);
             } else {
-                outputs.addAll(resourceEntries(List.of(o)));
+                outputs.addAll(resourceEntries(List.of(o), true));
             }
         }
         List<TypedEntry> conditions = reader.typedEntries(r, "conditions", false);
@@ -144,7 +145,7 @@ public final class ReloadableDefinitionValidator {
                         Map.of("field", "chance", "expected", "number (each one_of result needs its slice in percent)"));
             }
         }
-        List<ResourceEntry> results = resourceEntries(resultReaders);
+        List<ResourceEntry> results = resourceEntries(resultReaders, true);
         g.finish();
         double sum = results.stream().mapToDouble(e -> e.chance().orElse(0)).sum();
         if (sum > 100.0 + 1e-9) {
@@ -169,18 +170,31 @@ public final class ReloadableDefinitionValidator {
         return d == Math.rint(d) ? String.valueOf((long) d) : String.valueOf(d);
     }
 
-    private List<ResourceEntry> resourceEntries(List<ObjectReader> readers) {
+    /**
+     * @param outputs whether the entries are outputs (components are then a patch that may remove defaults with "!id")
+     */
+    private List<ResourceEntry> resourceEntries(List<ObjectReader> readers, boolean outputs) {
         List<ResourceEntry> result = new ArrayList<>();
         for (ObjectReader e : readers) {
-            e.allow("type", "id", "tag", "amount", "chance", "consumption", "storage", "params");
+            e.allow("type", "id", "tag", "amount", "chance", "consumption", "storage", "params", "components", "strict");
             Optional<Identifier> type = e.vocabularyType("type", true);
+            ComponentSpec components = reader.componentSpec(e, outputs);
             Optional<ResourceRef> resource = Optional.empty();
             if (e.has("id") && e.has("tag")) {
                 ctx.out().report(DiagnosticCodes.FA_SCH_002, e.spanOf("tag"), Map.of("field", "tag", "expected", "only one of 'id' or 'tag'"));
             } else if (e.has("id")) {
-                resource = e.identifier("id", true).map(id -> new ResourceRef(id, false, e.spanOf("id")));
+                resource = e.identifier("id", true).map(id -> new ResourceRef(id, false, components, e.spanOf("id")));
             } else if (e.has("tag")) {
-                resource = e.identifier("tag", true).map(id -> new ResourceRef(id, true, e.spanOf("tag")));
+                resource = e.identifier("tag", true).map(id -> new ResourceRef(id, true, components, e.spanOf("tag")));
+            }
+            if (!components.isEmpty() && type.isPresent()) {
+                boolean item = type.get().equals(dev.affonso.foundryapparatus.core.api.ResourceTypeDescriptor.ITEM);
+                boolean fluid = type.get().equals(dev.affonso.foundryapparatus.core.api.ResourceTypeDescriptor.FLUID);
+                if (!item && !fluid) {
+                    e.domain("components", "{...}", "components only on item or fluid entries");
+                } else if (fluid) {
+                    ctx.gate().use(FeatureGate.Construct.FLUID_COMPONENTS, e.spanOf("components")).ifPresent(ctx.out()::add);
+                }
             }
             OptionalLong amount = e.integer("amount", true, 1, Long.MAX_VALUE);
             OptionalDouble chance = e.chance("chance");
@@ -238,7 +252,8 @@ public final class ReloadableDefinitionValidator {
         }
         Optional<Result> result = result(r);
         return (header, enabled) -> new AcquisitionCraftingRecipe(header, enabled, CraftingKind.SHAPED, pattern, key, List.of(),
-                result.map(Result::id).orElseThrow(), result.map(Result::count).orElse(1));
+                result.map(Result::id).orElseThrow(), result.map(Result::count).orElse(1),
+                result.map(Result::components).orElse(ComponentSpec.NONE));
     }
 
     private RecipeBody shapelessBody(ObjectReader r) {
@@ -255,19 +270,21 @@ public final class ReloadableDefinitionValidator {
         }
         Optional<Result> result = result(r);
         return (header, enabled) -> new AcquisitionCraftingRecipe(header, enabled, CraftingKind.SHAPELESS, List.of(), Map.of(),
-                ingredients, result.map(Result::id).orElseThrow(), result.map(Result::count).orElse(1));
+                ingredients, result.map(Result::id).orElseThrow(), result.map(Result::count).orElse(1),
+                result.map(Result::components).orElse(ComponentSpec.NONE));
     }
 
-    private record Result(Identifier id, int count) {
+    private record Result(Identifier id, int count, ComponentSpec components) {
     }
 
     private Optional<Result> result(ObjectReader r) {
         return r.object("result", true).flatMap(o -> {
-            ObjectReader rr = r.child(o).allow("id", "count");
+            ObjectReader rr = r.child(o).allow("id", "count", "components");
             Optional<Identifier> id = rr.identifier("id", true);
             int count = rr.integer("count", 1, 99, 1);
+            ComponentSpec components = reader.componentSpec(rr, true);
             rr.finish();
-            return id.map(i -> new Result(i, count));
+            return id.map(i -> new Result(i, count, components));
         });
     }
 

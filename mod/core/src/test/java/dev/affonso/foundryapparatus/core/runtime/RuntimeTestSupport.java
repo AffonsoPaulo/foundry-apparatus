@@ -45,7 +45,7 @@ final class RuntimeTestSupport {
     }
 
     static ApparatusRuntimeEngine engine(DoubleSupplier random) {
-        StorageFactory factory = new StorageFactory(TagLookup.NONE);
+        StorageFactory factory = new StorageFactory(TagLookup.NONE, dev.affonso.foundryapparatus.core.runtime.port.ComponentMatcher.TEXTUAL);
         return new ApparatusRuntimeEngine(factory, new RecipeExecutor(factory, ResourceResolver.SIMPLE, random));
     }
 

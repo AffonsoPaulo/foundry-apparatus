@@ -9,6 +9,7 @@ import dev.affonso.foundryapparatus.core.json.JsonValue.JsonObject;
 import dev.affonso.foundryapparatus.core.json.JsonValue.JsonString;
 import dev.affonso.foundryapparatus.core.json.SourceSpan;
 import dev.affonso.foundryapparatus.core.model.BlockPhysicalProperties;
+import dev.affonso.foundryapparatus.core.model.ComponentSpec;
 import dev.affonso.foundryapparatus.core.model.DefinitionHeader;
 import dev.affonso.foundryapparatus.core.model.GuiLayoutDefinition;
 import dev.affonso.foundryapparatus.core.model.GuiLayoutDefinition.GuiWidgetDefinition;
@@ -166,8 +167,9 @@ public final class DefinitionReader {
         return new VisualDefinition(model, refs, animated);
     }
 
-    /** A {@code {"id": ...}} or {@code {"tag": ...}} reference. */
+    /** A {@code {"id": ...}} or {@code {"tag": ...}} reference, with optional {@code components}/{@code strict} (predicate). */
     public Optional<ResourceRef> resourceRef(ObjectReader r) {
+        r.allow("components", "strict");
         boolean hasId = r.has("id");
         boolean hasTag = r.has("tag");
         if (hasId == hasTag) {
@@ -176,7 +178,50 @@ public final class DefinitionReader {
             return Optional.empty();
         }
         String name = hasId ? "id" : "tag";
-        return r.identifier(name, true).map(id -> new ResourceRef(id, hasTag, r.spanOf(name)));
+        ComponentSpec components = componentSpec(r, false);
+        return r.identifier(name, true).map(id -> new ResourceRef(id, hasTag, components, r.spanOf(name)));
+    }
+
+    /**
+     * Reads {@code components} (and {@code strict}) of an object. Keys are component ids; a bare name resolves to the
+     * {@code minecraft} namespace; {@code "!id"} removals are allowed only when {@code allowRemovals} (outputs). Values
+     * are kept as written (decoded later by the game's codecs).
+     */
+    public ComponentSpec componentSpec(ObjectReader r, boolean allowRemovals) {
+        r.allow("components", "strict");
+        boolean strict = r.bool("strict", false);
+        Optional<JsonObject> object = r.object("components", false);
+        if (object.isEmpty()) {
+            return ComponentSpec.NONE;
+        }
+        java.util.TreeMap<String, JsonValue> normalized = new java.util.TreeMap<>();
+        for (JsonObject.Member m : object.get().members().values()) {
+            String key = m.name();
+            boolean removal = key.startsWith("!");
+            String idText = removal ? key.substring(1) : key;
+            if (removal && !allowRemovals) {
+                ctx.out().report(DiagnosticCodes.FA_SCH_004, m.keySpan(), Map.of("field", "components", "value", "'" + key + "'",
+                        "constraint", "a component id without '!' (removals only apply to outputs)"));
+                continue;
+            }
+            Optional<Identifier> id = idText.contains(":") ? Identifier.tryParse(idText)
+                    : (Identifier.isValidPath(idText) ? Optional.of(Identifier.of("minecraft", idText)) : Optional.empty());
+            if (id.isEmpty()) {
+                ctx.out().report(DiagnosticCodes.FA_SCH_003, m.keySpan(), Map.of("value", idText));
+                continue;
+            }
+            normalized.put((removal ? "!" : "") + id.get(), m.value());
+        }
+        StringBuilder sb = new StringBuilder("{");
+        normalized.forEach((k, v) -> {
+            if (sb.length() > 1) {
+                sb.append(',');
+            }
+            dev.affonso.foundryapparatus.core.json.StrictJsonWriter.writeString(k, sb);
+            sb.append(':').append(dev.affonso.foundryapparatus.core.json.StrictJsonWriter.write(v));
+        });
+        sb.append('}');
+        return new ComponentSpec(normalized.isEmpty() ? "" : sb.toString(), strict, r.spanOf("components"));
     }
 
     // ------------------------------------------------------------------------------------------ typed entries

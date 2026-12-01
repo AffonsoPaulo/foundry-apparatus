@@ -87,6 +87,8 @@
           "properties": {
             "item": { "$ref": "common.schema.json#/$defs/identifier" },
             "tag": { "$ref": "common.schema.json#/$defs/identifier" },
+            "components": { "$ref": "common.schema.json#/$defs/components_predicate" },
+            "strict": { "type": "boolean", "default": false },
             "consume_durability": { "type": "boolean", "default": false },
             "damage_amount": { "type": "integer", "minimum": 0, "default": 0 }
           },
@@ -107,6 +109,11 @@
       "properties": {
         "block": { "$ref": "common.schema.json#/$defs/identifier" },
         "tag": { "$ref": "common.schema.json#/$defs/identifier" },
+        "properties": {
+          "description": "Block state properties the block must have (e.g. {\"facing\": \"north\"}); unlisted properties are ignored.",
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        },
         "controller": { "type": "boolean" },
         "key_block": { "type": "boolean" }
       },
