@@ -110,7 +110,12 @@ cd mod
 
 # Validate a foundry_apparatus/ folder offline (exit code 0 = no errors, 1 = errors, 2 = usage/IO error)
 ./gradlew :core:validatePack --pack ../schemas/v1/examples/foundry_apparatus --format text
+
+# Stop earlier for faster feedback: syntax, schema, references, assets or full (default)
+./gradlew :core:validatePack --pack ../schemas/v1/examples/foundry_apparatus --format text --level syntax
 ```
+
+Validation levels are cumulative: `syntax` (JSON/JSONC, file layout and names), `schema` (fields, types, identifiers), `references` (links between pack files), `assets` (models, textures, blockstates, animations, languages, sounds) and `full`. Every report states its level and what it did not check. The game always validates at `full` and then checks game ids, tags and data components; assets of Minecraft or other mods can only be checked by the game client, which logs any block or item that renders with a missing model or texture.
 
 Inside `foundry_apparatus/`, each category folder (`machines/`, `blocks/`, `items/`, `recipes/`, `guis/`, `logic/`, `assets/`) may contain any number of nested subfolders, e.g. `recipes/applied/press_quartz.json`.
 

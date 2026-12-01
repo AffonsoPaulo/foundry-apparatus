@@ -45,6 +45,20 @@ class ValidatePackCliTest {
     }
 
     @Test
+    void everyLevelProducesAValidReportThatSaysWhatWasNotChecked() throws IOException {
+        for (String level : java.util.List.of("syntax", "schema", "references", "assets", "full")) {
+            Run r = run("--pack", repo().resolve("schemas/v1/examples/foundry_apparatus").toString(), "--level", level);
+            assertEquals(0, r.exit(), r.err());
+            assertEquals(java.util.List.of(), reportSchema().validate(r.out(), InputFormat.JSON), level);
+            assertTrue(r.out().contains("\"validation\": {\"level\": \"" + level + "\", \"not_checked\": "), r.out());
+        }
+        Run text = run("--pack", repo().resolve("schemas/v1/examples/foundry_apparatus").toString(), "--level", "schema", "--format", "text");
+        assertTrue(text.out().contains("Validation level: schema (not checked: references between files, assets and game ids)"), text.out());
+        Run invalid = run("--pack", repo().resolve("schemas/v1/examples/foundry_apparatus").toString(), "--level", "everything");
+        assertEquals(2, invalid.exit());
+    }
+
+    @Test
     void officialExamplesExitZeroWithAValidJsonReport() throws IOException {
         Run r = run("--pack", repo().resolve("schemas/v1/examples/foundry_apparatus").toString());
         assertEquals(0, r.exit(), r.err());

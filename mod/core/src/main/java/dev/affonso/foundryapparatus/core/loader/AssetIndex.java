@@ -22,10 +22,22 @@ import java.util.TreeSet;
 public final class AssetIndex {
 
     private final SortedMap<String, String> hashes;
+    private final Set<String> unusable;
+    private final Set<String> localNamespaces;
 
     /** @param hashes asset path (relative to the pack root, starting with {@code assets/}) → normalized hash */
     public AssetIndex(Map<String, String> hashes) {
+        this(hashes, Set.of(), null);
+    }
+
+    /**
+     * @param unusable asset paths that exist but are broken (already reported by {@link AssetValidator})
+     * @param localNamespaces namespaces whose assets must be in the pack; {@code null} = every namespace (legacy)
+     */
+    public AssetIndex(Map<String, String> hashes, Set<String> unusable, Set<String> localNamespaces) {
         this.hashes = Collections.unmodifiableSortedMap(new TreeMap<>(hashes));
+        this.unusable = Set.copyOf(unusable);
+        this.localNamespaces = localNamespaces == null ? null : Set.copyOf(localNamespaces);
     }
 
     public SortedMap<String, String> hashes() {
@@ -48,7 +60,14 @@ public final class AssetIndex {
      */
     public boolean resolve(String kind, Identifier id, SourceSpan span, DiagnosticCollector out, Set<String> fallbacks) {
         String path = pathOf(kind, id);
+        if (localNamespaces != null && !localNamespaces.contains(id.namespace()) && !hashes.containsKey(path)) {
+            return true; // minecraft or another mod: only the game's resources know (checked by the client)
+        }
         if (hashes.containsKey(path)) {
+            if (unusable.contains(path)) {
+                fallbacks.add("asset:" + kind + ":" + id); // broken asset: its problem is already reported
+                return false;
+            }
             return true;
         }
         out.report(DiagnosticCodes.FA_COMPAT_002, span, Map.of("asset", id + " (" + path + ")"));

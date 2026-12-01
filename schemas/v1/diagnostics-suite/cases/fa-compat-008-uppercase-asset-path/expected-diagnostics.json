@@ -1,0 +1,9 @@
+{
+  "$schema": "../../expected-diagnostics.schema.json",
+  "description": "An asset path with uppercase letters is never read by Minecraft, so the model misses its texture.",
+  "applicability": ["fs", "zip"],
+  "diagnostics": [
+    {"code": "FA-COMPAT-002", "file": "assets/case/models/block/press.json", "fieldPath": "/textures/all", "suggestion": "Add the asset under foundry_apparatus/assets/ or fix the reference."},
+    {"code": "FA-COMPAT-008", "file": "assets/case/textures/block/Press.png", "fieldPath": "", "suggestion": "Rename the file and folders using only lowercase letters, digits, '_', '-' and '.'."}
+  ]
+}

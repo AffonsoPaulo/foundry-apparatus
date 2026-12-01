@@ -332,6 +332,26 @@
       "scope": "shared"
     },
     {
+      "code": "FA-COMPAT-007",
+      "severity": "WARNING",
+      "category": "compat",
+      "message": "Asset '{asset}' is not a valid {format}: {detail}; a safe fallback is used.",
+      "suggestion": "Fix or re-export the file as a valid {format}.",
+      "docs_slug": "fa-compat-007",
+      "since": "0.1.0",
+      "scope": "shared"
+    },
+    {
+      "code": "FA-COMPAT-008",
+      "severity": "WARNING",
+      "category": "compat",
+      "message": "'{path}' is not read by Minecraft: {detail}.",
+      "suggestion": "{fix}",
+      "docs_slug": "fa-compat-008",
+      "since": "0.1.0",
+      "scope": "shared"
+    },
+    {
       "code": "FA-COMPAT-010",
       "severity": "INFO",
       "category": "compat",

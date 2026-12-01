@@ -7,6 +7,16 @@
   "required": ["schema_version", "summary", "diagnostics"],
   "properties": {
     "schema_version": { "const": 1 },
+    "validation": {
+      "description": "How deep the validation went. Absent in reports produced before validation levels existed (equivalent to 'full').",
+      "type": "object",
+      "required": ["level"],
+      "properties": {
+        "level": { "enum": ["syntax", "schema", "references", "assets", "full"] },
+        "not_checked": { "description": "What this run did not check (deeper levels or checks that need the running game).", "type": "string" }
+      },
+      "additionalProperties": false
+    },
     "summary": {
       "type": "object",
       "required": ["errors", "warnings", "infos"],
