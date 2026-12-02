@@ -209,7 +209,8 @@ public final class ItemResourceStorage extends ResourceStorage {
 
     /**
      * Replaces one slot's contents (the player's cursor and number keys write whole stacks back). Refused, returning
-     * false, when the item is not accepted or does not fit the slot.
+     * false, when the item is not accepted or does not fit the slot; lowering the count of the item already there is
+     * always accepted.
      */
     public boolean setSlot(int index, Optional<ItemStackValue> stack, boolean simulate) {
         if (index < 0 || index >= variants.length) {
@@ -217,7 +218,9 @@ public final class ItemResourceStorage extends ResourceStorage {
         }
         if (stack.isPresent()) {
             ItemStackValue s = stack.get();
-            if (s.count() < 1 || !accepts(s.variant()) || s.count() > slotLimitFor(s.variant())) {
+            // Taking some of what a slot already holds is always allowed, even if the filter changed since it was stored.
+            boolean decrease = s.variant().equals(variants[index]) && s.count() <= counts[index];
+            if (s.count() < 1 || !decrease && (!accepts(s.variant()) || s.count() > slotLimitFor(s.variant()))) {
                 return false;
             }
         }

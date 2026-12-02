@@ -83,6 +83,12 @@ class AntiDupeAndArithmeticTest {
         assertEquals(0, items.insertIntoSlot(1, ItemVariant.of("minecraft:stone"), 10, false), "a slot holds a single item");
         assertTrue(items.setSlot(1, java.util.Optional.of(new ItemStackValue(ItemVariant.of("minecraft:stone"), 10)), false));
         assertFalse(items.setSlot(0, java.util.Optional.of(new ItemStackValue(pearl, 100_001)), true), "above the slot limit");
+        // Contents stored before a filter change can still be taken out (the slot is written back with fewer).
+        ItemResourceStorage filtered = new ItemResourceStorage("f", Direction.BOTH, 1, OptionalLong.empty(), v -> false, false);
+        filtered.loadPayload(java.util.Map.of("items", java.util.List.of(java.util.Map.of("variant", ItemVariant.of("minecraft:dirt"), "count", 10L))));
+        assertTrue(filtered.setSlot(0, java.util.Optional.of(new ItemStackValue(ItemVariant.of("minecraft:dirt"), 4)), false));
+        assertEquals(4, filtered.totalCount());
+        assertFalse(filtered.setSlot(0, java.util.Optional.of(new ItemStackValue(ItemVariant.of("minecraft:dirt"), 5)), false), "but not refilled");
     }
 
     @Test

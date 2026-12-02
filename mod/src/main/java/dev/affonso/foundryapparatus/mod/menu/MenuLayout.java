@@ -22,14 +22,20 @@ import net.minecraft.resources.ResourceLocation;
  * sends, so slot layouts are identical on both sides. Widgets of inactive phase-gated features (variables) and widgets
  * of later tasks (upgrade slots, side configuration panel) are left out.
  */
-public record MenuLayout(int width, int height, Optional<ResourceLocation> background, List<Widget> widgets) {
+public record MenuLayout(int width, int height, Optional<ResourceLocation> background, List<Widget> widgets,
+        boolean sideConfigEditable, List<StorageInfo> storages) {
+
+    /** A storage the side configuration can bind a face to: its id and resource kind (item, fluid, energy). */
+    public record StorageInfo(String id, String kind) {
+    }
 
     /** Hard caps that keep a layout inside the menu-opening packet (NeoForge accepts at most 32600 bytes). */
     public static final int MAX_WIDGETS = 256;
     public static final int MAX_SIZE = 4096;
+    public static final int MAX_STORAGES = 64;
     private static final int MAX_STRING = 128;
 
-    public enum Kind { ITEM_SLOT, PLAYER_INVENTORY, RESOURCE_GAUGE, PROGRESS_BAR, STATUS_INDICATOR }
+    public enum Kind { ITEM_SLOT, PLAYER_INVENTORY, RESOURCE_GAUGE, PROGRESS_BAR, STATUS_INDICATOR, SIDE_CONFIG_PANEL }
 
     /**
      * A rendered widget; {@code storage} is empty when the widget binds nothing; for item slots, {@code slot} is the slot
@@ -40,6 +46,7 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
 
     public MenuLayout {
         widgets = List.copyOf(widgets);
+        storages = List.copyOf(storages);
     }
 
     /** The layout a machine shows: its referenced GUI as currently loaded (datapack overrides included), else its inline GUI. */
@@ -96,6 +103,7 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
                 }
                 case "progress_bar" -> widgets.add(new Widget(Kind.PROGRESS_BAR, w.x(), w.y(), w.width(), w.height(), "", direction, 0, 0));
                 case "status_indicator" -> widgets.add(new Widget(Kind.STATUS_INDICATOR, w.x(), w.y(), w.width(), w.height(), "", "", 0, 0));
+                case "side_config_panel" -> widgets.add(new Widget(Kind.SIDE_CONFIG_PANEL, w.x(), w.y(), w.width(), w.height(), "", "", 0, 0));
                 default -> {
                     // variable widgets (phase-gated), upgrade slots and the side configuration panel are not rendered yet
                 }
@@ -103,7 +111,18 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
         }
         Optional<ResourceLocation> background = gui.backgroundTexture()
                 .map(id -> ResourceLocation.fromNamespaceAndPath(id.namespace(), id.path()));
-        return new MenuLayout(clamp(gui.width()), clamp(gui.height()), background, widgets);
+        boolean editable = definition.carrier() instanceof dev.affonso.foundryapparatus.core.model.CarrierDefinition.SingleBlockCarrier single
+                && single.allowPlayerSideConfig();
+        List<StorageInfo> storages = new ArrayList<>();
+        for (StorageSlotSpec spec : definition.storages()) {
+            String kind = ResourceTypeDescriptor.ITEM.equals(spec.resourceType()) ? "item"
+                    : ResourceTypeDescriptor.FLUID.equals(spec.resourceType()) ? "fluid"
+                    : ResourceTypeDescriptor.ENERGY.equals(spec.resourceType()) ? "energy" : "";
+            if (!kind.isEmpty() && storages.size() < MAX_STORAGES) { // what pipes and cables can reach
+                storages.add(new StorageInfo(spec.id(), kind));
+            }
+        }
+        return new MenuLayout(clamp(gui.width()), clamp(gui.height()), background, widgets, editable, storages);
     }
 
     private static int clamp(int value) {
@@ -138,6 +157,12 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
             buf.writeVarInt(w.slot());
             buf.writeVarInt(w.limit());
         }
+        buf.writeBoolean(layout.sideConfigEditable);
+        buf.writeVarInt(layout.storages.size());
+        for (StorageInfo s : layout.storages) {
+            buf.writeUtf(s.id(), MAX_STRING);
+            buf.writeUtf(s.kind(), MAX_STRING);
+        }
     }
 
     private static MenuLayout read(FriendlyByteBuf buf) {
@@ -153,6 +178,15 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
             widgets.add(new Widget(buf.readEnum(Kind.class), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(),
                     buf.readUtf(MAX_STRING), buf.readUtf(MAX_STRING), buf.readVarInt(), buf.readVarInt()));
         }
-        return new MenuLayout(width, height, background, widgets);
+        boolean editable = buf.readBoolean();
+        int storageCount = buf.readVarInt();
+        if (storageCount < 0 || storageCount > MAX_STORAGES) {
+            throw new IllegalArgumentException("Too many storages in a Foundry Apparatus menu layout: " + storageCount);
+        }
+        List<StorageInfo> storages = new ArrayList<>(storageCount);
+        for (int i = 0; i < storageCount; i++) {
+            storages.add(new StorageInfo(buf.readUtf(MAX_STRING), buf.readUtf(MAX_STRING)));
+        }
+        return new MenuLayout(width, height, background, widgets, editable, storages);
     }
 }

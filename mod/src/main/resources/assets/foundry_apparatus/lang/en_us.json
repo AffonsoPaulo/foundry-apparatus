@@ -71,5 +71,22 @@
   "gui.foundry_apparatus.reason.redstone_disabled": "Disabled by redstone",
   "gui.foundry_apparatus.reason.unsupported_envelope_version": "Saved by a newer version",
   "gui.foundry_apparatus.reason.envelope_unreadable": "Saved data unreadable",
-  "gui.foundry_apparatus.reason.recipe_removed_on_reload": "Recipe removed by a reload"
+  "gui.foundry_apparatus.reason.recipe_removed_on_reload": "Recipe removed by a reload",
+  "gui.foundry_apparatus.gauge.fluid_hint": "Left-click: pour in · Right-click: fill the container",
+  "gui.foundry_apparatus.side.title": "Side configuration",
+  "gui.foundry_apparatus.side.mode.in": "Input",
+  "gui.foundry_apparatus.side.mode.out": "Output",
+  "gui.foundry_apparatus.side.mode.both": "Input and output",
+  "gui.foundry_apparatus.side.mode.none": "Blocked",
+  "gui.foundry_apparatus.side.hint": "Left-click: next mode · Right-click: previous · Shift-click: reset all",
+  "gui.foundry_apparatus.face.front": "Front",
+  "gui.foundry_apparatus.face.back": "Back",
+  "gui.foundry_apparatus.face.left": "Left",
+  "gui.foundry_apparatus.face.right": "Right",
+  "gui.foundry_apparatus.face.top": "Top",
+  "gui.foundry_apparatus.face.bottom": "Bottom",
+  "gui.foundry_apparatus.side.storage_hint": "Left-click: next storage · Right-click: previous",
+  "gui.foundry_apparatus.side.kind.item": "Items",
+  "gui.foundry_apparatus.side.kind.fluid": "Fluid",
+  "gui.foundry_apparatus.side.kind.energy": "Energy"
 }

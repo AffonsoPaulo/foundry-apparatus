@@ -11,7 +11,14 @@ import net.minecraft.resources.ResourceLocation;
  * Gauge, progress and status values shown by a machine menu. A full sync carries every value; a delta carries only what
  * changed (gauges by storage id, progress and status when they changed).
  */
-public record MenuState(List<Gauge> gauges, Optional<Progress> progress, Optional<Status> status) {
+public record MenuState(List<Gauge> gauges, Optional<Progress> progress, Optional<Status> status, Optional<List<Side>> sides) {
+
+    /** One storage's mode on each relative face (front, back, left, right, top, bottom, in that order), as enum names. */
+    public record Side(String storage, List<String> modes) {
+        public Side {
+            modes = List.copyOf(modes);
+        }
+    }
 
     private static final int MAX_GAUGES = 256;
     private static final int MAX_STRING = 128;
@@ -35,8 +42,12 @@ public record MenuState(List<Gauge> gauges, Optional<Progress> progress, Optiona
         gauges = List.copyOf(gauges);
     }
 
+    public MenuState(List<Gauge> gauges, Optional<Progress> progress, Optional<Status> status) {
+        this(gauges, progress, status, Optional.empty());
+    }
+
     public boolean isEmpty() {
-        return gauges.isEmpty() && progress.isEmpty() && status.isEmpty();
+        return gauges.isEmpty() && progress.isEmpty() && status.isEmpty() && sides.isEmpty();
     }
 
     public static final StreamCodec<FriendlyByteBuf, MenuState> CODEC = StreamCodec.of(MenuState::write, MenuState::read);
@@ -58,6 +69,14 @@ public record MenuState(List<Gauge> gauges, Optional<Progress> progress, Optiona
             b.writeUtf(s.state(), MAX_STRING);
             b.writeUtf(s.reason(), MAX_STRING);
         });
+        buf.writeOptional(state.sides, (b, sides) -> {
+            b.writeVarInt(sides.size());
+            for (Side side : sides) {
+                b.writeUtf(side.storage(), MAX_STRING);
+                b.writeVarInt(side.modes().size());
+                side.modes().forEach(mode -> b.writeUtf(mode, MAX_STRING));
+            }
+        });
     }
 
     private static MenuState read(FriendlyByteBuf buf) {
@@ -72,6 +91,26 @@ public record MenuState(List<Gauge> gauges, Optional<Progress> progress, Optiona
         }
         Optional<Progress> progress = buf.readOptional(b -> new Progress(b.readVarInt(), b.readVarInt()));
         Optional<Status> status = buf.readOptional(b -> new Status(b.readUtf(MAX_STRING), b.readUtf(MAX_STRING)));
-        return new MenuState(gauges, progress, status);
+        Optional<List<Side>> sides = buf.readOptional(b -> {
+            int storages = b.readVarInt();
+            if (storages < 0 || storages > MAX_GAUGES) {
+                throw new IllegalArgumentException("Invalid storage count in a Foundry Apparatus side update: " + storages);
+            }
+            List<Side> list = new ArrayList<>(storages);
+            for (int i = 0; i < storages; i++) {
+                String storage = b.readUtf(MAX_STRING);
+                int faces = b.readVarInt();
+                if (faces < 0 || faces > 6) {
+                    throw new IllegalArgumentException("Invalid face count in a Foundry Apparatus side update: " + faces);
+                }
+                List<String> modes = new ArrayList<>(faces);
+                for (int j = 0; j < faces; j++) {
+                    modes.add(b.readUtf(MAX_STRING));
+                }
+                list.add(new Side(storage, modes));
+            }
+            return list;
+        });
+        return new MenuState(gauges, progress, status, sides);
     }
 }

@@ -13,12 +13,17 @@ import net.neoforged.neoforge.fluids.capability.IFluidHandler;
  * The fluid storages one face exposes, as NeoForge tanks in whole millibuckets (storages keep droplets internally:
  * 81 per mB). Fluid data components are phase-gated and ignored here.
  */
-final class ApparatusFluidHandler implements IFluidHandler {
+public final class ApparatusFluidHandler implements IFluidHandler {
 
     private final List<FaceAccess.Entry> tanks;
 
     ApparatusFluidHandler(List<FaceAccess.Entry> tanks) {
         this.tanks = tanks;
+    }
+
+    /** One tank, for a player's bucket or container interaction in a menu. */
+    public static ApparatusFluidHandler single(FluidResourceStorage tank, boolean insert, boolean extract) {
+        return new ApparatusFluidHandler(List.of(new FaceAccess.Entry(tank, insert, extract)));
     }
 
     private FluidResourceStorage tank(int index) {
