@@ -31,8 +31,11 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
 
     public enum Kind { ITEM_SLOT, PLAYER_INVENTORY, RESOURCE_GAUGE, PROGRESS_BAR, STATUS_INDICATOR }
 
-    /** A rendered widget; {@code storage} is empty when the widget binds nothing, {@code slot} matters for item slots. */
-    public record Widget(Kind kind, int x, int y, int width, int height, String storage, String direction, int slot) {
+    /**
+     * A rendered widget; {@code storage} is empty when the widget binds nothing; for item slots, {@code slot} is the slot
+     * index and {@code limit} the declared slot_limit (0 = one stack of the item).
+     */
+    public record Widget(Kind kind, int x, int y, int width, int height, String storage, String direction, int slot, int limit) {
     }
 
     public MenuLayout {
@@ -49,8 +52,10 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
 
     public static MenuLayout of(GuiLayoutDefinition gui, ApparatusDefinition definition) {
         Map<String, Identifier> storageTypes = new HashMap<>();
+        Map<String, StorageSlotSpec> specs = new HashMap<>();
         for (StorageSlotSpec spec : definition.storages()) {
             storageTypes.put(spec.id(), spec.resourceType());
+            specs.put(spec.id(), spec);
         }
         Map<String, Integer> nextSlot = new HashMap<>();
         List<Widget> widgets = new ArrayList<>();
@@ -68,25 +73,29 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
             switch (w.type().path()) {
                 case "item_slot" -> {
                     if (ResourceTypeDescriptor.ITEM.equals(type)) {
+                        StorageSlotSpec spec = specs.get(binding);
                         int slot = integer(w.params(), "slot").orElseGet(() -> nextSlot.getOrDefault(binding, 0));
                         nextSlot.put(binding, Math.max(nextSlot.getOrDefault(binding, 0), slot + 1));
-                        widgets.add(new Widget(Kind.ITEM_SLOT, w.x(), w.y(), w.width(), w.height(), binding, "", slot));
+                        if (slot < spec.slots()) { // a missing slot is reported by the validator
+                            int limit = (int) Math.min(Integer.MAX_VALUE, spec.slotLimit().orElse(0));
+                            widgets.add(new Widget(Kind.ITEM_SLOT, w.x(), w.y(), w.width(), w.height(), binding, "", slot, limit));
+                        }
                     }
                 }
                 case "player_inventory" -> {
                     if (!inventory) { // one player inventory per menu
                         inventory = true;
-                        widgets.add(new Widget(Kind.PLAYER_INVENTORY, w.x(), w.y(), w.width(), w.height(), "", "", 0));
+                        widgets.add(new Widget(Kind.PLAYER_INVENTORY, w.x(), w.y(), w.width(), w.height(), "", "", 0, 0));
                     }
                 }
                 case "resource_gauge" -> {
                     if (ResourceTypeDescriptor.FLUID.equals(type) || ResourceTypeDescriptor.ENERGY.equals(type)
                             || ResourceTypeDescriptor.ITEM.equals(type)) {
-                        widgets.add(new Widget(Kind.RESOURCE_GAUGE, w.x(), w.y(), w.width(), w.height(), binding, direction, 0));
+                        widgets.add(new Widget(Kind.RESOURCE_GAUGE, w.x(), w.y(), w.width(), w.height(), binding, direction, 0, 0));
                     }
                 }
-                case "progress_bar" -> widgets.add(new Widget(Kind.PROGRESS_BAR, w.x(), w.y(), w.width(), w.height(), "", direction, 0));
-                case "status_indicator" -> widgets.add(new Widget(Kind.STATUS_INDICATOR, w.x(), w.y(), w.width(), w.height(), "", "", 0));
+                case "progress_bar" -> widgets.add(new Widget(Kind.PROGRESS_BAR, w.x(), w.y(), w.width(), w.height(), "", direction, 0, 0));
+                case "status_indicator" -> widgets.add(new Widget(Kind.STATUS_INDICATOR, w.x(), w.y(), w.width(), w.height(), "", "", 0, 0));
                 default -> {
                     // variable widgets (phase-gated), upgrade slots and the side configuration panel are not rendered yet
                 }
@@ -127,6 +136,7 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
             buf.writeUtf(w.storage(), MAX_STRING);
             buf.writeUtf(w.direction(), MAX_STRING);
             buf.writeVarInt(w.slot());
+            buf.writeVarInt(w.limit());
         }
     }
 
@@ -141,7 +151,7 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
         List<Widget> widgets = new ArrayList<>(count);
         for (int i = 0; i < count; i++) {
             widgets.add(new Widget(buf.readEnum(Kind.class), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(),
-                    buf.readUtf(MAX_STRING), buf.readUtf(MAX_STRING), buf.readVarInt()));
+                    buf.readUtf(MAX_STRING), buf.readUtf(MAX_STRING), buf.readVarInt(), buf.readVarInt()));
         }
         return new MenuLayout(width, height, background, widgets);
     }

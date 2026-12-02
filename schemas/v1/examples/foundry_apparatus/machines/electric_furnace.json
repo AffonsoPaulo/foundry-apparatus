@@ -10,6 +10,7 @@
       "id": "input",
       "resource_type": "foundry_apparatus:item",
       "slots": 1,
+      "slot_limit": 256,
       "direction": "in"
     },
     {

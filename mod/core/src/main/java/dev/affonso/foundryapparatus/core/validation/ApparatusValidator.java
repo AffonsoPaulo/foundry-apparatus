@@ -154,7 +154,7 @@ public final class ApparatusValidator {
         List<StorageSlotSpec> result = new ArrayList<>();
         Set<String> ids = new HashSet<>();
         for (ObjectReader s : r.objects("storages", false)) {
-            s.allow("id", "resource_type", "capacity", "slots", "slot_limit", "direction", "filter");
+            s.allow("id", "resource_type", "capacity", "slots", "slot_limit", "direction", "filter", "accept");
             Optional<String> id = s.localName("id", true);
             Optional<Identifier> type = s.vocabularyType("resource_type", true);
             boolean items = type.filter(ResourceTypeDescriptor.ITEM::equals).isPresent();
@@ -178,6 +178,12 @@ public final class ApparatusValidator {
             }
             StorageSlotSpec.Direction direction = s.enumValue("direction", false, List.of("in", "out", "both"))
                     .map(d -> StorageSlotSpec.Direction.valueOf(d.toUpperCase(Locale.ROOT))).orElse(StorageSlotSpec.Direction.BOTH);
+            Optional<String> accept = s.enumValue("accept", false, List.of("recipe_inputs", "any"));
+            if (accept.isPresent() && !items) {
+                s.domain("accept", "'" + accept.get() + "'", "only item storages have 'accept'");
+            } else if (accept.isPresent() && direction != StorageSlotSpec.Direction.IN) {
+                s.domain("accept", "'" + accept.get() + "'", "'accept' applies to input storages only (\"direction\": \"in\")");
+            }
             List<StorageSlotSpec.ResourceRef> filter = new ArrayList<>();
             for (ObjectReader f : s.objects("filter", false)) {
                 f.allow("id", "tag");
@@ -190,7 +196,8 @@ public final class ApparatusValidator {
                 continue;
             }
             if (id.isPresent() && items && slots.isPresent()) {
-                result.add(StorageSlotSpec.items(id.get(), (int) slots.getAsLong(), slotLimit, direction, filter, s.object().span()));
+                result.add(StorageSlotSpec.items(id.get(), (int) slots.getAsLong(), slotLimit, direction, filter,
+                        accept.filter("any"::equals).isPresent(), s.object().span()));
             } else if (id.isPresent() && type.isPresent() && capacity.isPresent()) {
                 result.add(StorageSlotSpec.of(id.get(), type.get(), capacity.getAsLong(), direction, filter, s.object().span()));
             }

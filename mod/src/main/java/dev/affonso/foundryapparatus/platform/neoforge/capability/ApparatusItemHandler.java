@@ -3,7 +3,9 @@ package dev.affonso.foundryapparatus.platform.neoforge.capability;
 import dev.affonso.foundryapparatus.core.runtime.storage.ItemResourceStorage;
 import dev.affonso.foundryapparatus.core.runtime.storage.ItemStackValue;
 import dev.affonso.foundryapparatus.core.runtime.storage.ItemVariant;
+import dev.affonso.foundryapparatus.core.api.Identifier;
 import dev.affonso.foundryapparatus.mod.block.FaceAccess;
+import dev.affonso.foundryapparatus.mod.registry.RuntimeSnapshotHolder;
 import dev.affonso.foundryapparatus.mod.persistence.MinecraftVariants;
 import java.util.List;
 import java.util.Optional;
@@ -18,12 +20,19 @@ import net.neoforged.neoforge.items.IItemHandler;
  */
 final class ApparatusItemHandler implements IItemHandler {
 
+    private final Identifier machineId;
     private final List<FaceAccess.Entry> storages;
     private final HolderLookup.Provider registries;
 
-    ApparatusItemHandler(List<FaceAccess.Entry> storages, HolderLookup.Provider registries) {
+    ApparatusItemHandler(Identifier machineId, List<FaceAccess.Entry> storages, HolderLookup.Provider registries) {
+        this.machineId = machineId;
         this.storages = storages;
         this.registries = registries;
+    }
+
+    /** Input storages take only items a recipe of the machine uses there. */
+    private boolean gate(Slot slot, ItemVariant variant) {
+        return RuntimeSnapshotHolder.acceptsFromOutside(machineId, slot.storage(), variant);
     }
 
     private record Slot(FaceAccess.Entry entry, ItemResourceStorage storage, int index) {
@@ -63,6 +72,9 @@ final class ApparatusItemHandler implements IItemHandler {
             return stack;
         }
         ItemVariant variant = MinecraftVariants.toVariant(stack, registries);
+        if (!gate(target.get(), variant)) {
+            return stack;
+        }
         long inserted = target.get().storage().insertIntoSlot(target.get().index(), variant, stack.getCount(), simulate);
         return inserted == 0 ? stack : stack.copyWithCount(stack.getCount() - (int) inserted);
     }
@@ -87,7 +99,9 @@ final class ApparatusItemHandler implements IItemHandler {
 
     @Override
     public boolean isItemValid(int slot, ItemStack stack) {
-        return slot(slot).filter(s -> s.entry().insert()).map(s -> s.storage().accepts(MinecraftVariants.toVariant(stack, registries)))
-                .orElse(false);
+        return slot(slot).filter(s -> s.entry().insert()).map(s -> {
+            ItemVariant variant = MinecraftVariants.toVariant(stack, registries);
+            return s.storage().accepts(variant) && gate(s, variant);
+        }).orElse(false);
     }
 }

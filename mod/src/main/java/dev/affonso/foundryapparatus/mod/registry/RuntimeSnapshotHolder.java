@@ -1,5 +1,6 @@
 package dev.affonso.foundryapparatus.mod.registry;
 
+import dev.affonso.foundryapparatus.core.model.StorageSlotSpec;
 import com.mojang.serialization.DataResult;
 import dev.affonso.foundryapparatus.core.api.Identifier;
 import dev.affonso.foundryapparatus.core.api.RecipeSourceOrigin;
@@ -65,7 +66,7 @@ public final class RuntimeSnapshotHolder {
 
     /** What a running server uses. {@code generation} grows with every rebuild. */
     public record Active(LoadSnapshot snapshot, long generation, MachineRecipeIndex index, ApparatusRuntimeEngine engine,
-            MinecraftComponents components) {
+            MinecraftComponents components, dev.affonso.foundryapparatus.core.runtime.recipe.RecipeInputGate inputGate) {
 
         public Optional<ApparatusDefinition> machine(Identifier id) {
             return Optional.ofNullable(snapshot.startupModels().machines().get(id))
@@ -349,7 +350,9 @@ public final class RuntimeSnapshotHolder {
         StorageFactory storages = new StorageFactory(MinecraftTagLookup.INSTANCE, components);
         RecipeExecutor executor = new RecipeExecutor(storages, components, new MinecraftItemBehavior(server::overworld),
                 () -> ThreadLocalRandom.current().nextDouble());
-        active = new Active(pass2, ++generations, MachineRecipeIndex.build(indexed), new ApparatusRuntimeEngine(storages, executor), components);
+        MachineRecipeIndex index = MachineRecipeIndex.build(indexed);
+        active = new Active(pass2, ++generations, index, new ApparatusRuntimeEngine(storages, executor), components,
+                new dev.affonso.foundryapparatus.core.runtime.recipe.RecipeInputGate(index, storages));
         List<ValidationDiagnostic> added = pass2.diagnostics().stream().filter(d -> !pass1.diagnostics().contains(d)).toList();
         if (!added.isEmpty()) {
             LOGGER.warn("Foundry Apparatus found {} problem(s) in game ids, data components or datapack recipes:\n{}", added.size(),
@@ -375,6 +378,26 @@ public final class RuntimeSnapshotHolder {
         pendingReload = null;
         LIVE.clear();
         RUNTIME_DIAGNOSTICS.clearWorldEntries();
+    }
+
+    /**
+     * Whether an item may enter a machine storage from outside (a player, a hopper, a pipe): an input storage takes only
+     * items some recipe of the machine uses there, unless the definition says {@code accept: any}; other storages take
+     * what their filter allows.
+     */
+    public static boolean acceptsFromOutside(dev.affonso.foundryapparatus.core.api.Identifier machineId,
+            dev.affonso.foundryapparatus.core.runtime.storage.ResourceStorage storage,
+            dev.affonso.foundryapparatus.core.runtime.storage.ItemVariant variant) {
+        if (storage.direction() != dev.affonso.foundryapparatus.core.model.StorageSlotSpec.Direction.IN) {
+            return true;
+        }
+        Active current = active;
+        if (current == null) {
+            return false;
+        }
+        boolean acceptAny = current.machine(machineId).flatMap(d -> d.storages().stream()
+                .filter(spec -> spec.id().equals(storage.storageId())).findFirst()).map(StorageSlotSpec::acceptAnyItem).orElse(false);
+        return acceptAny || current.inputGate().accepts(machineId, storage.storageId(), variant);
     }
 
     public static Optional<Active> active() {

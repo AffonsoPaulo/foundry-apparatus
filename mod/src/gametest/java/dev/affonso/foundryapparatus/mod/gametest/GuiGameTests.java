@@ -81,7 +81,42 @@ public final class GuiGameTests {
         helper.succeed();
     }
 
-    /** Every click type on machine and player slots keeps the number of items constant. */
+    /** The client half refuses the same items as the server, so a refused item never visually enters the slot. */
+    @GameTest(template = "empty_3x3x3")
+    public static void clientSlotsApplyTheServerRules(GameTestHelper helper) {
+        SingleApparatusBlockEntity entity = machine(helper, "example:electric_furnace");
+        ServerPlayer player = player(helper);
+        RuntimeMenu server = RuntimeMenu.server(11, player.getInventory(), entity).orElseThrow();
+        RegistryFriendlyByteBuf buf = new RegistryFriendlyByteBuf(Unpooled.buffer(), helper.getLevel().registryAccess());
+        server.writeOpenData(buf);
+        RuntimeMenu client = RuntimeMenu.client(11, player.getInventory(), buf);
+        ItemStack dirt = new ItemStack(Items.DIRT);
+        ItemStack iron = new ItemStack(Items.RAW_IRON);
+        helper.assertTrue(!client.slots.get(0).mayPlace(dirt), "the client input slot refuses an item no recipe uses");
+        helper.assertTrue(client.slots.get(0).mayPlace(iron), "the client input slot takes a recipe input");
+        helper.assertTrue(!client.slots.get(1).mayPlace(iron), "the client output slot takes nothing");
+        for (int i = 0; i < 2; i++) {
+            helper.assertTrue(client.slots.get(i).mayPlace(dirt) == server.slots.get(i).mayPlace(dirt)
+                    && client.slots.get(i).mayPlace(iron) == server.slots.get(i).mayPlace(iron), "client and server agree on slot " + i);
+        }
+        helper.succeed();
+    }
+
+    /** The cursor and the player's inventory never hold more than an item's stack size (it could not be saved). */
+    private static void assertNoOversizedStack(GameTestHelper helper, ServerPlayer player, AbstractContainerMenu menu, int[] click) {
+        helper.assertTrue(menu.getCarried().getCount() <= menu.getCarried().getMaxStackSize(),
+                "oversized cursor stack after " + ClickType.values()[click[2]] + " on slot " + click[0] + ": " + menu.getCarried());
+        for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
+            ItemStack stack = player.getInventory().getItem(i);
+            helper.assertTrue(stack.getCount() <= stack.getMaxStackSize(),
+                    "oversized stack in inventory slot " + i + " after " + ClickType.values()[click[2]] + ": " + stack);
+        }
+    }
+
+    /**
+     * Every click type on machine and player slots keeps the number of items constant. The furnace input has a slot_limit
+     * of 256, so it holds more than a stack: number keys, swaps and pickups must still hand out at most one stack.
+     */
     @GameTest(template = "empty_3x3x3")
     public static void clicksNeverDuplicateOrLoseItems(GameTestHelper helper) {
         SingleApparatusBlockEntity entity = machine(helper, "example:electric_furnace");
@@ -123,6 +158,7 @@ public final class GuiGameTests {
             long now = count(player, menu, entity, Items.RAW_IRON);
             helper.assertTrue(now == expected, "after " + ClickType.values()[click[2]] + " on slot " + click[0] + " there are " + now
                     + " raw iron instead of " + expected);
+            assertNoOversizedStack(helper, player, menu, click);
         }
         // Drags over the machine and player slots, starting from wherever the raw iron is now.
         int source = -1;
@@ -154,10 +190,45 @@ public final class GuiGameTests {
             long now = count(player, menu, entity, Items.RAW_IRON);
             helper.assertTrue(now == expected, "after " + ClickType.values()[click[2]] + " on slot " + click[0] + " there are " + now
                     + " raw iron instead of " + expected);
+            assertNoOversizedStack(helper, player, menu, click);
         }
         helper.assertTrue(menu.getCarried().isEmpty(), "nothing left in hand: " + menu.getCarried());
         helper.assertTrue(entity.instance().orElseThrow().storage("input").map(st -> !st.isEmpty()).orElse(false),
                 "the drags put raw iron into the machine");
+        helper.succeed();
+    }
+
+    /** A slot holding more than a stack (slot_limit 256) hands out at most one stack and is never replaced by another item. */
+    @GameTest(template = "empty_3x3x3")
+    public static void oversizedSlotsNeverHandOutMoreThanAStack(GameTestHelper helper) {
+        SingleApparatusBlockEntity entity = machine(helper, "example:electric_furnace");
+        ServerPlayer player = player(helper);
+        var registries = helper.getLevel().registryAccess();
+        var input = (ItemResourceStorage) entity.instance().orElseThrow().storage("input").orElseThrow();
+        input.insert(dev.affonso.foundryapparatus.mod.persistence.MinecraftVariants.toVariant(new ItemStack(Items.RAW_IRON), registries), 200, false);
+        player.getInventory().setItem(1, new ItemStack(Items.COBBLESTONE, 10));
+        RuntimeMenu menu = RuntimeMenu.server(9, player.getInventory(), entity).orElseThrow();
+        int firstPlayer = menu.machineSlotCount();
+        helper.assertTrue(menu.slots.get(0).getItem().getCount() == 200, "outside a click the slot shows its full count");
+        int[][] clicks = {
+                {0, 0, ClickType.SWAP.ordinal()},                    // key 1, empty hotbar slot: one stack comes out
+                {0, 1, ClickType.SWAP.ordinal()},                    // key 2, cobblestone: cannot replace 136 raw iron
+                {0, 0, ClickType.PICKUP.ordinal()},                  // empty cursor: one stack
+                {firstPlayer + 28, 0, ClickType.PICKUP.ordinal()},   // put the raw iron down on the cobblestone? swap with cursor
+                {0, 0, ClickType.PICKUP.ordinal()},                  // cursor holds cobblestone: cannot replace the slot
+                {0, 0, ClickType.THROW.ordinal()},                   // not with a full cursor
+        };
+        long ironBefore = count(player, menu, entity, Items.RAW_IRON);
+        long cobbleBefore = count(player, menu, entity, Items.COBBLESTONE);
+        for (int[] click : clicks) {
+            menu.clicked(click[0], click[1], ClickType.values()[click[2]], player);
+            helper.assertTrue(count(player, menu, entity, Items.RAW_IRON) == ironBefore
+                    && count(player, menu, entity, Items.COBBLESTONE) == cobbleBefore,
+                    "items changed after " + ClickType.values()[click[2]] + " on slot " + click[0]);
+            assertNoOversizedStack(helper, player, menu, click);
+        }
+        helper.assertTrue(input.count(v -> v.id().toString().equals("minecraft:raw_iron")) > 64, "the slot still holds its extra raw iron");
+        helper.assertTrue(input.count(v -> v.id().toString().equals("minecraft:cobblestone")) == 0, "no cobblestone replaced the raw iron");
         helper.succeed();
     }
 

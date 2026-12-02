@@ -1,5 +1,6 @@
 package dev.affonso.foundryapparatus.mod.menu;
 
+import dev.affonso.foundryapparatus.core.api.Identifier;
 import dev.affonso.foundryapparatus.core.model.ApparatusDefinition;
 import dev.affonso.foundryapparatus.core.model.GuiLayoutDefinition;
 import dev.affonso.foundryapparatus.core.model.StorageSlotSpec;
@@ -7,7 +8,7 @@ import dev.affonso.foundryapparatus.core.runtime.ApparatusInstance;
 import dev.affonso.foundryapparatus.core.runtime.storage.EnergyResourceStorage;
 import dev.affonso.foundryapparatus.core.runtime.storage.FluidResourceStorage;
 import dev.affonso.foundryapparatus.core.runtime.storage.ItemResourceStorage;
-import dev.affonso.foundryapparatus.core.runtime.storage.ItemVariant;
+import dev.affonso.foundryapparatus.core.runtime.storage.ItemStackValue;
 import dev.affonso.foundryapparatus.core.runtime.storage.ResourceStorage;
 import dev.affonso.foundryapparatus.mod.block.SingleApparatusBlockEntity;
 import dev.affonso.foundryapparatus.mod.persistence.MinecraftVariants;
@@ -15,11 +16,9 @@ import dev.affonso.foundryapparatus.mod.registry.RuntimeSnapshotHolder;
 import dev.affonso.foundryapparatus.platform.PlatformServices;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
@@ -55,6 +54,8 @@ public final class RuntimeMenu extends AbstractContainerMenu {
 
     private final MenuLayout layout;
     private final BlockPos pos;
+    private final Identifier machineId;
+    @Nullable private final Player owner;
     private long generation;
     private final int machineSlotCount;
 
@@ -70,11 +71,13 @@ public final class RuntimeMenu extends AbstractContainerMenu {
     private MenuState.Progress progress = new MenuState.Progress(0, 0);
     private MenuState.Status status = new MenuState.Status("IDLE", "NONE");
 
-    private RuntimeMenu(int containerId, Inventory inventory, MenuLayout layout, BlockPos pos, long generation,
+    private RuntimeMenu(int containerId, Inventory inventory, MenuLayout layout, BlockPos pos, Identifier machineId, long generation,
             @Nullable SingleApparatusBlockEntity entity, @Nullable ApparatusInstance openedInstance) {
         super(type, containerId);
         this.layout = layout;
         this.pos = pos;
+        this.machineId = machineId;
+        this.owner = inventory.player;
         this.generation = generation;
         this.entity = entity;
         this.openedInstance = openedInstance;
@@ -82,7 +85,7 @@ public final class RuntimeMenu extends AbstractContainerMenu {
         int machineSlots = 0;
         for (MenuLayout.Widget w : layout.widgets()) {
             if (w.kind() == MenuLayout.Kind.ITEM_SLOT) {
-                addSlot(new StorageSlot(this, w.storage(), w.slot(), w.x() + 1, w.y() + 1));
+                addSlot(new StorageSlot(this, w.storage(), w.slot(), w.limit(), w.x() + 1, w.y() + 1));
                 machineSlots++;
             }
         }
@@ -115,9 +118,10 @@ public final class RuntimeMenu extends AbstractContainerMenu {
     /** The client half, built from the opening data the server wrote in {@link #open}. */
     public static RuntimeMenu client(int containerId, Inventory inventory, RegistryFriendlyByteBuf buf) {
         BlockPos pos = buf.readBlockPos();
+        Identifier machineId = MinecraftVariants.id(buf.readResourceLocation());
         long generation = buf.readVarLong();
         MenuLayout layout = MenuLayout.CODEC.decode(buf);
-        return new RuntimeMenu(containerId, inventory, layout, pos, generation, null, null);
+        return new RuntimeMenu(containerId, inventory, layout, pos, machineId, generation, null, null);
     }
 
     /** The layout the machine shows now, if it declares a GUI. */
@@ -140,12 +144,14 @@ public final class RuntimeMenu extends AbstractContainerMenu {
             return Optional.empty();
         }
         long generation = RuntimeSnapshotHolder.active().map(RuntimeSnapshotHolder.Active::generation).orElse(0L);
-        return Optional.of(new RuntimeMenu(containerId, inventory, layout.get(), entity.getBlockPos(), generation, entity, instance.get()));
+        return Optional.of(new RuntimeMenu(containerId, inventory, layout.get(), entity.getBlockPos(), entity.definitionId(), generation,
+                entity, instance.get()));
     }
 
     /** Writes the opening data the client half is built from. */
     public void writeOpenData(RegistryFriendlyByteBuf buf) {
         buf.writeBlockPos(pos);
+        buf.writeResourceLocation(MinecraftVariants.location(machineId));
         buf.writeVarLong(generation);
         MenuLayout.CODEC.encode(buf, layout);
     }
@@ -174,7 +180,7 @@ public final class RuntimeMenu extends AbstractContainerMenu {
         RuntimeMenu[] created = new RuntimeMenu[1];
         PlatformServices.get().openMenu(player,
                 new SimpleMenuProvider((id, inventory, p) -> created[0] = new RuntimeMenu(id, inventory, layout.get(), entity.getBlockPos(),
-                        generation, entity, opened), title),
+                        entity.definitionId(), generation, entity, opened), title),
                 buf -> created[0].writeOpenData(buf));
         if (player.containerMenu instanceof RuntimeMenu menu && menu.entity == entity) {
             menu.sendFullSync();
@@ -242,10 +248,26 @@ public final class RuntimeMenu extends AbstractContainerMenu {
 
     // ---------------------------------------------------------------------------------------------- slot operations (server)
 
-    ItemStack view(String storageId, int index) {
+    /** The slot's contents as a stack (its full count, which a slot_limit may take beyond the item's stack size). */
+    ItemStack read(String storageId, int index) {
         return itemStorage(storageId).flatMap(s -> s.slot(index))
-                .map(v -> MinecraftVariants.toStack(v.variant(), (int) Math.min(v.count(), v.variant().maxStackSize()), entity.getLevel().registryAccess()))
+                .map(v -> MinecraftVariants.toStack(v.variant(), (int) Math.min(Integer.MAX_VALUE, v.count()), entity.getLevel().registryAccess()))
                 .orElse(ItemStack.EMPTY);
+    }
+
+    /** Writes a slot's whole contents; false when the storage refuses them (item not accepted, above the slot limit). */
+    boolean write(String storageId, int index, ItemStack stack) {
+        Optional<ItemResourceStorage> storage = itemStorage(storageId);
+        if (storage.isEmpty() || !writable()) {
+            return false;
+        }
+        Optional<ItemStackValue> value = stack.isEmpty() ? Optional.empty()
+                : Optional.of(new ItemStackValue(MinecraftVariants.toVariant(stack, entity.getLevel().registryAccess()), stack.getCount()));
+        boolean written = storage.get().setSlot(index, value, false);
+        if (written) {
+            storageChanged();
+        }
+        return written;
     }
 
     ItemStack extract(String storageId, int index, int amount) {
@@ -261,41 +283,25 @@ public final class RuntimeMenu extends AbstractContainerMenu {
         return taken;
     }
 
-    /** Inserts through a slot: the slot's own item, or any accepted item in an empty slot. Returns how many went in. */
-    int insert(String storageId, int index, ItemStack stack) {
-        if (stack.isEmpty() || !canInsert(storageId, stack)) {
-            return 0;
-        }
-        Optional<ItemResourceStorage> storage = itemStorage(storageId);
-        if (storage.isEmpty()) {
-            return 0;
-        }
-        ItemVariant variant = MinecraftVariants.toVariant(stack, entity.getLevel().registryAccess());
-        Optional<ItemVariant> held = storage.get().slot(index).map(v -> v.variant());
-        if (held.isPresent() && !held.get().equals(variant)) {
-            return 0;
-        }
-        int inserted = (int) storage.get().insert(variant, stack.getCount(), false);
-        if (inserted > 0) {
-            storageChanged();
-        }
-        return inserted;
-    }
-
     boolean canInsert(String storageId, ItemStack stack) {
         if (entity == null) {
-            return true; // the client predicts nothing for machine slots; the server decides
+            // The client applies the same rules from the definition and the synchronized recipes (the server decides).
+            return owner != null && ClientInputRules.accepts(owner.level(), machineId, storageId, stack);
         }
-        return writable() && itemStorage(storageId).filter(s -> s.direction() != StorageSlotSpec.Direction.OUT)
-                .map(s -> s.accepts(MinecraftVariants.toVariant(stack, entity.getLevel().registryAccess()))).orElse(false);
+        return writable() && itemStorage(storageId).filter(s -> s.direction() != StorageSlotSpec.Direction.OUT).map(s -> {
+            var variant = MinecraftVariants.toVariant(stack, entity.getLevel().registryAccess());
+            return s.accepts(variant) && RuntimeSnapshotHolder.acceptsFromOutside(entity.definitionId(), s, variant);
+        }).orElse(false);
     }
 
     boolean canExtract(String storageId) {
         return entity == null || writable() && itemStorage(storageId).isPresent();
     }
 
-    int capacity(String storageId) {
-        return itemStorage(storageId).map(s -> (int) Math.min(Integer.MAX_VALUE, s.capacity())).orElse(64);
+    /** How many of {@code stack} one slot of the storage holds (the declared slot_limit, else the item's stack size). */
+    int slotLimit(String storageId, ItemStack stack) {
+        return itemStorage(storageId).map(s -> (int) Math.min(Integer.MAX_VALUE,
+                s.slotLimitFor(MinecraftVariants.toVariant(stack, entity.getLevel().registryAccess())))).orElse(stack.getMaxStackSize());
     }
 
     void storageChanged() {
@@ -307,220 +313,61 @@ public final class RuntimeMenu extends AbstractContainerMenu {
 
     // ---------------------------------------------------------------------------------------------- clicks
 
-    // Drag state, mirroring the vanilla one (which is private): 0 idle, 1 collecting slots.
-    private int dragStatus;
-    private int dragType = -1;
-    private final Set<Slot> dragSlots = new LinkedHashSet<>();
+    private boolean clicking;
+
+    boolean isClicking() {
+        return clicking;
+    }
 
     /**
-     * Machine slots take and give items only through the storage: the vanilla code writes a copied stack back into a slot
-     * ({@code set}), which would duplicate or lose items with per-variant storages. So plain clicks, number-key swaps and
-     * drag splitting are handled here (on the server; the client is corrected by the slot sync), while shift-clicks,
-     * throwing and double-click collecting reach the storage through {@link StorageSlot#remove}.
+     * Vanilla click handling, with machine slots behaving like NeoForge item-handler slots: during a click each machine
+     * slot hands out one live stack, and whatever the click did to it (through {@code set} or in place, as bundles do) is
+     * written to the storage when the click ends.
      */
     @Override
     public void clicked(int slotId, int button, ClickType clickType, Player player) {
-        if (clickType == ClickType.QUICK_CRAFT) {
-            if (entity != null) {
-                drag(slotId, button, player);
-            }
+        if (entity == null) {
+            super.clicked(slotId, button, clickType, player);
             return;
         }
-        if (dragStatus != 0) {
-            resetDrag();
+        for (Slot slot : slots.subList(0, machineSlotCount)) {
+            ((StorageSlot) slot).refresh();
         }
-        if (slotId >= 0 && slotId < slots.size() && slots.get(slotId) instanceof StorageSlot slot) {
-            if (clickType == ClickType.PICKUP) {
-                if (entity != null && (button == 0 || button == 1)) {
-                    pickup(slot, button);
-                }
-                return;
+        clicking = true;
+        try {
+            super.clicked(slotId, button, clickType, player);
+        } finally {
+            clicking = false;
+            for (Slot slot : slots.subList(0, machineSlotCount)) {
+                ((StorageSlot) slot).flush();
             }
-            if (clickType == ClickType.SWAP) {
-                if (entity != null) {
-                    swap(slot, button, player);
-                }
-                return;
-            }
-        }
-        super.clicked(slotId, button, clickType, player);
-    }
-
-    private void resetDrag() {
-        dragStatus = 0;
-        dragType = -1;
-        dragSlots.clear();
-    }
-
-    /** Drag splitting over machine and player slots, as vanilla does it, with machine slots filled through the storage. */
-    private void drag(int slotId, int button, Player player) {
-        int previous = dragStatus;
-        int header = getQuickcraftHeader(button);
-        if ((previous != 1 || header != 2) && previous != header || getCarried().isEmpty()) {
-            resetDrag();
-            return;
-        }
-        if (header == 0) {
-            dragType = getQuickcraftType(button);
-            if (isValidQuickcraftType(dragType, player)) {
-                dragStatus = 1;
-                dragSlots.clear();
-            } else {
-                resetDrag();
-            }
-        } else if (header == 1) {
-            if (slotId < 0 || slotId >= slots.size()) {
-                return;
-            }
-            Slot slot = slots.get(slotId);
-            ItemStack carried = getCarried();
-            if (canItemQuickReplace(slot, carried, true) && slot.mayPlace(carried)
-                    && (dragType == 2 || carried.getCount() > dragSlots.size())) {
-                dragSlots.add(slot);
-            }
-        } else if (header == 2) {
-            List<Slot> targets = new ArrayList<>(dragSlots);
-            int type = dragType;
-            resetDrag();
-            if (targets.size() == 1) {
-                clicked(targets.get(0).index, type, ClickType.PICKUP, player);
-                return;
-            }
-            ItemStack template = getCarried().copy();
-            int remaining = getCarried().getCount();
-            for (Slot slot : targets) {
-                ItemStack carried = template.copyWithCount(Math.max(0, remaining));
-                if (carried.isEmpty() || !canItemQuickReplace(slot, template, true) || !slot.mayPlace(template)
-                        || type != 2 && template.getCount() < targets.size()) {
-                    continue;
-                }
-                int share = getQuickCraftPlaceCount(new java.util.HashSet<>(targets), type, template);
-                if (slot instanceof StorageSlot storageSlot) {
-                    int inserted = insert(storageSlot.storageId(), storageSlot.index(), template.copyWithCount(Math.min(share, carried.getCount())));
-                    remaining -= inserted;
-                } else {
-                    int existing = slot.hasItem() ? slot.getItem().getCount() : 0;
-                    int limit = Math.min(template.getMaxStackSize(), slot.getMaxStackSize(template));
-                    int total = Math.min(share + existing, limit);
-                    remaining -= total - existing;
-                    slot.setByPlayer(template.copyWithCount(total));
-                }
-            }
-            setCarried(template.copyWithCount(Math.max(0, remaining)));
-        } else {
-            resetDrag();
         }
     }
 
-    /**
-     * Number-key swap between a machine slot and a hotbar (or offhand) slot: the machine's stack goes to the hotbar and
-     * the hotbar's stack into the storage; whatever the storage does not take goes back to the player's inventory.
-     */
-    private void swap(StorageSlot slot, int button, Player player) {
-        if (!(button >= 0 && button < 9 || button == 40)) {
-            return;
-        }
-        net.minecraft.world.entity.player.Inventory inventory = player.getInventory();
-        ItemStack hotbar = inventory.getItem(button);
-        ItemStack view = view(slot.storageId(), slot.index());
-        if (view.isEmpty() && hotbar.isEmpty() || !view.isEmpty() && ItemStack.isSameItemSameComponents(view, hotbar)) {
-            return;
-        }
-        if (view.isEmpty()) {
-            int inserted = insert(slot.storageId(), slot.index(), hotbar.copy());
-            hotbar.shrink(inserted);
-            inventory.setItem(button, hotbar);
-            return;
-        }
-        if (!hotbar.isEmpty() && !canInsert(slot.storageId(), hotbar)) {
-            return; // the machine would not take the hotbar's stack back
-        }
-        ItemStack taken = extract(slot.storageId(), slot.index(), view.getCount());
-        if (taken.isEmpty()) {
-            return;
-        }
-        ItemStack giving = hotbar.copy();
-        if (!giving.isEmpty()) {
-            giving.shrink(insertAnywhere(slot.storageId(), giving));
-        }
-        inventory.setItem(button, taken);
-        if (!giving.isEmpty()) {
-            inventory.placeItemBackInInventory(giving);
-        }
-    }
-
-    private void pickup(StorageSlot slot, int button) {
-        ItemStack carried = getCarried();
-        ItemStack view = view(slot.storageId(), slot.index());
-        if (carried.isEmpty()) {
-            if (!view.isEmpty()) {
-                int amount = button == 0 ? view.getCount() : (view.getCount() + 1) / 2;
-                setCarried(extract(slot.storageId(), slot.index(), amount));
-            }
-            return;
-        }
-        int inserted = insert(slot.storageId(), slot.index(), carried.copyWithCount(button == 0 ? carried.getCount() : 1));
-        if (inserted > 0) {
-            carried.shrink(inserted);
-            setCarried(carried);
-        } else if (!view.isEmpty() && ItemStack.isSameItemSameComponents(view, carried)) {
-            int room = carried.getMaxStackSize() - carried.getCount();
-            ItemStack taken = extract(slot.storageId(), slot.index(), Math.min(room, view.getCount()));
-            carried.grow(taken.getCount());
-            setCarried(carried);
-        }
-    }
-
-    /** Shift-click: machine slots to the player inventory, or the player's stack into the first storages that take it. */
+    /** Shift-click, the usual way: machine slots to the player inventory, player stacks into the machine slots. */
     @Override
     public ItemStack quickMoveStack(Player player, int index) {
-        if (entity == null || index < 0 || index >= slots.size()) {
-            return ItemStack.EMPTY; // the server moves the items and resynchronizes the client
+        if (index < 0 || index >= slots.size()) {
+            return ItemStack.EMPTY;
         }
         Slot slot = slots.get(index);
-        if (slot instanceof StorageSlot storageSlot) {
-            ItemStack view = view(storageSlot.storageId(), storageSlot.index());
-            if (view.isEmpty() || !canExtract(storageSlot.storageId())) {
-                return ItemStack.EMPTY;
-            }
-            ItemStack moving = view.copy();
-            moveItemStackTo(moving, machineSlotCount, slots.size(), true);
-            int moved = view.getCount() - moving.getCount();
-            if (moved > 0) {
-                ItemStack taken = extract(storageSlot.storageId(), storageSlot.index(), moved);
-                if (taken.getCount() != moved) { // cannot happen on the server thread; never lose items if it does
-                    LOGGER.error("Foundry Apparatus moved {} items but extracted {} from {}", moved, taken.getCount(), storageSlot.storageId());
-                }
-            }
+        if (!slot.hasItem() || slot instanceof StorageSlot && !slot.mayPickup(player)) {
             return ItemStack.EMPTY;
         }
         ItemStack stack = slot.getItem();
-        if (stack.isEmpty()) {
+        ItemStack before = stack.copy();
+        boolean moved = slot instanceof StorageSlot
+                ? moveItemStackTo(stack, machineSlotCount, slots.size(), true)
+                : machineSlotCount > 0 && moveItemStackTo(stack, 0, machineSlotCount, false);
+        if (!moved) {
             return ItemStack.EMPTY;
         }
-        Set<String> tried = new LinkedHashSet<>();
-        for (Slot target : slots.subList(0, machineSlotCount)) {
-            StorageSlot storageSlot = (StorageSlot) target;
-            if (stack.isEmpty() || !tried.add(storageSlot.storageId())) {
-                continue;
-            }
-            int inserted = insertAnywhere(storageSlot.storageId(), stack);
-            stack.shrink(inserted);
+        if (stack.isEmpty()) {
+            slot.setByPlayer(ItemStack.EMPTY);
+        } else {
+            slot.setChanged();
         }
-        slot.setChanged();
-        return ItemStack.EMPTY;
-    }
-
-    private int insertAnywhere(String storageId, ItemStack stack) {
-        if (!canInsert(storageId, stack)) {
-            return 0;
-        }
-        int inserted = itemStorage(storageId).map(s -> (int) s.insert(MinecraftVariants.toVariant(stack, entity.getLevel().registryAccess()),
-                stack.getCount(), false)).orElse(0);
-        if (inserted > 0) {
-            storageChanged();
-        }
-        return inserted;
+        return stack.getCount() == before.getCount() ? ItemStack.EMPTY : before;
     }
 
     // ---------------------------------------------------------------------------------------------- validity

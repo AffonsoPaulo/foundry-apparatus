@@ -74,6 +74,28 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
         renderTooltip(graphics, mouseX, mouseY);
     }
 
+    /** Machine slots may hold thousands of an item (slot_limit): counts from 1000 on are abbreviated (1.2k, 35k, 1.2M). */
+    @Override
+    protected void renderSlotContents(GuiGraphics graphics, net.minecraft.world.item.ItemStack stack,
+            net.minecraft.world.inventory.Slot slot, @org.jetbrains.annotations.Nullable String countString) {
+        if (countString == null && slot instanceof dev.affonso.foundryapparatus.mod.menu.StorageSlot && stack.getCount() >= 1000) {
+            countString = abbreviate(stack.getCount());
+        }
+        super.renderSlotContents(graphics, stack, slot, countString);
+    }
+
+    static String abbreviate(long count) {
+        String[] units = {"", "k", "M", "B"};
+        double value = count;
+        int unit = 0;
+        while (value >= 1000 && unit < units.length - 1) {
+            value /= 1000;
+            unit++;
+        }
+        String number = value < 10 ? String.format(Locale.ROOT, "%.1f", Math.floor(value * 10) / 10) : String.valueOf((long) value);
+        return number.replace(".0", "") + units[unit];
+    }
+
     @Override
     protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
         graphics.drawString(font, title, titleLabelX, titleLabelY, 0xFF404040, false);
@@ -124,12 +146,50 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
         }
     }
 
-    private static void panel(GuiGraphics graphics, int x, int y, int width, int height) {
-        graphics.fill(x, y, x + width, y + height, PANEL);
-        graphics.fill(x, y, x + width - 1, y + 1, LIGHT);
-        graphics.fill(x, y, x + 1, y + height - 1, LIGHT);
-        graphics.fill(x + 1, y + height - 1, x + width, y + height, DARK);
-        graphics.fill(x + width - 1, y + 1, x + width, y + height, DARK);
+    private static final int OUTLINE = 0xFF000000;
+
+    /** The four 4x4 corners of the vanilla container panel (K outline, W light, g panel, D shadow, . transparent). */
+    private static final String[] TOP_LEFT = {"..KK", ".KWW", "KWWW", "KWWW"};
+    private static final String[] TOP_RIGHT = {"K...", "WK..", "WgK.", "gDDK"};
+    private static final String[] BOTTOM_LEFT = {"KWWg", ".KgD", "..KD", "...K"};
+    private static final String[] BOTTOM_RIGHT = {"DDDK", "DDDK", "DDK.", "KK.."};
+
+    /** A panel drawn like the vanilla container backgrounds: black outline with rounded corners, light and shadow bevels. */
+    static void panel(GuiGraphics graphics, int x, int y, int width, int height) {
+        int r = x + width;
+        int b = y + height;
+        graphics.fill(x + 3, y + 3, r - 3, b - 3, PANEL);
+        // edges between the corners: outline, two bevel pixels, panel
+        graphics.fill(x + 4, y, r - 4, y + 1, OUTLINE);
+        graphics.fill(x + 4, y + 1, r - 4, y + 3, LIGHT);
+        graphics.fill(x + 4, b - 1, r - 4, b, OUTLINE);
+        graphics.fill(x + 4, b - 3, r - 4, b - 1, DARK);
+        graphics.fill(x, y + 4, x + 1, b - 4, OUTLINE);
+        graphics.fill(x + 1, y + 4, x + 3, b - 4, LIGHT);
+        graphics.fill(r - 1, y + 4, r, b - 4, OUTLINE);
+        graphics.fill(r - 3, y + 4, r - 1, b - 4, DARK);
+        graphics.fill(x + 3, y + 3, x + 4, y + 4, LIGHT); // the vanilla extra highlight pixel
+        corner(graphics, x, y, TOP_LEFT);
+        corner(graphics, r - 4, y, TOP_RIGHT);
+        corner(graphics, x, b - 4, BOTTOM_LEFT);
+        corner(graphics, r - 4, b - 4, BOTTOM_RIGHT);
+    }
+
+    private static void corner(GuiGraphics graphics, int x, int y, String[] rows) {
+        for (int dy = 0; dy < rows.length; dy++) {
+            for (int dx = 0; dx < rows[dy].length(); dx++) {
+                int color = switch (rows[dy].charAt(dx)) {
+                    case 'K' -> OUTLINE;
+                    case 'W' -> LIGHT;
+                    case 'g' -> PANEL;
+                    case 'D' -> DARK;
+                    default -> 0;
+                };
+                if (color != 0) {
+                    graphics.fill(x + dx, y + dy, x + dx + 1, y + dy + 1, color);
+                }
+            }
+        }
     }
 
     private static void slotFrame(GuiGraphics graphics, int x, int y) {

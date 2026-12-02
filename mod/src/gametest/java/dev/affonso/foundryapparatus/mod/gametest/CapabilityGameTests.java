@@ -160,6 +160,27 @@ public final class CapabilityGameTests {
         helper.succeed();
     }
 
+    /** An input storage takes only items some recipe of the machine uses; anything else is refused from outside. */
+    @GameTest(template = "empty_3x3x3")
+    public static void inputStoragesOnlyTakeRecipeInputs(GameTestHelper helper) {
+        BlockPos pos = new BlockPos(1, 1, 1);
+        helper.setBlock(pos, block("example:electric_furnace"));
+        IItemHandler items = capability(helper, Capabilities.ItemHandler.BLOCK, pos, Direction.UP);
+        ItemStack dirt = new ItemStack(Items.DIRT, 5);
+        helper.assertTrue(ItemHandlerHelper.insertItem(items, dirt.copy(), false).getCount() == 5, "dirt is no recipe input: refused");
+        for (int slot = 0; slot < items.getSlots(); slot++) {
+            helper.assertTrue(!items.isItemValid(slot, dirt), "no slot reports dirt as valid");
+        }
+        helper.assertTrue(ItemHandlerHelper.insertItem(items, new ItemStack(Items.RAW_IRON, 5), false).isEmpty(), "raw iron is a recipe input");
+        var entity = (dev.affonso.foundryapparatus.mod.block.SingleApparatusBlockEntity) helper.getBlockEntity(pos);
+        var player = helper.makeMockServerPlayerInLevel();
+        var menu = dev.affonso.foundryapparatus.mod.menu.RuntimeMenu.server(1, player.getInventory(), entity).orElseThrow();
+        helper.assertTrue(!menu.slots.get(0).mayPlace(dirt) && menu.slots.get(0).mayPlace(new ItemStack(Items.RAW_IRON)),
+                "the menu applies the same rule to the input slot");
+        helper.assertTrue(!menu.slots.get(1).mayPlace(new ItemStack(Items.RAW_IRON)), "the output slot takes nothing from the player");
+        helper.succeed();
+    }
+
     /** A saved side configuration (host.side_config) is applied on load and written back on save. */
     @GameTest(template = "empty_3x3x3")
     public static void savedSideConfigurationIsAppliedAndKept(GameTestHelper helper) {
