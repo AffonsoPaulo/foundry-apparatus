@@ -23,7 +23,12 @@ import net.minecraft.resources.ResourceLocation;
  * of later tasks (upgrade slots, side configuration panel) are left out.
  */
 public record MenuLayout(int width, int height, Optional<ResourceLocation> background, List<Widget> widgets,
-        boolean sideConfigEditable, List<StorageInfo> storages) {
+        boolean sideConfigEditable, List<StorageInfo> storages, Title title) {
+
+    /** Where the title is drawn: {@code align} is left, center, right or hidden; {@code x}/{@code y} override when set. */
+    public record Title(String align, Optional<Integer> x, Optional<Integer> y) {
+        public static final Title CENTER = new Title("CENTER", Optional.empty(), Optional.empty());
+    }
 
     /** A storage the side configuration can bind a face to: its id and resource kind (item, fluid, energy). */
     public record StorageInfo(String id, String kind) {
@@ -122,7 +127,10 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
                 storages.add(new StorageInfo(spec.id(), kind));
             }
         }
-        return new MenuLayout(clamp(gui.width()), clamp(gui.height()), background, widgets, editable, storages);
+        var t = gui.title();
+        Title title = new Title(t.align().name(), t.x().isPresent() ? Optional.of(t.x().getAsInt()) : Optional.empty(),
+                t.y().isPresent() ? Optional.of(t.y().getAsInt()) : Optional.empty());
+        return new MenuLayout(clamp(gui.width()), clamp(gui.height()), background, widgets, editable, storages, title);
     }
 
     private static int clamp(int value) {
@@ -157,6 +165,9 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
             buf.writeVarInt(w.slot());
             buf.writeVarInt(w.limit());
         }
+        buf.writeUtf(layout.title.align(), 16);
+        buf.writeOptional(layout.title.x(), FriendlyByteBuf::writeVarInt);
+        buf.writeOptional(layout.title.y(), FriendlyByteBuf::writeVarInt);
         buf.writeBoolean(layout.sideConfigEditable);
         buf.writeVarInt(layout.storages.size());
         for (StorageInfo s : layout.storages) {
@@ -178,6 +189,7 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
             widgets.add(new Widget(buf.readEnum(Kind.class), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(),
                     buf.readUtf(MAX_STRING), buf.readUtf(MAX_STRING), buf.readVarInt(), buf.readVarInt()));
         }
+        Title title = new Title(buf.readUtf(16), buf.readOptional(FriendlyByteBuf::readVarInt), buf.readOptional(FriendlyByteBuf::readVarInt));
         boolean editable = buf.readBoolean();
         int storageCount = buf.readVarInt();
         if (storageCount < 0 || storageCount > MAX_STORAGES) {
@@ -187,6 +199,6 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
         for (int i = 0; i < storageCount; i++) {
             storages.add(new StorageInfo(buf.readUtf(MAX_STRING), buf.readUtf(MAX_STRING)));
         }
-        return new MenuLayout(width, height, background, widgets, editable, storages);
+        return new MenuLayout(width, height, background, widgets, editable, storages, title);
     }
 }

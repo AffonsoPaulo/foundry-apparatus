@@ -78,7 +78,7 @@ public final class CrossReferenceValidator {
         machines.forEach(m -> machinesById.put(m.id(), m));
 
         // Standalone GUIs and logic: context-free checks, once, so unattached files are validated too.
-        guis.values().forEach(g -> g.widgets().forEach(w -> vocabulary.checkWidget(w, Optional.empty())));
+        guis.values().forEach(g -> g.allWidgets().forEach(w -> vocabulary.checkWidget(w, Optional.empty())));
         Set<Identifier> validGraphs = new TreeSet<>();
         logics.forEach((id, logic) -> {
             int logicMark = ctx.out().size();
@@ -105,14 +105,14 @@ public final class CrossReferenceValidator {
                             root.withFieldPath(JsonPointer.child(JsonPointer.child(root.fieldPath(), "carrier"), "bar_binding")));
                 }
             }
-            machine.inlineGui().ifPresent(g -> g.widgets().forEach(w -> vocabulary.checkWidget(w, Optional.of(scope))));
+            machine.inlineGui().ifPresent(g -> checkGuiInScope(g, scope));
             machine.guiRef().ifPresent(ref -> {
                 GuiLayoutDefinition gui = guis.get(ref);
                 if (gui == null) {
                     vocabulary.reportUnknown("GUI", ref.toString(), ids(guis.keySet()), child(root, "gui"));
                     disabled.add("gui:" + machine.id());
                 } else {
-                    gui.widgets().forEach(w -> vocabulary.checkWidget(w, Optional.of(scope)));
+                    checkGuiInScope(gui, scope);
                 }
             });
 
@@ -278,6 +278,17 @@ public final class CrossReferenceValidator {
 
     private static List<String> ids(Collection<Identifier> ids) {
         return ids.stream().map(Identifier::toString).toList();
+    }
+
+    /** Widgets of every panel against the machine, and storage styles naming storages the machine has. */
+    private void checkGuiInScope(GuiLayoutDefinition gui, MachineScope scope) {
+        gui.allWidgets().forEach(w -> vocabulary.checkWidget(w, Optional.of(scope)));
+        for (String storage : gui.storageStyles().keySet()) {
+            if (scope.storage(storage).isEmpty()) {
+                vocabulary.reportUnknown("storage", storage, scope.storages().stream().map(StorageSlotSpec::id).toList(),
+                        gui.span().withFieldPath(JsonPointer.child(JsonPointer.child(gui.span().fieldPath(), "storage_styles"), storage)));
+            }
+        }
     }
 
     private static SourceSpan child(SourceSpan span, String name) {

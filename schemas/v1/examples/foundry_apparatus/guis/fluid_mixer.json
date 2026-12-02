@@ -4,6 +4,13 @@
   "width": 176,
   "height": 166,
   "background_texture": "example:gui/fluid_mixer",
+  "title": "center",
+  "storage_styles": {
+    "water_in": { "name": "Water", "color": "#3bc9db" },
+    "lava_in": { "name": "Lava", "color": "#f06595" },
+    "output": { "name": "Output", "color": "#9775fa" },
+    "energy": { "name": "Energy", "color": "#e03131" }
+  },
   "widgets": [
     {
       "id": "water",

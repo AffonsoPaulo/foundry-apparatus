@@ -162,7 +162,7 @@ class FoundationTest {
     void activeFeatureIsSilent() {
         FeatureGate gate = new FeatureGate(DiagnosticCatalog.bundled(), Set.of("wall_sharing"));
         assertTrue(gate.use(FeatureGate.Construct.WALL_SHARING, SourceSpan.of("machines/a.json", "/x")).isEmpty());
-        assertEquals(9, FeatureGate.table().size());
+        assertEquals(11, FeatureGate.table().size());
     }
 
     // ------------------------------------------------------------------ Fuzzy matching
@@ -188,7 +188,7 @@ class FoundationTest {
     @Test
     void builtinVocabularyBaseline() {
         var registry = BuiltinVocabulary.registry();
-        assertEquals(10, registry.widgetIds().size());
+        assertEquals(12, registry.widgetIds().size());
         assertEquals(3, registry.triggerIds().size());
         assertEquals(1, registry.conditionIds().size());
         assertEquals(2, registry.actionIds().size());

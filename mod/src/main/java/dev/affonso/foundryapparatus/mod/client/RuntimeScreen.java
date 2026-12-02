@@ -145,7 +145,16 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
 
     @Override
     protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
-        graphics.drawString(font, title, titleLabelX, titleLabelY, 0xFF404040, false);
+        MenuLayout.Title placement = menu.layout().title();
+        if (!placement.align().equals("HIDDEN")) {
+            int width = font.width(title);
+            int x = placement.x().orElseGet(() -> switch (placement.align()) {
+                case "LEFT" -> 8;
+                case "RIGHT" -> imageWidth - 8 - width;
+                default -> (imageWidth - width) / 2;
+            });
+            graphics.drawString(font, title, x, placement.y().orElse(titleLabelY), 0xFF404040, false);
+        }
         if (inventory.isPresent()) {
             graphics.drawString(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, 0xFF404040, false);
         }
