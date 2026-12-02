@@ -362,7 +362,7 @@ public final class ReloadableDefinitionValidator {
             return Optional.empty();
         }
         GuiLayoutDefinition l = layout.get();
-        return Optional.of(new GuiLayoutDefinition(header, l.width(), l.height(), l.backgroundTexture(), l.theme(), l.widgets(), l.span()));
+        return Optional.of(l.withHeader(header));
     }
 
     public Optional<LogicDefinition> logic(JsonObject root, String relativePath) {

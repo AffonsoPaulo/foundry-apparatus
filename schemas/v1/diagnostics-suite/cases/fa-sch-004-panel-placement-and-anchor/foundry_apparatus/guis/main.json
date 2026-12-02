@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "id": "case:main",
+  "width": 176,
+  "height": 166,
+  "widgets": [],
+  "panels": [
+    { "id": "sides", "placement": "right", "width": 80, "height": 80, "anchor": { "to": "main", "side": "left" } }
+  ]
+}

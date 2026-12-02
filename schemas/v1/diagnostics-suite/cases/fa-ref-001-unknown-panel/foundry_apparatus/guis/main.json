@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "id": "case:main",
+  "width": 176,
+  "height": 166,
+  "widgets": [
+    { "id": "open", "type": "foundry_apparatus:panel_button", "x": 8, "y": 8, "width": 16, "height": 16, "params": { "panel": "sidez" } }
+  ],
+  "panels": [
+    { "id": "sides", "placement": "right", "width": 80, "height": 80 }
+  ]
+}

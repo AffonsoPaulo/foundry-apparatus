@@ -12,7 +12,11 @@ import dev.affonso.foundryapparatus.core.model.BlockPhysicalProperties;
 import dev.affonso.foundryapparatus.core.model.ComponentSpec;
 import dev.affonso.foundryapparatus.core.model.DefinitionHeader;
 import dev.affonso.foundryapparatus.core.model.GuiLayoutDefinition;
+import dev.affonso.foundryapparatus.core.model.GuiLayoutDefinition.Anchor;
+import dev.affonso.foundryapparatus.core.model.GuiLayoutDefinition.GuiPanelDefinition;
+import dev.affonso.foundryapparatus.core.model.GuiLayoutDefinition.GuiTitle;
 import dev.affonso.foundryapparatus.core.model.GuiLayoutDefinition.GuiWidgetDefinition;
+import dev.affonso.foundryapparatus.core.model.GuiLayoutDefinition.StorageStyle;
 import dev.affonso.foundryapparatus.core.model.LogicDefinition;
 import dev.affonso.foundryapparatus.core.model.LogicDefinition.LogicEdgeSpec;
 import dev.affonso.foundryapparatus.core.model.LogicDefinition.LogicNodeSpec;
@@ -30,6 +34,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.OptionalDouble;
 import java.util.OptionalLong;
 import java.util.Set;
@@ -312,17 +317,101 @@ public final class DefinitionReader {
 
     // ------------------------------------------------------------------------------------------ GUI
 
+    /** Upper bounds for a GUI (generous, defensive against pathological layouts). */
+    static final int MAX_GUI_WIDGETS = 256;
+    static final int MAX_GUI_PANELS = 32;
+    private static final Identifier PANEL_BUTTON = Identifier.of("foundry_apparatus", "panel_button");
+    private static final Identifier SIDE_CONFIG_BUTTON = Identifier.of("foundry_apparatus", "side_config_button");
+    private static final Identifier PLAYER_INVENTORY = Identifier.of("foundry_apparatus", "player_inventory");
+
     /** Reads layout fields; {@code header} is present for standalone files. */
     public Optional<GuiLayoutDefinition> guiLayout(ObjectReader r, Optional<DefinitionHeader> header) {
-        r.allow("width", "height", "background_texture", "theme", "widgets");
+        r.allow("width", "height", "background_texture", "theme", "title", "auto_side_config", "storage_styles", "widgets", "panels");
         OptionalLong width = r.integer("width", true, 1, Integer.MAX_VALUE);
         OptionalLong height = r.integer("height", true, 1, Integer.MAX_VALUE);
         Optional<Identifier> background = r.identifier("background_texture", false);
         Optional<String> theme = r.string("theme", false);
-        List<GuiWidgetDefinition> widgets = new ArrayList<>();
+        GuiTitle title = guiTitle(r);
+        boolean autoSideConfig = r.bool("auto_side_config", true);
+        Map<String, StorageStyle> styles = storageStyles(r);
         Set<String> ids = new HashSet<>();
-        for (ObjectReader w : r.objects("widgets", true)) {
-            w.allow("id", "type", "x", "y", "width", "height", "target_binding", "params");
+        List<GuiWidgetDefinition> widgets = guiWidgets(r, ids, true);
+        List<GuiPanelDefinition> panels = new ArrayList<>();
+        Set<String> panelIds = new HashSet<>();
+        for (ObjectReader pr : r.objects("panels", false)) {
+            guiPanel(pr, ids, panelIds).ifPresent(panels::add);
+        }
+        if (width.isEmpty() || height.isEmpty()) {
+            return Optional.empty();
+        }
+        GuiLayoutDefinition layout = new GuiLayoutDefinition(header, (int) width.getAsLong(), (int) height.getAsLong(),
+                background, theme, title, autoSideConfig, styles, widgets, panels, r.object().span());
+        checkPanels(r, layout);
+        return Optional.of(layout);
+    }
+
+    private GuiTitle guiTitle(ObjectReader r) {
+        Optional<JsonValue> raw = r.raw("title");
+        if (raw.isEmpty()) {
+            return GuiTitle.DEFAULT;
+        }
+        List<String> aligns = List.of("left", "center", "right", "hidden");
+        if (raw.get() instanceof JsonString) {
+            return r.enumValue("title", false, aligns)
+                    .map(a -> new GuiTitle(GuiTitle.Align.valueOf(a.toUpperCase(Locale.ROOT)), OptionalInt.empty(), OptionalInt.empty()))
+                    .orElse(GuiTitle.DEFAULT);
+        }
+        Optional<JsonObject> object = r.object("title", false);
+        if (object.isEmpty()) {
+            return GuiTitle.DEFAULT;
+        }
+        ObjectReader t = ctx.reader(object.get());
+        t.allow("align", "x", "y");
+        GuiTitle.Align align = t.enumValue("align", false, aligns).map(a -> GuiTitle.Align.valueOf(a.toUpperCase(Locale.ROOT)))
+                .orElse(GuiTitle.Align.CENTER);
+        OptionalLong x = t.integer("x", false, Integer.MIN_VALUE, Integer.MAX_VALUE);
+        OptionalLong y = t.integer("y", false, Integer.MIN_VALUE, Integer.MAX_VALUE);
+        t.finish();
+        return new GuiTitle(align, x.isPresent() ? OptionalInt.of((int) x.getAsLong()) : OptionalInt.empty(),
+                y.isPresent() ? OptionalInt.of((int) y.getAsLong()) : OptionalInt.empty());
+    }
+
+    private Map<String, StorageStyle> storageStyles(ObjectReader r) {
+        Map<String, StorageStyle> out = new LinkedHashMap<>();
+        Optional<JsonObject> object = r.object("storage_styles", false);
+        if (object.isEmpty()) {
+            return out;
+        }
+        ObjectReader styles = ctx.reader(object.get());
+        for (JsonObject.Member member : object.get().members().values()) {
+            styles.allow(member.name());
+            Optional<JsonObject> value = styles.object(member.name(), false);
+            if (value.isEmpty()) {
+                continue;
+            }
+            ObjectReader s = ctx.reader(value.get());
+            s.allow("name", "color");
+            Optional<String> name = s.string("name", false);
+            OptionalInt color = OptionalInt.empty();
+            Optional<String> hex = s.string("color", false);
+            if (hex.isPresent()) {
+                if (hex.get().matches("#[0-9a-fA-F]{6}")) {
+                    color = OptionalInt.of(Integer.parseInt(hex.get().substring(1), 16));
+                } else {
+                    s.domain("color", "'" + hex.get() + "'", "a colour written as #RRGGBB");
+                }
+            }
+            s.finish();
+            out.put(member.name(), new StorageStyle(name, color));
+        }
+        styles.finish();
+        return out;
+    }
+
+    private List<GuiWidgetDefinition> guiWidgets(ObjectReader r, Set<String> ids, boolean required) {
+        List<GuiWidgetDefinition> widgets = new ArrayList<>();
+        for (ObjectReader w : r.objects("widgets", required)) {
+            w.allow("id", "type", "x", "y", "width", "height", "target_binding", "params", "style");
             Optional<String> id = w.localName("id", true);
             Optional<Identifier> type = w.vocabularyType("type", true);
             OptionalLong x = w.integer("x", true, 0, Integer.MAX_VALUE);
@@ -331,21 +420,153 @@ public final class DefinitionReader {
             OptionalLong wh = w.integer("height", true, 1, Integer.MAX_VALUE);
             Optional<String> binding = w.localName("target_binding", false);
             JsonObject params = w.object("params", false).orElse(EMPTY_PARAMS);
+            Optional<JsonObject> style = w.object("style", false);
             w.finish();
             if (id.isPresent() && !ids.add(id.get())) {
                 w.domain("id", "'" + id.get() + "'", "a widget id unique within the GUI");
                 continue;
             }
+            if (ids.size() > MAX_GUI_WIDGETS) {
+                w.domain("id", "'" + id.orElse("") + "'", "at most " + MAX_GUI_WIDGETS + " widgets in one GUI");
+                continue;
+            }
+            style.ifPresent(st -> ctx.gate().use(FeatureGate.Construct.WIDGET_STYLE, w.spanOf("style")).ifPresent(ctx.out()::add));
             if (id.isPresent() && type.isPresent() && x.isPresent() && y.isPresent() && ww.isPresent() && wh.isPresent()) {
                 widgets.add(new GuiWidgetDefinition(id.get(), type.get(), (int) x.getAsLong(), (int) y.getAsLong(),
-                        (int) ww.getAsLong(), (int) wh.getAsLong(), binding, params, w.object().span()));
+                        (int) ww.getAsLong(), (int) wh.getAsLong(), binding, params, style, w.object().span()));
             }
         }
-        if (width.isEmpty() || height.isEmpty()) {
+        return widgets;
+    }
+
+    private Optional<GuiPanelDefinition> guiPanel(ObjectReader p, Set<String> widgetIds, Set<String> panelIds) {
+        p.allow("id", "show", "placement", "anchor", "width", "height", "background_texture", "widgets");
+        Optional<String> id = p.localName("id", true);
+        GuiPanelDefinition.Show show = p.enumValue("show", false, List.of("always", "toggle"))
+                .map(v -> GuiPanelDefinition.Show.valueOf(v.toUpperCase(Locale.ROOT))).orElse(GuiPanelDefinition.Show.TOGGLE);
+        Optional<GuiPanelDefinition.Placement> placement = p.enumValue("placement", false, List.of("left", "right", "inventory", "content"))
+                .map(v -> GuiPanelDefinition.Placement.valueOf(v.toUpperCase(Locale.ROOT)));
+        Optional<Anchor> anchor = p.object("anchor", false).flatMap(this::anchor);
+        OptionalLong width = p.integer("width", false, 1, Integer.MAX_VALUE);
+        OptionalLong height = p.integer("height", false, 1, Integer.MAX_VALUE);
+        Optional<Identifier> background = p.identifier("background_texture", false);
+        List<GuiWidgetDefinition> widgets = guiWidgets(p, widgetIds, false);
+        if (p.has("placement") && p.has("anchor")) {
+            p.domain("anchor", "'anchor' (with 'placement' also set)", "either 'placement' (easy) or 'anchor' (advanced), not both");
+        } else if (!p.has("placement") && !p.has("anchor")) {
+            ctx.out().report(DiagnosticCodes.FA_SCH_002, p.spanOf("placement"),
+                    Map.of("field", "placement", "expected", "'placement' (left, right, inventory, content) or 'anchor'"));
+        }
+        boolean derived = placement.filter(pl -> pl == GuiPanelDefinition.Placement.INVENTORY || pl == GuiPanelDefinition.Placement.CONTENT)
+                .isPresent() && !p.has("anchor");
+        for (String size : List.of("width", "height")) {
+            if (derived && p.has(size)) {
+                p.domain(size, p.raw(size).map(v -> v instanceof JsonNumber n ? n.lexeme() : "a value").orElse(""),
+                        "no size: a panel placed over the " + placement.get().name().toLowerCase(Locale.ROOT) + " takes that area's size");
+            } else if (!derived && !p.has(size)) {
+                ctx.out().report(DiagnosticCodes.FA_SCH_002, p.spanOf(size), Map.of("field", size, "expected", "integer"));
+            }
+        }
+        p.finish();
+        if (id.isPresent() && (id.get().equals(Anchor.MAIN) || !panelIds.add(id.get()))) {
+            p.domain("id", "'" + id.get() + "'", "a panel id unique within the GUI, other than 'main'");
             return Optional.empty();
         }
-        return Optional.of(new GuiLayoutDefinition(header, (int) width.getAsLong(), (int) height.getAsLong(),
-                background, theme, widgets, r.object().span()));
+        if (panelIds.size() > MAX_GUI_PANELS) {
+            p.domain("id", "'" + id.orElse("") + "'", "at most " + MAX_GUI_PANELS + " panels in one GUI");
+            return Optional.empty();
+        }
+        ctx.gate().use(FeatureGate.Construct.GUI_PANELS, p.object().span()).ifPresent(ctx.out()::add);
+        if (id.isEmpty()) {
+            return Optional.empty();
+        }
+        return Optional.of(new GuiPanelDefinition(id.get(), show, placement.filter(x -> !p.has("anchor")), anchor,
+                width.isPresent() ? OptionalInt.of((int) width.getAsLong()) : OptionalInt.empty(),
+                height.isPresent() ? OptionalInt.of((int) height.getAsLong()) : OptionalInt.empty(), background, widgets,
+                p.object().span()));
+    }
+
+    private Optional<Anchor> anchor(JsonObject object) {
+        ObjectReader a = ctx.reader(object);
+        a.allow("to", "side", "x", "y", "align");
+        Optional<String> to = a.string("to", false);
+        Optional<Anchor.Side> side = a.enumValue("side", true, List.of("left", "right", "top", "bottom", "inside"))
+                .map(v -> Anchor.Side.valueOf(v.toUpperCase(Locale.ROOT)));
+        OptionalLong x = a.integer("x", false, Integer.MIN_VALUE, Integer.MAX_VALUE);
+        OptionalLong y = a.integer("y", false, Integer.MIN_VALUE, Integer.MAX_VALUE);
+        Anchor.Align align = a.enumValue("align", false, List.of("start", "center", "end"))
+                .map(v -> Anchor.Align.valueOf(v.toUpperCase(Locale.ROOT))).orElse(Anchor.Align.START);
+        a.finish();
+        return side.map(s -> new Anchor(to.orElse(Anchor.MAIN), s, (int) x.orElse(0), (int) y.orElse(0), align));
+    }
+
+    /**
+     * Rules spanning panels: anchors name the main panel or another panel without cycles; an inventory placement needs
+     * a player inventory in the main panel; buttons open panels that exist and can be toggled.
+     */
+    private void checkPanels(ObjectReader r, GuiLayoutDefinition layout) {
+        Map<String, GuiPanelDefinition> byId = new LinkedHashMap<>();
+        layout.panels().forEach(p -> byId.put(p.id(), p));
+        List<String> candidates = new ArrayList<>(byId.keySet());
+        candidates.add(Anchor.MAIN);
+        for (GuiPanelDefinition panel : layout.panels()) {
+            SourceSpan anchorTo = panel.span().withFieldPath(JsonPointer.child(JsonPointer.child(panel.span().fieldPath(), "anchor"), "to"));
+            panel.anchor().ifPresent(a -> {
+                if (!a.to().equals(Anchor.MAIN) && !byId.containsKey(a.to())) {
+                    unknown("panel", a.to(), candidates, anchorTo);
+                } else if (cycles(panel.id(), byId)) {
+                    ctx.out().report(DiagnosticCodes.FA_SCH_004, anchorTo, Map.of("field", "to", "value", "'" + a.to() + "'",
+                            "constraint", "a panel that does not end up anchored to this one (no anchor cycles)"));
+                }
+            });
+            if (panel.placement().filter(p -> p == GuiPanelDefinition.Placement.INVENTORY).isPresent()
+                    && layout.widgets().stream().noneMatch(w -> w.type().equals(PLAYER_INVENTORY))) {
+                ctx.out().report(DiagnosticCodes.FA_SCH_004,
+                        panel.span().withFieldPath(JsonPointer.child(panel.span().fieldPath(), "placement")),
+                        Map.of("field", "placement", "value", "'inventory'",
+                                "constraint", "another placement, or a foundry_apparatus:player_inventory widget in the main panel"));
+            }
+        }
+        for (GuiWidgetDefinition w : layout.allWidgets()) {
+            if (!w.type().equals(PANEL_BUTTON) && !w.type().equals(SIDE_CONFIG_BUTTON)) {
+                continue;
+            }
+            ctx.gate().use(FeatureGate.Construct.GUI_PANELS, w.span()).ifPresent(ctx.out()::add);
+            Optional<JsonValue> target = w.params().get("panel");
+            if (target.isEmpty() || !(target.get() instanceof JsonString name)) {
+                continue; // a missing or mistyped required parameter is reported by the widget descriptor
+            }
+            SourceSpan at = name.span();
+            GuiPanelDefinition panel = byId.get(name.value());
+            if (panel == null) {
+                unknown("panel", name.value(), byId.keySet(), at);
+            } else if (panel.show() == GuiPanelDefinition.Show.ALWAYS) {
+                ctx.out().report(DiagnosticCodes.FA_SCH_004, at, Map.of("field", "panel", "value", "'" + name.value() + "'",
+                        "constraint", "a panel with \"show\": \"toggle\" (an always-visible panel cannot be opened or closed)"));
+            }
+        }
+        if (!layout.storageStyles().isEmpty()) {
+            ctx.gate().use(FeatureGate.Construct.GUI_PANELS, r.spanOf("storage_styles")).ifPresent(ctx.out()::add);
+        }
+    }
+
+    private static boolean cycles(String start, Map<String, GuiPanelDefinition> byId) {
+        Set<String> seen = new HashSet<>();
+        String current = start;
+        while (current != null && !current.equals(Anchor.MAIN)) {
+            if (!seen.add(current)) {
+                return true;
+            }
+            GuiPanelDefinition panel = byId.get(current);
+            current = panel == null ? null : panel.anchor().map(Anchor::to).orElse(null);
+        }
+        return false;
+    }
+
+    private void unknown(String kind, String value, java.util.Collection<String> candidates, SourceSpan span) {
+        Map<String, Object> args = new java.util.HashMap<>(Map.of("kind", kind, "value", value));
+        FuzzyIdMatcher.formatCandidates(ctx.fuzzy().suggest(value, candidates)).ifPresent(c -> args.put("candidates", c));
+        ctx.out().report(DiagnosticCodes.FA_REF_001, span, args);
     }
 
     // ------------------------------------------------------------------------------------------ logic

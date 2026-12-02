@@ -5,44 +5,311 @@
   "description": "Reusable GUI layout (foundry_apparatus/guis/). Widget types are an open vocabulary validated against registered widget descriptors.",
   "type": "object",
   "allOf": [
-    { "$ref": "common.schema.json#/$defs/definition_header" },
-    { "$ref": "#/$defs/layout" }
+    {
+      "$ref": "common.schema.json#/$defs/definition_header"
+    },
+    {
+      "$ref": "#/$defs/layout"
+    }
   ],
   "unevaluatedProperties": false,
   "$defs": {
     "layout": {
       "type": "object",
-      "required": ["width", "height", "widgets"],
+      "required": [
+        "width",
+        "height",
+        "widgets"
+      ],
       "properties": {
-        "width": { "type": "integer", "minimum": 1 },
-        "height": { "type": "integer", "minimum": 1 },
-        "background_texture": { "$ref": "common.schema.json#/$defs/identifier" },
-        "theme": { "type": "string" },
-        "widgets": { "type": "array", "items": { "$ref": "#/$defs/widget" } }
+        "width": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "background_texture": {
+          "$ref": "common.schema.json#/$defs/identifier"
+        },
+        "theme": {
+          "type": "string"
+        },
+        "widgets": {
+          "type": "array",
+          "maxItems": 256,
+          "items": {
+            "$ref": "#/$defs/widget"
+          }
+        },
+        "title": {
+          "description": "Where the machine's name is drawn: 'center' (default), 'left', 'right', 'hidden', or an exact position.",
+          "oneOf": [
+            {
+              "enum": [
+                "left",
+                "center",
+                "right",
+                "hidden"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "align": {
+                  "enum": [
+                    "left",
+                    "center",
+                    "right",
+                    "hidden"
+                  ],
+                  "default": "center"
+                },
+                "x": {
+                  "type": "integer"
+                },
+                "y": {
+                  "type": "integer"
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
+        "auto_side_config": {
+          "description": "Add the standard side configuration tab when the machine allows player side configuration and this layout places no side configuration widget itself.",
+          "type": "boolean",
+          "default": true
+        },
+        "storage_styles": {
+          "description": "Display name and colour of each storage in this GUI (slots, tanks, buttons, side faces); reloadable.",
+          "type": "object",
+          "propertyNames": {
+            "$ref": "common.schema.json#/$defs/local_name"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "color": {
+                "type": "string",
+                "pattern": "^#[0-9a-fA-F]{6}$"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "panels": {
+          "description": "Extra panels beside, over or attached to the main panel, always visible or toggled by buttons.",
+          "type": "array",
+          "maxItems": 32,
+          "items": {
+            "$ref": "#/$defs/panel"
+          }
+        }
       }
     },
     "inline_layout": {
       "description": "A layout embedded in a machine definition.",
       "type": "object",
-      "allOf": [{ "$ref": "#/$defs/layout" }],
+      "allOf": [
+        {
+          "$ref": "#/$defs/layout"
+        }
+      ],
       "unevaluatedProperties": false
     },
     "widget": {
       "type": "object",
-      "required": ["id", "type", "x", "y", "width", "height"],
+      "required": [
+        "id",
+        "type",
+        "x",
+        "y",
+        "width",
+        "height"
+      ],
       "properties": {
-        "id": { "$ref": "common.schema.json#/$defs/local_name" },
-        "type": { "$ref": "common.schema.json#/$defs/vocabulary_type" },
-        "x": { "type": "integer", "minimum": 0 },
-        "y": { "type": "integer", "minimum": 0 },
-        "width": { "type": "integer", "minimum": 1 },
-        "height": { "type": "integer", "minimum": 1 },
+        "id": {
+          "$ref": "common.schema.json#/$defs/local_name"
+        },
+        "type": {
+          "$ref": "common.schema.json#/$defs/vocabulary_type"
+        },
+        "x": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "y": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 1
+        },
         "target_binding": {
           "description": "Storage or variable of the machine this widget displays or controls.",
           "$ref": "common.schema.json#/$defs/local_name"
         },
-        "params": { "type": "object" }
+        "params": {
+          "type": "object"
+        },
+        "style": {
+          "description": "Per-widget look (shape defined with the GUI visuals; accepted and reported as inactive until then).",
+          "type": "object"
+        }
       },
+      "additionalProperties": false
+    },
+    "panel": {
+      "type": "object",
+      "required": [
+        "id"
+      ],
+      "properties": {
+        "id": {
+          "allOf": [
+            {
+              "$ref": "common.schema.json#/$defs/local_name"
+            },
+            {
+              "not": {
+                "const": "main"
+              }
+            }
+          ]
+        },
+        "show": {
+          "enum": [
+            "always",
+            "toggle"
+          ],
+          "default": "toggle"
+        },
+        "placement": {
+          "description": "Easy placement: beside the main panel, over the player inventory, or over the machine area above it.",
+          "enum": [
+            "left",
+            "right",
+            "inventory",
+            "content"
+          ]
+        },
+        "anchor": {
+          "description": "Advanced placement: attached to a side of the main panel or another panel (or inside it), moved by x/y and aligned.",
+          "type": "object",
+          "required": [
+            "side"
+          ],
+          "properties": {
+            "to": {
+              "type": "string",
+              "default": "main"
+            },
+            "side": {
+              "enum": [
+                "left",
+                "right",
+                "top",
+                "bottom",
+                "inside"
+              ]
+            },
+            "x": {
+              "type": "integer"
+            },
+            "y": {
+              "type": "integer"
+            },
+            "align": {
+              "enum": [
+                "start",
+                "center",
+                "end"
+              ],
+              "default": "start"
+            }
+          },
+          "additionalProperties": false
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "background_texture": {
+          "$ref": "common.schema.json#/$defs/identifier"
+        },
+        "widgets": {
+          "type": "array",
+          "maxItems": 256,
+          "items": {
+            "$ref": "#/$defs/widget"
+          }
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "placement"
+          ],
+          "not": {
+            "required": [
+              "anchor"
+            ]
+          }
+        },
+        {
+          "required": [
+            "anchor"
+          ],
+          "not": {
+            "required": [
+              "placement"
+            ]
+          }
+        }
+      ],
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "placement"
+            ],
+            "properties": {
+              "placement": {
+                "enum": [
+                  "inventory",
+                  "content"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "width": false,
+              "height": false
+            }
+          },
+          "else": {
+            "required": [
+              "width",
+              "height"
+            ]
+          }
+        }
+      ],
       "additionalProperties": false
     }
   }

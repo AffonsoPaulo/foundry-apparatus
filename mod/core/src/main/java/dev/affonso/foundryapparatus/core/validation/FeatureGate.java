@@ -25,7 +25,11 @@ public final class FeatureGate {
         VARIABLE_WIDGET("variable widget", "variable_widgets"),
         ANIMATED_VISUALS("animated visuals", "animated_visuals"),
         /** Data components on fluids need the loader's fluid stack; accepted and validated, matched once activated. */
-        FLUID_COMPONENTS("fluid components", "fluid_components");
+        FLUID_COMPONENTS("fluid components", "fluid_components"),
+        /** GUI v2 panels, panel and side configuration buttons and storage styles (spec 002 T045 activates them). */
+        GUI_PANELS("gui panels", "gui_panels"),
+        /** Per-widget styles (spec 002 T046 decides their shape and activates them). */
+        WIDGET_STYLE("widget style", "widget_style");
 
         private final String label;
         private final String featureKey;

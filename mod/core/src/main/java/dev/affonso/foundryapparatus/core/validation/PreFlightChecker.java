@@ -191,7 +191,7 @@ public final class PreFlightChecker {
 
     private void checkGui(GuiLayoutDefinition gui) {
         List<GuiWidgetDefinition> interactive = new ArrayList<>();
-        for (GuiWidgetDefinition w : gui.widgets()) {
+        for (GuiWidgetDefinition w : gui.allWidgets()) {
             if (w.x() + w.width() > gui.width() || w.y() + w.height() > gui.height()) {
                 ctx.out().report(DiagnosticCodes.FA_PF_006, w.span(), Map.of("widget", w.id(),
                         "detail", "extends outside the " + gui.width() + "x" + gui.height() + " GUI"));
