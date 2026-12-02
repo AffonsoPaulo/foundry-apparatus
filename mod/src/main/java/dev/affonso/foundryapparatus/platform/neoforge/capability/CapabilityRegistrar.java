@@ -22,8 +22,9 @@ public final class CapabilityRegistrar {
 
     public static void register(RegisterCapabilitiesEvent event) {
         event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, ApparatusBlockEntities.single(), (entity, side) -> {
-            List<FaceAccess.Entry> items = entity.access(side).of(ItemResourceStorage.class);
-            return items.isEmpty() ? null : new ApparatusItemHandler(items, registries(entity));
+            FaceAccess access = entity.access(side);
+            List<FaceAccess.Entry> items = access.of(ItemResourceStorage.class);
+            return items.isEmpty() ? null : new ApparatusItemHandler(access.machineId(), items, registries(entity));
         });
         event.registerBlockEntity(Capabilities.FluidHandler.BLOCK, ApparatusBlockEntities.single(), (entity, side) -> {
             List<FaceAccess.Entry> tanks = entity.access(side).of(FluidResourceStorage.class);

@@ -45,6 +45,8 @@ public final class NeoForgeLifecycleHooks {
     public static void register(IEventBus modEventBus) {
         modEventBus.addListener(RegisterEvent.class, NeoForgeLifecycleHooks::onRegister);
         modEventBus.addListener(AddPackFindersEvent.class, NeoForgeLifecycleHooks::onAddPackFinders);
+        modEventBus.addListener(net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent.class,
+                dev.affonso.foundryapparatus.platform.neoforge.network.NeoForgeNetworkRegistrar::register);
         modEventBus.addListener(net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent.class,
                 dev.affonso.foundryapparatus.platform.neoforge.capability.CapabilityRegistrar::register);
         NeoForge.EVENT_BUS.addListener(ServerAboutToStartEvent.class, e -> RuntimeSnapshotHolder.onServerAboutToStart(e.getServer()));
@@ -76,6 +78,13 @@ public final class NeoForgeLifecycleHooks {
             event.register(Registries.RECIPE_TYPE, FoundryRecipeTypes.MACHINE_RECIPE, FoundryRecipeTypes::type);
         } else if (event.getRegistryKey().equals(Registries.RECIPE_SERIALIZER)) {
             event.register(Registries.RECIPE_SERIALIZER, FoundryRecipeTypes.MACHINE_RECIPE, FoundryRecipeTypes::serializer);
+        } else if (event.getRegistryKey().equals(Registries.MENU)) {
+            event.register(Registries.MENU, net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("foundry_apparatus", "machine"), () -> {
+                net.minecraft.world.inventory.MenuType<dev.affonso.foundryapparatus.mod.menu.RuntimeMenu> type =
+                        net.neoforged.neoforge.common.extensions.IMenuTypeExtension.create(dev.affonso.foundryapparatus.mod.menu.RuntimeMenu::client);
+                dev.affonso.foundryapparatus.mod.menu.RuntimeMenu.setType(type);
+                return type;
+            });
         } else if (event.getRegistryKey().equals(Registries.CREATIVE_MODE_TAB)) {
             event.register(Registries.CREATIVE_MODE_TAB, helper -> DynamicContentRegistrar.registerCreativeTabs(helper::register));
         }

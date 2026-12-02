@@ -151,11 +151,12 @@
         "slots": { "description": "Item storages only: number of slots, each holding one item variant.", "type": "integer", "minimum": 1, "maximum": 1024 },
         "slot_limit": { "description": "Item storages only: how many items one slot holds, which may exceed the item's stack size (for recipes needing thousands of an item). Without it, a slot holds one stack of its item.", "type": "integer", "minimum": 1, "maximum": 1000000000 },
         "direction": { "enum": ["in", "out", "both"], "default": "both" },
-        "filter": { "type": "array", "items": { "$ref": "common.schema.json#/$defs/resource_ref" } }
+        "filter": { "type": "array", "items": { "$ref": "common.schema.json#/$defs/resource_ref" } },
+        "accept": { "description": "Item input storages only ('direction': 'in'): what players, hoppers and pipes may put in. 'recipe_inputs' (default) takes only items some recipe of the machine uses in this storage; 'any' takes any item the filter allows.", "enum": ["recipe_inputs", "any"], "default": "recipe_inputs" }
       },
       "if": { "properties": { "resource_type": { "const": "foundry_apparatus:item" } } },
       "then": { "required": ["slots"], "properties": { "capacity": false } },
-      "else": { "required": ["capacity"], "properties": { "slots": false, "slot_limit": false } },
+      "else": { "required": ["capacity"], "properties": { "slots": false, "slot_limit": false, "accept": false } },
       "additionalProperties": false
     },
     "variable": {

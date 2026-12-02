@@ -77,6 +77,22 @@ class ItemSlotValidationTest {
     }
 
     @Test
+    void acceptChoosesWhatInputStoragesTakeFromOutside() throws IOException {
+        LoadSnapshot ok = load("machines/press.json", machine("""
+                {"id": "a", "resource_type": "foundry_apparatus:item", "slots": 1, "direction": "in"},
+                {"id": "b", "resource_type": "foundry_apparatus:item", "slots": 1, "direction": "in", "accept": "any"},
+                {"id": "c", "resource_type": "foundry_apparatus:item", "slots": 1, "direction": "in", "accept": "recipe_inputs"}""", ""));
+        assertTrue(ok.diagnostics().stream().noneMatch(d -> d.severity().name().equals("ERROR")), () -> ok.diagnostics().toString());
+        List<StorageSlotSpec> storages = ok.startupModels().machines().get(Identifier.parse("mypack:press")).storages();
+        assertEquals(List.of(false, true, false), storages.stream().map(StorageSlotSpec::acceptAnyItem).toList());
+        LoadSnapshot bad = load("machines/press.json", machine("""
+                {"id": "a", "resource_type": "foundry_apparatus:item", "slots": 1, "direction": "out", "accept": "any"},
+                {"id": "b", "resource_type": "foundry_apparatus:fluid", "capacity": 1000, "direction": "in", "accept": "any"},
+                {"id": "c", "resource_type": "foundry_apparatus:item", "slots": 1, "direction": "in", "accept": "everything"}""", ""));
+        assertEquals(List.of("/storages/0/accept", "/storages/1/accept", "/storages/2/accept"), pointers(bad, "FA-SCH-004"));
+    }
+
+    @Test
     void guiItemSlotsMustPointAtAnExistingSlotOfAnItemStorage() throws IOException {
         String storages = """
                 {"id": "out", "resource_type": "foundry_apparatus:item", "slots": 2},

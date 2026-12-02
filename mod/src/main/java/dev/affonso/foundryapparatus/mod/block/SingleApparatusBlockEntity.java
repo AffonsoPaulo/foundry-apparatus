@@ -147,10 +147,10 @@ public final class SingleApparatusBlockEntity extends BlockEntity implements Run
             return FaceAccess.NONE;
         }
         if (side == null) {
-            return FaceAccess.of(FaceBinding.BOTH_ALL, running.get().storages().values());
+            return FaceAccess.of(definitionId(), FaceBinding.BOTH_ALL, running.get().storages().values());
         }
         Direction front = ((SingleApparatusBlock) getBlockState().getBlock()).front(getBlockState());
-        return FaceAccess.of(sideConfig().binding(Faces.relative(front, side)), running.get().storages().values());
+        return FaceAccess.of(definitionId(), sideConfig().binding(Faces.relative(front, side)), running.get().storages().values());
     }
 
     private static Map<RelativeFace, FaceBinding> readSideConfig(CompoundTag tag) {

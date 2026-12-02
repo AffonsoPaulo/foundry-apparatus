@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "id": "example:electric_furnace",
+  "width": 176,
+  "height": 166,
+  "widgets": [
+    { "id": "input", "type": "foundry_apparatus:item_slot", "x": 55, "y": 34, "width": 18, "height": 18, "target_binding": "input" },
+    { "id": "progress", "type": "foundry_apparatus:progress_bar", "x": 79, "y": 35, "width": 24, "height": 16 },
+    { "id": "output", "type": "foundry_apparatus:item_slot", "x": 115, "y": 34, "width": 18, "height": 18, "target_binding": "output" },
+    { "id": "energy", "type": "foundry_apparatus:resource_gauge", "x": 152, "y": 16, "width": 16, "height": 54, "target_binding": "energy" },
+    { "id": "status", "type": "foundry_apparatus:status_indicator", "x": 88, "y": 56, "width": 6, "height": 6 },
+    { "id": "inventory", "type": "foundry_apparatus:player_inventory", "x": 7, "y": 83, "width": 162, "height": 76 }
+  ]
+}

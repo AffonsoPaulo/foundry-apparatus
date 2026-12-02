@@ -9,9 +9,9 @@
       "id": "water",
       "type": "foundry_apparatus:resource_gauge",
       "x": 8,
-      "y": 8,
+      "y": 18,
       "width": 16,
-      "height": 60,
+      "height": 52,
       "target_binding": "water_in",
       "params": {
         "direction": "up"
@@ -21,9 +21,9 @@
       "id": "lava",
       "type": "foundry_apparatus:resource_gauge",
       "x": 28,
-      "y": 8,
+      "y": 18,
       "width": 16,
-      "height": 60,
+      "height": 52,
       "target_binding": "lava_in",
       "params": {
         "direction": "up"
@@ -33,9 +33,9 @@
       "id": "energy",
       "type": "foundry_apparatus:resource_gauge",
       "x": 152,
-      "y": 8,
+      "y": 18,
       "width": 16,
-      "height": 60,
+      "height": 52,
       "target_binding": "energy"
     },
     {
