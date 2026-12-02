@@ -19,5 +19,20 @@ public final class NeoForgeNetworkRegistrar {
                 (payload, context) -> ClientPayloadBridge.fullSync(payload));
         registrar.playToClient(MenuPayloads.Delta.TYPE, MenuPayloads.Delta.CODEC,
                 (payload, context) -> ClientPayloadBridge.delta(payload));
+        registrar.playToServer(MenuPayloads.SideConfigSet.TYPE, MenuPayloads.SideConfigSet.CODEC, (payload, context) -> {
+            if (context.player() instanceof net.minecraft.server.level.ServerPlayer player) {
+                dev.affonso.foundryapparatus.mod.menu.RuntimeMenu.handleSideConfig(player, payload);
+            }
+        });
+        registrar.playToServer(MenuPayloads.SideConfigReset.TYPE, MenuPayloads.SideConfigReset.CODEC, (payload, context) -> {
+            if (context.player() instanceof net.minecraft.server.level.ServerPlayer player) {
+                dev.affonso.foundryapparatus.mod.menu.RuntimeMenu.handleSideReset(player, payload);
+            }
+        });
+        registrar.playToServer(MenuPayloads.TankInteract.TYPE, MenuPayloads.TankInteract.CODEC, (payload, context) -> {
+            if (context.player() instanceof net.minecraft.server.level.ServerPlayer player) {
+                dev.affonso.foundryapparatus.mod.menu.RuntimeMenu.handleTankInteraction(player, payload);
+            }
+        });
     }
 }

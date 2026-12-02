@@ -30,6 +30,19 @@ public final class NeoForgePlatformServices implements PlatformServices {
     }
 
     @Override
+    public java.util.Optional<net.minecraft.world.item.ItemStack> interactTank(net.minecraft.server.level.ServerPlayer player,
+            net.minecraft.world.item.ItemStack carried, dev.affonso.foundryapparatus.core.runtime.storage.FluidResourceStorage tank,
+            boolean fillTank) {
+        net.neoforged.neoforge.fluids.capability.IFluidHandler handler =
+                dev.affonso.foundryapparatus.platform.neoforge.capability.ApparatusFluidHandler.single(tank, fillTank, !fillTank);
+        net.neoforged.neoforge.items.IItemHandler inventory = new net.neoforged.neoforge.items.wrapper.PlayerMainInvWrapper(player.getInventory());
+        net.neoforged.neoforge.fluids.FluidActionResult result = fillTank
+                ? net.neoforged.neoforge.fluids.FluidUtil.tryEmptyContainerAndStow(carried, handler, inventory, Integer.MAX_VALUE, player, true)
+                : net.neoforged.neoforge.fluids.FluidUtil.tryFillContainerAndStow(carried, handler, inventory, Integer.MAX_VALUE, player, true);
+        return result.isSuccess() ? java.util.Optional.of(result.getResult()) : java.util.Optional.empty();
+    }
+
+    @Override
     public void invalidateCapabilities(net.minecraft.world.level.Level level, net.minecraft.core.BlockPos pos) {
         level.invalidateCapabilities(pos);
     }

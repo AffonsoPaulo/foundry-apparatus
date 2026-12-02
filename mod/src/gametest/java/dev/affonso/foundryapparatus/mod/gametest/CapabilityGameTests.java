@@ -145,18 +145,25 @@ public final class CapabilityGameTests {
         helper.succeed();
     }
 
-    /** The client sees the definition's storages empty and read-only, so tools like Jade know to ask the server. */
+    /** Unsided, the client sees the definition's storages empty and refusing everything, so tools like Jade ask the server. */
     @GameTest(template = "empty_3x3x3")
     public static void clientShapeListsEmptyReadOnlyStorages(GameTestHelper helper) {
         var definition = dev.affonso.foundryapparatus.mod.registry.RuntimeSnapshotHolder.startup().orElseThrow().startupModels().machines()
                 .get(dev.affonso.foundryapparatus.core.api.Identifier.parse("example:fluid_mixer"));
-        var shape = dev.affonso.foundryapparatus.mod.block.FaceAccess.clientShape(definition);
+        var sides = new dev.affonso.foundryapparatus.core.runtime.storage.SideConfigMatrix(java.util.Map.of(),
+                definition.storages().stream().map(spec -> spec.id()).toList(), true);
+        var shape = dev.affonso.foundryapparatus.mod.block.FaceAccess.clientShape(definition, null, sides);
         helper.assertTrue(!shape.of(dev.affonso.foundryapparatus.core.runtime.storage.FluidResourceStorage.class).isEmpty()
                 && !shape.of(dev.affonso.foundryapparatus.core.runtime.storage.ItemResourceStorage.class).isEmpty()
                 && !shape.of(dev.affonso.foundryapparatus.core.runtime.storage.EnergyResourceStorage.class).isEmpty(),
                 "the client shape must list the fluid mixer's fluid, item and energy storages: " + shape);
-        helper.assertTrue(shape.entries().stream().noneMatch(e -> e.insert() || e.extract() || !e.storage().isEmpty()),
-                "every client storage must be empty and read-only");
+        var stone = dev.affonso.foundryapparatus.core.runtime.storage.ItemVariant.of("minecraft:stone");
+        var water = dev.affonso.foundryapparatus.core.runtime.storage.FluidVariant.of("minecraft:water");
+        helper.assertTrue(shape.entries().stream().allMatch(e -> e.storage().isEmpty() && switch (e.storage()) {
+            case dev.affonso.foundryapparatus.core.runtime.storage.ItemResourceStorage i -> !i.accepts(stone);
+            case dev.affonso.foundryapparatus.core.runtime.storage.FluidResourceStorage f -> !f.accepts(water);
+            default -> true;
+        }), "every client storage is empty and refuses everything");
         helper.succeed();
     }
 
@@ -188,20 +195,21 @@ public final class CapabilityGameTests {
         helper.setBlock(pos, block("example:electric_furnace")); // faces north by default
         var registries = helper.getLevel().registryAccess();
         var tag = helper.getBlockEntity(pos).saveWithFullMetadata(registries);
-        var front = new net.minecraft.nbt.CompoundTag();
-        front.putString("mode", "none");
-        front.put("storages", new net.minecraft.nbt.ListTag());
+        var input = new net.minecraft.nbt.CompoundTag();
+        input.putString("front", "none");
         var sides = new net.minecraft.nbt.CompoundTag();
-        sides.put("front", front);
+        sides.put("input", input);
         var host = new net.minecraft.nbt.CompoundTag();
         host.put("side_config", sides);
         tag.put("host", host);
         helper.getBlockEntity(pos).loadWithComponents(tag, registries);
         helper.getLevel().invalidateCapabilities(helper.absolutePos(pos));
-        helper.assertTrue(capability(helper, Capabilities.ItemHandler.BLOCK, pos, Direction.NORTH) == null, "the front was set to 'none'");
+        var front = capability(helper, Capabilities.ItemHandler.BLOCK, pos, Direction.NORTH);
+        helper.assertTrue(front != null && !ItemHandlerHelper.insertItem(front, new ItemStack(Items.RAW_IRON), true).isEmpty(),
+                "the input is blocked on the front (the output still answers there)");
         helper.assertTrue(capability(helper, Capabilities.ItemHandler.BLOCK, pos, Direction.UP) != null, "other faces are unchanged");
         var saved = helper.getBlockEntity(pos).saveWithFullMetadata(registries);
-        helper.assertTrue(saved.getCompound("host").getCompound("side_config").getCompound("front").getString("mode").equals("none"),
+        helper.assertTrue(saved.getCompound("host").getCompound("side_config").getCompound("input").getString("front").equals("none"),
                 "the deviation is written back: " + saved.getCompound("host"));
         helper.succeed();
     }

@@ -5,6 +5,8 @@ import dev.affonso.foundryapparatus.core.model.ApparatusDefinition;
 import dev.affonso.foundryapparatus.core.model.GuiLayoutDefinition;
 import dev.affonso.foundryapparatus.core.model.StorageSlotSpec;
 import dev.affonso.foundryapparatus.core.runtime.ApparatusInstance;
+import dev.affonso.foundryapparatus.core.model.CarrierDefinition.RelativeFace;
+import dev.affonso.foundryapparatus.core.model.CarrierDefinition.SideMode;
 import dev.affonso.foundryapparatus.core.runtime.storage.EnergyResourceStorage;
 import dev.affonso.foundryapparatus.core.runtime.storage.FluidResourceStorage;
 import dev.affonso.foundryapparatus.core.runtime.storage.ItemResourceStorage;
@@ -370,6 +372,124 @@ public final class RuntimeMenu extends AbstractContainerMenu {
         return stack.getCount() == before.getCount() ? ItemStack.EMPTY : before;
     }
 
+    // ---------------------------------------------------------------------------------------------- client actions
+
+    /** Routes a side configuration change to the player's open machine menu; false when refused. */
+    public static boolean handleSideConfig(ServerPlayer player, MenuPayloads.SideConfigSet payload) {
+        boolean applied = player.containerMenu instanceof RuntimeMenu menu && menu.containerId == payload.containerId()
+                && menu.applySideConfig(player, payload);
+        if (!applied) {
+            LOGGER.warn("Foundry Apparatus refused a side configuration change from {}: {}", player.getGameProfile().getName(), payload);
+        }
+        return applied;
+    }
+
+    /** Routes a side configuration reset to the player's open machine menu; false when refused. */
+    public static boolean handleSideReset(ServerPlayer player, MenuPayloads.SideConfigReset payload) {
+        return player.containerMenu instanceof RuntimeMenu menu && menu.containerId == payload.containerId() && menu.applySideReset(player);
+    }
+
+    /** Routes a tank interaction to the player's open machine menu; false when refused or nothing moved. */
+    public static boolean handleTankInteraction(ServerPlayer player, MenuPayloads.TankInteract payload) {
+        return player.containerMenu instanceof RuntimeMenu menu && menu.containerId == payload.containerId()
+                && menu.applyTankInteraction(player, payload);
+    }
+
+    private boolean mayEditSides(ServerPlayer player, int id) {
+        return entity != null && player.containerMenu == this && id == containerId && stillValid(player) && layout.sideConfigEditable()
+                && writable();
+    }
+
+    /**
+     * Checks and applies a side configuration change: the menu must be this player's and still valid, the machine
+     * writable and its definition must allow player side configuration, the storage one of the machine's, and the face
+     * and mode must exist.
+     */
+    public boolean applySideConfig(ServerPlayer player, MenuPayloads.SideConfigSet payload) {
+        if (!mayEditSides(player, payload.containerId())
+                || layout.storages().stream().noneMatch(s -> s.id().equals(payload.storageId()))) {
+            return false;
+        }
+        RelativeFace face;
+        SideMode mode;
+        try {
+            face = RelativeFace.valueOf(payload.face());
+            mode = SideMode.valueOf(payload.mode());
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
+        boolean applied = entity.setSide(payload.storageId(), face, mode);
+        if (applied) {
+            broadcastSides();
+        }
+        return applied;
+    }
+
+    /** Puts every storage's faces back on the defaults (same checks as {@link #applySideConfig}). */
+    public boolean applySideReset(ServerPlayer player) {
+        boolean applied = mayEditSides(player, containerId) && entity.resetSides();
+        if (applied) {
+            broadcastSides();
+        }
+        return applied;
+    }
+
+    /**
+     * Pours the cursor's fluid container into a tank or fills it from the tank, in whole buckets/containers: the tank
+     * must be one this menu shows, the machine writable, and an output tank only gives fluid.
+     */
+    public boolean applyTankInteraction(ServerPlayer player, MenuPayloads.TankInteract payload) {
+        if (entity == null || player.containerMenu != this || payload.containerId() != containerId || !stillValid(player) || !writable()
+                || getCarried().isEmpty()) {
+            return false;
+        }
+        boolean shown = layout.widgets().stream()
+                .anyMatch(w -> w.kind() == MenuLayout.Kind.RESOURCE_GAUGE && w.storage().equals(payload.storageId()));
+        Optional<FluidResourceStorage> tank = shown ? instance().flatMap(i -> i.storage(payload.storageId()))
+                .filter(FluidResourceStorage.class::isInstance).map(FluidResourceStorage.class::cast) : Optional.empty();
+        if (tank.isEmpty() || !payload.drainToCarried() && tank.get().direction() == StorageSlotSpec.Direction.OUT) {
+            return false;
+        }
+        Optional<ItemStack> result = PlatformServices.get().interactTank(player, getCarried(), tank.get(), !payload.drainToCarried());
+        if (result.isEmpty()) {
+            return false;
+        }
+        setCarried(result.get());
+        storageChanged();
+        broadcastChanges();
+        return true;
+    }
+
+    private Optional<List<MenuState.Side>> sides() {
+        if (entity == null || !layout.sideConfigEditable()) {
+            return Optional.empty();
+        }
+        List<String> shown = layout.storages().stream().map(MenuLayout.StorageInfo::id).toList();
+        return entity.sideModes().map(modes -> {
+            List<MenuState.Side> list = new ArrayList<>();
+            modes.forEach((storage, faces) -> {
+                if (shown.contains(storage)) {
+                    List<String> names = new ArrayList<>();
+                    for (RelativeFace face : RelativeFace.values()) {
+                        names.add(faces.get(face).name());
+                    }
+                    list.add(new MenuState.Side(storage, names));
+                }
+            });
+            return list;
+        });
+    }
+
+    /** Sends the new face bindings right away (a discrete change, not coalesced). */
+    private void broadcastSides() {
+        if (viewer != null && lastSent != null) {
+            Optional<List<MenuState.Side>> now = sides();
+            lastSent = new MenuState(lastSent.gauges(), lastSent.progress(), lastSent.status(), now);
+            PlatformServices.get().sendToPlayer(viewer, new MenuPayloads.Delta(containerId,
+                    new MenuState(List.of(), Optional.empty(), Optional.empty(), now)));
+        }
+    }
+
     // ---------------------------------------------------------------------------------------------- validity
 
     @Override
@@ -397,7 +517,7 @@ public final class RuntimeMenu extends AbstractContainerMenu {
                 .map(a -> new MenuState.Progress(a.elapsed(), a.duration())).orElse(new MenuState.Progress(0, 0)));
         Optional<MenuState.Status> status = running.map(i -> new MenuState.Status(
                 i.isReadOnlyProtected() ? "PROTECTED" : i.state().name(), i.reasonCode().name()));
-        return new MenuState(list, progress, status);
+        return new MenuState(list, progress, status, sides());
     }
 
     private static MenuState.Gauge gauge(ResourceStorage storage) {
@@ -436,7 +556,8 @@ public final class RuntimeMenu extends AbstractContainerMenu {
         List<MenuState.Gauge> changed = now.gauges().stream().filter(g -> !lastSent.gauges().contains(g)).toList();
         MenuState delta = new MenuState(changed,
                 now.progress().filter(p -> !now.progress().equals(lastSent.progress())),
-                now.status().filter(s -> !now.status().equals(lastSent.status())));
+                now.status().filter(s -> !now.status().equals(lastSent.status())),
+                now.sides().filter(s -> !now.sides().equals(lastSent.sides())));
         if (!delta.isEmpty()) {
             lastSent = now;
             lastDeltaTick = tick;
@@ -454,6 +575,14 @@ public final class RuntimeMenu extends AbstractContainerMenu {
         state.gauges().forEach(g -> gauges.put(g.storage(), g));
         state.progress().ifPresent(p -> progress = p);
         state.status().ifPresent(s -> status = s);
+        state.sides().ifPresent(s -> sides = s);
+    }
+
+    private List<MenuState.Side> sides = List.of();
+
+    /** Every storage's face modes last received; empty until the first sync. */
+    public List<MenuState.Side> clientSides() {
+        return sides;
     }
 
     public void setGeneration(long generation) {

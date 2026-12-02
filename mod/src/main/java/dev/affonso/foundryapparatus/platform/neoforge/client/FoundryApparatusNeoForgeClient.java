@@ -26,6 +26,7 @@ public final class FoundryApparatusNeoForgeClient {
                 event -> ClientAssetCheck.check(event.getModelManager(), event.getModels()));
         modEventBus.addListener(RegisterMenuScreensEvent.class, event -> event.register(RuntimeMenu.type(), RuntimeScreen::new));
         ClientPayloadBridge.install(ClientMenuSync::fullSync, ClientMenuSync::delta);
+        dev.affonso.foundryapparatus.mod.menu.MenuPayloads.installClientSender(net.neoforged.neoforge.network.PacketDistributor::sendToServer);
         FluidLook.install(fluid -> {
             IClientFluidTypeExtensions look = IClientFluidTypeExtensions.of(fluid);
             return new FluidLook.Look(look.getStillTexture(), look.getTintColor());

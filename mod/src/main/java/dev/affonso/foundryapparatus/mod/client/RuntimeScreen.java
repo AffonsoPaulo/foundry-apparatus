@@ -2,6 +2,7 @@ package dev.affonso.foundryapparatus.mod.client;
 
 import dev.affonso.foundryapparatus.core.runtime.storage.FluidUnits;
 import dev.affonso.foundryapparatus.mod.menu.MenuLayout;
+import dev.affonso.foundryapparatus.mod.menu.MenuPayloads;
 import dev.affonso.foundryapparatus.mod.menu.MenuState;
 import dev.affonso.foundryapparatus.mod.menu.RuntimeMenu;
 import java.text.NumberFormat;
@@ -38,6 +39,8 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
     private int textureWidth = 256;
     private int textureHeight = 256;
     private final Optional<MenuLayout.Widget> inventory;
+    /** The side configuration panel, when the definition lets players change sides. */
+    private final SidePanel sides;
 
     public RuntimeScreen(RuntimeMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
@@ -59,6 +62,7 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
             }
         });
         this.inventory = layout.widgets().stream().filter(w -> w.kind() == MenuLayout.Kind.PLAYER_INVENTORY).findFirst();
+        this.sides = layout.sideConfigEditable() ? new SidePanel(menu) : null;
         this.inventoryLabelX = inventory.map(w -> w.x() + 1).orElse(8);
         this.inventoryLabelY = inventory.map(w -> w.y() - 10).orElse(-1000);
     }
@@ -71,7 +75,50 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.render(graphics, mouseX, mouseY, partialTick);
         renderWidgetTooltips(graphics, mouseX, mouseY);
+        if (sides != null) {
+            List<Component> lines = sides.tooltip(mouseX, mouseY, leftPos, topPos, imageWidth);
+            if (!lines.isEmpty()) {
+                graphics.renderComponentTooltip(font, lines, mouseX, mouseY);
+            }
+        }
         renderTooltip(graphics, mouseX, mouseY);
+    }
+
+    /**
+     * Clicks on the side panel are its own; a click on a fluid gauge with a container on the cursor pours it into the
+     * tank (left) or fills it from the tank (right).
+     */
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (sides != null && sides.mouseClicked(mouseX, mouseY, button, leftPos, topPos, imageWidth)) {
+            return true;
+        }
+        if ((button == 0 || button == 1) && !menu.getCarried().isEmpty()) {
+            Optional<MenuLayout.Widget> tank = fluidGaugeAt(mouseX, mouseY);
+            if (tank.isPresent()) {
+                MenuPayloads.sendToServer(new MenuPayloads.TankInteract(menu.containerId, tank.get().storage(), button == 1));
+                return true;
+            }
+        }
+        return super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    private Optional<MenuLayout.Widget> fluidGaugeAt(double mouseX, double mouseY) {
+        List<String> fluids = menu.layout().storages().stream().filter(s -> s.kind().equals("fluid")).map(MenuLayout.StorageInfo::id).toList();
+        return menu.layout().widgets().stream()
+                .filter(w -> w.kind() == MenuLayout.Kind.RESOURCE_GAUGE && fluids.contains(w.storage()))
+                .filter(w -> mouseX >= leftPos + w.x() && mouseY >= topPos + w.y() && mouseX < leftPos + w.x() + w.width()
+                        && mouseY < topPos + w.y() + w.height())
+                .findFirst();
+    }
+
+    /** The side tab and panel lie outside the GUI: clicking them must not drop the cursor stack. */
+    @Override
+    protected boolean hasClickedOutside(double mouseX, double mouseY, int left, int top, int button) {
+        if (sides != null && sides.contains(mouseX, mouseY, leftPos, topPos, imageWidth)) {
+            return false;
+        }
+        return super.hasClickedOutside(mouseX, mouseY, left, top, button);
     }
 
     /** Machine slots may hold thousands of an item (slot_limit): counts from 1000 on are abbreviated (1.2k, 35k, 1.2M). */
@@ -142,7 +189,12 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
                 case RESOURCE_GAUGE -> gauge(graphics, w, wx, wy);
                 case PROGRESS_BAR -> progress(graphics, w, wx, wy);
                 case STATUS_INDICATOR -> statusLight(graphics, w, wx, wy);
+                case SIDE_CONFIG_PANEL -> { // drawn by the side panel
+                }
             }
+        }
+        if (sides != null) {
+            sides.render(graphics, font, leftPos, topPos, imageWidth);
         }
     }
 
@@ -347,10 +399,12 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
                 String amount = number(FluidUnits.toMillibucketsFloor(g.amount()));
                 String capacity = number(FluidUnits.toMillibucketsFloor(g.capacity()));
                 Optional<Fluid> fluid = g.fluid().map(BuiltInRegistries.FLUID::get).filter(f -> f != Fluids.EMPTY);
-                yield List.of(fluid.isPresent() && g.amount() > 0
+                Component line = fluid.isPresent() && g.amount() > 0
                         ? Component.translatable("gui.foundry_apparatus.gauge.fluid",
                                 fluid.get().defaultFluidState().createLegacyBlock().getBlock().getName(), amount, capacity)
-                        : Component.translatable("gui.foundry_apparatus.gauge.fluid_empty", capacity));
+                        : Component.translatable("gui.foundry_apparatus.gauge.fluid_empty", capacity);
+                yield menu.getCarried().isEmpty() ? List.of(line)
+                        : List.of(line, Component.translatable("gui.foundry_apparatus.gauge.fluid_hint").withStyle(net.minecraft.ChatFormatting.DARK_GRAY));
             }
             case ENERGY -> List.of(Component.translatable("gui.foundry_apparatus.gauge.energy", number(g.amount()), number(g.capacity())));
             case ITEM -> List.of(Component.translatable("gui.foundry_apparatus.gauge.items", number(g.amount()), number(g.capacity())));

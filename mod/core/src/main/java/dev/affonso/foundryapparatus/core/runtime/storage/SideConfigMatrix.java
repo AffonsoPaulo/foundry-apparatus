@@ -9,57 +9,99 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Per-face bindings of a machine, initialized from the definition's {@code default_sides} (faces not listed default to
- * {@code BOTH} over all storages). Players may edit it only when the definition allows it. Only deviations from the
- * defaults are persisted (host payload {@code side_config}).
+ * The side configuration of a machine, per storage: for every storage, the mode of each relative face (input, output,
+ * both or blocked), like Industrial Foregoing's per-inventory faces. The definition's {@code default_sides} is the
+ * default of every storage (faces it does not list are {@code both}); a player may change any storage's faces when the
+ * definition allows it. Only deviations from the defaults are persisted.
  */
 public final class SideConfigMatrix {
 
-    private final Map<RelativeFace, FaceBinding> defaults;
-    private final Map<RelativeFace, FaceBinding> current;
+    private final EnumMap<RelativeFace, SideMode> defaults = new EnumMap<>(RelativeFace.class);
+    private final Map<String, EnumMap<RelativeFace, SideMode>> current = new LinkedHashMap<>();
     private final boolean editable;
 
-    public SideConfigMatrix(Map<RelativeFace, SideMode> defaultSides, boolean editable) {
-        this.defaults = new EnumMap<>(RelativeFace.class);
+    public SideConfigMatrix(Map<RelativeFace, SideMode> defaultSides, List<String> storageIds, boolean editable) {
         for (RelativeFace face : RelativeFace.values()) {
-            defaults.put(face, new FaceBinding(defaultSides.getOrDefault(face, SideMode.BOTH), List.of()));
+            defaults.put(face, defaultSides.getOrDefault(face, SideMode.BOTH));
         }
-        this.current = new EnumMap<>(defaults);
+        for (String id : storageIds) {
+            current.put(id, new EnumMap<>(defaults));
+        }
         this.editable = editable;
-    }
-
-    public FaceBinding binding(RelativeFace face) {
-        return current.get(face);
     }
 
     public boolean editable() {
         return editable;
     }
 
-    /** Applies a player edit; returns {@code false} when the definition does not allow side configuration. */
-    public boolean set(RelativeFace face, FaceBinding binding) {
-        if (!editable) {
+    public List<String> storageIds() {
+        return List.copyOf(current.keySet());
+    }
+
+    /** The mode of a storage on a face (the default for a storage the matrix does not know). */
+    public SideMode mode(String storageId, RelativeFace face) {
+        EnumMap<RelativeFace, SideMode> faces = current.get(storageId);
+        return faces == null ? defaults.get(face) : faces.get(face);
+    }
+
+    public static boolean allowsInsertion(SideMode mode) {
+        return mode == SideMode.IN || mode == SideMode.BOTH;
+    }
+
+    public static boolean allowsExtraction(SideMode mode) {
+        return mode == SideMode.OUT || mode == SideMode.BOTH;
+    }
+
+    /** Applies a player edit; false when the definition does not allow it or the storage is unknown. */
+    public boolean set(String storageId, RelativeFace face, SideMode mode) {
+        EnumMap<RelativeFace, SideMode> faces = current.get(storageId);
+        if (!editable || faces == null) {
             return false;
         }
-        current.put(face, binding);
+        faces.put(face, mode);
         return true;
     }
 
-    /** Deviations from the defaults, for the host payload. */
-    public Map<RelativeFace, FaceBinding> deviations() {
-        Map<RelativeFace, FaceBinding> out = new LinkedHashMap<>();
-        for (RelativeFace face : RelativeFace.values()) {
-            if (!current.get(face).equals(defaults.get(face))) {
-                out.put(face, current.get(face));
-            }
+    /** Puts every storage back on the defaults; false when the definition does not allow edits. */
+    public boolean reset() {
+        if (!editable) {
+            return false;
         }
+        current.replaceAll((id, faces) -> new EnumMap<>(defaults));
+        return true;
+    }
+
+    /** Faces that differ from the defaults, per storage (storages without deviations are left out). */
+    public Map<String, Map<RelativeFace, SideMode>> deviations() {
+        Map<String, Map<RelativeFace, SideMode>> out = new LinkedHashMap<>();
+        current.forEach((id, faces) -> {
+            Map<RelativeFace, SideMode> changed = new EnumMap<>(RelativeFace.class);
+            faces.forEach((face, mode) -> {
+                if (mode != defaults.get(face)) {
+                    changed.put(face, mode);
+                }
+            });
+            if (!changed.isEmpty()) {
+                out.put(id, Collections.unmodifiableMap(changed));
+            }
+        });
         return Collections.unmodifiableMap(out);
     }
 
-    /** Restores saved deviations (ignored when the definition no longer allows edits). */
-    public void restore(Map<RelativeFace, FaceBinding> deviations) {
-        if (editable) {
-            current.putAll(deviations);
+    /**
+     * Replaces the configuration with the defaults plus saved deviations (ignored when the definition no longer allows
+     * edits; deviations of storages the machine no longer has are dropped).
+     */
+    public void restore(Map<String, Map<RelativeFace, SideMode>> deviations) {
+        current.replaceAll((id, faces) -> new EnumMap<>(defaults));
+        if (!editable) {
+            return;
         }
+        deviations.forEach((id, faces) -> {
+            EnumMap<RelativeFace, SideMode> target = current.get(id);
+            if (target != null) {
+                target.putAll(faces);
+            }
+        });
     }
 }

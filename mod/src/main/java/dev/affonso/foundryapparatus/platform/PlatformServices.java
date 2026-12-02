@@ -25,6 +25,15 @@ public interface PlatformServices {
     void sendToPlayer(net.minecraft.server.level.ServerPlayer player,
             net.minecraft.network.protocol.common.custom.CustomPacketPayload payload);
 
+    /**
+     * Pours a fluid container into a machine tank ({@code fillTank}) or fills it from the tank, the way buckets work
+     * everywhere: whole containers only, extra filled containers go to the player's inventory. Returns the new cursor
+     * stack, or empty when nothing moved.
+     */
+    java.util.Optional<net.minecraft.world.item.ItemStack> interactTank(net.minecraft.server.level.ServerPlayer player,
+            net.minecraft.world.item.ItemStack carried, dev.affonso.foundryapparatus.core.runtime.storage.FluidResourceStorage tank,
+            boolean fillTank);
+
     /** Tells pipes and cables that what a block exposes changed (storages appeared, side configuration changed). */
     void invalidateCapabilities(net.minecraft.world.level.Level level, net.minecraft.core.BlockPos pos);
 

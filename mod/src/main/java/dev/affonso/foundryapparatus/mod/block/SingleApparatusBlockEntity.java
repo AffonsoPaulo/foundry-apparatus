@@ -13,17 +13,14 @@ import dev.affonso.foundryapparatus.core.runtime.port.EnvironmentSnapshot;
 import dev.affonso.foundryapparatus.core.model.CarrierDefinition.RelativeFace;
 import dev.affonso.foundryapparatus.core.model.CarrierDefinition.SideMode;
 import dev.affonso.foundryapparatus.core.model.CarrierDefinition.SingleBlockCarrier;
-import dev.affonso.foundryapparatus.core.runtime.storage.FaceBinding;
+import dev.affonso.foundryapparatus.core.model.StorageSlotSpec;
 import dev.affonso.foundryapparatus.core.runtime.storage.SideConfigMatrix;
 import dev.affonso.foundryapparatus.platform.PlatformServices;
-import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import net.minecraft.core.Direction;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.StringTag;
 import dev.affonso.foundryapparatus.core.runtime.storage.ItemResourceStorage;
 import dev.affonso.foundryapparatus.core.runtime.storage.ItemStackValue;
 import dev.affonso.foundryapparatus.core.runtime.storage.ResourceStorage;
@@ -63,8 +60,8 @@ public final class SingleApparatusBlockEntity extends BlockEntity implements Run
     private ApparatusInstance instance;
     private CompoundTag pendingEnvelope;
     private SideConfigMatrix sideConfig;
-    /** The client's empty, read-only view of the storages (see {@link FaceAccess#clientShape}). */
-    private FaceAccess clientShape;
+    /** The client's view of each world face (index = direction ordinal, 6 = unsided), rebuilt when sides change. */
+    private final FaceAccess[] clientFaces = new FaceAccess[7];
     /** Saved host data not applied yet (instance not built); written back verbatim until then. */
     private CompoundTag pendingHost;
 
@@ -110,35 +107,111 @@ public final class SingleApparatusBlockEntity extends BlockEntity implements Run
         PlatformServices.get().invalidateCapabilities(level, worldPosition); // storages now exist on every face
     }
 
-    /** The side configuration, from the definition's default_sides plus the saved deviations. */
+    /** The definition this block runs: its instance's on the server, the startup copy on the client. */
+    private Optional<ApparatusDefinition> definition() {
+        if (level != null && level.isClientSide()) {
+            return RuntimeSnapshotHolder.startup().map(snapshot -> snapshot.startupModels().machines().get(definitionId()));
+        }
+        return instance().map(ApparatusInstance::definition);
+    }
+
+    /** Every storage's mode on every relative face, once the definition is known. */
+    public Optional<Map<String, Map<RelativeFace, SideMode>>> sideModes() {
+        if (definition().isEmpty()) {
+            return Optional.empty();
+        }
+        SideConfigMatrix matrix = sideConfig();
+        Map<String, Map<RelativeFace, SideMode>> out = new java.util.LinkedHashMap<>();
+        for (String id : matrix.storageIds()) {
+            Map<RelativeFace, SideMode> faces = new EnumMap<>(RelativeFace.class);
+            for (RelativeFace face : RelativeFace.values()) {
+                faces.put(face, matrix.mode(id, face));
+            }
+            out.put(id, faces);
+        }
+        return Optional.of(out);
+    }
+
+    /**
+     * Applies a player's change of one storage's mode on one face: refused when the machine is not running, is read-only
+     * protected, its definition does not allow player side configuration, or the storage is unknown.
+     */
+    public boolean setSide(String storageId, RelativeFace face, SideMode mode) {
+        return editSides(matrix -> matrix.set(storageId, face, mode));
+    }
+
+    /** Puts every storage's faces back on the definition's defaults (same conditions as {@link #setSide}). */
+    public boolean resetSides() {
+        return editSides(SideConfigMatrix::reset);
+    }
+
+    private boolean editSides(java.util.function.Predicate<SideConfigMatrix> edit) {
+        Optional<ApparatusInstance> running = instance();
+        if (running.isEmpty() || running.get().isReadOnlyProtected() || !edit.test(sideConfig())) {
+            return false;
+        }
+        setChanged();
+        if (level != null) {
+            // Clients predict pipe connections from their own copy: send the new sides, then refresh the capabilities.
+            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), net.minecraft.world.level.block.Block.UPDATE_CLIENTS);
+            PlatformServices.get().invalidateCapabilities(level, worldPosition);
+        }
+        return true;
+    }
+
+    /** The side configuration, from the definition's default_sides plus the saved (or synchronized) deviations. */
     private SideConfigMatrix sideConfig() {
         if (sideConfig == null) {
-            Map<RelativeFace, SideMode> defaults = Map.of();
-            boolean editable = true;
-            if (instance != null && instance.definition().carrier() instanceof SingleBlockCarrier single) {
-                defaults = single.defaultSides();
-                editable = single.allowPlayerSideConfig();
-            }
-            sideConfig = new SideConfigMatrix(defaults, editable);
-            if (pendingHost != null) {
-                sideConfig.restore(readSideConfig(pendingHost.getCompound(SIDE_CONFIG)));
-                pendingHost = null;
-            }
+            sideConfig = matrixFor(definition(), pendingHost);
+            pendingHost = null;
         }
         return sideConfig;
     }
 
     /**
+     * Builds a side configuration from a definition and the {@code host} data saved on disk or synchronized to clients
+     * (both sides build it the same way, so clients answer pipe and tool queries like the server).
+     */
+    public static SideConfigMatrix matrixFor(Optional<ApparatusDefinition> definition, CompoundTag host) {
+        Map<RelativeFace, SideMode> defaults = Map.of();
+        boolean editable = true;
+        List<String> storages = List.of();
+        if (definition.isPresent()) {
+            storages = definition.get().storages().stream().map(StorageSlotSpec::id).toList();
+            if (definition.get().carrier() instanceof SingleBlockCarrier single) {
+                defaults = single.defaultSides();
+                editable = single.allowPlayerSideConfig();
+            }
+        }
+        SideConfigMatrix matrix = new SideConfigMatrix(defaults, storages, editable);
+        if (host != null) {
+            matrix.restore(readSideConfig(host.getCompound(SIDE_CONFIG)));
+        }
+        return matrix;
+    }
+
+    private RelativeFace relative(Direction side) {
+        Direction front = ((SingleApparatusBlock) getBlockState().getBlock()).front(getBlockState());
+        return Faces.relative(front, side);
+    }
+
+    /**
      * What a world face exposes to pipes, hoppers and cables ({@code null} = unsided access, every storage within its own
-     * direction). Empty until the machine runs on the server; on the client, the definition's storages empty and read-only.
+     * direction). On the server it is empty until the machine runs; on the client it is the definition's storages, empty
+     * and read-only, on the same faces as the server (the side configuration is synchronized), so tools that ask the
+     * client first (Jade, pipe placement) agree with the server.
      */
     public FaceAccess access(Direction side) {
         if (level != null && level.isClientSide()) {
-            if (clientShape == null) {
-                clientShape = RuntimeSnapshotHolder.startup().map(snapshot -> snapshot.startupModels().machines().get(definitionId()))
-                        .map(FaceAccess::clientShape).orElse(FaceAccess.NONE);
+            int key = side == null ? 6 : side.ordinal();
+            FaceAccess cached = clientFaces[key];
+            if (cached == null) {
+                Optional<ApparatusDefinition> definition = definition();
+                cached = definition.map(d -> FaceAccess.clientShape(d, side == null ? null : relative(side), sideConfig()))
+                        .orElse(FaceAccess.NONE);
+                clientFaces[key] = cached;
             }
-            return clientShape;
+            return cached;
         }
         Optional<ApparatusInstance> running = instance();
         // A read-only protected machine writes its original saved data back untouched: anything moved in or out through
@@ -146,43 +219,56 @@ public final class SingleApparatusBlockEntity extends BlockEntity implements Run
         if (running.isEmpty() || running.get().isReadOnlyProtected()) {
             return FaceAccess.NONE;
         }
-        if (side == null) {
-            return FaceAccess.of(definitionId(), FaceBinding.BOTH_ALL, running.get().storages().values());
-        }
-        Direction front = ((SingleApparatusBlock) getBlockState().getBlock()).front(getBlockState());
-        return FaceAccess.of(definitionId(), sideConfig().binding(Faces.relative(front, side)), running.get().storages().values());
+        return FaceAccess.of(definitionId(), side == null ? null : relative(side), sideConfig(), running.get().storages().values());
     }
 
-    private static Map<RelativeFace, FaceBinding> readSideConfig(CompoundTag tag) {
-        Map<RelativeFace, FaceBinding> out = new EnumMap<>(RelativeFace.class);
-        for (String key : tag.getAllKeys()) {
-            try {
-                CompoundTag face = tag.getCompound(key);
-                List<String> storages = new ArrayList<>();
-                ListTag list = face.getList("storages", Tag.TAG_STRING);
-                for (int i = 0; i < list.size(); i++) {
-                    storages.add(list.getString(i));
+    /** {@code {storage: {face: mode}}}; unreadable entries are skipped. */
+    private static Map<String, Map<RelativeFace, SideMode>> readSideConfig(CompoundTag tag) {
+        Map<String, Map<RelativeFace, SideMode>> out = new java.util.LinkedHashMap<>();
+        for (String storage : tag.getAllKeys()) {
+            CompoundTag faces = tag.getCompound(storage);
+            Map<RelativeFace, SideMode> modes = new EnumMap<>(RelativeFace.class);
+            for (String face : faces.getAllKeys()) {
+                try {
+                    modes.put(RelativeFace.valueOf(face.toUpperCase(Locale.ROOT)), SideMode.valueOf(faces.getString(face).toUpperCase(Locale.ROOT)));
+                } catch (IllegalArgumentException e) {
+                    LOGGER.warn("Foundry Apparatus ignored an unreadable side configuration entry '{}.{}'", storage, face);
                 }
-                out.put(RelativeFace.valueOf(key.toUpperCase(Locale.ROOT)),
-                        new FaceBinding(SideMode.valueOf(face.getString("mode").toUpperCase(Locale.ROOT)), storages));
-            } catch (IllegalArgumentException e) {
-                LOGGER.warn("Foundry Apparatus ignored an unreadable side configuration entry '{}'", key);
             }
+            out.put(storage, modes);
         }
         return out;
     }
 
-    private static CompoundTag writeSideConfig(Map<RelativeFace, FaceBinding> deviations) {
+    private static CompoundTag writeSideConfig(Map<String, Map<RelativeFace, SideMode>> deviations) {
         CompoundTag tag = new CompoundTag();
-        deviations.forEach((face, binding) -> {
+        deviations.forEach((storage, faces) -> {
             CompoundTag entry = new CompoundTag();
-            entry.putString("mode", binding.mode().name().toLowerCase(Locale.ROOT));
-            ListTag storages = new ListTag();
-            binding.storageIds().forEach(id -> storages.add(StringTag.valueOf(id)));
-            entry.put("storages", storages);
-            tag.put(face.name().toLowerCase(Locale.ROOT), entry);
+            faces.forEach((face, mode) -> entry.putString(face.name().toLowerCase(Locale.ROOT), mode.name().toLowerCase(Locale.ROOT)));
+            tag.put(storage, entry);
         });
         return tag;
+    }
+
+    /** The side configuration travels to clients (chunk data and updates); nothing else of the machine does. */
+    @Override
+    public CompoundTag getUpdateTag(net.minecraft.core.HolderLookup.Provider registries) {
+        CompoundTag tag = new CompoundTag();
+        CompoundTag host = new CompoundTag();
+        if (sideConfig != null) {
+            host.put(SIDE_CONFIG, writeSideConfig(sideConfig.deviations()));
+        } else if (pendingHost != null) {
+            host.put(SIDE_CONFIG, pendingHost.getCompound(SIDE_CONFIG).copy());
+        } else {
+            host.put(SIDE_CONFIG, new CompoundTag());
+        }
+        tag.put(HOST, host);
+        return tag;
+    }
+
+    @Override
+    public net.minecraft.network.protocol.Packet<net.minecraft.network.protocol.game.ClientGamePacketListener> getUpdatePacket() {
+        return net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket.create(this);
     }
 
     /** Follows a reload commit: same definition, new generation and recipe index; a removed active recipe is cancelled. */
@@ -299,7 +385,7 @@ public final class SingleApparatusBlockEntity extends BlockEntity implements Run
             tag.put(ENVELOPE, pendingEnvelope.copy());
         }
         if (sideConfig != null) {
-            Map<RelativeFace, FaceBinding> deviations = sideConfig.deviations();
+            Map<String, Map<RelativeFace, SideMode>> deviations = sideConfig.deviations();
             if (!deviations.isEmpty()) {
                 CompoundTag host = new CompoundTag();
                 host.put(SIDE_CONFIG, writeSideConfig(deviations));
@@ -324,6 +410,10 @@ public final class SingleApparatusBlockEntity extends BlockEntity implements Run
         if (tag.contains(HOST, Tag.TAG_COMPOUND)) {
             pendingHost = tag.getCompound(HOST).copy();
             sideConfig = null;
+            java.util.Arrays.fill(clientFaces, null);
+            if (level != null && level.isClientSide()) {
+                level.invalidateCapabilities(worldPosition);
+            }
         }
     }
 }

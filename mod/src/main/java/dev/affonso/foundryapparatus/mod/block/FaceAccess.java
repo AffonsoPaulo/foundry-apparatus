@@ -8,7 +8,9 @@ import dev.affonso.foundryapparatus.core.runtime.storage.EnergyResourceStorage;
 import dev.affonso.foundryapparatus.core.runtime.storage.FluidResourceStorage;
 import dev.affonso.foundryapparatus.core.runtime.storage.FluidUnits;
 import dev.affonso.foundryapparatus.core.runtime.storage.ItemResourceStorage;
-import dev.affonso.foundryapparatus.core.runtime.storage.FaceBinding;
+import dev.affonso.foundryapparatus.core.model.CarrierDefinition.RelativeFace;
+import dev.affonso.foundryapparatus.core.model.CarrierDefinition.SideMode;
+import dev.affonso.foundryapparatus.core.runtime.storage.SideConfigMatrix;
 import dev.affonso.foundryapparatus.core.runtime.storage.ResourceStorage;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -29,14 +31,16 @@ public record FaceAccess(Identifier machineId, List<Entry> entries) {
         entries = List.copyOf(entries);
     }
 
-    public static FaceAccess of(Identifier machineId, FaceBinding binding, Collection<ResourceStorage> storages) {
+    /**
+     * What a face exposes: each storage whose mode on that face lets something through, within the storage's own
+     * direction. {@code face == null} is unsided access (every storage, within its direction).
+     */
+    public static FaceAccess of(Identifier machineId, RelativeFace face, SideConfigMatrix sides, Collection<ResourceStorage> storages) {
         List<Entry> entries = new ArrayList<>();
         for (ResourceStorage storage : storages) {
-            if (!binding.binds(storage.storageId())) {
-                continue;
-            }
-            boolean insert = binding.allowsInsertion() && storage.direction() != StorageSlotSpec.Direction.OUT;
-            boolean extract = binding.allowsExtraction() && storage.direction() != StorageSlotSpec.Direction.IN;
+            SideMode mode = face == null ? SideMode.BOTH : sides.mode(storage.storageId(), face);
+            boolean insert = SideConfigMatrix.allowsInsertion(mode) && storage.direction() != StorageSlotSpec.Direction.OUT;
+            boolean extract = SideConfigMatrix.allowsExtraction(mode) && storage.direction() != StorageSlotSpec.Direction.IN;
             if (insert || extract) {
                 entries.add(new Entry(storage, insert, extract));
             }
@@ -46,26 +50,21 @@ public record FaceAccess(Identifier machineId, List<Entry> entries) {
 
     /**
      * The client's view of a machine: its storages have no contents there (they live on the server), so it exposes the
-     * definition's item, fluid and energy storages empty and read-only. Tools that ask the client whether a block has
-     * storage before requesting the real contents from the server (Jade) then see that there is something to request.
+     * definition's item, fluid and energy storages empty (their filters refuse everything) on the faces the server would.
+     * Tools that ask the client first (Jade, pipe placement) then agree with the server.
      */
-    public static FaceAccess clientShape(ApparatusDefinition definition) {
-        Identifier machineId = definition.id();
-        List<Entry> entries = new ArrayList<>();
+    public static FaceAccess clientShape(ApparatusDefinition definition, RelativeFace face, SideConfigMatrix sides) {
+        List<ResourceStorage> storages = new ArrayList<>();
         for (StorageSlotSpec spec : definition.storages()) {
-            ResourceStorage storage = null;
             if (spec.resourceType().equals(ResourceTypeDescriptor.ITEM)) {
-                storage = new ItemResourceStorage(spec.id(), spec.direction(), Math.max(1, spec.slots()), spec.slotLimit(), v -> false, false);
+                storages.add(new ItemResourceStorage(spec.id(), spec.direction(), Math.max(1, spec.slots()), spec.slotLimit(), v -> false, false));
             } else if (spec.resourceType().equals(ResourceTypeDescriptor.FLUID)) {
-                storage = new FluidResourceStorage(spec.id(), spec.direction(), FluidUnits.fromMillibuckets(spec.capacity()), v -> false);
+                storages.add(new FluidResourceStorage(spec.id(), spec.direction(), FluidUnits.fromMillibuckets(spec.capacity()), v -> false));
             } else if (spec.resourceType().equals(ResourceTypeDescriptor.ENERGY)) {
-                storage = new EnergyResourceStorage(spec.id(), spec.direction(), spec.capacity());
-            }
-            if (storage != null) {
-                entries.add(new Entry(storage, false, false));
+                storages.add(new EnergyResourceStorage(spec.id(), spec.direction(), spec.capacity()));
             }
         }
-        return new FaceAccess(machineId, entries);
+        return of(definition.id(), face, sides, storages);
     }
 
     /** The entries whose storage is of the given class (item, fluid, energy...). */
