@@ -114,6 +114,27 @@ public final class MenuPayloads {
         }
     }
 
+    /**
+     * A click on an experience gauge: put {@code levels} of the player's experience into the storage ({@code deposit}),
+     * or take them out. Re-checked on the server ({@link RuntimeMenu#applyXpInteraction}); levels are clamped to 1..30.
+     */
+    public record XpInteract(int containerId, String storageId, boolean deposit, int levels) implements CustomPacketPayload {
+        public static final Type<XpInteract> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath("foundry_apparatus", "xp_interact"));
+        public static final StreamCodec<FriendlyByteBuf, XpInteract> CODEC = StreamCodec.of(
+                (buf, p) -> {
+                    buf.writeVarInt(p.containerId());
+                    buf.writeUtf(p.storageId(), 128);
+                    buf.writeBoolean(p.deposit());
+                    buf.writeVarInt(p.levels());
+                },
+                buf -> new XpInteract(buf.readVarInt(), buf.readUtf(128), buf.readBoolean(), buf.readVarInt()));
+
+        @Override
+        public Type<XpInteract> type() {
+            return TYPE;
+        }
+    }
+
     /** Where the client sends its payloads; installed by the loader's client entrypoint. */
     private static volatile java.util.function.Consumer<CustomPacketPayload> toServer = p -> { };
 

@@ -73,6 +73,8 @@
   "gui.foundry_apparatus.reason.envelope_unreadable": "Saved data unreadable",
   "gui.foundry_apparatus.reason.recipe_removed_on_reload": "Recipe removed by a reload",
   "gui.foundry_apparatus.gauge.fluid_hint": "Left-click: pour in · Right-click: fill the container",
+  "gui.foundry_apparatus.gauge.xp": "Experience: %s / %s points",
+  "gui.foundry_apparatus.gauge.xp_hint": "Left-click: put in %1$s level(s) · Right-click: take out · Shift: %2$s",
   "gui.foundry_apparatus.side.title": "Side configuration",
   "gui.foundry_apparatus.side.mode.in": "Input",
   "gui.foundry_apparatus.side.mode.out": "Output",

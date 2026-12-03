@@ -431,6 +431,60 @@ public final class RuntimeMenu extends AbstractContainerMenu {
                 && menu.applyTankInteraction(player, payload);
     }
 
+    public static boolean handleXpInteraction(ServerPlayer player, MenuPayloads.XpInteract payload) {
+        return player.containerMenu instanceof RuntimeMenu menu && menu.containerId == payload.containerId()
+                && menu.applyXpInteraction(player, payload);
+    }
+
+    /** The most levels one click moves (the contract's clamp). */
+    public static final int MAX_XP_LEVELS_PER_CLICK = 30;
+
+    /**
+     * Moves experience between the player and an experience storage this menu shows: whole points, never more than the
+     * player has or the storage holds or fits. An output storage only gives experience, an input one only takes it.
+     */
+    public boolean applyXpInteraction(ServerPlayer player, MenuPayloads.XpInteract payload) {
+        if (entity == null || player.containerMenu != this || payload.containerId() != containerId || !stillValid(player) || !writable()) {
+            return false;
+        }
+        boolean shown = layout.widgets().stream()
+                .anyMatch(w -> w.kind() == MenuLayout.Kind.RESOURCE_GAUGE && w.storage().equals(payload.storageId()));
+        Optional<dev.affonso.foundryapparatus.core.runtime.storage.XpResourceStorage> storage = shown
+                ? instance().flatMap(i -> i.storage(payload.storageId()))
+                        .filter(dev.affonso.foundryapparatus.core.runtime.storage.XpResourceStorage.class::isInstance)
+                        .map(dev.affonso.foundryapparatus.core.runtime.storage.XpResourceStorage.class::cast)
+                : Optional.empty();
+        if (storage.isEmpty()) {
+            return false;
+        }
+        StorageSlotSpec.Direction direction = storage.get().direction();
+        int levels = Math.max(1, Math.min(MAX_XP_LEVELS_PER_CLICK, payload.levels()));
+        long total = PlayerXp.total(player);
+        long moved;
+        if (payload.deposit()) {
+            if (direction == StorageSlotSpec.Direction.OUT) {
+                return false;
+            }
+            moved = storage.get().insert(Math.min(total, PlayerXp.depositPoints(player, levels)), false);
+            PlayerXp.setTotal(player, total - moved);
+        } else {
+            if (direction == StorageSlotSpec.Direction.IN) {
+                return false;
+            }
+            long room = Integer.MAX_VALUE - total;
+            moved = storage.get().extract(Math.min(room, PlayerXp.withdrawPoints(player, levels)), false);
+            PlayerXp.setTotal(player, total + moved);
+        }
+        if (moved == 0) {
+            return false;
+        }
+        player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetExperiencePacket(player.experienceProgress,
+                player.totalExperience, player.experienceLevel));
+        storageChanged();
+        broadcastChanges();
+        return true;
+    }
+
     private boolean mayEditSides(ServerPlayer player, int id) {
         return entity != null && player.containerMenu == this && id == containerId && stillValid(player) && layout.sideConfigEditable()
                 && writable();
@@ -569,6 +623,8 @@ public final class RuntimeMenu extends AbstractContainerMenu {
                     energy.stored(), energy.capacity());
             case ItemResourceStorage items -> new MenuState.Gauge(storage.storageId(), MenuState.GaugeKind.ITEM, Optional.empty(),
                     items.totalCount(), items.capacity());
+            case dev.affonso.foundryapparatus.core.runtime.storage.XpResourceStorage xp -> new MenuState.Gauge(storage.storageId(),
+                    MenuState.GaugeKind.XP, Optional.empty(), xp.points(), xp.capacity());
             default -> new MenuState.Gauge(storage.storageId(), MenuState.GaugeKind.ITEM, Optional.empty(), 0, 0);
         };
     }

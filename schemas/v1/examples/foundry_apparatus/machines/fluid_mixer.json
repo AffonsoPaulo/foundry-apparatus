@@ -57,6 +57,12 @@
       "resource_type": "foundry_apparatus:item",
       "slots": 2,
       "direction": "out"
+    },
+    {
+      "id": "xp",
+      "resource_type": "foundry_apparatus:xp",
+      "capacity": 1000,
+      "direction": "out"
     }
   ],
   "on_break": "keep",

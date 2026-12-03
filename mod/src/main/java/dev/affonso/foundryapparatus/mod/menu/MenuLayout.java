@@ -248,8 +248,12 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
                     }
                     case "resource_gauge" -> {
                         if (ResourceTypeDescriptor.FLUID.equals(type) || ResourceTypeDescriptor.ENERGY.equals(type)
-                                || ResourceTypeDescriptor.ITEM.equals(type)) {
-                            widgets.add(new Widget(Kind.RESOURCE_GAUGE, x, y, w.width(), w.height(), binding, direction, 0, 0, layer, -1, "", ""));
+                                || ResourceTypeDescriptor.ITEM.equals(type) || ResourceTypeDescriptor.XP.equals(type)) {
+                            // an experience gauge keeps its levels per click in the slot field and per shift-click in the limit field
+                            int levels = clampLevels(integer(w.params(), "xp_levels").orElse(1));
+                            int shiftLevels = clampLevels(integer(w.params(), "xp_shift_levels").orElse(10));
+                            widgets.add(new Widget(Kind.RESOURCE_GAUGE, x, y, w.width(), w.height(), binding, direction, levels, shiftLevels,
+                                    layer, -1, "", ""));
                         }
                     }
                     case "progress_bar" -> widgets.add(new Widget(Kind.PROGRESS_BAR, x, y, w.width(), w.height(), "", direction, 0, 0, layer, -1, "", ""));
@@ -498,5 +502,9 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
         String sideConfigGroup = buf.readUtf(16);
         return new MenuLayout(width, height, background, widgets, editable, storages, title, panels, theme, styles, colors,
                 sideConfigGroup);
+    }
+
+    private static int clampLevels(int levels) {
+        return Math.max(1, Math.min(RuntimeMenu.MAX_XP_LEVELS_PER_CLICK, levels));
     }
 }

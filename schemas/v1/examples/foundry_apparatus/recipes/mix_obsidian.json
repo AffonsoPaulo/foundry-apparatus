@@ -37,6 +37,10 @@
       "id": "minecraft:crying_obsidian",
       "amount": 1,
       "chance": 5
+    },
+    {
+      "type": "foundry_apparatus:xp",
+      "amount": 2
     }
   ]
 }

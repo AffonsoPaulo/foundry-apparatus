@@ -291,6 +291,12 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
                     MenuPayloads.sendToServer(new MenuPayloads.TankInteract(menu.containerId, w.storage(), button == 1));
                     return true;
                 }
+                if (menu.getCarried().isEmpty() && menu.gauge(w.storage()).filter(g -> g.kind() == MenuState.GaugeKind.XP).isPresent()) {
+                    int levels = Screen.hasShiftDown() ? w.limit() : w.slot();
+                    MenuPayloads.sendToServer(new MenuPayloads.XpInteract(menu.containerId, w.storage(), button == 0, levels));
+                    sound();
+                    return true;
+                }
                 return false;
             }
             default -> {
@@ -729,6 +735,7 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
                 // tiled from the gauge's corner, so the pattern stays still while the level moves
                 case ENERGY -> graphics.blitSprite(sprite("energy", style.fillSprite()), x + 1, y + 1, w.width() - 2, w.height() - 2);
                 case ITEM -> graphics.blitSprite(sprite("item_bar", style.fillSprite()), x + 1, y + 1, w.width() - 2, w.height() - 2);
+                case XP -> graphics.blitSprite(sprite("xp_bar", style.fillSprite()), x + 1, y + 1, w.width() - 2, w.height() - 2);
             }
             graphics.disableScissor();
         }
@@ -825,6 +832,20 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
         return lines;
     }
 
+    /** Points stored, then what a click does: levels per click and per shift-click, as the layout sets them. */
+    private List<Component> xpLines(MenuState.Gauge g) {
+        List<Component> lines = new ArrayList<>();
+        lines.add(Component.translatable("gui.foundry_apparatus.gauge.xp", number(g.amount()), number(g.capacity())));
+        if (menu.getCarried().isEmpty()) {
+            MenuLayout.Widget w = menu.layout().widgets().stream()
+                    .filter(x -> x.kind() == MenuLayout.Kind.RESOURCE_GAUGE && x.storage().equals(g.storage())).findFirst().orElse(null);
+            if (w != null) {
+                lines.add(Component.translatable("gui.foundry_apparatus.gauge.xp_hint", w.slot(), w.limit()));
+            }
+        }
+        return lines;
+    }
+
     private List<Component> gaugeContents(String storage) {
         Optional<MenuState.Gauge> gauge = menu.gauge(storage);
         if (gauge.isEmpty()) {
@@ -845,6 +866,7 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
             }
             case ENERGY -> List.of(Component.translatable("gui.foundry_apparatus.gauge.energy", number(g.amount()), number(g.capacity())));
             case ITEM -> List.of(Component.translatable("gui.foundry_apparatus.gauge.items", number(g.amount()), number(g.capacity())));
+            case XP -> xpLines(g);
         };
     }
 
