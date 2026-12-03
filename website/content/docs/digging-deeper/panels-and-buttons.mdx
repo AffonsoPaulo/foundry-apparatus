@@ -12,7 +12,7 @@ A [screen](/docs/the-basics/screens) starts as one window. Panels let you add mo
 
 ## Storage names and colors
 
-`storage_styles` gives each storage the name and color players see on the screen, in tooltips and in the side panel:
+`storage_styles` gives each storage the name and color players see on the screen: the name in gauge tooltips, on side configuration buttons and above the side panel; the color on the side configuration buttons and in the side panel:
 
 ```json
 "storage_styles": {
@@ -161,7 +161,7 @@ Put one `side_config_button` per storage (each with its storage's color from `st
 
 ## The automatic side buttons
 
-When a machine lets players [configure its sides](/docs/the-basics/sides-and-automation#letting-players-choose) and your screen places no `side_config_panel` of its own, the screen gets the standard one by itself. It is built from the same pieces as this page: an always-shown strip of `side_config_button`s on the right (one per storage, in its color) and a `sides` panel that opens below it.
+When a machine lets players [configure its sides](/docs/the-basics/sides-and-automation#letting-players-choose) and your screen places no `side_config_panel` of its own, the screen gets the standard one by itself. It is built from the same pieces as this page: an always-shown strip of `side_config_button`s on the right (one per storage, in its color) and a panel with the six faces that opens below it.
 
 If you place a `side_config_panel` anywhere in your screen, the automatic one is left out. To turn it off without placing your own:
 

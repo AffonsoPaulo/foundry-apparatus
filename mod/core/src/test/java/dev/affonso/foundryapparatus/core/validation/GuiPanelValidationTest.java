@@ -167,4 +167,21 @@ class GuiPanelValidationTest {
                 "panels": [{"id": "sides", "placement": "right", "width": 80, "height": 80}]"""));
         assertEquals(List.of("/storage_styles/ghost", "/widgets/0/target_binding"), pointers(scoped, "FA-REF-001"), () -> scoped.diagnostics().toString());
     }
+
+    @Test
+    void overlaysMayCoverTheMainPanelButWidgetsStayInsideTheirPanel() throws IOException {
+        String layout = gui("""
+                "widgets": [%s,
+                  {"id": "slot", "type": "foundry_apparatus:item_slot", "x": 60, "y": 20, "width": 18, "height": 18, "target_binding": "output"}],
+                "panels": [
+                  {"id": "over", "show": "toggle", "placement": "content", "widgets": [
+                    {"id": "faces", "type": "foundry_apparatus:side_config_panel", "x": 50, "y": 10, "width": 76, "height": 60}]},
+                  {"id": "small", "show": "always", "placement": "right", "width": 20, "height": 20, "widgets": [
+                    {"id": "too_big", "type": "foundry_apparatus:side_config_button", "x": 4, "y": 4, "width": 18, "height": 18,
+                     "target_binding": "output", "params": {"panel": "over"}}]}]
+                """.formatted(INVENTORY));
+        LoadSnapshot snapshot = load("machines/mixer.json", MACHINE, "guis/mixer.json", layout);
+        assertEquals(List.of("/panels/1/widgets/0"), pointers(snapshot, "FA-PF-006"),
+                "the overlay may cover the main slot; only the button sticking out of its 20x20 panel is reported");
+    }
 }

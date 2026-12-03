@@ -629,7 +629,19 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
         return NumberFormat.getIntegerInstance(Locale.ROOT).format(value);
     }
 
+    /** The storage's name (from {@code storage_styles}, else its id), then its contents. */
     private List<Component> gaugeTooltip(String storage) {
+        List<Component> contents = gaugeContents(storage);
+        if (contents.isEmpty()) {
+            return contents;
+        }
+        List<Component> lines = new ArrayList<>();
+        lines.add(Component.literal(storageName(storage)));
+        contents.forEach(line -> lines.add(line.copy().withStyle(ChatFormatting.GRAY)));
+        return lines;
+    }
+
+    private List<Component> gaugeContents(String storage) {
         Optional<MenuState.Gauge> gauge = menu.gauge(storage);
         if (gauge.isEmpty()) {
             return List.of();

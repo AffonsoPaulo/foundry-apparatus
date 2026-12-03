@@ -23,6 +23,7 @@ import dev.affonso.foundryapparatus.core.model.RecipeDefinition.MachineRecipe;
 import dev.affonso.foundryapparatus.core.model.RecipeDefinition.ResourceEntry;
 import dev.affonso.foundryapparatus.core.model.StorageSlotSpec;
 import java.util.ArrayDeque;
+import dev.affonso.foundryapparatus.core.runtime.gui.GuiGeometry;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Deque;
@@ -189,12 +190,26 @@ public final class PreFlightChecker {
 
     // ------------------------------------------------------------------------------------------ GUIs
 
+    /**
+     * Widgets must stay inside the panel they are drawn on (the main panel or an extra panel, at its resolved size) and
+     * interactive widgets must not overlap others of the same panel. Panels covering each other is intended (an overlay
+     * hides what is under it while it is open), so widgets of different panels are never compared.
+     */
     private void checkGui(GuiLayoutDefinition gui) {
+        checkWidgets(gui.widgets(), gui.width(), gui.height());
+        List<GuiGeometry.PlacedPanel> placed = GuiGeometry.place(gui);
+        for (int i = 0; i < gui.panels().size() && i < placed.size(); i++) {
+            GuiGeometry.Rect rect = placed.get(i).rect();
+            checkWidgets(gui.panels().get(i).widgets(), rect.width(), rect.height());
+        }
+    }
+
+    private void checkWidgets(List<GuiWidgetDefinition> widgets, int width, int height) {
         List<GuiWidgetDefinition> interactive = new ArrayList<>();
-        for (GuiWidgetDefinition w : gui.allWidgets()) {
-            if (w.x() + w.width() > gui.width() || w.y() + w.height() > gui.height()) {
+        for (GuiWidgetDefinition w : widgets) {
+            if (w.x() + w.width() > width || w.y() + w.height() > height) {
                 ctx.out().report(DiagnosticCodes.FA_PF_006, w.span(), Map.of("widget", w.id(),
-                        "detail", "extends outside the " + gui.width() + "x" + gui.height() + " GUI"));
+                        "detail", "extends outside the " + width + "x" + height + " panel"));
             }
             boolean isInteractive = ctx.environment().vocabulary().findWidget(w.type()).map(d -> d.interactive()).orElse(false);
             if (!isInteractive) {
