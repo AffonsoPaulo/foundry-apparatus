@@ -1,0 +1,11 @@
+{
+  // Cloudflare Workers with static assets: serves the static export in out/ (built by `npm run build`).
+  // Security headers come from public/_headers, copied into out/ by the build.
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "foundry-apparatus-docs",
+  "compatibility_date": "2026-12-03",
+  "assets": {
+    "directory": "./out/",
+    "not_found_handling": "404-page"
+  }
+}
