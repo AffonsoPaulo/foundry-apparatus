@@ -148,6 +148,8 @@ public final class VirtualPackGameTests {
             helper.assertTrue(files.containsKey("assets/example/models/item/speed_upgrade.json"), "auxiliary items get an item model");
             String lang = text(files, "assets/example/lang/en_us.json");
             helper.assertTrue(lang.contains("\"block.example.electric_furnace\":\"Electric Furnace\""), "display_name becomes the English name: " + lang);
+            helper.assertTrue(lang.contains("\"jade.modName.example\":\"Foundry Apparatus\""),
+                    "Jade credits pack content to Foundry Apparatus instead of the raw namespace: " + lang);
             int[] models = {0};
             pack.listResources(net.minecraft.server.packs.PackType.CLIENT_RESOURCES, "example", "models", (id, stream) -> models[0]++);
             helper.assertTrue(models[0] >= 3, "models must be listed by the pack: " + models[0]);

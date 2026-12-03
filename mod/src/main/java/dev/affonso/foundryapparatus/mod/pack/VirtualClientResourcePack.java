@@ -37,6 +37,10 @@ public final class VirtualClientResourcePack {
     private static final Logger LOGGER = LoggerFactory.getLogger("Foundry Apparatus");
     public static final String FALLBACK_BLOCK_MODEL = "foundry_apparatus:block/apparatus_fallback";
     public static final String FALLBACK_ITEM_MODEL = "foundry_apparatus:item/apparatus_item_fallback";
+    /** The language key Jade reads for the name of a namespace that is not a mod. */
+    public static final String MOD_NAME_KEY = "jade.modName.";
+    /** What pack content is credited to when the pack gives no name of its own. */
+    public static final String MOD_NAME = "Foundry Apparatus";
 
     private VirtualClientResourcePack() {
     }
@@ -78,6 +82,13 @@ public final class VirtualClientResourcePack {
                 names.computeIfAbsent(id.namespace(), k -> new TreeMap<>()).put("item." + id.namespace() + "." + id.path(), item.displayName());
             }
         }
+        // Jade (and mods that copy it) shows the "mod" a block comes from by its namespace; a pack namespace is no mod,
+        // so without a name it prints the raw namespace. Credit the content to the mod; authors can override the key.
+        names.forEach((namespace, generated) -> {
+            if (!namespace.equals("foundry_apparatus")) {
+                generated.putIfAbsent(MOD_NAME_KEY + namespace, MOD_NAME);
+            }
+        });
         names.forEach((namespace, generated) -> mergeLanguage(files, "assets/" + namespace + "/lang/en_us.json", generated));
         return files;
     }
