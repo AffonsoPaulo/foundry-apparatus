@@ -105,7 +105,7 @@ public final class NeoForgeLifecycleHooks {
                 .map(c -> c.getModInfo().getVersion().toString()).orElse("1.21.1");
         Set<String> mods = ModList.get().getMods().stream().map(IModInfo::getModId).collect(Collectors.toSet());
         LoadEnvironment environment = new LoadEnvironment(SemanticVersion.tryParse(mcVersion).orElse(SemanticVersion.parse("1.21.1")),
-                Platform.NEOFORGE, mods, Set.of(), ResourceTypeRegistry.baseTypes(), BuiltinVocabulary.registry());
+                Platform.NEOFORGE, mods, LoadEnvironment.BUILD_FEATURES, ResourceTypeRegistry.baseTypes(), BuiltinVocabulary.registry());
         return Optional.ofNullable(RuntimeSnapshotHolder.loadStartup(packRoot, environment));
     }
 }

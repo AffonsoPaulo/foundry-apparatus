@@ -1,0 +1,98 @@
+package dev.affonso.foundryapparatus.mod.gametest;
+
+import dev.affonso.foundryapparatus.mod.block.SingleApparatusBlockEntity;
+import dev.affonso.foundryapparatus.mod.menu.MenuLayout;
+import dev.affonso.foundryapparatus.mod.menu.RuntimeMenu;
+import dev.affonso.foundryapparatus.platform.neoforge.FoundryApparatusNeoForge;
+import io.netty.buffer.Unpooled;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+/** GUI v2 panels: author panels and the standard side configuration as data, slot visibility and the packet budget. */
+@GameTestHolder(FoundryApparatusNeoForge.MOD_ID)
+@PrefixGameTestTemplate(false)
+public final class PanelGameTests {
+
+    private PanelGameTests() {
+    }
+
+    private static final BlockPos POS = new BlockPos(1, 1, 1);
+
+    private static SingleApparatusBlockEntity machine(GameTestHelper helper, String id) {
+        helper.setBlock(POS, BuiltInRegistries.BLOCK.get(ResourceLocation.parse(id)));
+        return (SingleApparatusBlockEntity) helper.getBlockEntity(POS);
+    }
+
+    private static ServerPlayer player(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        BlockPos at = helper.absolutePos(POS.east());
+        player.setPos(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
+        return player;
+    }
+
+    /** The furnace's own panel comes first, then the standard side configuration, added as panels and buttons. */
+    @GameTest(template = "empty_3x3x3")
+    public static void authorPanelsAndStandardSidesReachTheClient(GameTestHelper helper) {
+        SingleApparatusBlockEntity entity = machine(helper, "example:electric_furnace");
+        ServerPlayer player = player(helper);
+        RuntimeMenu server = RuntimeMenu.server(21, player.getInventory(), entity).orElseThrow();
+        MenuLayout layout = server.layout();
+        helper.assertTrue(layout.panels().size() == 3, "power + side buttons + sides panels, got " + layout.panels().size());
+        MenuLayout.Panel power = layout.panels().get(0);
+        helper.assertTrue(power.toggle() && power.x() == -30 && power.width() == 28, "power opens on the left: " + power);
+        helper.assertTrue(!layout.panels().get(1).toggle() && layout.panels().get(1).x() == 178, "the button strip is always shown on the right");
+        helper.assertTrue(layout.panels().get(2).toggle(), "the sides panel opens from a button");
+        List<MenuLayout.Widget> buttons = layout.widgets().stream().filter(w -> w.kind() == MenuLayout.Kind.SIDE_CONFIG_BUTTON).toList();
+        helper.assertTrue(buttons.size() == 3 && buttons.stream().allMatch(w -> w.layer() == 1 && w.target() == 2),
+                "one button per storage (input, output, energy) on the strip, opening the sides panel: " + buttons);
+        helper.assertTrue(layout.widgets().stream().anyMatch(w -> w.kind() == MenuLayout.Kind.PANEL_BUTTON && w.target() == 0
+                && w.icon().equals("minecraft:item/redstone")), "the author's button opens the power panel");
+        helper.assertTrue(layout.widgets().stream().anyMatch(w -> w.kind() == MenuLayout.Kind.RESOURCE_GAUGE && w.layer() == 0
+                && w.x() == -24 && w.y() == 10), "the panel's gauge is placed in main-panel coordinates");
+        helper.assertTrue(layout.widgets().stream().anyMatch(w -> w.kind() == MenuLayout.Kind.SIDE_CONFIG_PANEL && w.layer() == 2),
+                "the faces live in the sides panel");
+
+        RegistryFriendlyByteBuf buf = new RegistryFriendlyByteBuf(Unpooled.buffer(), helper.getLevel().registryAccess());
+        server.writeOpenData(buf);
+        RuntimeMenu client = RuntimeMenu.client(21, player.getInventory(), buf);
+        helper.assertTrue(client.layout().equals(layout), "panels survive the trip");
+
+        // Hidden panels hide their slots on the client only; the server always has every slot.
+        client.setSlotVisibility((layer, x, y) -> false);
+        helper.assertTrue(!client.slots.get(0).isActive() && !client.slots.get(5).isActive(), "client slots follow the screen");
+        helper.assertTrue(server.slots.get(0).isActive() && server.slots.get(5).isActive(), "server slots are always active");
+        helper.succeed();
+    }
+
+    /** However large the layout, what is sent fits the menu-opening packet, and both sides build from the trimmed value. */
+    @GameTest(template = "empty_3x3x3")
+    public static void layoutsAlwaysFitTheOpeningPacket(GameTestHelper helper) {
+        String longText = "x".repeat(200);
+        List<MenuLayout.Widget> widgets = new ArrayList<>();
+        for (int i = 0; i < MenuLayout.MAX_WIDGETS; i++) {
+            widgets.add(new MenuLayout.Widget(MenuLayout.Kind.PANEL_BUTTON, i, i, 16, 16, "s".repeat(128), "d".repeat(128), 0, 0, -1, -1,
+                    "minecraft:" + "i".repeat(110), longText.substring(0, 96)));
+        }
+        List<MenuLayout.StorageInfo> storages = new ArrayList<>();
+        for (int i = 0; i < MenuLayout.MAX_STORAGES; i++) {
+            storages.add(new MenuLayout.StorageInfo("s" + i + "_".repeat(100), "fluid", "n".repeat(128), 0x123456));
+        }
+        MenuLayout huge = new MenuLayout(176, 166, Optional.empty(), widgets, true, storages, MenuLayout.Title.CENTER, List.of());
+        helper.assertTrue(MenuLayout.encodedSize(huge) > MenuLayout.MAX_BYTES, "the test layout must exceed the budget");
+        MenuLayout fitted = MenuLayout.fit(huge);
+        helper.assertTrue(MenuLayout.encodedSize(fitted) <= MenuLayout.MAX_BYTES && !fitted.widgets().isEmpty(),
+                "trimmed to " + MenuLayout.encodedSize(fitted) + " bytes, " + fitted.widgets().size() + " widgets");
+        helper.assertTrue(fitted.widgets().equals(widgets.subList(0, fitted.widgets().size())), "the first widgets are kept, in order");
+        helper.succeed();
+    }
+}

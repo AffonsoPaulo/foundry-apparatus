@@ -12,6 +12,7 @@ import dev.affonso.foundryapparatus.core.model.StorageSlotSpec;
 import dev.affonso.foundryapparatus.core.validation.DiagnosticCatalog;
 import dev.affonso.foundryapparatus.core.validation.DiagnosticCodes;
 import dev.affonso.foundryapparatus.core.validation.ValidationDiagnostic;
+import dev.affonso.foundryapparatus.core.loader.LoadEnvironment;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -34,9 +35,9 @@ public final class InactiveFeatureDetector {
     private InactiveFeatureDetector() {
     }
 
-    /** Active phase-gate keys (Phase 1: none). */
+    /** Active phase-gate keys of this build ({@link LoadEnvironment#BUILD_FEATURES}). */
     public static Set<String> activeFeatures() {
-        return Set.of();
+        return LoadEnvironment.BUILD_FEATURES;
     }
 
     public static List<ValidationDiagnostic> detectCarrierMismatches(LoadSnapshot snapshot, DiagnosticCatalog catalog) {

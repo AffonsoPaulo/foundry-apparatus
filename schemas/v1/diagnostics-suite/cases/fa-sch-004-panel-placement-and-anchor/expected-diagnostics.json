@@ -3,7 +3,6 @@
   "description": "A GUI panel declares both an easy placement and an advanced anchor.",
   "applicability": ["fs", "zip", "browser"],
   "diagnostics": [
-    {"code": "FA-COMPAT-006", "file": "guis/main.json", "fieldPath": "/panels/0", "suggestion": "No action needed; the field takes effect once the feature becomes available."},
     {"code": "FA-SCH-004", "file": "guis/main.json", "fieldPath": "/panels/0/anchor", "suggestion": "Change 'anchor' to either 'placement' (easy) or 'anchor' (advanced), not both."}
   ]
 }

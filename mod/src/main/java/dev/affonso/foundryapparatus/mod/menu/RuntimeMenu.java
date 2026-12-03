@@ -87,7 +87,7 @@ public final class RuntimeMenu extends AbstractContainerMenu {
         int machineSlots = 0;
         for (MenuLayout.Widget w : layout.widgets()) {
             if (w.kind() == MenuLayout.Kind.ITEM_SLOT) {
-                addSlot(new StorageSlot(this, w.storage(), w.slot(), w.limit(), w.x() + 1, w.y() + 1));
+                addSlot(new StorageSlot(this, w.storage(), w.slot(), w.limit(), w.x() + 1, w.y() + 1, w.layer()));
                 machineSlots++;
             }
         }
@@ -96,13 +96,49 @@ public final class RuntimeMenu extends AbstractContainerMenu {
             if (w.kind() == MenuLayout.Kind.PLAYER_INVENTORY) {
                 for (int row = 0; row < 3; row++) {
                     for (int col = 0; col < 9; col++) {
-                        addSlot(new Slot(inventory, col + row * 9 + 9, w.x() + 1 + col * 18, w.y() + 1 + row * 18));
+                        addSlot(new PanelSlot(this, inventory, col + row * 9 + 9, w.x() + 1 + col * 18, w.y() + 1 + row * 18, w.layer()));
                     }
                 }
                 for (int col = 0; col < 9; col++) {
-                    addSlot(new Slot(inventory, col, w.x() + 1 + col * 18, w.y() + 59));
+                    addSlot(new PanelSlot(this, inventory, col, w.x() + 1 + col * 18, w.y() + 59, w.layer()));
                 }
             }
+        }
+    }
+
+    // ---------------------------------------------------------------------------------------------- panels
+
+    /** Decides on the client whether a slot of a panel is showing; set by the screen. The server shows every slot. */
+    public interface SlotVisibility {
+        boolean shown(int layer, int x, int y);
+    }
+
+    @Nullable private SlotVisibility slotVisibility;
+
+    public void setSlotVisibility(@Nullable SlotVisibility visibility) {
+        this.slotVisibility = visibility;
+    }
+
+    /** Whether the slot at {@code x}/{@code y} (its item corner) on {@code layer} is showing. */
+    boolean slotShown(int layer, int x, int y) {
+        SlotVisibility visibility = slotVisibility;
+        return visibility == null || visibility.shown(layer, x, y);
+    }
+
+    /** A player inventory slot that, like the machine slots, hides with the panel it is drawn on. */
+    static final class PanelSlot extends Slot {
+        private final RuntimeMenu menu;
+        private final int layer;
+
+        PanelSlot(RuntimeMenu menu, Inventory inventory, int index, int x, int y, int layer) {
+            super(inventory, index, x, y);
+            this.menu = menu;
+            this.layer = layer;
+        }
+
+        @Override
+        public boolean isActive() {
+            return menu.slotShown(layer, x, y);
         }
     }
 

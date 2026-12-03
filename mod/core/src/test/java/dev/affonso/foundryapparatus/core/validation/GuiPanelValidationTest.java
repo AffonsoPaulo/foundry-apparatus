@@ -105,8 +105,7 @@ class GuiPanelValidationTest {
         assertEquals(List.of("inventory", "b_water", "b_out", "faces"), layout.allWidgets().stream().map(w -> w.id()).toList(),
                 "the main panel's widgets first, then each panel's in declared order");
         assertEquals(0x3bc9db, layout.storageStyles().get("water_in").color().getAsInt());
-        assertTrue(pointers(mek, "FA-COMPAT-006").stream().anyMatch(p -> p.startsWith("/panels/")),
-                "panels are accepted and reported as inactive until the runtime supports them");
+        assertTrue(pointers(mek, "FA-COMPAT-006").isEmpty(), "panels, buttons and storage styles are active in this build");
 
         LoadSnapshot ifs = load("machines/mixer.json", MACHINE, "guis/mixer.json", IF_STYLE);
         GuiLayoutDefinition ifLayout = ifs.reloadable().guis().get(Identifier.parse("mypack:mixer"));

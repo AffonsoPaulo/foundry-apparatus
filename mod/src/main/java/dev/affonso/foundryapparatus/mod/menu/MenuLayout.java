@@ -1,12 +1,15 @@
 package dev.affonso.foundryapparatus.mod.menu;
 
 import dev.affonso.foundryapparatus.core.api.Identifier;
+import dev.affonso.foundryapparatus.core.api.ResourceTypeDescriptor;
 import dev.affonso.foundryapparatus.core.json.JsonValue;
 import dev.affonso.foundryapparatus.core.model.ApparatusDefinition;
 import dev.affonso.foundryapparatus.core.model.GuiLayoutDefinition;
 import dev.affonso.foundryapparatus.core.model.GuiLayoutDefinition.GuiWidgetDefinition;
 import dev.affonso.foundryapparatus.core.model.StorageSlotSpec;
-import dev.affonso.foundryapparatus.core.api.ResourceTypeDescriptor;
+import dev.affonso.foundryapparatus.core.runtime.gui.GuiGeometry;
+import dev.affonso.foundryapparatus.core.runtime.gui.StandardSideConfig;
+import io.netty.buffer.Unpooled;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -17,41 +20,67 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.ResourceLocation;
 
 /**
- * What a client needs to build and draw a machine menu: the effective GUI layout reduced to the widgets this build
- * renders, with item slots resolved to a storage and a slot index. The server builds its menu from the same value it
- * sends, so slot layouts are identical on both sides. Widgets of inactive phase-gated features (variables) and widgets
- * of later tasks (upgrade slots, side configuration panel) are left out.
+ * What a client needs to build and draw a machine menu: the effective GUI layout with every panel placed and every
+ * widget this build renders, its position already in main-panel coordinates, with item slots resolved to a storage and
+ * a slot index and buttons resolved to the panel they open. The server builds its menu from the same value it sends, so
+ * slot layouts are identical on both sides; which panels are open is the client's alone. When the machine lets players
+ * configure sides and the layout places no side configuration, the standard one is added here, as panels.
  */
 public record MenuLayout(int width, int height, Optional<ResourceLocation> background, List<Widget> widgets,
-        boolean sideConfigEditable, List<StorageInfo> storages, Title title) {
+        boolean sideConfigEditable, List<StorageInfo> storages, Title title, List<Panel> panels) {
 
     /** Where the title is drawn: {@code align} is left, center, right or hidden; {@code x}/{@code y} override when set. */
     public record Title(String align, Optional<Integer> x, Optional<Integer> y) {
         public static final Title CENTER = new Title("CENTER", Optional.empty(), Optional.empty());
     }
 
-    /** A storage the side configuration can bind a face to: its id and resource kind (item, fluid, energy). */
-    public record StorageInfo(String id, String kind) {
+    /**
+     * A storage the side configuration can bind a face to: its id, resource kind (item, fluid, energy) and the name and
+     * colour the layout gives it ({@code name} empty and {@code color} {@code -1} when it gives none).
+     */
+    public record StorageInfo(String id, String kind, String name, int color) {
+    }
+
+    /**
+     * An extra panel, placed in main-panel coordinates: toggled by a button or always shown, hanging from another panel
+     * ({@code parent}, {@code -1} for the main panel) whose visibility it follows.
+     */
+    public record Panel(int x, int y, int width, int height, boolean toggle, int parent, Optional<ResourceLocation> background) {
     }
 
     /** Hard caps that keep a layout inside the menu-opening packet (NeoForge accepts at most 32600 bytes). */
     public static final int MAX_WIDGETS = 256;
     public static final int MAX_SIZE = 4096;
     public static final int MAX_STORAGES = 64;
+    public static final int MAX_PANELS = 40;
+    /** Bytes a layout may take in the opening packet, leaving room for the position, machine id and generation. */
+    public static final int MAX_BYTES = 30000;
     private static final int MAX_STRING = 128;
+    private static final int MAX_TOOLTIP = 96;
+    private static final int MAX_POSITION = 1 << 16;
 
-    public enum Kind { ITEM_SLOT, PLAYER_INVENTORY, RESOURCE_GAUGE, PROGRESS_BAR, STATUS_INDICATOR, SIDE_CONFIG_PANEL }
+    public enum Kind { ITEM_SLOT, PLAYER_INVENTORY, RESOURCE_GAUGE, PROGRESS_BAR, STATUS_INDICATOR, SIDE_CONFIG_PANEL, PANEL_BUTTON,
+        SIDE_CONFIG_BUTTON }
 
     /**
-     * A rendered widget; {@code storage} is empty when the widget binds nothing; for item slots, {@code slot} is the slot
-     * index and {@code limit} the declared slot_limit (0 = one stack of the item).
+     * A rendered widget, at {@code x}/{@code y} in main-panel coordinates, on {@code layer} (the panel it belongs to,
+     * {@code -1} for the main panel). {@code storage} is empty when the widget binds nothing; for item slots, {@code slot}
+     * is the slot index and {@code limit} the declared slot_limit (0 = one stack of the item); for buttons,
+     * {@code target} is the panel they open, {@code icon} an optional texture and {@code tooltip} an optional text.
      */
-    public record Widget(Kind kind, int x, int y, int width, int height, String storage, String direction, int slot, int limit) {
+    public record Widget(Kind kind, int x, int y, int width, int height, String storage, String direction, int slot, int limit,
+            int layer, int target, String icon, String tooltip) {
+
+        /** A widget of the main panel with no button fields. */
+        public Widget(Kind kind, int x, int y, int width, int height, String storage, String direction, int slot, int limit) {
+            this(kind, x, y, width, height, storage, direction, slot, limit, -1, -1, "", "");
+        }
     }
 
     public MenuLayout {
         widgets = List.copyOf(widgets);
         storages = List.copyOf(storages);
+        panels = List.copyOf(panels);
     }
 
     /** The layout a machine shows: its referenced GUI as currently loaded (datapack overrides included), else its inline GUI. */
@@ -62,60 +91,13 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
         return definition.inlineGui();
     }
 
-    public static MenuLayout of(GuiLayoutDefinition gui, ApparatusDefinition definition) {
+    public static MenuLayout of(GuiLayoutDefinition source, ApparatusDefinition definition) {
         Map<String, Identifier> storageTypes = new HashMap<>();
         Map<String, StorageSlotSpec> specs = new HashMap<>();
         for (StorageSlotSpec spec : definition.storages()) {
             storageTypes.put(spec.id(), spec.resourceType());
             specs.put(spec.id(), spec);
         }
-        Map<String, Integer> nextSlot = new HashMap<>();
-        List<Widget> widgets = new ArrayList<>();
-        boolean inventory = false;
-        for (GuiWidgetDefinition w : gui.widgets()) {
-            if (widgets.size() >= MAX_WIDGETS) {
-                break;
-            }
-            if (!w.type().namespace().equals("foundry_apparatus")) {
-                continue;
-            }
-            String binding = w.targetBinding().orElse("");
-            String direction = string(w.params(), "direction").orElse("");
-            Identifier type = storageTypes.get(binding);
-            switch (w.type().path()) {
-                case "item_slot" -> {
-                    if (ResourceTypeDescriptor.ITEM.equals(type)) {
-                        StorageSlotSpec spec = specs.get(binding);
-                        int slot = integer(w.params(), "slot").orElseGet(() -> nextSlot.getOrDefault(binding, 0));
-                        nextSlot.put(binding, Math.max(nextSlot.getOrDefault(binding, 0), slot + 1));
-                        if (slot < spec.slots()) { // a missing slot is reported by the validator
-                            int limit = (int) Math.min(Integer.MAX_VALUE, spec.slotLimit().orElse(0));
-                            widgets.add(new Widget(Kind.ITEM_SLOT, w.x(), w.y(), w.width(), w.height(), binding, "", slot, limit));
-                        }
-                    }
-                }
-                case "player_inventory" -> {
-                    if (!inventory) { // one player inventory per menu
-                        inventory = true;
-                        widgets.add(new Widget(Kind.PLAYER_INVENTORY, w.x(), w.y(), w.width(), w.height(), "", "", 0, 0));
-                    }
-                }
-                case "resource_gauge" -> {
-                    if (ResourceTypeDescriptor.FLUID.equals(type) || ResourceTypeDescriptor.ENERGY.equals(type)
-                            || ResourceTypeDescriptor.ITEM.equals(type)) {
-                        widgets.add(new Widget(Kind.RESOURCE_GAUGE, w.x(), w.y(), w.width(), w.height(), binding, direction, 0, 0));
-                    }
-                }
-                case "progress_bar" -> widgets.add(new Widget(Kind.PROGRESS_BAR, w.x(), w.y(), w.width(), w.height(), "", direction, 0, 0));
-                case "status_indicator" -> widgets.add(new Widget(Kind.STATUS_INDICATOR, w.x(), w.y(), w.width(), w.height(), "", "", 0, 0));
-                case "side_config_panel" -> widgets.add(new Widget(Kind.SIDE_CONFIG_PANEL, w.x(), w.y(), w.width(), w.height(), "", "", 0, 0));
-                default -> {
-                    // variable widgets (phase-gated), upgrade slots and the side configuration panel are not rendered yet
-                }
-            }
-        }
-        Optional<ResourceLocation> background = gui.backgroundTexture()
-                .map(id -> ResourceLocation.fromNamespaceAndPath(id.namespace(), id.path()));
         boolean editable = definition.carrier() instanceof dev.affonso.foundryapparatus.core.model.CarrierDefinition.SingleBlockCarrier single
                 && single.allowPlayerSideConfig();
         List<StorageInfo> storages = new ArrayList<>();
@@ -124,17 +106,140 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
                     : ResourceTypeDescriptor.FLUID.equals(spec.resourceType()) ? "fluid"
                     : ResourceTypeDescriptor.ENERGY.equals(spec.resourceType()) ? "energy" : "";
             if (!kind.isEmpty() && storages.size() < MAX_STORAGES) { // what pipes and cables can reach
-                storages.add(new StorageInfo(spec.id(), kind));
+                GuiLayoutDefinition.StorageStyle style = source.storageStyles().get(spec.id());
+                String name = style == null ? "" : truncate(style.name().orElse(""), MAX_STRING);
+                int color = style == null || style.color().isEmpty() ? -1 : style.color().getAsInt() & 0xFFFFFF;
+                storages.add(new StorageInfo(spec.id(), kind, name, color));
             }
         }
+        GuiLayoutDefinition gui = editable ? StandardSideConfig.apply(source, storages.stream().map(StorageInfo::id).toList()) : source;
+        List<GuiGeometry.PlacedPanel> placed = GuiGeometry.place(gui);
+        Map<String, Integer> panelIndex = new HashMap<>();
+        List<Panel> panels = new ArrayList<>();
+        for (GuiGeometry.PlacedPanel p : placed) {
+            if (panels.size() >= MAX_PANELS) {
+                break;
+            }
+            panelIndex.putIfAbsent(p.id(), p.index());
+            Optional<ResourceLocation> background = gui.panels().get(p.index()).backgroundTexture().map(MenuLayout::location);
+            panels.add(new Panel(position(p.rect().x()), position(p.rect().y()), clamp(p.rect().width()), clamp(p.rect().height()),
+                    p.toggle(), p.parent() < MAX_PANELS ? p.parent() : -1, background));
+        }
+        List<String> configurable = storages.stream().map(StorageInfo::id).toList();
+        Map<String, Integer> nextSlot = new HashMap<>();
+        List<Widget> widgets = new ArrayList<>();
+        boolean[] inventory = {false};
+        // Main panel first, then each panel in declared order: the slot order both sides agree on.
+        List<List<GuiWidgetDefinition>> layers = new ArrayList<>();
+        layers.add(gui.widgets());
+        for (int i = 0; i < panels.size(); i++) {
+            layers.add(gui.panels().get(i).widgets());
+        }
+        for (int l = 0; l < layers.size(); l++) {
+            int layer = l - 1;
+            Optional<GuiGeometry.PlacedPanel> panel = layer < 0 ? Optional.empty() : Optional.of(placed.get(layer));
+            for (GuiWidgetDefinition w : layers.get(l)) {
+                if (widgets.size() >= MAX_WIDGETS) {
+                    break;
+                }
+                if (!w.type().namespace().equals("foundry_apparatus")) {
+                    continue;
+                }
+                GuiGeometry.Rect r = GuiGeometry.widget(w, panel);
+                int x = position(r.x());
+                int y = position(r.y());
+                String binding = w.targetBinding().orElse("");
+                String direction = string(w.params(), "direction").orElse("");
+                Identifier type = storageTypes.get(binding);
+                Optional<Integer> target = string(w.params(), "panel").map(panelIndex::get);
+                switch (w.type().path()) {
+                    case "item_slot" -> {
+                        if (ResourceTypeDescriptor.ITEM.equals(type)) {
+                            StorageSlotSpec spec = specs.get(binding);
+                            int slot = integer(w.params(), "slot").orElseGet(() -> nextSlot.getOrDefault(binding, 0));
+                            nextSlot.put(binding, Math.max(nextSlot.getOrDefault(binding, 0), slot + 1));
+                            if (slot < spec.slots()) { // a missing slot is reported by the validator
+                                int limit = (int) Math.min(Integer.MAX_VALUE, spec.slotLimit().orElse(0));
+                                widgets.add(new Widget(Kind.ITEM_SLOT, x, y, w.width(), w.height(), binding, "", slot, limit, layer, -1, "", ""));
+                            }
+                        }
+                    }
+                    case "player_inventory" -> {
+                        if (!inventory[0]) { // one player inventory per menu
+                            inventory[0] = true;
+                            widgets.add(new Widget(Kind.PLAYER_INVENTORY, x, y, w.width(), w.height(), "", "", 0, 0, layer, -1, "", ""));
+                        }
+                    }
+                    case "resource_gauge" -> {
+                        if (ResourceTypeDescriptor.FLUID.equals(type) || ResourceTypeDescriptor.ENERGY.equals(type)
+                                || ResourceTypeDescriptor.ITEM.equals(type)) {
+                            widgets.add(new Widget(Kind.RESOURCE_GAUGE, x, y, w.width(), w.height(), binding, direction, 0, 0, layer, -1, "", ""));
+                        }
+                    }
+                    case "progress_bar" -> widgets.add(new Widget(Kind.PROGRESS_BAR, x, y, w.width(), w.height(), "", direction, 0, 0, layer, -1, "", ""));
+                    case "status_indicator" -> widgets.add(new Widget(Kind.STATUS_INDICATOR, x, y, w.width(), w.height(), "", "", 0, 0, layer, -1, "", ""));
+                    case "side_config_panel" -> {
+                        if (editable) {
+                            widgets.add(new Widget(Kind.SIDE_CONFIG_PANEL, x, y, w.width(), w.height(), "", "", 0, 0, layer, -1, "", ""));
+                        }
+                    }
+                    case "panel_button" -> target.ifPresent(t -> widgets.add(new Widget(Kind.PANEL_BUTTON, x, y, w.width(), w.height(), "", "",
+                            0, 0, layer, t, string(w.params(), "icon").filter(i -> ResourceLocation.tryParse(i) != null).map(i -> truncate(i, MAX_STRING))
+                                    .orElse(""), truncate(string(w.params(), "tooltip").orElse(""), MAX_TOOLTIP))));
+                    case "side_config_button" -> {
+                        if (editable && configurable.contains(binding)) {
+                            target.ifPresent(t -> widgets.add(new Widget(Kind.SIDE_CONFIG_BUTTON, x, y, w.width(), w.height(), binding, "", 0, 0,
+                                    layer, t, "", truncate(string(w.params(), "tooltip").orElse(""), MAX_TOOLTIP))));
+                        }
+                    }
+                    default -> {
+                        // variable widgets (phase-gated) and upgrade slots are not rendered yet
+                    }
+                }
+            }
+        }
+        Optional<ResourceLocation> background = gui.backgroundTexture().map(MenuLayout::location);
         var t = gui.title();
         Title title = new Title(t.align().name(), t.x().isPresent() ? Optional.of(t.x().getAsInt()) : Optional.empty(),
                 t.y().isPresent() ? Optional.of(t.y().getAsInt()) : Optional.empty());
-        return new MenuLayout(clamp(gui.width()), clamp(gui.height()), background, widgets, editable, storages, title);
+        return fit(new MenuLayout(clamp(gui.width()), clamp(gui.height()), background, widgets, editable, storages, title, panels));
+    }
+
+    /** Drops widgets from the end until the layout fits the opening packet; both sides then build the same menu. */
+    public static MenuLayout fit(MenuLayout layout) {
+        MenuLayout current = layout;
+        while (encodedSize(current) > MAX_BYTES && !current.widgets.isEmpty()) {
+            int keep = Math.max(0, current.widgets.size() - Math.max(1, current.widgets.size() / 8));
+            current = new MenuLayout(current.width, current.height, current.background, current.widgets.subList(0, keep),
+                    current.sideConfigEditable, current.storages, current.title, current.panels);
+        }
+        return current;
+    }
+
+    public static int encodedSize(MenuLayout layout) {
+        FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
+        try {
+            write(buf, layout);
+            return buf.writerIndex();
+        } finally {
+            buf.release();
+        }
+    }
+
+    private static ResourceLocation location(Identifier id) {
+        return ResourceLocation.fromNamespaceAndPath(id.namespace(), id.path());
+    }
+
+    private static String truncate(String value, int max) {
+        return value.length() <= max ? value : value.substring(0, max);
     }
 
     private static int clamp(int value) {
         return Math.max(1, Math.min(MAX_SIZE, value));
+    }
+
+    private static int position(int value) {
+        return Math.max(-MAX_POSITION, Math.min(MAX_POSITION, value));
     }
 
     private static Optional<String> string(JsonValue.JsonObject params, String key) {
@@ -153,6 +258,16 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
         buf.writeVarInt(layout.width);
         buf.writeVarInt(layout.height);
         buf.writeOptional(layout.background, FriendlyByteBuf::writeResourceLocation);
+        buf.writeVarInt(layout.panels.size());
+        for (Panel p : layout.panels) {
+            buf.writeVarInt(p.x());
+            buf.writeVarInt(p.y());
+            buf.writeVarInt(p.width());
+            buf.writeVarInt(p.height());
+            buf.writeBoolean(p.toggle());
+            buf.writeVarInt(p.parent());
+            buf.writeOptional(p.background(), FriendlyByteBuf::writeResourceLocation);
+        }
         buf.writeVarInt(layout.widgets.size());
         for (Widget w : layout.widgets) {
             buf.writeEnum(w.kind());
@@ -164,6 +279,10 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
             buf.writeUtf(w.direction(), MAX_STRING);
             buf.writeVarInt(w.slot());
             buf.writeVarInt(w.limit());
+            buf.writeVarInt(w.layer());
+            buf.writeVarInt(w.target());
+            buf.writeUtf(w.icon(), MAX_STRING);
+            buf.writeUtf(w.tooltip(), MAX_TOOLTIP);
         }
         buf.writeUtf(layout.title.align(), 16);
         buf.writeOptional(layout.title.x(), FriendlyByteBuf::writeVarInt);
@@ -173,6 +292,8 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
         for (StorageInfo s : layout.storages) {
             buf.writeUtf(s.id(), MAX_STRING);
             buf.writeUtf(s.kind(), MAX_STRING);
+            buf.writeUtf(s.name(), MAX_STRING);
+            buf.writeInt(s.color());
         }
     }
 
@@ -180,14 +301,41 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
         int width = clamp(buf.readVarInt());
         int height = clamp(buf.readVarInt());
         Optional<ResourceLocation> background = buf.readOptional(FriendlyByteBuf::readResourceLocation);
+        int panelCount = buf.readVarInt();
+        if (panelCount < 0 || panelCount > MAX_PANELS) {
+            throw new IllegalArgumentException("Too many panels in a Foundry Apparatus menu layout: " + panelCount);
+        }
+        List<Panel> panels = new ArrayList<>(panelCount);
+        for (int i = 0; i < panelCount; i++) {
+            int x = position(buf.readVarInt());
+            int y = position(buf.readVarInt());
+            int w = clamp(buf.readVarInt());
+            int h = clamp(buf.readVarInt());
+            boolean toggle = buf.readBoolean();
+            int parent = buf.readVarInt();
+            Optional<ResourceLocation> bg = buf.readOptional(FriendlyByteBuf::readResourceLocation);
+            // A panel can only hang from the main panel or an earlier-read panel index that exists.
+            panels.add(new Panel(x, y, w, h, toggle, parent >= 0 && parent < panelCount && parent != i ? parent : -1, bg));
+        }
         int count = buf.readVarInt();
         if (count < 0 || count > MAX_WIDGETS) {
             throw new IllegalArgumentException("Too many widgets in a Foundry Apparatus menu layout: " + count);
         }
         List<Widget> widgets = new ArrayList<>(count);
         for (int i = 0; i < count; i++) {
-            widgets.add(new Widget(buf.readEnum(Kind.class), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(),
-                    buf.readUtf(MAX_STRING), buf.readUtf(MAX_STRING), buf.readVarInt(), buf.readVarInt()));
+            Kind kind = buf.readEnum(Kind.class);
+            int x = position(buf.readVarInt());
+            int y = position(buf.readVarInt());
+            int w = buf.readVarInt();
+            int h = buf.readVarInt();
+            String storage = buf.readUtf(MAX_STRING);
+            String direction = buf.readUtf(MAX_STRING);
+            int slot = buf.readVarInt();
+            int limit = buf.readVarInt();
+            int layer = buf.readVarInt();
+            int target = buf.readVarInt();
+            widgets.add(new Widget(kind, x, y, w, h, storage, direction, slot, limit, layer >= 0 && layer < panelCount ? layer : -1,
+                    target >= 0 && target < panelCount ? target : -1, buf.readUtf(MAX_STRING), buf.readUtf(MAX_TOOLTIP)));
         }
         Title title = new Title(buf.readUtf(16), buf.readOptional(FriendlyByteBuf::readVarInt), buf.readOptional(FriendlyByteBuf::readVarInt));
         boolean editable = buf.readBoolean();
@@ -197,8 +345,8 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
         }
         List<StorageInfo> storages = new ArrayList<>(storageCount);
         for (int i = 0; i < storageCount; i++) {
-            storages.add(new StorageInfo(buf.readUtf(MAX_STRING), buf.readUtf(MAX_STRING)));
+            storages.add(new StorageInfo(buf.readUtf(MAX_STRING), buf.readUtf(MAX_STRING), buf.readUtf(MAX_STRING), buf.readInt()));
         }
-        return new MenuLayout(width, height, background, widgets, editable, storages, title);
+        return new MenuLayout(width, height, background, widgets, editable, storages, title, panels);
     }
 }

@@ -11,3 +11,5 @@ mod.mc_releases = ["1.21", "1.21.1"]
 [neoforge."1.21.1"]
 mod.mc_compat = "[1.21, 1.21.1]"
 deps.neo_loader = "21.1.268"
+# Just Enough Items API, compile-only: the screen tells JEI where its extra panels are (modmaven.dev, 2026-12-03).
+deps.jei = "19.76.1.484"

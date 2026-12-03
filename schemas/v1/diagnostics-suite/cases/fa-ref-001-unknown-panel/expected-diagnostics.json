@@ -3,8 +3,6 @@
   "description": "A panel button opens a panel id with a typo.",
   "applicability": ["fs", "zip", "browser"],
   "diagnostics": [
-    {"code": "FA-COMPAT-006", "file": "guis/main.json", "fieldPath": "/widgets/0", "suggestion": "No action needed; the field takes effect once the feature becomes available."},
-    {"code": "FA-REF-001", "file": "guis/main.json", "fieldPath": "/widgets/0/params/panel", "suggestion": "Did you mean 'sides'?"},
-    {"code": "FA-COMPAT-006", "file": "guis/main.json", "fieldPath": "/panels/0", "suggestion": "No action needed; the field takes effect once the feature becomes available."}
+    {"code": "FA-REF-001", "file": "guis/main.json", "fieldPath": "/widgets/0/params/panel", "suggestion": "Did you mean 'sides'?"}
   ]
 }

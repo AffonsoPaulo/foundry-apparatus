@@ -1,5 +1,7 @@
 package dev.affonso.foundryapparatus.mod.client;
 
+import dev.affonso.foundryapparatus.core.runtime.gui.GuiGeometry;
+import dev.affonso.foundryapparatus.core.runtime.gui.PanelState;
 import dev.affonso.foundryapparatus.core.runtime.storage.FluidUnits;
 import dev.affonso.foundryapparatus.mod.menu.MenuLayout;
 import dev.affonso.foundryapparatus.mod.menu.MenuPayloads;
@@ -10,21 +12,29 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
 
 /**
- * Draws a machine menu from its {@link MenuLayout}: the layout's background texture when the resource exists (else a
- * plain panel with slot frames), fluid/energy/item gauges, the progress bar and the status indicator, with tooltips.
+ * Draws a machine menu from its {@link MenuLayout}: the main panel and every extra panel that is showing, layered in
+ * declared order (a later panel covers what is under it, slots included), each with its background texture when the
+ * resource exists (else a plain panel with slot frames), and their widgets: gauges, progress, status, buttons that open
+ * panels and the side configuration. Which panels are open and which storage the side configuration shows are the
+ * client's alone.
  */
 public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
 
@@ -33,92 +43,242 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
     private static final int DARK = 0xFF555555;
     private static final int SLOT_DARK = 0xFF373737;
     private static final int SLOT_FILL = 0xFF8B8B8B;
+    /** Colours for storages the layout gives none: energy is red, the others take these in order. */
+    private static final int[] PALETTE = {0x4C8BF5, 0xF59F00, 0x3BC9DB, 0xF06595, 0x9775FA, 0x51CF66, 0xFCC419, 0x20C997};
+    private static final int ENERGY_COLOR = 0xE03131;
+    private static final int NONE = Integer.MIN_VALUE;
 
-    private final boolean hasBackground;
-    /** Size of the background texture: drawn 1:1 from its corner when it covers the layout, stretched when smaller. */
-    private int textureWidth = 256;
-    private int textureHeight = 256;
+    /** A background texture and its size: drawn 1:1 from its corner when it covers the area, stretched when smaller. */
+    private record Background(ResourceLocation texture, int width, int height) {
+    }
+
+    private final Optional<Background> mainBackground;
+    private final List<Optional<Background>> panelBackgrounds = new ArrayList<>();
     private final Optional<MenuLayout.Widget> inventory;
-    /** The side configuration panel, when the definition lets players change sides. */
-    private final SidePanel sides;
+    private final PanelState panels;
+    private final GuiGeometry.Rect mainRect;
+    /** The storage the side configuration shows. */
+    private String selectedStorage;
+    /** Whether any button picks the storage; if none does, clicking the storage name cycles through them. */
+    private final boolean storageButtons;
 
     public RuntimeScreen(RuntimeMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
         MenuLayout layout = menu.layout();
         this.imageWidth = layout.width();
         this.imageHeight = layout.height();
-        Optional<net.minecraft.server.packs.resources.Resource> resource = layout.background().map(RuntimeScreen::texture)
-                .flatMap(t -> Minecraft.getInstance().getResourceManager().getResource(t));
-        this.hasBackground = resource.isPresent();
-        resource.ifPresent(r -> {
-            try (java.io.InputStream in = r.open()) {
-                byte[] header = in.readNBytes(24); // PNG signature, IHDR length and type, then width and height
-                if (header.length == 24) {
-                    textureWidth = Math.max(1, java.nio.ByteBuffer.wrap(header, 16, 4).getInt());
-                    textureHeight = Math.max(1, java.nio.ByteBuffer.wrap(header, 20, 4).getInt());
-                }
-            } catch (java.io.IOException ignored) {
-                // keep the 256x256 convention
-            }
-        });
+        this.mainRect = new GuiGeometry.Rect(0, 0, imageWidth, imageHeight);
+        this.mainBackground = layout.background().flatMap(RuntimeScreen::background);
+        List<GuiGeometry.PlacedPanel> placed = new ArrayList<>();
+        for (int i = 0; i < layout.panels().size(); i++) {
+            MenuLayout.Panel p = layout.panels().get(i);
+            placed.add(new GuiGeometry.PlacedPanel(i, "", new GuiGeometry.Rect(p.x(), p.y(), p.width(), p.height()), p.toggle(), p.parent()));
+            panelBackgrounds.add(p.background().flatMap(RuntimeScreen::background));
+        }
+        this.panels = new PanelState(placed);
         this.inventory = layout.widgets().stream().filter(w -> w.kind() == MenuLayout.Kind.PLAYER_INVENTORY).findFirst();
-        this.sides = layout.sideConfigEditable() ? new SidePanel(menu) : null;
+        this.selectedStorage = layout.storages().isEmpty() ? "" : layout.storages().get(0).id();
+        this.storageButtons = layout.widgets().stream().anyMatch(w -> w.kind() == MenuLayout.Kind.SIDE_CONFIG_BUTTON);
         this.inventoryLabelX = inventory.map(w -> w.x() + 1).orElse(8);
         this.inventoryLabelY = inventory.map(w -> w.y() - 10).orElse(-1000);
+        menu.setSlotVisibility((layer, x, y) -> shown(layer, new GuiGeometry.Rect(x - 1, y - 1, 18, 18)));
     }
 
-    private static ResourceLocation texture(ResourceLocation id) {
-        return ResourceLocation.fromNamespaceAndPath(id.getNamespace(), "textures/" + id.getPath() + ".png");
+    private static Optional<Background> background(ResourceLocation id) {
+        ResourceLocation texture = ResourceLocation.fromNamespaceAndPath(id.getNamespace(), "textures/" + id.getPath() + ".png");
+        Optional<net.minecraft.server.packs.resources.Resource> resource = Minecraft.getInstance().getResourceManager().getResource(texture);
+        if (resource.isEmpty()) {
+            return Optional.empty();
+        }
+        int width = 256;
+        int height = 256;
+        try (java.io.InputStream in = resource.get().open()) {
+            byte[] header = in.readNBytes(24); // PNG signature, IHDR length and type, then width and height
+            if (header.length == 24) {
+                width = Math.max(1, java.nio.ByteBuffer.wrap(header, 16, 4).getInt());
+                height = Math.max(1, java.nio.ByteBuffer.wrap(header, 20, 4).getInt());
+            }
+        } catch (java.io.IOException ignored) {
+            // keep the 256x256 convention
+        }
+        return Optional.of(new Background(texture, width, height));
     }
+
+    // ---------------------------------------------------------------------------------------------- layers
+
+    /** Whether something on {@code layer} at {@code area} (main-panel coordinates) is showing: its panel is, and nothing covers it. */
+    private boolean shown(int layer, GuiGeometry.Rect area) {
+        return panels.visible(layer) && !panels.covered(area, layer);
+    }
+
+    private boolean shown(MenuLayout.Widget w) {
+        return shown(w.layer(), new GuiGeometry.Rect(w.x(), w.y(), w.width(), w.height()));
+    }
+
+    /** The topmost showing layer under a screen point, or {@link #NONE}. */
+    private int layerAt(double mouseX, double mouseY) {
+        double x = mouseX - leftPos;
+        double y = mouseY - topPos;
+        for (int i = panels.panels().size() - 1; i >= 0; i--) {
+            if (panels.visible(i) && panels.panels().get(i).rect().contains(x, y)) {
+                return i;
+            }
+        }
+        return mainRect.contains(x, y) ? PanelState.MAIN : NONE;
+    }
+
+    /** The widgets of the topmost layer under a screen point. */
+    private List<MenuLayout.Widget> widgetsAt(double mouseX, double mouseY) {
+        int layer = layerAt(mouseX, mouseY);
+        if (layer == NONE) {
+            return List.of();
+        }
+        double x = mouseX - leftPos;
+        double y = mouseY - topPos;
+        return menu.layout().widgets().stream().filter(w -> w.layer() == layer)
+                .filter(w -> x >= w.x() && y >= w.y() && x < w.x() + w.width() && y < w.y() + w.height()).toList();
+    }
+
+    /** Screen areas of the showing panels outside the main one, for item lists such as JEI to keep clear of. */
+    public List<Rect2i> extraAreas() {
+        List<Rect2i> areas = new ArrayList<>();
+        for (GuiGeometry.Rect r : panels.visibleRects()) {
+            areas.add(new Rect2i(leftPos + r.x(), topPos + r.y(), r.width(), r.height()));
+        }
+        return areas;
+    }
+
+    // ---------------------------------------------------------------------------------------------- storages
+
+    private Optional<MenuLayout.StorageInfo> storage(String id) {
+        return menu.layout().storages().stream().filter(s -> s.id().equals(id)).findFirst();
+    }
+
+    private String storageName(String id) {
+        return storage(id).map(s -> s.name().isEmpty() ? SidePanel.pretty(s.id()) : s.name()).orElse(SidePanel.pretty(id));
+    }
+
+    private int storageColor(String id) {
+        List<MenuLayout.StorageInfo> storages = menu.layout().storages();
+        int others = 0;
+        for (MenuLayout.StorageInfo s : storages) {
+            if (s.id().equals(id)) {
+                return s.color() >= 0 ? s.color() : s.kind().equals("energy") ? ENERGY_COLOR : PALETTE[others % PALETTE.length];
+            }
+            if (!s.kind().equals("energy")) {
+                others++;
+            }
+        }
+        return PALETTE[0];
+    }
+
+    // ---------------------------------------------------------------------------------------------- input
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.render(graphics, mouseX, mouseY, partialTick);
-        renderWidgetTooltips(graphics, mouseX, mouseY);
-        if (sides != null) {
-            List<Component> lines = sides.tooltip(mouseX, mouseY, leftPos, topPos, imageWidth);
-            if (!lines.isEmpty()) {
-                graphics.renderComponentTooltip(font, lines, mouseX, mouseY);
-            }
+        List<Component> lines = widgetTooltip(mouseX, mouseY);
+        if (!lines.isEmpty()) {
+            graphics.renderComponentTooltip(font, lines, mouseX, mouseY);
         }
         renderTooltip(graphics, mouseX, mouseY);
     }
 
     /**
-     * Clicks on the side panel are its own; a click on a fluid gauge with a container on the cursor pours it into the
-     * tank (left) or fills it from the tank (right).
+     * Buttons open panels and pick the storage the side configuration shows; faces change modes; a click on a fluid
+     * gauge with a container on the cursor pours it into the tank (left) or fills it from the tank (right).
      */
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (sides != null && sides.mouseClicked(mouseX, mouseY, button, leftPos, topPos, imageWidth)) {
-            return true;
-        }
-        if ((button == 0 || button == 1) && !menu.getCarried().isEmpty()) {
-            Optional<MenuLayout.Widget> tank = fluidGaugeAt(mouseX, mouseY);
-            if (tank.isPresent()) {
-                MenuPayloads.sendToServer(new MenuPayloads.TankInteract(menu.containerId, tank.get().storage(), button == 1));
+        if (button == 0 || button == 1) {
+            for (MenuLayout.Widget w : widgetsAt(mouseX, mouseY)) {
+                if (click(w, mouseX - leftPos, mouseY - topPos, button)) {
+                    return true;
+                }
+            }
+            if (!storageButtons && headingAt(mouseX, mouseY).isPresent() && !menu.layout().storages().isEmpty()) {
+                cycleStorage(button == 0 ? 1 : -1);
                 return true;
             }
         }
         return super.mouseClicked(mouseX, mouseY, button);
     }
 
-    private Optional<MenuLayout.Widget> fluidGaugeAt(double mouseX, double mouseY) {
-        List<String> fluids = menu.layout().storages().stream().filter(s -> s.kind().equals("fluid")).map(MenuLayout.StorageInfo::id).toList();
-        return menu.layout().widgets().stream()
-                .filter(w -> w.kind() == MenuLayout.Kind.RESOURCE_GAUGE && fluids.contains(w.storage()))
-                .filter(w -> mouseX >= leftPos + w.x() && mouseY >= topPos + w.y() && mouseX < leftPos + w.x() + w.width()
-                        && mouseY < topPos + w.y() + w.height())
-                .findFirst();
+    private boolean click(MenuLayout.Widget w, double x, double y, int button) {
+        switch (w.kind()) {
+            case PANEL_BUTTON -> {
+                panels.toggle(w.target());
+                sound();
+                return true;
+            }
+            case SIDE_CONFIG_BUTTON -> {
+                if (w.storage().equals(selectedStorage) && panels.isOpen(w.target())) {
+                    panels.toggle(w.target());
+                } else {
+                    selectedStorage = w.storage();
+                    panels.open(w.target());
+                }
+                sound();
+                return true;
+            }
+            case SIDE_CONFIG_PANEL -> {
+                int face = SidePanel.faceAt(x, y, w.x(), w.y(), w.width(), w.height());
+                if (face < 0 || selectedStorage.isEmpty()) {
+                    return false;
+                }
+                if (button == 0 && Screen.hasShiftDown()) {
+                    MenuPayloads.sendToServer(new MenuPayloads.SideConfigReset(menu.containerId));
+                } else {
+                    List<String> modes = SidePanel.modes(menu.clientSides(), selectedStorage);
+                    String current = face < modes.size() ? modes.get(face) : "BOTH";
+                    MenuPayloads.sendToServer(new MenuPayloads.SideConfigSet(menu.containerId, selectedStorage, SidePanel.FACES[face],
+                            SidePanel.step(current, button == 0 ? 1 : -1)));
+                }
+                sound();
+                return true;
+            }
+            case RESOURCE_GAUGE -> {
+                if (!menu.getCarried().isEmpty() && storage(w.storage()).filter(s -> s.kind().equals("fluid")).isPresent()) {
+                    MenuPayloads.sendToServer(new MenuPayloads.TankInteract(menu.containerId, w.storage(), button == 1));
+                    return true;
+                }
+                return false;
+            }
+            default -> {
+                return false;
+            }
+        }
     }
 
-    /** The side tab and panel lie outside the GUI: clicking them must not drop the cursor stack. */
+    private Optional<MenuLayout.Widget> headingAt(double mouseX, double mouseY) {
+        double x = mouseX - leftPos;
+        double y = mouseY - topPos;
+        int layer = layerAt(mouseX, mouseY);
+        return menu.layout().widgets().stream()
+                .filter(w -> w.kind() == MenuLayout.Kind.SIDE_CONFIG_PANEL && w.layer() == layer && shown(w))
+                .filter(w -> SidePanel.onHeading(x, y, w.x(), w.y(), w.width())).findFirst();
+    }
+
+    private void cycleStorage(int step) {
+        List<MenuLayout.StorageInfo> storages = menu.layout().storages();
+        int index = 0;
+        for (int i = 0; i < storages.size(); i++) {
+            if (storages.get(i).id().equals(selectedStorage)) {
+                index = i;
+            }
+        }
+        selectedStorage = storages.get(Math.floorMod(index + step, storages.size())).id();
+        sound();
+    }
+
+    private static void sound() {
+        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+    }
+
+    /** Panels lie outside the main panel: clicking them must not drop the cursor stack. */
     @Override
     protected boolean hasClickedOutside(double mouseX, double mouseY, int left, int top, int button) {
-        if (sides != null && sides.contains(mouseX, mouseY, leftPos, topPos, imageWidth)) {
-            return false;
-        }
-        return super.hasClickedOutside(mouseX, mouseY, left, top, button);
+        return !panels.inside(mouseX - left, mouseY - top, mainRect);
     }
 
     /** Machine slots may hold thousands of an item (slot_limit): counts from 1000 on are abbreviated (1.2k, 35k, 1.2M). */
@@ -143,6 +303,8 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
         return number.replace(".0", "") + units[unit];
     }
 
+    // ---------------------------------------------------------------------------------------------- drawing
+
     @Override
     protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
         MenuLayout.Title placement = menu.layout().title();
@@ -153,38 +315,62 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
                 case "RIGHT" -> imageWidth - 8 - width;
                 default -> (imageWidth - width) / 2;
             });
-            graphics.drawString(font, title, x, placement.y().orElse(titleLabelY), 0xFF404040, false);
+            int y = placement.y().orElse(titleLabelY);
+            if (shown(PanelState.MAIN, new GuiGeometry.Rect(x, y, width, 9))) {
+                graphics.drawString(font, title, x, y, 0xFF404040, false);
+            }
         }
-        if (inventory.isPresent()) {
+        if (inventory.isPresent() && shown(inventory.get().layer(),
+                new GuiGeometry.Rect(inventoryLabelX, inventoryLabelY, font.width(playerInventoryTitle), 9))) {
             graphics.drawString(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, 0xFF404040, false);
         }
     }
 
     @Override
     protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY) {
-        int x = leftPos;
-        int y = topPos;
-        if (hasBackground) {
-            ResourceLocation background = texture(menu.layout().background().orElseThrow());
-            if (textureWidth >= imageWidth && textureHeight >= imageHeight) {
-                graphics.blit(background, x, y, 0f, 0f, imageWidth, imageHeight, textureWidth, textureHeight);
-            } else {
-                graphics.blit(background, x, y, imageWidth, imageHeight, 0f, 0f, textureWidth, textureHeight, textureWidth, textureHeight);
+        drawBackground(graphics, mainBackground, leftPos, topPos, imageWidth, imageHeight);
+        drawWidgets(graphics, PanelState.MAIN, mainBackground.isPresent(), mouseX, mouseY);
+        for (int i = 0; i < panels.panels().size(); i++) {
+            if (!panels.visible(i)) {
+                continue;
             }
-        } else {
-            panel(graphics, x, y, imageWidth, imageHeight);
+            GuiGeometry.Rect r = panels.panels().get(i).rect();
+            Optional<Background> background = panelBackgrounds.get(i);
+            drawBackground(graphics, background, leftPos + r.x(), topPos + r.y(), r.width(), r.height());
+            drawWidgets(graphics, i, background.isPresent(), mouseX, mouseY);
         }
+    }
+
+    private static void drawBackground(GuiGraphics graphics, Optional<Background> background, int x, int y, int width, int height) {
+        if (background.isEmpty()) {
+            panel(graphics, x, y, width, height);
+            return;
+        }
+        Background b = background.get();
+        if (b.width() >= width && b.height() >= height) {
+            graphics.blit(b.texture(), x, y, 0f, 0f, width, height, b.width(), b.height());
+        } else {
+            graphics.blit(b.texture(), x, y, width, height, 0f, 0f, b.width(), b.height(), b.width(), b.height());
+        }
+    }
+
+    private void drawWidgets(GuiGraphics graphics, int layer, boolean textured, int mouseX, int mouseY) {
         for (MenuLayout.Widget w : menu.layout().widgets()) {
-            int wx = x + w.x();
-            int wy = y + w.y();
+            if (w.layer() != layer) {
+                continue;
+            }
+            int wx = leftPos + w.x();
+            int wy = topPos + w.y();
+            boolean hovered = mouseX >= wx && mouseY >= wy && mouseX < wx + w.width() && mouseY < wy + w.height()
+                    && layerAt(mouseX, mouseY) == layer;
             switch (w.kind()) {
                 case ITEM_SLOT -> {
-                    if (!hasBackground) {
+                    if (!textured) {
                         slotFrame(graphics, wx, wy);
                     }
                 }
                 case PLAYER_INVENTORY -> {
-                    if (!hasBackground) {
+                    if (!textured) {
                         for (int row = 0; row < 3; row++) {
                             for (int col = 0; col < 9; col++) {
                                 slotFrame(graphics, wx + col * 18, wy + row * 18);
@@ -198,12 +384,49 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
                 case RESOURCE_GAUGE -> gauge(graphics, w, wx, wy);
                 case PROGRESS_BAR -> progress(graphics, w, wx, wy);
                 case STATUS_INDICATOR -> statusLight(graphics, w, wx, wy);
-                case SIDE_CONFIG_PANEL -> { // drawn by the side panel
+                case SIDE_CONFIG_PANEL -> {
+                    if (!selectedStorage.isEmpty()) {
+                        SidePanel.render(graphics, font, wx, wy, w.width(), w.height(), storageName(selectedStorage),
+                                storageColor(selectedStorage), SidePanel.modes(menu.clientSides(), selectedStorage));
+                    }
                 }
+                case PANEL_BUTTON -> panelButton(graphics, w, wx, wy, hovered);
+                case SIDE_CONFIG_BUTTON -> storageButton(graphics, w, wx, wy, hovered,
+                        w.storage().equals(selectedStorage) && panels.visible(w.target()));
             }
         }
-        if (sides != null) {
-            sides.render(graphics, font, leftPos, topPos, imageWidth);
+    }
+
+    private static final ResourceLocation BUTTON = ResourceLocation.withDefaultNamespace("widget/button");
+    private static final ResourceLocation BUTTON_HOVERED = ResourceLocation.withDefaultNamespace("widget/button_highlighted");
+
+    /** A vanilla button with the layout's icon (a texture) centred on it. */
+    private void panelButton(GuiGraphics graphics, MenuLayout.Widget w, int x, int y, boolean hovered) {
+        graphics.blitSprite(hovered ? BUTTON_HOVERED : BUTTON, x, y, w.width(), w.height());
+        ResourceLocation icon = w.icon().isEmpty() ? null : ResourceLocation.tryParse(w.icon());
+        if (icon != null) {
+            ResourceLocation texture = ResourceLocation.fromNamespaceAndPath(icon.getNamespace(), "textures/" + icon.getPath() + ".png");
+            int size = Math.max(1, Math.min(16, Math.min(w.width(), w.height()) - 2));
+            graphics.blit(texture, x + (w.width() - size) / 2, y + (w.height() - size) / 2, size, size, 0f, 0f, 16, 16, 16, 16);
+        }
+    }
+
+    /** A button in its storage's colour, outlined while its storage is the one being configured. */
+    private void storageButton(GuiGraphics graphics, MenuLayout.Widget w, int x, int y, boolean hovered, boolean selected) {
+        int color = 0xFF000000 | storageColor(w.storage());
+        int r = x + w.width();
+        int b = y + w.height();
+        graphics.fill(x, y, r, b, 0xFF1D1D1D);
+        graphics.fill(x + 1, y + 1, r - 1, b - 1, color);
+        graphics.fill(x + 1, y + 1, r - 1, y + 2, 0x8CFFFFFF);
+        graphics.fill(x + 1, y + 2, x + 2, b - 1, 0x8CFFFFFF);
+        graphics.fill(x + 2, b - 2, r - 1, b - 1, 0x59000000);
+        graphics.fill(r - 2, y + 2, r - 1, b - 2, 0x59000000);
+        if (hovered) {
+            graphics.fill(x + 1, y + 1, r - 1, b - 1, 0x30FFFFFF);
+        }
+        if (selected) {
+            graphics.renderOutline(x - 1, y - 1, w.width() + 2, w.height() + 2, 0xFFFFFFFF);
         }
     }
 
@@ -373,24 +596,33 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
         };
     }
 
-    private void renderWidgetTooltips(GuiGraphics graphics, int mouseX, int mouseY) {
-        for (MenuLayout.Widget w : menu.layout().widgets()) {
-            int x = leftPos + w.x();
-            int y = topPos + w.y();
-            if (mouseX < x || mouseY < y || mouseX >= x + w.width() || mouseY >= y + w.height()) {
-                continue;
-            }
+    /** The tooltip of the topmost widget under the mouse (the vanilla slot tooltip is drawn separately). */
+    private List<Component> widgetTooltip(int mouseX, int mouseY) {
+        for (MenuLayout.Widget w : widgetsAt(mouseX, mouseY)) {
             List<Component> lines = switch (w.kind()) {
                 case RESOURCE_GAUGE -> gaugeTooltip(w.storage());
                 case PROGRESS_BAR -> progressTooltip();
                 case STATUS_INDICATOR -> statusTooltip();
+                case PANEL_BUTTON -> w.tooltip().isEmpty() ? List.of() : List.of(Component.translatableWithFallback(w.tooltip(), w.tooltip()));
+                case SIDE_CONFIG_BUTTON -> List.of(Component.literal(storageName(w.storage())),
+                        (w.tooltip().isEmpty() ? Component.translatable("gui.foundry_apparatus.side.title")
+                                : Component.translatableWithFallback(w.tooltip(), w.tooltip())).withStyle(ChatFormatting.GRAY));
+                case SIDE_CONFIG_PANEL -> {
+                    int face = SidePanel.faceAt(mouseX - leftPos, mouseY - topPos, w.x(), w.y(), w.width(), w.height());
+                    yield face < 0 || selectedStorage.isEmpty() ? List.of()
+                            : SidePanel.faceTooltip(face, SidePanel.modes(menu.clientSides(), selectedStorage));
+                }
                 default -> List.of();
             };
             if (!lines.isEmpty()) {
-                graphics.renderComponentTooltip(font, lines, mouseX, mouseY);
+                return lines;
             }
-            return;
         }
+        if (!storageButtons && headingAt(mouseX, mouseY).isPresent() && !selectedStorage.isEmpty()) {
+            return List.of(Component.literal(storageName(selectedStorage)),
+                    Component.translatable("gui.foundry_apparatus.side.storage_hint").withStyle(ChatFormatting.DARK_GRAY));
+        }
+        return List.of();
     }
 
     private static String number(long value) {

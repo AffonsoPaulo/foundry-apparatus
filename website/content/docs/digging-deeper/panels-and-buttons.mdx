@@ -5,7 +5,7 @@ since: 0.1.0
 ---
 
 <Callout type="info">
-Everything on this page is already accepted and checked by the validator, so you can write it today. The game draws it starting with the next release; until then it reports `FA-COMPAT-006` (accepted, not active yet) and shows the screen without it. The title position already works.
+Panels and buttons use plain panels and colored buttons for now. Textured frames, depth and per-widget styles come in a later release; everything on this page keeps working when they do.
 </Callout>
 
 A [screen](/docs/the-basics/screens) starts as one window. Panels let you add more: a side panel that is always visible, a panel that slides open with a button, a strip of buttons beside the window. You decide their size, where they go and what is in them.
@@ -159,9 +159,11 @@ The panel it opens contains a `foundry_apparatus:side_config_panel` widget:
 
 Put one `side_config_button` per storage (each with its storage's color from `storage_styles`) and you have a side configuration like Industrial Foregoing or Mekanism.
 
-## The automatic side tab
+## The automatic side buttons
 
-When a machine lets players [configure its sides](/docs/the-basics/sides-and-automation#letting-players-choose), the screen gets a side tab by itself. If you build your own buttons and panels for that, turn the automatic one off:
+When a machine lets players [configure its sides](/docs/the-basics/sides-and-automation#letting-players-choose) and your screen places no `side_config_panel` of its own, the screen gets the standard one by itself. It is built from the same pieces as this page: an always-shown strip of `side_config_button`s on the right (one per storage, in its color) and a `sides` panel that opens below it.
+
+If you place a `side_config_panel` anywhere in your screen, the automatic one is left out. To turn it off without placing your own:
 
 ```json
 "auto_side_config": false
