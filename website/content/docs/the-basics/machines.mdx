@@ -76,6 +76,79 @@ Multiblock structures and machines that live inside an item are already accepted
 - `mining_tool`: the tool that mines it fastest, such as `pickaxe` or `axe`.
 - `requires_correct_tool`: when `true`, mining it with the wrong tool drops nothing.
 
+## What happens to the contents when it breaks
+
+When a player breaks a machine, its contents have three possible fates:
+
+| Rule | What happens |
+| --- | --- |
+| `drop` | The contents spill on the ground: items as item stacks, experience as orbs. |
+| `keep` | The contents go into the machine's item. Place it again and they are back. |
+| `discard` | The contents are lost. |
+
+You do not have to write anything: by default, **items and experience drop, fluids and energy stay in the item**, like most tech mods. To change it, add `on_break` to the machine.
+
+### Easy mode: one rule for everything
+
+```json
+{
+  "schema_version": 1,
+  "id": "mypack:tank",
+  "display_name": "Tank",
+  "carrier": {
+    "type": "single_block"
+  },
+  "on_break": "keep"
+}
+```
+
+- `"keep"`: everything goes into the item.
+- `"drop"`: items and experience spill; fluids and energy, which cannot lie on the ground, are lost.
+- `"discard"`: everything is lost.
+
+### Advanced mode: one rule per resource type
+
+Give `on_break` an object to choose each type on its own. Types you leave out keep their default:
+
+```json
+"on_break": {
+  "items": "keep",
+  "fluids": "discard",
+  "energy": "keep",
+  "xp": "drop"
+}
+```
+
+Fluids and energy can only be `keep` or `discard`. Writing `"drop"` for them is an [error](/docs/errors/fa-sch-004).
+
+A single [storage](/docs/the-basics/storages) can also have its own rule, which wins over the machine's:
+
+```json
+"storages": [
+  {
+    "id": "fuel",
+    "resource_type": "foundry_apparatus:item",
+    "slots": 1,
+    "on_break": "keep"
+  }
+]
+```
+
+### What players see
+
+- A machine item carrying contents lists them in its tooltip ("Water: 4,000 mB", "Energy: 10,000 FE") and does not stack, so two machines never mix their contents.
+- An empty machine item has no contents and stacks normally.
+- If your rules discard something, the item's tooltip warns the player before they break it: "Breaking it loses its fluids".
+
+A few details worth knowing:
+
+- A recipe in progress stays in the item, because its inputs were already used. With `"on_break": "discard"` it is lost with everything else.
+- An input the recipe only uses when it finishes (`"consumption": "end"`) and that spilled on the ground is simply missing when the machine is placed again: the recipe waits for it, it never finishes without it.
+- A storage that would spill more than 256 stacks keeps its items in the item instead, so breaking a huge buffer never floods the world with item entities.
+- When a creative player breaks a machine that keeps something, the filled item still drops, like a shulker box.
+- A machine mined with the wrong tool (see `requires_correct_tool`) drops no item, so what it keeps is lost. Items set to `drop` still spill.
+- [Item machines](#carriers-the-shape-of-the-machine) are never broken as blocks, so `on_break` has no effect on them, and the validator tells you so.
+
 ## Rotation
 
 By default a machine faces the player who places it, like a furnace. `rotation` changes that:

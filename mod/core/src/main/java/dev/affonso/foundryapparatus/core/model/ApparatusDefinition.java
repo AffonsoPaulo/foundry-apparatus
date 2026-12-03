@@ -10,7 +10,7 @@ import java.util.OptionalInt;
  * A machine ({@code machines/}).
  *
  * <p>Startup scope (requires a restart to change; basis of the startup digest): {@code id}, {@code previousIds},
- * {@code carrier} except the multiblock pattern/key, {@code storages}, {@code keepContents}, {@code displayName}
+ * {@code carrier} except the multiblock pattern/key, {@code storages}, {@code onBreak}, {@code displayName}
  * and asset references. Reloadable scope: multiblock pattern/key, GUI, logic, upgrades and non-registry visuals.
  *
  * @param startupFieldsDigest SHA-256 hex digest of the startup-scoped fields
@@ -21,7 +21,7 @@ public record ApparatusDefinition(
         String displayName,
         CarrierDefinition carrier,
         List<StorageSlotSpec> storages,
-        boolean keepContents,
+        BreakRules onBreak,
         List<VariableDefinition> variables,
         Optional<Identifier> guiRef,
         Optional<GuiLayoutDefinition> inlineGui,

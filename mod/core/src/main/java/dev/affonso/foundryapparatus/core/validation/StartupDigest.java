@@ -26,7 +26,7 @@ public final class StartupDigest {
 
     /** Digest of a machine's startup fields (multiblock pattern/key, GUI, logic and upgrades excluded). */
     public static String machine(Identifier id, List<Identifier> previousIds, String displayName, CarrierDefinition carrier,
-            List<StorageSlotSpec> storages, boolean keepContents, VisualDefinition visual) {
+            List<StorageSlotSpec> storages, dev.affonso.foundryapparatus.core.model.BreakRules onBreak, VisualDefinition visual) {
         StringBuilder sb = new StringBuilder("machine\n");
         common(sb, id, previousIds, displayName);
         switch (carrier) {
@@ -45,7 +45,7 @@ public final class StartupDigest {
             s.filter().forEach(f -> sb.append('|').append(f.tag() ? "#" : "").append(f.id()));
             sb.append('\n');
         }
-        sb.append("keep_contents|").append(keepContents).append('\n');
+        sb.append("on_break|").append(onBreak.digest()).append('\n');
         assets(sb, visual);
         return sha256(sb.toString());
     }

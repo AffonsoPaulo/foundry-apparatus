@@ -314,26 +314,52 @@ public final class SingleApparatusBlockEntity extends BlockEntity implements Run
         RuntimeSnapshotHolder.untrack(this);
     }
 
-    /** Drops every stored item at the block, split into stacks the game can hold. */
-    public void dropItemContents() {
-        if (level == null || level.isClientSide()) {
+    /** The saved state as it would be written now: the instance's, or the envelope not built yet. */
+    Optional<CompoundTag> savedEnvelope() {
+        if (instance != null && level != null) {
+            return Optional.of(EnvelopeNbt.encode(instance.saveTree(SharedConstants.getCurrentVersion().getDataVersion().getVersion()),
+                    level.registryAccess()));
+        }
+        return Optional.ofNullable(pendingEnvelope).map(CompoundTag::copy);
+    }
+
+    /** The contents the machine's item carries when it is broken (see {@link ApparatusContentsHandler}). */
+    @Override
+    protected void collectImplicitComponents(net.minecraft.core.component.DataComponentMap.Builder components) {
+        super.collectImplicitComponents(components);
+        ApparatusContentsHandler.keptState(this).ifPresent(state -> {
+            components.set(ApparatusContentsHandler.STATE, net.minecraft.world.item.component.CustomData.of(state));
+            components.set(net.minecraft.core.component.DataComponents.MAX_STACK_SIZE, 1); // two filled items never stack
+        });
+    }
+
+    /** A machine placed from an item with contents starts with them; the placer, not the old owner, owns it. */
+    @Override
+    protected void applyImplicitComponents(BlockEntity.DataComponentInput input) {
+        super.applyImplicitComponents(input);
+        // Read so the game does not store it on the block: an emptied machine must drop a stackable item again.
+        input.get(net.minecraft.core.component.DataComponents.MAX_STACK_SIZE);
+        net.minecraft.world.item.component.CustomData state = input.get(ApparatusContentsHandler.STATE);
+        if (state == null) {
             return;
         }
-        instance().filter(running -> !running.isReadOnlyProtected()).ifPresent(running -> {
-            for (ResourceStorage storage : running.storages().values()) {
-                if (storage instanceof ItemResourceStorage items) {
-                    for (ItemStackValue stack : items.extract(v -> true, Long.MAX_VALUE, false)) {
-                        long left = stack.count();
-                        while (left > 0) {
-                            int count = (int) Math.min(left, stack.variant().maxStackSize());
-                            Containers.dropItemStack(level, worldPosition.getX(), worldPosition.getY(), worldPosition.getZ(),
-                                    MinecraftVariants.toStack(stack.variant(), count, level.registryAccess()));
-                            left -= count;
-                        }
-                    }
-                }
-            }
-        });
+        boolean hadInstance = instance != null;
+        if (hadInstance) {
+            RuntimeSnapshotHolder.untrack(this);
+        }
+        pendingEnvelope = state.copyTag();
+        instance = null; // rebuilt from the item's state on next access
+        if (hadInstance && level != null && !level.isClientSide()) {
+            PlatformServices.get().invalidateCapabilities(level, worldPosition); // pipes may have cached the empty storages
+        }
+        setChanged();
+    }
+
+    /** The item state is not block entity data: copying the block with its data must not carry the contents twice. */
+    @Override
+    public void removeComponentsFromTag(CompoundTag tag) {
+        super.removeComponentsFromTag(tag);
+        tag.remove(ENVELOPE);
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, SingleApparatusBlockEntity entity) {

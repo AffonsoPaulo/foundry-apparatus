@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "id": "mypack:tank",
+  "display_name": "Tank",
+  "carrier": {
+    "type": "single_block"
+  },
+  "storages": [
+    {
+      "id": "water",
+      "resource_type": "foundry_apparatus:fluid",
+      "capacity": 8000,
+      "on_break": "drop"
+    }
+  ]
+}

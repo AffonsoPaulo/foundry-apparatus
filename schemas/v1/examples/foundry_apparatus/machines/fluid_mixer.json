@@ -59,7 +59,7 @@
       "direction": "out"
     }
   ],
-  "keep_contents": true,
+  "on_break": "keep",
   "variables": [
     {
       "name": "heat",

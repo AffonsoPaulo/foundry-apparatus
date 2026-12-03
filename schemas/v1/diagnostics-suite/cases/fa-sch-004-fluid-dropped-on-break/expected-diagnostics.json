@@ -1,0 +1,8 @@
+{
+  "$schema": "../../expected-diagnostics.schema.json",
+  "description": "A fluid storage asks to be dropped on the ground when the machine breaks; only items and experience can drop.",
+  "applicability": ["fs", "zip", "browser"],
+  "diagnostics": [
+    {"code": "FA-SCH-004", "file": "machines/tank.json", "fieldPath": "/storages/0/on_break", "suggestion": "Change 'on_break' to only item and experience storages can be dropped on the ground: use 'keep' or 'discard'."}
+  ]
+}

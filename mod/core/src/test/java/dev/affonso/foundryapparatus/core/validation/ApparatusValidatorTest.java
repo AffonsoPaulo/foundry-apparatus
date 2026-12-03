@@ -267,7 +267,7 @@ class ApparatusValidatorTest {
 
     @Test
     void startupDigestIgnoresFormattingAndReloadableFields() {
-        String a = "{\"schema_version\":1,\"id\":\"mypack:x\",\"display_name\":\"X\",\"carrier\":{\"type\":\"single_block\"},\"keep_contents\":false}";
+        String a = "{\"schema_version\":1,\"id\":\"mypack:x\",\"display_name\":\"X\",\"carrier\":{\"type\":\"single_block\"},\"on_break\":{\"items\":\"drop\"}}";
         String b = "// comment\n{ \"display_name\": \"X\", \"id\": \"mypack:x\", \"schema_version\": 1,\n \"carrier\": {\"type\": \"single_block\"}, \"gui\": \"mypack:g\" }";
         String c = "{\"schema_version\":1,\"id\":\"mypack:x\",\"display_name\":\"Y\",\"carrier\":{\"type\":\"single_block\"}}";
         String da = validator.machine(json(a), "machines/x.json").orElseThrow().definition().startupFieldsDigest();
@@ -275,6 +275,47 @@ class ApparatusValidatorTest {
         String dc = validator.machine(json(c), "machines/x.json").orElseThrow().definition().startupFieldsDigest();
         assertEquals(da, db);
         assertTrue(!da.equals(dc));
+    }
+
+    @Test
+    void onBreakTakesAPresetOrOneRulePerTypeAndPerStorage() {
+        String base = "{\"schema_version\":1,\"id\":\"mypack:x\",\"display_name\":\"X\",\"carrier\":{\"type\":\"single_block\"},"
+                + "\"storages\":[{\"id\":\"in\",\"resource_type\":\"foundry_apparatus:item\",\"slots\":1},"
+                + "{\"id\":\"tank\",\"resource_type\":\"foundry_apparatus:fluid\",\"capacity\":1000%s},"
+                + "{\"id\":\"power\",\"resource_type\":\"foundry_apparatus:energy\",\"capacity\":1000}]%s}";
+        var plain = validator.machine(json(String.format(base, "", "")), "machines/x.json").orElseThrow().definition();
+        var in = plain.storage("in").orElseThrow();
+        var tank = plain.storage("tank").orElseThrow();
+        assertEquals(dev.affonso.foundryapparatus.core.model.BreakRules.Rule.DROP, plain.onBreak().rule(in), "items drop by default");
+        assertEquals(dev.affonso.foundryapparatus.core.model.BreakRules.Rule.KEEP, plain.onBreak().rule(tank), "fluids stay in the item by default");
+
+        var dropAll = validator.machine(json(String.format(base, "", ",\"on_break\":\"drop\"")), "machines/x.json").orElseThrow().definition();
+        assertEquals(dev.affonso.foundryapparatus.core.model.BreakRules.Rule.DISCARD, dropAll.onBreak().rule(tank), "'drop' loses what cannot drop");
+
+        var perType = validator.machine(json(String.format(base, ",\"on_break\":\"discard\"", ",\"on_break\":{\"items\":\"keep\"}")),
+                "machines/x.json").orElseThrow().definition();
+        assertEquals(dev.affonso.foundryapparatus.core.model.BreakRules.Rule.KEEP, perType.onBreak().rule(perType.storage("in").orElseThrow()));
+        assertEquals(dev.affonso.foundryapparatus.core.model.BreakRules.Rule.DISCARD, perType.onBreak().rule(perType.storage("tank").orElseThrow()),
+                "the storage's own rule wins over its type");
+        assertEquals(dev.affonso.foundryapparatus.core.model.BreakRules.Rule.KEEP, perType.onBreak().rule(perType.storage("power").orElseThrow()));
+        assertTrue(codes().isEmpty(), codes().toString());
+        assertTrue(!plain.startupFieldsDigest().equals(perType.startupFieldsDigest()), "on_break is part of the startup digest");
+    }
+
+    @Test
+    void fluidsAndEnergyCannotBeDropped() {
+        String machine = "{\"schema_version\":1,\"id\":\"mypack:x\",\"display_name\":\"X\",\"carrier\":{\"type\":\"single_block\"},"
+                + "\"storages\":[{\"id\":\"tank\",\"resource_type\":\"foundry_apparatus:fluid\",\"capacity\":1000,\"on_break\":\"drop\"}],"
+                + "\"on_break\":{\"energy\":\"drop\",\"bananas\":\"keep\"}}";
+        validator.machine(json(machine), "machines/x.json");
+        assertEquals(List.of("FA-SCH-004", "FA-SCH-004", "FA-SCH-011"), codes().stream().sorted().toList());
+    }
+
+    @Test
+    void onBreakOnAnItemMachineHasNoEffect() {
+        String machine = "{\"schema_version\":1,\"id\":\"mypack:x\",\"display_name\":\"X\",\"carrier\":{\"type\":\"item\",\"operation_modes\":[\"on_use\"]},\"on_break\":\"keep\"}";
+        validator.machine(json(machine), "machines/x.json");
+        assertEquals(List.of("FA-SCH-004"), codes());
     }
 
     // ------------------------------------------------------------------ auxiliary blocks, items and hatches

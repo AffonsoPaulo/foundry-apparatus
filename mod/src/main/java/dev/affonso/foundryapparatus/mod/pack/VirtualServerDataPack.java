@@ -92,10 +92,14 @@ public final class VirtualServerDataPack {
         properties.miningTool().ifPresent(tool -> mineable.computeIfAbsent(tool, k -> new TreeSet<>()).add(id.toString()));
     }
 
-    /** Drops the block's own item when it survives the explosion that broke it (contents are handled by the block). */
+    /**
+     * Drops the block's own item when it survives the explosion that broke it, carrying the contents its {@code on_break}
+     * rules keep (what drops on the ground is spilled by the block).
+     */
     static String lootTable(Identifier id) {
         return "{\"type\":\"minecraft:block\",\"pools\":[{\"rolls\":1,\"entries\":[{\"type\":\"minecraft:item\",\"name\":\"" + id
-                + "\"}],\"conditions\":[{\"condition\":\"minecraft:survives_explosion\"}]}]}";
+                + "\",\"functions\":[{\"function\":\"minecraft:copy_components\",\"source\":\"block_entity\","
+                + "\"include\":[\"foundry_apparatus:apparatus_state\",\"minecraft:max_stack_size\"]}]}],\"conditions\":[{\"condition\":\"minecraft:survives_explosion\"}]}]}";
     }
 
     private static Optional<String> recipeJson(LoadSnapshot snapshot, Identifier id, RecipeDefinition recipe,

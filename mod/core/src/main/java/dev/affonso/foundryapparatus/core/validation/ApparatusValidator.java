@@ -9,6 +9,7 @@ import dev.affonso.foundryapparatus.core.json.JsonValue.JsonObject;
 import dev.affonso.foundryapparatus.core.json.JsonValue.JsonString;
 import dev.affonso.foundryapparatus.core.json.SourceSpan;
 import dev.affonso.foundryapparatus.core.model.ApparatusDefinition;
+import dev.affonso.foundryapparatus.core.model.BreakRules;
 import dev.affonso.foundryapparatus.core.model.ApparatusDefinition.UpgradeConfig;
 import dev.affonso.foundryapparatus.core.model.AuxiliaryDefinitions.AuxiliaryBlockDefinition;
 import dev.affonso.foundryapparatus.core.model.AuxiliaryDefinitions.AuxiliaryBlockKind;
@@ -81,7 +82,7 @@ public final class ApparatusValidator {
             return Optional.empty();
         }
         Optional<DefinitionReader.HeaderParts> parts = reader.header(r);
-        r.allow("previous_ids", "display_name", "carrier", "storages", "keep_contents", "variables", "gui", "logic",
+        r.allow("previous_ids", "display_name", "carrier", "storages", "on_break", "variables", "gui", "logic",
                 "logic_refs", "visual", "upgrades");
         List<IdentityValidator.PreviousId> previous = List.of();
         if (parts.isPresent()) {
@@ -90,10 +91,14 @@ public final class ApparatusValidator {
         }
         List<Identifier> previousIds = reader.previousIds(r);
         Optional<String> displayName = r.nonEmptyString("display_name", true);
-        List<StorageSlotSpec> storages = storages(r);
+        java.util.Map<String, BreakRules.Rule> storageRules = new java.util.LinkedHashMap<>();
+        List<StorageSlotSpec> storages = storages(r, storageRules);
         List<VariableDefinition> variables = reader.variables(r);
         Optional<CarrierDefinition> carrier = r.object("carrier", true).flatMap(c -> carrier(r.child(c)));
-        boolean keepContents = r.bool("keep_contents", false);
+        BreakRules onBreak = onBreak(r, storageRules);
+        if (carrier.isPresent() && carrier.get() instanceof ItemCarrier && (r.has("on_break") || !storageRules.isEmpty())) {
+            r.domain("on_break", "'on_break'", "item machines are never broken as blocks: 'on_break' has no effect on them");
+        }
 
         Optional<Identifier> guiRef = Optional.empty();
         Optional<GuiLayoutDefinition> inlineGui = Optional.empty();
@@ -136,9 +141,9 @@ public final class ApparatusValidator {
             return Optional.empty();
         }
         String digest = StartupDigest.machine(header.get().id(), previousIds, displayName.get(), carrier.get(), storages,
-                keepContents, visual);
+                onBreak, visual);
         ApparatusDefinition definition = new ApparatusDefinition(header.get(), previousIds, displayName.get(), carrier.get(),
-                storages, keepContents, variables, guiRef, inlineGui, logic, logicRefs, visual, upgrades, digest);
+                storages, onBreak, variables, guiRef, inlineGui, logic, logicRefs, visual, upgrades, digest);
         return Optional.of(new Parsed<>(definition, new IdentityValidator.IdentityEntry(header.get().id(), previous)));
     }
 
@@ -150,11 +155,42 @@ public final class ApparatusValidator {
         return value.map(v -> v instanceof dev.affonso.foundryapparatus.core.json.JsonValue.JsonNumber n ? n.lexeme() : "a value").orElse("");
     }
 
-    private List<StorageSlotSpec> storages(ObjectReader r) {
+    /**
+     * {@code on_break}: a preset for every type ({@code "keep"}, {@code "drop"}, {@code "discard"}) or one rule per type
+     * ({@code items}, {@code fluids}, {@code energy}, {@code xp}). Fluids and energy cannot be dropped.
+     */
+    private BreakRules onBreak(ObjectReader r, Map<String, BreakRules.Rule> storageRules) {
+        List<String> rules = List.of("drop", "keep", "discard");
+        Optional<JsonValue> raw = r.raw("on_break");
+        BreakRules base = BreakRules.DEFAULT;
+        if (raw.isPresent() && raw.get() instanceof JsonString) {
+            base = r.enumValue("on_break", false, rules).flatMap(BreakRules.Rule::parse).map(BreakRules::preset).orElse(BreakRules.DEFAULT);
+        } else if (raw.isPresent() && raw.get() instanceof JsonObject o) {
+            ObjectReader br = r.child(o);
+            br.allow(BreakRules.TYPES.toArray(String[]::new));
+            Map<String, BreakRules.Rule> byType = new java.util.LinkedHashMap<>(BreakRules.DEFAULT.byType());
+            for (String type : BreakRules.TYPES) {
+                Optional<BreakRules.Rule> rule = br.enumValue(type, false, rules).flatMap(BreakRules.Rule::parse);
+                if (rule.isPresent() && rule.get() == BreakRules.Rule.DROP && !BreakRules.DROPPABLE.contains(type)) {
+                    br.domain(type, "'drop'", type + " cannot be dropped on the ground: use 'keep' or 'discard'");
+                } else {
+                    rule.ifPresent(v -> byType.put(type, v));
+                }
+            }
+            br.finish();
+            base = new BreakRules(byType, Map.of());
+        } else if (raw.isPresent()) {
+            ctx.out().report(DiagnosticCodes.FA_SCH_002, raw.get().span(),
+                    Map.of("field", "on_break", "expected", "'keep', 'drop', 'discard' or an object with one rule per resource type"));
+        }
+        return new BreakRules(base.byType(), storageRules);
+    }
+
+    private List<StorageSlotSpec> storages(ObjectReader r, Map<String, BreakRules.Rule> storageRules) {
         List<StorageSlotSpec> result = new ArrayList<>();
         Set<String> ids = new HashSet<>();
         for (ObjectReader s : r.objects("storages", false)) {
-            s.allow("id", "resource_type", "capacity", "slots", "slot_limit", "direction", "filter", "accept");
+            s.allow("id", "resource_type", "capacity", "slots", "slot_limit", "direction", "filter", "accept", "on_break");
             Optional<String> id = s.localName("id", true);
             Optional<Identifier> type = s.vocabularyType("resource_type", true);
             boolean items = type.filter(ResourceTypeDescriptor.ITEM::equals).isPresent();
@@ -184,6 +220,13 @@ public final class ApparatusValidator {
             } else if (accept.isPresent() && direction != StorageSlotSpec.Direction.IN) {
                 s.domain("accept", "'" + accept.get() + "'", "'accept' applies to input storages only (\"direction\": \"in\")");
             }
+            Optional<BreakRules.Rule> breakRule = s.enumValue("on_break", false, List.of("drop", "keep", "discard"))
+                    .flatMap(BreakRules.Rule::parse);
+            if (breakRule.isPresent() && breakRule.get() == BreakRules.Rule.DROP && type.isPresent()
+                    && type.flatMap(BreakRules::typeKey).filter(BreakRules.DROPPABLE::contains).isEmpty()) {
+                s.domain("on_break", "'drop'", "only item and experience storages can be dropped on the ground: use 'keep' or 'discard'");
+                breakRule = Optional.empty();
+            }
             List<StorageSlotSpec.ResourceRef> filter = new ArrayList<>();
             for (ObjectReader f : s.objects("filter", false)) {
                 f.allow("id", "tag");
@@ -194,6 +237,9 @@ public final class ApparatusValidator {
             if (id.isPresent() && !ids.add(id.get())) {
                 s.domain("id", "'" + id.get() + "'", "a storage id unique within the machine");
                 continue;
+            }
+            if (id.isPresent()) {
+                breakRule.ifPresent(rule -> storageRules.put(id.get(), rule));
             }
             if (id.isPresent() && items && slots.isPresent()) {
                 result.add(StorageSlotSpec.items(id.get(), (int) slots.getAsLong(), slotLimit, direction, filter,
