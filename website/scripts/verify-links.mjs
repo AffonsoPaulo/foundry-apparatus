@@ -1,4 +1,5 @@
-// Crawls the static export (out/) and fails on any internal link, image or script that points nowhere, and on any
+// Crawls the static export (out/) and fails on any internal link, image or script that points nowhere (including links
+// to a section of a page that does not exist), and on any
 // published schema whose `$id` does not match the address it is served at.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -22,13 +23,32 @@ const exists = (urlPath) => {
   return candidates.some((c) => fs.existsSync(path.join(out, c)));
 };
 
+// Heading ids of every page, to check links that point at a section (#anchor).
+const anchorsOf = new Map();
+const anchors = (urlPath) => {
+  const clean = decodeURIComponent(urlPath).replace(/^\//, '');
+  const page = [`${clean}.html`, path.join(clean, 'index.html')].map((c) => path.join(out, c)).find((c) => fs.existsSync(c));
+  if (!page) return null;
+  if (!anchorsOf.has(page)) {
+    anchorsOf.set(page, new Set([...fs.readFileSync(page, 'utf8').matchAll(/\sid="([^"]+)"/g)].map((m) => m[1])));
+  }
+  return anchorsOf.get(page);
+};
+
 const broken = [];
 for (const file of files.filter((f) => f.endsWith('.html'))) {
   const html = fs.readFileSync(file, 'utf8');
   for (const m of html.matchAll(/\s(?:href|src)="([^"]+)"/g)) {
     const url = m[1];
     if (!url.startsWith('/') || url.startsWith('//')) continue;
-    if (!exists(url)) broken.push(`${path.relative(out, file)} -> ${url}`);
+    if (!exists(url)) {
+      broken.push(`${path.relative(out, file)} -> ${url}`);
+      continue;
+    }
+    const [target, anchor] = url.split('#');
+    if (anchor && target.startsWith('/docs') && !anchors(target.split('?')[0])?.has(decodeURIComponent(anchor))) {
+      broken.push(`${path.relative(out, file)} -> ${url} (no such section)`);
+    }
   }
 }
 

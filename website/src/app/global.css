@@ -19,3 +19,18 @@ html > body[data-scroll-locked] {
   margin-right: 0px !important;
   --removed-body-scroll-bar-size: 0px !important;
 }
+
+/* Inline links in prose stay subtle: body-coloured text with a faint underline that lights up on hover. */
+.prose a:not([data-card]):not(.not-prose a) {
+  color: inherit;
+  font-weight: inherit;
+  text-decoration-line: underline;
+  text-decoration-color: color-mix(in oklab, var(--color-fd-primary) 35%, transparent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  transition: text-decoration-color 150ms;
+}
+
+.prose a:not([data-card]):not(.not-prose a):hover {
+  text-decoration-color: var(--color-fd-primary);
+}

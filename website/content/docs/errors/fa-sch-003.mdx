@@ -1,13 +1,33 @@
 ---
 title: "FA-SCH-003"
-description: "Invalid identifier '…': expected 'namespace:path' using lowercase letters, digits, '_', '-', '.' and '/'."
+description: "An id is not written as namespace:name in lowercase."
 since: "0.1.0"
 ---
 
 <DiagnosticFacts code="FA-SCH-003" />
 
+## Why this happened
+
+Ids must look like `namespace:name`, using only lowercase letters, digits, `_`, `-`, `.` and `/`. Capital letters and spaces are not allowed, because Minecraft itself does not allow them.
+
+## Wrong
+
+An id with capital letters and a space:
+
+```json
+"id": "MyPack:Iron Smelter"
+```
+
+```text
+machines/iron_smelter.json:3:9 /id [FA-SCH-003] Invalid identifier 'MyPack:Iron Smelter': expected 'namespace:path' using lowercase letters, digits, '_', '-', '.' and '/'.
+```
+
+## Fixed
+
+```json
+"id": "mypack:iron_smelter"
+```
+
 ## How to fix
 
-Use an identifier such as 'mypack:my_machine'.
-
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+Write the id in lowercase and replace spaces with `_`. The name players see goes in `display_name`, which can use any text: `"display_name": "Iron Smelter"`. Remember to update every file that points at the old id. See [ids](/docs/getting-started/the-pack-folder#ids-how-files-find-each-other).

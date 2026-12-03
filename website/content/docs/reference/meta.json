@@ -1,4 +1,4 @@
 {
   "title": "Reference",
-  "pages": ["machine-schema", "gui-schema"]
+  "pages": ["machine-schema", "recipe-schema", "gui-schema"]
 }

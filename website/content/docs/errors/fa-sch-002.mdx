@@ -1,13 +1,51 @@
 ---
 title: "FA-SCH-002"
-description: "Field '…' is missing or has the wrong type (expected …)."
+description: "A required field is missing, or a field has the wrong kind of value."
 since: "0.1.0"
 ---
 
 <DiagnosticFacts code="FA-SCH-002" />
 
+## Why this happened
+
+A required field is missing, or a field has the wrong kind of value: text where a number is expected, a number written in quotes, a list where one value is expected. The message names the field and the kind of value it expects.
+
+## Wrong
+
+A machine without `display_name`, and a recipe whose `duration` is written as text:
+
+```json
+{
+  "schema_version": 1,
+  "id": "mypack:smelt_iron",
+  "type": "foundry_apparatus:machine_recipe",
+  "machines": [
+    "mypack:iron_smelter"
+  ],
+  "duration": "100"
+}
+```
+
+```text
+recipes/smelt_iron.json:8:15 /duration [FA-SCH-002] Field 'duration' is missing or has the wrong type (expected integer).
+```
+
+## Fixed
+
+```json
+{
+  "schema_version": 1,
+  "id": "mypack:smelt_iron",
+  "type": "foundry_apparatus:machine_recipe",
+  "machines": [
+    "mypack:iron_smelter"
+  ],
+  "duration": 100
+}
+```
+
 ## How to fix
 
-Add '…' with a value of type ….
-
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+1. Find the field named in the message (the path after the line number, such as `/duration`).
+2. If it is missing, add it. If it is there, give it the expected kind of value: numbers without quotes, text in quotes, lists in `[ ]`.
+3. The [reference pages](/docs/reference/machine-schema) list every field with its type.

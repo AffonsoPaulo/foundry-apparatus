@@ -1,13 +1,42 @@
 ---
 title: "FA-REF-001"
-description: "Unknown … '…'."
+description: "A file points at an id that does not exist."
 since: "0.1.0"
 ---
 
 <DiagnosticFacts code="FA-REF-001" />
 
+## Why this happened
+
+A file points at something by id, and nothing with that id exists: a recipe naming a machine, a widget naming a storage, a machine naming a screen. Usually it is a typo, and the message suggests the id you probably meant.
+
+It also happens when the file being pointed at has its own error and was not loaded. If a machine has an error, its recipes report that the machine is unknown: fix the machine's error first.
+
+## Wrong
+
+A recipe with a typo in the machine id:
+
+```json
+"machines": [
+  "mypack:iron_smelte"
+]
+```
+
+```text
+recipes/smelt_iron.json:1:1 /machines/0 [FA-REF-001] Unknown machine 'mypack:iron_smelte'.
+  Suggestion: Did you mean 'mypack:iron_smelter'?
+```
+
+## Fixed
+
+```json
+"machines": [
+  "mypack:iron_smelter"
+]
+```
+
 ## How to fix
 
-Did you mean …?
-
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+1. Compare the id in the message with the id of the file you meant: they must match exactly.
+2. If they match, look for another error in the file being pointed at; once it loads, this error disappears.
+3. For blocks, items and fluids of other mods, export your modpack's catalog with [/foundry export](/docs/digging-deeper/commands) so the validator knows them.
