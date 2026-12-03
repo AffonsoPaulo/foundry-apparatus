@@ -122,6 +122,28 @@ public final class BreakGameTests {
         helper.succeed();
     }
 
+    /**
+     * Broken mid-smelt: the raw iron (used only when the ingot is made) spills, so the item does not keep a recipe that
+     * could never finish; the energy stays.
+     */
+    @GameTest(template = "empty_3x3x3", timeoutTicks = 100)
+    public static void aRecipeWhoseInputsSpillIsNotKept(GameTestHelper helper) {
+        filled(helper);
+        helper.runAfterDelay(20, () -> {
+            SingleApparatusBlockEntity entity = (SingleApparatusBlockEntity) helper.getBlockEntity(POS);
+            helper.assertTrue(entity.instance().orElseThrow().activeRecipe().isPresent(), "the furnace is smelting");
+            helper.getLevel().destroyBlock(helper.absolutePos(POS), true);
+            List<ItemEntity> drops = drops(helper);
+            helper.assertTrue(count(drops, Items.RAW_IRON) == 10, "all 10 raw iron spill (none was used yet)");
+            ItemStack item = machineItems(drops).get(0);
+            CompoundTag state = item.get(ApparatusContentsHandler.STATE).copyTag();
+            helper.assertTrue(!state.contains("active_recipe"), "no recipe is kept: " + state);
+            helper.assertTrue(storedEnergy(item) > 0, "the energy is kept");
+            clear(drops);
+            helper.succeed();
+        });
+    }
+
     /** {@code destroyBlock} builds the drops before removing the block: the split must be the same. */
     @GameTest(template = "empty_3x3x3")
     public static void destroyBlockSplitsContentsTheSameWay(GameTestHelper helper) {

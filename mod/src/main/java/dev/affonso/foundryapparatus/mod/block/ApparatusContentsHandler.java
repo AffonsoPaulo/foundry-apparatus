@@ -131,8 +131,9 @@ public final class ApparatusContentsHandler {
         ApparatusInstance copy = active.engine().createInstance(definition, active.generation(), CarrierHostCallbacks.NONE,
                 Optional.empty());
         copy.loadTree(running.saveTree(dataVersion()));
-        BreakPlanner.Result result = BreakPlanner.apply(copy, definition.onBreak(), MAX_DROP_STACKS, spillKept);
-        if (!result.keepsContents()) {
+        BreakPlanner.apply(copy, definition.onBreak(), MAX_DROP_STACKS, spillKept);
+        active.engine().dropRecipeWithoutEndInputs(copy, active.index()); // its inputs spilled: placing it again starts over
+        if (!BreakPlanner.keepsContents(copy, definition.onBreak(), spillKept)) {
             return Optional.empty();
         }
         Map<String, Object> tree = new java.util.LinkedHashMap<>(copy.saveTree(dataVersion()));

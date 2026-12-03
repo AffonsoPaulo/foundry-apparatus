@@ -55,7 +55,7 @@ class ApparatusSimulationTest {
 
         run(engine, furnace, index, 1);
         assertEquals(ApparatusOperationalState.RUNNING, furnace.state());
-        assertEquals(1, items(furnace, "input").totalCount()); // START input consumed
+        assertEquals(2, items(furnace, "input").totalCount()); // END input: used only when the ingot is made
         run(engine, furnace, index, 100);
         assertEquals(1, items(furnace, "output").count(v -> v.id().equals(Identifier.parse("minecraft:iron_ingot"))));
         assertEquals(10_000 - 100 * 20, ((EnergyResourceStorage) furnace.storage("energy").orElseThrow()).stored());
@@ -66,6 +66,25 @@ class ApparatusSimulationTest {
         assertEquals(ApparatusOperationalState.IDLE, furnace.state());
         assertEquals(StatusReasonCode.NO_MATCHING_RECIPE, furnace.reasonCode());
         assertTrue(furnace.isDormant());
+    }
+
+    /** Taking the input out while it smelts cancels the recipe, like a vanilla furnace: no ingot, progress lost. */
+    @Test
+    void takingTheInputOutCancelsTheRecipe() {
+        ApparatusRuntimeEngine engine = engine();
+        ApparatusInstance furnace = furnace();
+        MachineRecipeIndex index = exampleIndex();
+        items(furnace, "input").insert(ItemVariant.of("minecraft:raw_iron"), 1, false);
+        ((EnergyResourceStorage) furnace.storage("energy").orElseThrow()).insert(10_000, false);
+        run(engine, furnace, index, 50);
+        assertTrue(furnace.activeRecipe().isPresent());
+        items(furnace, "input").extract(v -> true, 1, false);
+        run(engine, furnace, index, 1);
+        assertTrue(furnace.activeRecipe().isEmpty(), "the recipe stops");
+        items(furnace, "input").insert(ItemVariant.of("minecraft:raw_iron"), 1, false);
+        run(engine, furnace, index, 60);
+        assertEquals(0, items(furnace, "output").totalCount(), "putting it back starts over: 60 ticks are not enough");
+        assertTrue(furnace.activeRecipe().orElseThrow().elapsed() < 100);
     }
 
     @Test
@@ -196,7 +215,7 @@ class ApparatusSimulationTest {
         assertTrue(result.recipeCancelled());
         assertEquals(List.of("FA-RT-006"), result.events().stream().map(RuntimeEvent::code).toList());
         assertEquals(StatusReasonCode.RECIPE_REMOVED_ON_RELOAD, furnace.reasonCode());
-        assertEquals(1, items(furnace, "input").totalCount()); // storages kept
+        assertEquals(2, items(furnace, "input").totalCount()); // storages kept, the END input was never used
         assertEquals(2, furnace.snapshotGeneration());
     }
 

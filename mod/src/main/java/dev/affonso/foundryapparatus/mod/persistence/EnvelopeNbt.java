@@ -149,7 +149,7 @@ public final class EnvelopeNbt {
     }
 
     /**
-     * Replaces the {@code variant} compounds of an item payload by item variants and the {@code fluid} compound of a fluid
+     * Replaces the {@code variant} compounds of an item payload (its {@code slots} and {@code items} lists) by item variants and the {@code fluid} compound of a fluid
      * payload by a fluid variant (in place). Items that no longer exist stay as raw NBT, so nothing is lost.
      */
     @SuppressWarnings("unchecked")
@@ -158,7 +158,10 @@ public final class EnvelopeNbt {
             return;
         }
         Map<String, Object> map = (Map<String, Object>) raw;
-        if (map.get("items") instanceof List<?> items) {
+        for (String key : List.of("slots", "items")) { // fixed slots, and the overflow list of contents that did not fit
+            if (!(map.get(key) instanceof List<?> items)) {
+                continue;
+            }
             for (Object entry : items) {
                 if (entry instanceof Map<?, ?> e && e.get("variant") instanceof Map<?, ?> variantTree) {
                     Tag variantTag = toTag(variantTree, registries);

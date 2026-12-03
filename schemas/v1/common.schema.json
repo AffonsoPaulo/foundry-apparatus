@@ -322,11 +322,13 @@
           "$ref": "#/$defs/chance"
         },
         "consumption": {
+          "description": "Inputs: when the resource is used. 'end' (default) takes it when the recipe finishes, like the vanilla furnace; taking it out while the recipe runs cancels the recipe. 'start' takes it when the recipe starts; 'per_tick' takes the amount every tick.",
           "enum": [
             "start",
             "per_tick",
             "end"
-          ]
+          ],
+          "default": "end"
         },
         "storage": {
           "$ref": "#/$defs/local_name"

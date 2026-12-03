@@ -100,6 +100,7 @@ public final class WalkingSkeletonGameTests {
             helper.setBlock(FURNACE, furnaceBlock());
             helper.getBlockEntity(FURNACE).loadWithComponents(saved, registries);
             helper.assertTrue(instance(helper).activeRecipe().isPresent(), "the active recipe must survive the reload");
+            helper.assertTrue(count(items(instance(helper), "input"), "minecraft:raw_iron") == 1, "the raw iron in the input must survive the reload (it is only used when the recipe finishes)");
         });
         helper.succeedWhen(() -> {
             ApparatusInstance current = instance(helper);
