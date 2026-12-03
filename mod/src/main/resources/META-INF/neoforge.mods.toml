@@ -7,6 +7,9 @@ issueTrackerURL = "https://github.com/AffonsoPaulo/foundry-apparatus/issues"
 modId = "${id}"
 version = "${version}"
 displayName = "${name}"
+logoFile = "foundry_apparatus.png"
+# Pixel art: keep the logo sharp when the mods list scales it.
+logoBlur = false
 authors = "AffonsoPaulo"
 description = '''
 Data-driven machines, multiblocks and item apparatus defined in JSON.
