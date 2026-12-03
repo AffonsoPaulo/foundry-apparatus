@@ -100,6 +100,14 @@ To keep the sides fixed to your defaults, turn player configuration off:
 
 With The One Probe's default settings, items and tanks only show while you hold the probe and sneak; energy always shows. That is The One Probe's own setting (`needsProbe` in `config/theoneprobe-common.toml`), not something Foundry Apparatus controls.
 
+Below the name, Jade shows which mod a block comes from. Your machines use your pack's namespace (`mypack:...`), which is not a mod, so they are credited to **Foundry Apparatus**. To show your pack's name instead, add this key to your [language file](/docs/getting-started/the-pack-folder) (`assets/mypack/lang/en_us.json`):
+
+```json
+{
+  "jade.modName.mypack": "My Pack · Foundry Apparatus"
+}
+```
+
 ## What is next
 
 Every field of `carrier` is listed in the [machine reference](/docs/reference/machine-schema).
