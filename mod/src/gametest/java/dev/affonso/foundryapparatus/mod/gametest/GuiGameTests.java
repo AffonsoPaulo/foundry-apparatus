@@ -76,8 +76,8 @@ public final class GuiGameTests {
             var b = server.slots.get(i);
             helper.assertTrue(a.x == b.x && a.y == b.y && a.getClass() == b.getClass(), "slot " + i + " differs");
         }
-        helper.assertTrue(server.layout().widgets().stream().noneMatch(w -> w.storage().equals("heat")),
-                "phase-gated variable widgets are left out");
+        helper.assertTrue(server.layout().widgets().stream().anyMatch(w -> w.kind() == dev.affonso.foundryapparatus.mod.menu.MenuLayout.Kind.VARIABLE_BAR
+                && w.storage().equals("heat")), "the heat bar is part of the layout on both sides");
         helper.succeed();
     }
 

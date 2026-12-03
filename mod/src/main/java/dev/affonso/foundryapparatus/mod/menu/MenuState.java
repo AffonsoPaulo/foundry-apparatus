@@ -11,7 +11,8 @@ import net.minecraft.resources.ResourceLocation;
  * Gauge, progress and status values shown by a machine menu. A full sync carries every value; a delta carries only what
  * changed (gauges by storage id, progress and status when they changed).
  */
-public record MenuState(List<Gauge> gauges, Optional<Progress> progress, Optional<Status> status, Optional<List<Side>> sides) {
+public record MenuState(List<Gauge> gauges, Optional<Progress> progress, Optional<Status> status, Optional<List<Side>> sides,
+        List<Variable> variables) {
 
     /** One storage's mode on each relative face (front, back, left, right, top, bottom, in that order), as enum names. */
     public record Side(String storage, List<String> modes) {
@@ -38,8 +39,20 @@ public record MenuState(List<Gauge> gauges, Optional<Progress> progress, Optiona
     public record Status(String state, String reason) {
     }
 
+    /**
+     * One machine variable a widget shows: its number (booleans are 0 or 1), its range, its text (the value as written for
+     * strings and booleans) and its unit. Strings have no range ({@code min == max}).
+     */
+    public record Variable(String name, double value, double min, double max, String text, String unit) {
+    }
+
     public MenuState {
         gauges = List.copyOf(gauges);
+        variables = List.copyOf(variables);
+    }
+
+    public MenuState(List<Gauge> gauges, Optional<Progress> progress, Optional<Status> status, Optional<List<Side>> sides) {
+        this(gauges, progress, status, sides, List.of());
     }
 
     public MenuState(List<Gauge> gauges, Optional<Progress> progress, Optional<Status> status) {
@@ -47,7 +60,7 @@ public record MenuState(List<Gauge> gauges, Optional<Progress> progress, Optiona
     }
 
     public boolean isEmpty() {
-        return gauges.isEmpty() && progress.isEmpty() && status.isEmpty() && sides.isEmpty();
+        return gauges.isEmpty() && progress.isEmpty() && status.isEmpty() && sides.isEmpty() && variables.isEmpty();
     }
 
     public static final StreamCodec<FriendlyByteBuf, MenuState> CODEC = StreamCodec.of(MenuState::write, MenuState::read);
@@ -77,6 +90,15 @@ public record MenuState(List<Gauge> gauges, Optional<Progress> progress, Optiona
                 side.modes().forEach(mode -> b.writeUtf(mode, MAX_STRING));
             }
         });
+        buf.writeVarInt(state.variables.size());
+        for (Variable v : state.variables) {
+            buf.writeUtf(v.name(), MAX_STRING);
+            buf.writeDouble(v.value());
+            buf.writeDouble(v.min());
+            buf.writeDouble(v.max());
+            buf.writeUtf(v.text(), MAX_STRING);
+            buf.writeUtf(v.unit(), MAX_STRING);
+        }
     }
 
     private static MenuState read(FriendlyByteBuf buf) {
@@ -111,6 +133,15 @@ public record MenuState(List<Gauge> gauges, Optional<Progress> progress, Optiona
             }
             return list;
         });
-        return new MenuState(gauges, progress, status, sides);
+        int variableCount = buf.readVarInt();
+        if (variableCount < 0 || variableCount > MAX_GAUGES) {
+            throw new IllegalArgumentException("Too many variables in a Foundry Apparatus menu update: " + variableCount);
+        }
+        List<Variable> variables = new ArrayList<>(variableCount);
+        for (int i = 0; i < variableCount; i++) {
+            variables.add(new Variable(buf.readUtf(MAX_STRING), buf.readDouble(), buf.readDouble(), buf.readDouble(),
+                    buf.readUtf(MAX_STRING), buf.readUtf(MAX_STRING)));
+        }
+        return new MenuState(gauges, progress, status, sides, variables);
     }
 }

@@ -223,7 +223,7 @@ class LogicAndCrossRefTest {
         assertEquals("Did you mean 'water'?", withCode("FA-REF-001").get(1).suggestion().orElseThrow());
         assertEquals(List.of("/widgets/1/target_binding"), pointers("FA-REF-002"));
         assertEquals(List.of("/widgets/2/target_binding"), pointers("FA-SCH-002"));
-        assertEquals(List.of("/widgets/1/type", "/widgets/2/type"), pointers("FA-COMPAT-006"));
+        assertEquals(List.of("/widgets/1/type"), pointers("FA-COMPAT-006")); // variable bars are active (T014); button_toggle is not
     }
 
     @Test

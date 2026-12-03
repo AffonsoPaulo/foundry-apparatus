@@ -578,7 +578,7 @@ public final class RuntimeMenu extends AbstractContainerMenu {
     private void broadcastSides() {
         if (viewer != null && lastSent != null) {
             Optional<List<MenuState.Side>> now = sides();
-            lastSent = new MenuState(lastSent.gauges(), lastSent.progress(), lastSent.status(), now);
+            lastSent = new MenuState(lastSent.gauges(), lastSent.progress(), lastSent.status(), now, lastSent.variables());
             PlatformServices.get().sendToPlayer(viewer, new MenuPayloads.Delta(containerId,
                     new MenuState(List.of(), Optional.empty(), Optional.empty(), now)));
         }
@@ -598,7 +598,7 @@ public final class RuntimeMenu extends AbstractContainerMenu {
     // ---------------------------------------------------------------------------------------------- gauges
 
     /** The server's current values for every gauge, the progress and the status. */
-    MenuState snapshot() {
+    public MenuState snapshot() {
         List<MenuState.Gauge> list = new ArrayList<>();
         Optional<ApparatusInstance> running = instance();
         for (MenuLayout.Widget w : layout.widgets()) {
@@ -611,7 +611,38 @@ public final class RuntimeMenu extends AbstractContainerMenu {
                 .map(a -> new MenuState.Progress(a.elapsed(), a.duration())).orElse(new MenuState.Progress(0, 0)));
         Optional<MenuState.Status> status = running.map(i -> new MenuState.Status(
                 i.isReadOnlyProtected() ? "PROTECTED" : i.state().name(), i.reasonCode().name()));
-        return new MenuState(list, progress, status, sides());
+        return new MenuState(list, progress, status, sides(), running.map(this::variables).orElse(List.of()));
+    }
+
+    /** The variables the layout's widgets show: the saved value, or the declared default until something sets one. */
+    private List<MenuState.Variable> variables(ApparatusInstance running) {
+        List<MenuState.Variable> list = new ArrayList<>();
+        for (MenuLayout.Widget w : layout.widgets()) {
+            if (w.kind() != MenuLayout.Kind.VARIABLE_BAR && w.kind() != MenuLayout.Kind.VARIABLE_TEXT
+                    || list.stream().anyMatch(v -> v.name().equals(w.storage()))) {
+                continue;
+            }
+            running.definition().variable(w.storage()).ifPresent(def -> list.add(variable(def, running.variables().get(def.name()))));
+        }
+        return list;
+    }
+
+    static MenuState.Variable variable(dev.affonso.foundryapparatus.core.model.VariableDefinition def, Object saved) {
+        return switch (def) {
+            case dev.affonso.foundryapparatus.core.model.VariableDefinition.NumberVariable n -> {
+                double value = saved instanceof Number number && Double.isFinite(number.doubleValue())
+                        ? Math.max(n.min(), Math.min(n.max(), number.doubleValue())) : n.defaultValue();
+                yield new MenuState.Variable(n.name(), value, n.min(), n.max(), RuntimeMenuNumbers.plain(value), n.unit().orElse(""));
+            }
+            case dev.affonso.foundryapparatus.core.model.VariableDefinition.BooleanVariable b -> {
+                boolean value = saved instanceof Boolean flag ? flag : b.defaultValue();
+                yield new MenuState.Variable(b.name(), value ? 1 : 0, 0, 1, Boolean.toString(value), "");
+            }
+            case dev.affonso.foundryapparatus.core.model.VariableDefinition.StringVariable s -> {
+                String value = saved instanceof String text ? text : s.defaultValue();
+                yield new MenuState.Variable(s.name(), 0, 0, 0, value.length() > 128 ? value.substring(0, 128) : value, "");
+            }
+        };
     }
 
     private static MenuState.Gauge gauge(ResourceStorage storage) {
@@ -653,7 +684,8 @@ public final class RuntimeMenu extends AbstractContainerMenu {
         MenuState delta = new MenuState(changed,
                 now.progress().filter(p -> !now.progress().equals(lastSent.progress())),
                 now.status().filter(s -> !now.status().equals(lastSent.status())),
-                now.sides().filter(s -> !now.sides().equals(lastSent.sides())));
+                now.sides().filter(s -> !now.sides().equals(lastSent.sides())),
+                now.variables().stream().filter(v -> !lastSent.variables().contains(v)).toList());
         if (!delta.isEmpty()) {
             lastSent = now;
             lastDeltaTick = tick;
@@ -672,6 +704,17 @@ public final class RuntimeMenu extends AbstractContainerMenu {
         state.progress().ifPresent(p -> progress = p);
         state.status().ifPresent(s -> status = s);
         state.sides().ifPresent(s -> sides = s);
+        if (full) {
+            variables.clear();
+        }
+        state.variables().forEach(v -> variables.put(v.name(), v));
+    }
+
+    private final Map<String, MenuState.Variable> variables = new java.util.HashMap<>();
+
+    /** A variable's last received value, on the client. */
+    public Optional<MenuState.Variable> variable(String name) {
+        return Optional.ofNullable(variables.get(name));
     }
 
     private List<MenuState.Side> sides = List.of();

@@ -91,7 +91,7 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
     private static final int MAX_POSITION = 1 << 16;
 
     public enum Kind { ITEM_SLOT, PLAYER_INVENTORY, RESOURCE_GAUGE, PROGRESS_BAR, STATUS_INDICATOR, SIDE_CONFIG_PANEL, PANEL_BUTTON,
-        SIDE_CONFIG_BUTTON }
+        SIDE_CONFIG_BUTTON, VARIABLE_BAR, VARIABLE_TEXT }
 
     /**
      * A rendered widget, at {@code x}/{@code y} in main-panel coordinates, on {@code layer} (the panel it belongs to,
@@ -257,6 +257,18 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
                         }
                     }
                     case "progress_bar" -> widgets.add(new Widget(Kind.PROGRESS_BAR, x, y, w.width(), w.height(), "", direction, 0, 0, layer, -1, "", ""));
+                    // a variable widget keeps the variable's name in the storage field (the validator checks it exists)
+                    case "variable_bar" -> {
+                        if (definition.variable(binding).isPresent()) {
+                            widgets.add(new Widget(Kind.VARIABLE_BAR, x, y, w.width(), w.height(), binding, direction, 0, 0, layer, -1, "", ""));
+                        }
+                    }
+                    case "variable_text" -> {
+                        if (definition.variable(binding).isPresent()) {
+                            String format = truncate(string(w.params(), "format").orElse(""), MAX_STRING);
+                            widgets.add(new Widget(Kind.VARIABLE_TEXT, x, y, w.width(), w.height(), binding, "", 0, 0, layer, -1, "", format));
+                        }
+                    }
                     case "status_indicator" -> widgets.add(new Widget(Kind.STATUS_INDICATOR, x, y, w.width(), w.height(), "", "", 0, 0, layer, -1, "", ""));
                     case "side_config_panel" -> {
                         if (editable) {
