@@ -555,22 +555,24 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
             }
             graphics.disableScissor();
         }
-        ticks(graphics, w, x, y);
+        ticks(graphics, w, style.marks(), x, y);
         highlight(graphics, w.storage(), style, x, y, w.width(), w.height());
     }
 
-    /** Quarter marks along the gauge's long side. */
-    private void ticks(GuiGraphics graphics, MenuLayout.Widget w, int x, int y) {
+    /** Level marks along the gauge's long side: {@code marks} of them (3 by default, at the quarters), the middle one longer. */
+    private void ticks(GuiGraphics graphics, MenuLayout.Widget w, int marks, int x, int y) {
         ResourceLocation mark = sprite("gauge_mark", "");
         boolean vertical = w.height() >= w.width();
-        for (int i = 1; i < 4; i++) {
+        int count = marks < 0 ? 3 : marks;
+        for (int i = 1; i <= count; i++) {
+            boolean middle = count % 2 == 1 && i == (count + 1) / 2;
             if (vertical) {
-                int ty = y + 1 + (w.height() - 2) * i / 4;
-                int length = i == 2 ? Math.max(3, (w.width() - 2) / 2) : Math.max(2, (w.width() - 2) / 3);
+                int ty = y + 1 + (w.height() - 2) * i / (count + 1);
+                int length = middle ? Math.max(3, (w.width() - 2) / 2) : Math.max(2, (w.width() - 2) / 3);
                 graphics.blitSprite(mark, x + w.width() - 1 - length, ty, length, 1);
             } else {
-                int tx = x + 1 + (w.width() - 2) * i / 4;
-                int length = i == 2 ? Math.max(3, (w.height() - 2) / 2) : Math.max(2, (w.height() - 2) / 3);
+                int tx = x + 1 + (w.width() - 2) * i / (count + 1);
+                int length = middle ? Math.max(3, (w.height() - 2) / 2) : Math.max(2, (w.height() - 2) / 3);
                 graphics.blitSprite(mark, tx, y + w.height() - 1 - length, 1, length);
             }
         }

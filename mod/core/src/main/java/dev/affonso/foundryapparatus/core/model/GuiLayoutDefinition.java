@@ -39,11 +39,12 @@ public record GuiLayoutDefinition(Optional<DefinitionHeader> header, int width, 
      * How a widget or panel looks, beyond its theme. Every field is optional: {@code highlight} (slots and gauges: the
      * storage colour as an outline, a tint or nothing), {@code sprite} (the frame or base, a GUI sprite id),
      * {@code hoverSprite}/{@code selectedSprite} (buttons), {@code fillSprite} (gauges and progress bars),
-     * {@code variant} (buttons: a plain button or a tab attached to the panel edge) and {@code frame} (panels: drawn or
-     * not).
+     * {@code variant} (buttons: a plain button or a tab attached to the panel edge), {@code frame} (panels: drawn or
+     * not) and {@code marks} (gauges: how many level marks, 0 for none; 3 by default).
      */
     public record WidgetStyle(Optional<Highlight> highlight, Optional<Identifier> sprite, Optional<Identifier> hoverSprite,
-            Optional<Identifier> selectedSprite, Optional<Identifier> fillSprite, Optional<Variant> variant, Optional<Frame> frame) {
+            Optional<Identifier> selectedSprite, Optional<Identifier> fillSprite, Optional<Variant> variant, Optional<Frame> frame,
+            java.util.OptionalInt marks) {
 
         public enum Highlight { OUTLINE, TINT, NONE }
 
@@ -52,7 +53,10 @@ public record GuiLayoutDefinition(Optional<DefinitionHeader> header, int width, 
         public enum Frame { PANEL, NONE }
 
         public static final WidgetStyle NONE = new WidgetStyle(Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
-                Optional.empty(), Optional.empty(), Optional.empty());
+                Optional.empty(), Optional.empty(), Optional.empty(), java.util.OptionalInt.empty());
+
+        /** Most level marks a gauge can have. */
+        public static final int MAX_MARKS = 16;
     }
 
     /** One widget; {@code type} is an open-vocabulary id validated against widget descriptors. */

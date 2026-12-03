@@ -76,7 +76,7 @@ class GuiStyleValidationTest {
             {"id": "in", "type": "foundry_apparatus:item_slot", "x": 55, "y": 34, "width": 18, "height": 18, "target_binding": "input",
              "style": {"highlight": "tint"}},
             {"id": "power", "type": "foundry_apparatus:resource_gauge", "x": 152, "y": 16, "width": 16, "height": 54,
-             "target_binding": "energy", "style": {"highlight": "none", "fill_sprite": "mypack:energy"}},
+             "target_binding": "energy", "style": {"highlight": "none", "fill_sprite": "mypack:energy", "marks": 0}},
             {"id": "inventory", "type": "foundry_apparatus:player_inventory", "x": 7, "y": 83, "width": 162, "height": 76}""";
 
     private static final String[] SPRITES = {"assets/mypack/textures/gui/sprites/tab.png", "png",
@@ -92,6 +92,7 @@ class GuiStyleValidationTest {
         assertEquals(Optional.of("mypack:steel"), g.theme());
         WidgetStyle slot = g.widgets().get(0).style().orElseThrow();
         assertEquals(Optional.of(WidgetStyle.Highlight.TINT), slot.highlight());
+        assertEquals(java.util.OptionalInt.of(0), g.widgets().get(1).style().orElseThrow().marks());
         assertEquals(Optional.of(WidgetStyle.Frame.NONE), g.panels().get(0).style().orElseThrow().frame());
         WidgetStyle tab = g.panels().get(0).widgets().get(0).style().orElseThrow();
         assertEquals(Optional.of(WidgetStyle.Variant.TAB), tab.variant());
@@ -104,10 +105,10 @@ class GuiStyleValidationTest {
                 {"id": "in", "type": "foundry_apparatus:item_slot", "x": 55, "y": 34, "width": 18, "height": 18, "target_binding": "input",
                  "style": {"variant": "tab", "fill_sprite": "mypack:energy"}},
                 {"id": "inventory", "type": "foundry_apparatus:player_inventory", "x": 7, "y": 83, "width": 162, "height": 76,
-                 "style": {"highlight": "outline", "frame": "none"}}""";
+                 "style": {"highlight": "outline", "frame": "none", "marks": 2}}""";
         LoadSnapshot s = load(gui("", widgets), SPRITES);
         assertEquals(List.of("/widgets/0/style/variant", "/widgets/0/style/fill_sprite", "/widgets/1/style/highlight",
-                "/widgets/1/style/frame"), pointers(s, "FA-SCH-004"));
+                "/widgets/1/style/frame", "/widgets/1/style/marks"), pointers(s, "FA-SCH-004"));
     }
 
     @Test

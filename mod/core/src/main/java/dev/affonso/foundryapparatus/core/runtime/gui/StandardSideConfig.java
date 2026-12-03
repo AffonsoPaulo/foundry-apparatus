@@ -37,9 +37,9 @@ public final class StandardSideConfig {
     private static final Identifier SIDE_CONFIG_BUTTON = Identifier.of("foundry_apparatus", "side_config_button");
     private static final SourceSpan GENERATED = SourceSpan.of("<generated>", "");
     private static final WidgetStyle TAB = new WidgetStyle(Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
-            Optional.empty(), Optional.of(WidgetStyle.Variant.TAB), Optional.empty());
+            Optional.empty(), Optional.of(WidgetStyle.Variant.TAB), Optional.empty(), java.util.OptionalInt.empty());
     private static final WidgetStyle NO_FRAME = new WidgetStyle(Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
-            Optional.empty(), Optional.empty(), Optional.of(WidgetStyle.Frame.NONE));
+            Optional.empty(), Optional.empty(), Optional.of(WidgetStyle.Frame.NONE), java.util.OptionalInt.empty());
 
     private StandardSideConfig() {
     }

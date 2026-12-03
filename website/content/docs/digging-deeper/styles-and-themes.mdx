@@ -85,6 +85,8 @@ Any part can use a sprite from your pack instead of the theme's:
 | `selected_sprite` | buttons | the button while its panel is open |
 | `fill_sprite` | `resource_gauge`, `progress_bar` | the filled part |
 
+Gauges also take `marks`, the number of level marks (see [Gauges of any size](#gauges-of-any-size)).
+
 A sprite id like `mypack:steel_slot` points to the image `assets/mypack/textures/gui/sprites/steel_slot.png` in your pack folder. If the image is missing, the validator reports [FA-COMPAT-002](/docs/errors/fa-compat-002) and the screen uses the theme's sprite instead.
 
 Sprites are ordinary Minecraft GUI sprites, so they can stretch, tile or keep their corners when resized. Put a `.mcmeta` file next to the image:
@@ -103,6 +105,29 @@ Sprites are ordinary Minecraft GUI sprites, so they can stretch, tile or keep th
 ```
 
 `nine_slice` keeps a border of `border` pixels and stretches the middle; `tile` repeats the image; without the file the image is stretched.
+
+### Gauges of any size
+
+A gauge can be any size and any look. Set `width` and `height` for its shape, `sprite` for its frame and `fill_sprite` for what fills it, and `marks` for how many level marks it has (`0` for none; 3 by default, at the quarters). This makes a thin bar of green segments:
+
+```json
+{
+  "id": "energy",
+  "type": "foundry_apparatus:resource_gauge",
+  "x": 160,
+  "y": 16,
+  "width": 8,
+  "height": 54,
+  "target_binding": "energy",
+  "style": {
+    "sprite": "mypack:thin_gauge",
+    "fill_sprite": "mypack:green_segments",
+    "marks": 0
+  }
+}
+```
+
+Give `green_segments.png` a `tile` scaling so the segments repeat instead of stretching. The fill is cut as a rectangle in the gauge's [direction](/docs/the-basics/screens#gauge), so round or curved gauges are not possible yet.
 
 ### Panels without a background
 

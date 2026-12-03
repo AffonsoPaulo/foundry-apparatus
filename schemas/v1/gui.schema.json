@@ -249,6 +249,27 @@
               }
             }
           }
+        },
+        {
+          "if": {
+            "required": [
+              "type"
+            ],
+            "properties": {
+              "type": {
+                "const": "foundry_apparatus:resource_gauge"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "style": {
+                "properties": {
+                  "marks": false
+                }
+              }
+            }
+          }
         }
       ]
     },
@@ -349,7 +370,8 @@
             "hover_sprite": false,
             "selected_sprite": false,
             "fill_sprite": false,
-            "variant": false
+            "variant": false,
+            "marks": false
           }
         }
       },
@@ -448,6 +470,12 @@
             "panel",
             "none"
           ]
+        },
+        "marks": {
+          "description": "resource_gauge: how many level marks to draw along the long side, 0 for none (default 3, at the quarters).",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 16
         }
       }
     },
