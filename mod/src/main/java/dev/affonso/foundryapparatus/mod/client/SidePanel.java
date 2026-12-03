@@ -7,18 +7,21 @@ import java.util.Locale;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import java.util.function.BiFunction;
 
 /**
  * The side configuration widget ({@code foundry_apparatus:side_config_panel}): the six faces of the machine for one
- * storage, laid out as a cross (top; left, front, right; bottom, back), coloured by mode, with the storage's name above
- * the widget. Which storage it shows is chosen by the screen ({@code side_config_button}s). Left-click a face for the
+ * storage, laid out as a cross (top; left, front, right; bottom, back), in the storage's colour with a glyph for the
+ * mode, with the storage's name above the widget. Which storage it shows is chosen by the screen ({@code side_config_button}s). Left-click a face for the
  * next mode, right-click for the previous one, shift-left-click to put every storage back on the defaults.
  */
 final class SidePanel {
 
     static final String[] FACES = {"FRONT", "BACK", "LEFT", "RIGHT", "TOP", "BOTTOM"};
-    private static final String[] LABELS = {"F", "Ba", "L", "R", "T", "Bo"};
     /** Grid cell (column, row) of each face, in {@link #FACES} order. */
     private static final int[][] CELLS = {{1, 1}, {2, 2}, {0, 1}, {2, 1}, {1, 0}, {1, 2}};
     static final String[] MODES = {"IN", "OUT", "BOTH", "NONE"};
@@ -39,35 +42,33 @@ final class SidePanel {
         return y + Math.max(0, (height - GRID) / 2);
     }
 
-    static void render(GuiGraphics graphics, Font font, int x, int y, int width, int height, String name, int color,
-            List<String> modes) {
+    /**
+     * Draws the storage's name above the widget and its six faces: in the storage's colour where pipes connect, grey
+     * where the face is blocked, with a glyph for the direction (in, out or both).
+     */
+    static void render(GuiGraphics graphics, Font font, BiFunction<String, String, ResourceLocation> sprites, int x, int y, int width,
+            int height, String name, int color, ThemeColors colors, List<String> modes) {
         String fitted = font.plainSubstrByWidth(name, Math.max(8, width));
-        graphics.drawString(font, fitted, x + (width - font.width(fitted)) / 2, y - HEADING, 0xFF404040, false);
+        graphics.drawString(font, fitted, x + (width - font.width(fitted)) / 2, y - HEADING, colors.title(), false);
         int gx = gridX(x, width);
         int gy = gridY(y, height);
+        ResourceLocation face = sprites.apply("face", "");
         for (int i = 0; i < FACES.length; i++) {
             int cx = gx + CELLS[i][0] * PITCH + 1;
             int cy = gy + CELLS[i][1] * PITCH + 1;
             String mode = i < modes.size() ? modes.get(i) : "BOTH";
-            graphics.fill(cx, cy, cx + CELL, cy + CELL, 0xFF373737);
-            graphics.fill(cx + 1, cy + 1, cx + CELL, cy + CELL, 0xFFFFFFFF);
-            graphics.fill(cx + 1, cy + 1, cx + CELL - 1, cy + CELL - 1, color(mode));
-            graphics.drawString(font, LABELS[i], cx + CELL / 2 - font.width(LABELS[i]) / 2, cy + 4, 0xFFFFFFFF, true);
+            int tint = mode.equals("NONE") ? colors.blockedFace() : color;
+            graphics.setColor(((tint >> 16) & 0xFF) / 255f, ((tint >> 8) & 0xFF) / 255f, (tint & 0xFF) / 255f, 1f);
+            graphics.blitSprite(face, cx, cy, CELL, CELL);
+            graphics.setColor(1f, 1f, 1f, 1f);
+            if (!mode.equals("NONE")) {
+                ResourceLocation glyph = sprites.apply("mode_" + mode.toLowerCase(Locale.ROOT), "");
+                TextureAtlasSprite atlas = Minecraft.getInstance().getGuiSprites().getSprite(glyph);
+                int gw = atlas.contents().width();
+                int gh = atlas.contents().height();
+                graphics.blitSprite(glyph, cx + (CELL - gw) / 2, cy + (CELL - gh) / 2, gw, gh);
+            }
         }
-        // The storage's colour, as a small swatch in the free corner of the cross (top right).
-        int sx = gx + 2 * PITCH + 4;
-        int sy = gy + 4;
-        graphics.fill(sx, sy, sx + 10, sy + 10, 0xFF373737);
-        graphics.fill(sx + 1, sy + 1, sx + 9, sy + 9, 0xFF000000 | color);
-    }
-
-    private static int color(String mode) {
-        return switch (mode) {
-            case "IN" -> 0xFF3F76E4;
-            case "OUT" -> 0xFFE0802A;
-            case "BOTH" -> 0xFF3FBF3F;
-            default -> 0xFF555555;
-        };
     }
 
     /** The face under the point, or {@code -1}. */

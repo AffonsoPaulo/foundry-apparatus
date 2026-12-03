@@ -168,10 +168,12 @@ class GuiGeometryTest {
         assertEquals(StandardSideConfig.STRIP_ID, strip.id());
         assertEquals(3, strip.widgets().size());
         assertEquals(Optional.of("output"), strip.widgets().get(1).targetBinding());
-        assertEquals(31, strip.widgets().get(1).y());
+        assertEquals(24, strip.widgets().get(1).y());
+        assertEquals(Optional.of(GuiLayoutDefinition.WidgetStyle.Variant.TAB), strip.widgets().get(1).style().orElseThrow().variant());
         List<PlacedPanel> placed = GuiGeometry.place(withSides);
-        assertEquals(new Rect(178, 4, 26, 80), placed.get(0).rect());
-        assertEquals(new Rect(178, 86, 80, 76), placed.get(1).rect());
+        assertEquals(new Rect(173, 4, 24, 70), placed.get(0).rect(), "tabs attached to the right edge, over its outline");
+        assertEquals(new Rect(199, 4, 80, 76), placed.get(1).rect(), "the faces open beside the tabs");
+        assertEquals(0, placed.get(1).parent());
 
         assertSame(plain, StandardSideConfig.apply(plain, List.of()), "nothing to configure");
         GuiLayoutDefinition off = new GuiLayoutDefinition(Optional.empty(), 176, 166, Optional.empty(), Optional.empty(),

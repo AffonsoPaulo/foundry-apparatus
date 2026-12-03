@@ -1,4 +1,8 @@
 {
   "title": "Digging Deeper",
-  "pages": ["panels-and-buttons", "commands"]
+  "pages": [
+    "panels-and-buttons",
+    "styles-and-themes",
+    "commands"
+  ]
 }

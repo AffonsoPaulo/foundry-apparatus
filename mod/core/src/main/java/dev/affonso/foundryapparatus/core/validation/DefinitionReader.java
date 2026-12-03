@@ -16,6 +16,7 @@ import dev.affonso.foundryapparatus.core.model.GuiLayoutDefinition.Anchor;
 import dev.affonso.foundryapparatus.core.model.GuiLayoutDefinition.GuiPanelDefinition;
 import dev.affonso.foundryapparatus.core.model.GuiLayoutDefinition.GuiTitle;
 import dev.affonso.foundryapparatus.core.model.GuiLayoutDefinition.GuiWidgetDefinition;
+import dev.affonso.foundryapparatus.core.model.GuiLayoutDefinition.WidgetStyle;
 import dev.affonso.foundryapparatus.core.model.GuiLayoutDefinition.StorageStyle;
 import dev.affonso.foundryapparatus.core.model.LogicDefinition;
 import dev.affonso.foundryapparatus.core.model.LogicDefinition.LogicEdgeSpec;
@@ -326,14 +327,16 @@ public final class DefinitionReader {
 
     /** Reads layout fields; {@code header} is present for standalone files. */
     public Optional<GuiLayoutDefinition> guiLayout(ObjectReader r, Optional<DefinitionHeader> header) {
-        r.allow("width", "height", "background_texture", "theme", "title", "auto_side_config", "storage_styles", "widgets", "panels");
+        r.allow("width", "height", "background_texture", "theme", "title", "auto_side_config", "storage_styles", "colors", "widgets",
+                "panels");
         OptionalLong width = r.integer("width", true, 1, Integer.MAX_VALUE);
         OptionalLong height = r.integer("height", true, 1, Integer.MAX_VALUE);
         Optional<Identifier> background = r.identifier("background_texture", false);
-        Optional<String> theme = r.string("theme", false);
+        Optional<String> theme = r.identifier("theme", false).map(Identifier::toString);
         GuiTitle title = guiTitle(r);
         boolean autoSideConfig = r.bool("auto_side_config", true);
         Map<String, StorageStyle> styles = storageStyles(r);
+        Map<String, String> colors = r.object("colors", false).map(this::guiColors).orElse(Map.of());
         Set<String> ids = new HashSet<>();
         List<GuiWidgetDefinition> widgets = guiWidgets(r, ids, true);
         List<GuiPanelDefinition> panels = new ArrayList<>();
@@ -345,9 +348,61 @@ public final class DefinitionReader {
             return Optional.empty();
         }
         GuiLayoutDefinition layout = new GuiLayoutDefinition(header, (int) width.getAsLong(), (int) height.getAsLong(),
-                background, theme, title, autoSideConfig, styles, widgets, panels, r.object().span());
+                background, theme, title, autoSideConfig, styles, colors, widgets, panels, r.object().span());
         checkPanels(r, layout);
         return Optional.of(layout);
+    }
+
+    private static final java.util.regex.Pattern COLOR = java.util.regex.Pattern.compile("#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})");
+    static final int MAX_PALETTE = 32;
+
+    /**
+     * The layout's own colours, over its theme's: same keys as a theme file ({@link GuiLayoutDefinition#COLOR_KEYS},
+     * {@code status}); a bad value is reported and left out, so the theme's colour is used.
+     */
+    private Map<String, String> guiColors(JsonObject object) {
+        ObjectReader c = ctx.reader(object);
+        List<String> allowed = new ArrayList<>(GuiLayoutDefinition.COLOR_KEYS);
+        allowed.add("status");
+        c.allow(allowed.toArray(String[]::new));
+        Map<String, String> result = new java.util.TreeMap<>();
+        for (String key : GuiLayoutDefinition.COLOR_KEYS) {
+            switch (key) {
+                case "storage_palette" -> {
+                    List<String> palette = c.strings(key, false);
+                    if (c.has(key)) {
+                        List<String> bad = palette.stream().filter(v -> !COLOR.matcher(v).matches()).toList();
+                        if (palette.isEmpty() || palette.size() > MAX_PALETTE || !bad.isEmpty()) {
+                            c.domain(key, bad.isEmpty() ? palette.size() + " colours" : "'" + bad.get(0) + "'",
+                                    "a list of 1 to " + MAX_PALETTE + " colours like \"#4c8bf5\"");
+                        } else {
+                            result.put(key, String.join(",", palette));
+                        }
+                    }
+                }
+                case "tint_opacity" -> c.number(key, false, 0, 1).ifPresent(v -> result.put(key, String.valueOf(v)));
+                default -> color(c, key).ifPresent(v -> result.put(key, v));
+            }
+        }
+        c.object("status", false).ifPresent(st -> {
+            ObjectReader sr = ctx.reader(st);
+            sr.allow(GuiLayoutDefinition.STATUS_KEYS.toArray(String[]::new));
+            for (String state : GuiLayoutDefinition.STATUS_KEYS) {
+                color(sr, state).ifPresent(v -> result.put("status." + state, v));
+            }
+            sr.finish();
+        });
+        c.finish();
+        return result;
+    }
+
+    private static Optional<String> color(ObjectReader r, String key) {
+        Optional<String> value = r.string(key, false);
+        if (value.isPresent() && !COLOR.matcher(value.get()).matches()) {
+            r.domain(key, "'" + value.get() + "'", "a colour like \"#e03131\" or \"#80e03131\"");
+            return Optional.empty();
+        }
+        return value.map(v -> v.toLowerCase(Locale.ROOT));
     }
 
     private GuiTitle guiTitle(ObjectReader r) {
@@ -420,7 +475,7 @@ public final class DefinitionReader {
             OptionalLong wh = w.integer("height", true, 1, Integer.MAX_VALUE);
             Optional<String> binding = w.localName("target_binding", false);
             JsonObject params = w.object("params", false).orElse(EMPTY_PARAMS);
-            Optional<JsonObject> style = w.object("style", false);
+            Optional<WidgetStyle> style = w.object("style", false).map(o -> widgetStyle(o, type.map(Identifier::toString).orElse("")));
             w.finish();
             if (id.isPresent() && !ids.add(id.get())) {
                 w.domain("id", "'" + id.get() + "'", "a widget id unique within the GUI");
@@ -430,7 +485,6 @@ public final class DefinitionReader {
                 w.domain("id", "'" + id.orElse("") + "'", "at most " + MAX_GUI_WIDGETS + " widgets in one GUI");
                 continue;
             }
-            style.ifPresent(st -> ctx.gate().use(FeatureGate.Construct.WIDGET_STYLE, w.spanOf("style")).ifPresent(ctx.out()::add));
             if (id.isPresent() && type.isPresent() && x.isPresent() && y.isPresent() && ww.isPresent() && wh.isPresent()) {
                 widgets.add(new GuiWidgetDefinition(id.get(), type.get(), (int) x.getAsLong(), (int) y.getAsLong(),
                         (int) ww.getAsLong(), (int) wh.getAsLong(), binding, params, style, w.object().span()));
@@ -440,7 +494,7 @@ public final class DefinitionReader {
     }
 
     private Optional<GuiPanelDefinition> guiPanel(ObjectReader p, Set<String> widgetIds, Set<String> panelIds) {
-        p.allow("id", "show", "placement", "anchor", "width", "height", "background_texture", "widgets");
+        p.allow("id", "show", "placement", "anchor", "width", "height", "background_texture", "style", "widgets");
         Optional<String> id = p.localName("id", true);
         GuiPanelDefinition.Show show = p.enumValue("show", false, List.of("always", "toggle"))
                 .map(v -> GuiPanelDefinition.Show.valueOf(v.toUpperCase(Locale.ROOT))).orElse(GuiPanelDefinition.Show.TOGGLE);
@@ -450,6 +504,7 @@ public final class DefinitionReader {
         OptionalLong width = p.integer("width", false, 1, Integer.MAX_VALUE);
         OptionalLong height = p.integer("height", false, 1, Integer.MAX_VALUE);
         Optional<Identifier> background = p.identifier("background_texture", false);
+        Optional<WidgetStyle> style = p.object("style", false).map(o -> widgetStyle(o, "panel"));
         List<GuiWidgetDefinition> widgets = guiWidgets(p, widgetIds, false);
         if (p.has("placement") && p.has("anchor")) {
             p.domain("anchor", "'anchor' (with 'placement' also set)", "either 'placement' (easy) or 'anchor' (advanced), not both");
@@ -482,8 +537,46 @@ public final class DefinitionReader {
         }
         return Optional.of(new GuiPanelDefinition(id.get(), show, placement.filter(x -> !p.has("anchor")), anchor,
                 width.isPresent() ? OptionalInt.of((int) width.getAsLong()) : OptionalInt.empty(),
-                height.isPresent() ? OptionalInt.of((int) height.getAsLong()) : OptionalInt.empty(), background, widgets,
+                height.isPresent() ? OptionalInt.of((int) height.getAsLong()) : OptionalInt.empty(), background, style, widgets,
                 p.object().span()));
+    }
+
+    private static final Set<String> HIGHLIGHTED = Set.of("foundry_apparatus:item_slot", "foundry_apparatus:resource_gauge");
+    private static final Set<String> BUTTONS = Set.of("foundry_apparatus:panel_button", "foundry_apparatus:side_config_button");
+    private static final Set<String> FILLED = Set.of("foundry_apparatus:resource_gauge", "foundry_apparatus:progress_bar");
+
+    /**
+     * Reads a widget's or panel's {@code style} ({@code kind} is the widget type, or {@code panel}); an option the kind
+     * does not use is reported, since it would have no effect.
+     */
+    private WidgetStyle widgetStyle(JsonObject object, String kind) {
+        ObjectReader s = ctx.reader(object);
+        s.allow("highlight", "sprite", "hover_sprite", "selected_sprite", "fill_sprite", "variant", "frame");
+        Optional<WidgetStyle.Highlight> highlight = s.enumValue("highlight", false, List.of("outline", "tint", "none"))
+                .map(v -> WidgetStyle.Highlight.valueOf(v.toUpperCase(Locale.ROOT)));
+        Optional<Identifier> sprite = s.identifier("sprite", false);
+        Optional<Identifier> hover = s.identifier("hover_sprite", false);
+        Optional<Identifier> selected = s.identifier("selected_sprite", false);
+        Optional<Identifier> fill = s.identifier("fill_sprite", false);
+        Optional<WidgetStyle.Variant> variant = s.enumValue("variant", false, List.of("button", "tab"))
+                .map(v -> WidgetStyle.Variant.valueOf(v.toUpperCase(Locale.ROOT)));
+        Optional<WidgetStyle.Frame> frame = s.enumValue("frame", false, List.of("panel", "none"))
+                .map(v -> WidgetStyle.Frame.valueOf(v.toUpperCase(Locale.ROOT)));
+        boolean panel = kind.equals("panel");
+        noEffect(s, "highlight", !HIGHLIGHTED.contains(kind), "only item_slot and resource_gauge widgets have 'highlight'");
+        noEffect(s, "hover_sprite", !BUTTONS.contains(kind), "only panel_button and side_config_button have 'hover_sprite'");
+        noEffect(s, "selected_sprite", !BUTTONS.contains(kind), "only panel_button and side_config_button have 'selected_sprite'");
+        noEffect(s, "variant", !BUTTONS.contains(kind), "only panel_button and side_config_button have 'variant'");
+        noEffect(s, "fill_sprite", !FILLED.contains(kind), "only resource_gauge and progress_bar have 'fill_sprite'");
+        noEffect(s, "frame", !panel, "only panels have 'frame'");
+        s.finish();
+        return new WidgetStyle(highlight, sprite, hover, selected, fill, variant, frame);
+    }
+
+    private static void noEffect(ObjectReader s, String field, boolean condition, String constraint) {
+        if (condition && s.has(field)) {
+            s.domain(field, s.raw(field).map(v -> v instanceof JsonString str ? "'" + str.value() + "'" : "a value").orElse(""), constraint);
+        }
     }
 
     private Optional<Anchor> anchor(JsonObject object) {

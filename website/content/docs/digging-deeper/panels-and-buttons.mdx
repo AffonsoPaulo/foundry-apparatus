@@ -4,10 +4,6 @@ description: Screens beyond one window. Extra panels beside or over the main one
 since: 0.1.0
 ---
 
-<Callout type="info">
-Panels and buttons use plain panels and colored buttons for now. Textured frames, depth and per-widget styles come in a later release; everything on this page keeps working when they do.
-</Callout>
-
 A [screen](/docs/the-basics/screens) starts as one window. Panels let you add more: a side panel that is always visible, a panel that slides open with a button, a strip of buttons beside the window. You decide their size, where they go and what is in them.
 
 ## Storage names and colors
@@ -28,6 +24,8 @@ A [screen](/docs/the-basics/screens) starts as one window. Panels let you add mo
 ```
 
 Colors use the `#RRGGBB` format. Because they live in the screen file, you can change them with `/reload`.
+
+A storage without a color gets one from the screen's palette. You can change the palette, and every other color of the screen, in [Styles, Themes and Colors](/docs/digging-deeper/styles-and-themes#colors).
 
 ## Panels
 
@@ -161,7 +159,7 @@ Put one `side_config_button` per storage (each with its storage's color from `st
 
 ## The automatic side buttons
 
-When a machine lets players [configure its sides](/docs/the-basics/sides-and-automation#letting-players-choose) and your screen places no `side_config_panel` of its own, the screen gets the standard one by itself. It is built from the same pieces as this page: an always-shown strip of `side_config_button`s on the right (one per storage, in its color) and a panel with the six faces that opens below it.
+When a machine lets players [configure its sides](/docs/the-basics/sides-and-automation#letting-players-choose) and your screen places no `side_config_panel` of its own, the screen gets the standard one by itself. It is built from the same pieces as this page: a column of `side_config_button` [tabs](/docs/digging-deeper/styles-and-themes#buttons-and-tabs) attached to the right edge (one per storage, in its color) and a panel with the six faces that opens beside them.
 
 If you place a `side_config_panel` anywhere in your screen, the automatic one is left out. To turn it off without placing your own:
 
@@ -171,4 +169,4 @@ If you place a `side_config_panel` anywhere in your screen, the automatic one is
 
 ## What is next
 
-Every field of panels, buttons and styles is listed in the [GUI reference](/docs/reference/gui-schema#panels).
+To change how slots, gauges, buttons and panels look, read [Styles, Themes and Colors](/docs/digging-deeper/styles-and-themes). Every field of panels, buttons and styles is listed in the [GUI reference](/docs/reference/gui-schema#panels).

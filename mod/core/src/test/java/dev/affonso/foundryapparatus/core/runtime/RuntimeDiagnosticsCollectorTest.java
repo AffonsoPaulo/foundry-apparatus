@@ -63,7 +63,7 @@ class RuntimeDiagnosticsCollectorTest {
 
     @Test
     void inactiveFeatureDetector() {
-        assertEquals(Set.of("gui_panels"), InactiveFeatureDetector.activeFeatures());
+        assertEquals(Set.of("gui_panels", "widget_style"), InactiveFeatureDetector.activeFeatures());
         // The examples declare no redstone on item apparatus: no FA-RT-009.
         assertTrue(InactiveFeatureDetector.detectCarrierMismatches(RuntimeTestSupport.EXAMPLES, DiagnosticCatalog.bundled()).isEmpty());
     }

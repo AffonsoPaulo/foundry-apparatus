@@ -27,7 +27,21 @@ import net.minecraft.resources.ResourceLocation;
  * configure sides and the layout places no side configuration, the standard one is added here, as panels.
  */
 public record MenuLayout(int width, int height, Optional<ResourceLocation> background, List<Widget> widgets,
-        boolean sideConfigEditable, List<StorageInfo> storages, Title title, List<Panel> panels) {
+        boolean sideConfigEditable, List<StorageInfo> storages, Title title, List<Panel> panels, String theme, List<Style> styles,
+        Map<String, String> colors) {
+
+    /** The theme sprites come from when a layout names none: {@code foundry_apparatus:default/<element>}. */
+    public static final String DEFAULT_THEME = "foundry_apparatus:default";
+
+    /**
+     * A widget or panel style, interned in {@link #styles} (widgets point at it by index). Empty strings mean "the
+     * theme's default": {@code highlight} outline/tint/none, sprite ids, {@code variant} button/tab, {@code frame}
+     * panel/none.
+     */
+    public record Style(String highlight, String sprite, String hoverSprite, String selectedSprite, String fillSprite, String variant,
+            String frame) {
+        public static final Style NONE = new Style("", "", "", "", "", "", "");
+    }
 
     /** Where the title is drawn: {@code align} is left, center, right or hidden; {@code x}/{@code y} override when set. */
     public record Title(String align, Optional<Integer> x, Optional<Integer> y) {
@@ -45,7 +59,11 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
      * An extra panel, placed in main-panel coordinates: toggled by a button or always shown, hanging from another panel
      * ({@code parent}, {@code -1} for the main panel) whose visibility it follows.
      */
-    public record Panel(int x, int y, int width, int height, boolean toggle, int parent, Optional<ResourceLocation> background) {
+    public record Panel(int x, int y, int width, int height, boolean toggle, int parent, Optional<ResourceLocation> background, int style) {
+
+        public Panel(int x, int y, int width, int height, boolean toggle, int parent, Optional<ResourceLocation> background) {
+            this(x, y, width, height, toggle, parent, background, -1);
+        }
     }
 
     /** Hard caps that keep a layout inside the menu-opening packet (NeoForge accepts at most 32600 bytes). */
@@ -53,6 +71,10 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
     public static final int MAX_SIZE = 4096;
     public static final int MAX_STORAGES = 64;
     public static final int MAX_PANELS = 40;
+    public static final int MAX_STYLES = 64;
+    /** Colour keys a layout can set, and the longest value (a palette of 32 colours). */
+    public static final int MAX_COLORS = 16;
+    static final int MAX_COLORS_VALUE = 32 * 10;
     /** Bytes a layout may take in the opening packet, leaving room for the position, machine id and generation. */
     public static final int MAX_BYTES = 30000;
     private static final int MAX_STRING = 128;
@@ -69,11 +91,17 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
      * {@code target} is the panel they open, {@code icon} an optional texture and {@code tooltip} an optional text.
      */
     public record Widget(Kind kind, int x, int y, int width, int height, String storage, String direction, int slot, int limit,
-            int layer, int target, String icon, String tooltip) {
+            int layer, int target, String icon, String tooltip, int style) {
 
         /** A widget of the main panel with no button fields. */
         public Widget(Kind kind, int x, int y, int width, int height, String storage, String direction, int slot, int limit) {
-            this(kind, x, y, width, height, storage, direction, slot, limit, -1, -1, "", "");
+            this(kind, x, y, width, height, storage, direction, slot, limit, -1, -1, "", "", -1);
+        }
+
+        /** A widget with no style. */
+        public Widget(Kind kind, int x, int y, int width, int height, String storage, String direction, int slot, int limit, int layer,
+                int target, String icon, String tooltip) {
+            this(kind, x, y, width, height, storage, direction, slot, limit, layer, target, icon, tooltip, -1);
         }
     }
 
@@ -81,6 +109,19 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
         widgets = List.copyOf(widgets);
         storages = List.copyOf(storages);
         panels = List.copyOf(panels);
+        styles = List.copyOf(styles);
+        colors = Map.copyOf(colors);
+    }
+
+    /** A layout without its own colours. */
+    public MenuLayout(int width, int height, Optional<ResourceLocation> background, List<Widget> widgets, boolean sideConfigEditable,
+            List<StorageInfo> storages, Title title, List<Panel> panels, String theme, List<Style> styles) {
+        this(width, height, background, widgets, sideConfigEditable, storages, title, panels, theme, styles, Map.of());
+    }
+
+    /** The style of a widget or panel ({@code -1}: none). */
+    public Style style(int index) {
+        return index >= 0 && index < styles.size() ? styles.get(index) : Style.NONE;
     }
 
     /** The layout a machine shows: its referenced GUI as currently loaded (datapack overrides included), else its inline GUI. */
@@ -114,6 +155,22 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
         }
         GuiLayoutDefinition gui = editable ? StandardSideConfig.apply(source, storages.stream().map(StorageInfo::id).toList()) : source;
         List<GuiGeometry.PlacedPanel> placed = GuiGeometry.place(gui);
+        List<Style> styles = new ArrayList<>();
+        java.util.function.Function<Optional<GuiLayoutDefinition.WidgetStyle>, Integer> intern = ws -> {
+            if (ws.isEmpty()) {
+                return -1;
+            }
+            Style st = style(ws.get());
+            int found = styles.indexOf(st);
+            if (found >= 0) {
+                return found;
+            }
+            if (styles.size() >= MAX_STYLES) {
+                return -1;
+            }
+            styles.add(st);
+            return styles.size() - 1;
+        };
         Map<String, Integer> panelIndex = new HashMap<>();
         List<Panel> panels = new ArrayList<>();
         for (GuiGeometry.PlacedPanel p : placed) {
@@ -123,7 +180,7 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
             panelIndex.putIfAbsent(p.id(), p.index());
             Optional<ResourceLocation> background = gui.panels().get(p.index()).backgroundTexture().map(MenuLayout::location);
             panels.add(new Panel(position(p.rect().x()), position(p.rect().y()), clamp(p.rect().width()), clamp(p.rect().height()),
-                    p.toggle(), p.parent() < MAX_PANELS ? p.parent() : -1, background));
+                    p.toggle(), p.parent() < MAX_PANELS ? p.parent() : -1, background, intern.apply(gui.panels().get(p.index()).style())));
         }
         List<String> configurable = storages.stream().map(StorageInfo::id).toList();
         Map<String, Integer> nextSlot = new HashMap<>();
@@ -142,6 +199,8 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
                 if (widgets.size() >= MAX_WIDGETS) {
                     break;
                 }
+                int before = widgets.size();
+                int styleIndex = intern.apply(w.style());
                 if (!w.type().namespace().equals("foundry_apparatus")) {
                     continue;
                 }
@@ -196,13 +255,20 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
                         // variable widgets (phase-gated) and upgrade slots are not rendered yet
                     }
                 }
+                if (widgets.size() > before && styleIndex >= 0) {
+                    Widget added = widgets.remove(widgets.size() - 1);
+                    widgets.add(new Widget(added.kind(), added.x(), added.y(), added.width(), added.height(), added.storage(), added.direction(),
+                            added.slot(), added.limit(), added.layer(), added.target(), added.icon(), added.tooltip(), styleIndex));
+                }
             }
         }
         Optional<ResourceLocation> background = gui.backgroundTexture().map(MenuLayout::location);
         var t = gui.title();
         Title title = new Title(t.align().name(), t.x().isPresent() ? Optional.of(t.x().getAsInt()) : Optional.empty(),
                 t.y().isPresent() ? Optional.of(t.y().getAsInt()) : Optional.empty());
-        return fit(new MenuLayout(clamp(gui.width()), clamp(gui.height()), background, widgets, editable, storages, title, panels));
+        String theme = gui.theme().filter(th -> ResourceLocation.tryParse(th) != null).map(th -> truncate(th, MAX_STRING)).orElse(DEFAULT_THEME);
+        return fit(new MenuLayout(clamp(gui.width()), clamp(gui.height()), background, widgets, editable, storages, title, panels, theme,
+                styles, gui.colors()));
     }
 
     /** Drops widgets from the end until the layout fits the opening packet; both sides then build the same menu. */
@@ -211,7 +277,8 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
         while (encodedSize(current) > MAX_BYTES && !current.widgets.isEmpty()) {
             int keep = Math.max(0, current.widgets.size() - Math.max(1, current.widgets.size() / 8));
             current = new MenuLayout(current.width, current.height, current.background, current.widgets.subList(0, keep),
-                    current.sideConfigEditable, current.storages, current.title, current.panels);
+                    current.sideConfigEditable, current.storages, current.title, current.panels, current.theme, current.styles,
+                    current.colors);
         }
         return current;
     }
@@ -224,6 +291,13 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
         } finally {
             buf.release();
         }
+    }
+
+    private static Style style(GuiLayoutDefinition.WidgetStyle ws) {
+        java.util.function.Function<Optional<Identifier>, String> id = o -> o.map(i -> truncate(i.toString(), MAX_STRING)).orElse("");
+        return new Style(ws.highlight().map(Enum::name).orElse(""), id.apply(ws.sprite()), id.apply(ws.hoverSprite()),
+                id.apply(ws.selectedSprite()), id.apply(ws.fillSprite()), ws.variant().map(Enum::name).orElse(""),
+                ws.frame().map(Enum::name).orElse(""));
     }
 
     private static ResourceLocation location(Identifier id) {
@@ -267,7 +341,21 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
             buf.writeBoolean(p.toggle());
             buf.writeVarInt(p.parent());
             buf.writeOptional(p.background(), FriendlyByteBuf::writeResourceLocation);
+            buf.writeVarInt(p.style());
         }
+        buf.writeUtf(layout.theme, MAX_STRING);
+        buf.writeVarInt(layout.styles.size());
+        for (Style st : layout.styles) {
+            for (String field : List.of(st.highlight(), st.sprite(), st.hoverSprite(), st.selectedSprite(), st.fillSprite(), st.variant(),
+                    st.frame())) {
+                buf.writeUtf(field, MAX_STRING);
+            }
+        }
+        buf.writeVarInt(layout.colors.size());
+        new java.util.TreeMap<>(layout.colors).forEach((k, v) -> {
+            buf.writeUtf(k, MAX_STRING);
+            buf.writeUtf(v, MAX_COLORS_VALUE);
+        });
         buf.writeVarInt(layout.widgets.size());
         for (Widget w : layout.widgets) {
             buf.writeEnum(w.kind());
@@ -283,6 +371,7 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
             buf.writeVarInt(w.target());
             buf.writeUtf(w.icon(), MAX_STRING);
             buf.writeUtf(w.tooltip(), MAX_TOOLTIP);
+            buf.writeVarInt(w.style());
         }
         buf.writeUtf(layout.title.align(), 16);
         buf.writeOptional(layout.title.x(), FriendlyByteBuf::writeVarInt);
@@ -314,8 +403,33 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
             boolean toggle = buf.readBoolean();
             int parent = buf.readVarInt();
             Optional<ResourceLocation> bg = buf.readOptional(FriendlyByteBuf::readResourceLocation);
-            // A panel can only hang from the main panel or an earlier-read panel index that exists.
-            panels.add(new Panel(x, y, w, h, toggle, parent >= 0 && parent < panelCount && parent != i ? parent : -1, bg));
+            int style = buf.readVarInt();
+            // A panel can only hang from the main panel or another panel index that exists.
+            panels.add(new Panel(x, y, w, h, toggle, parent >= 0 && parent < panelCount && parent != i ? parent : -1, bg, style));
+        }
+        String theme = buf.readUtf(MAX_STRING);
+        int styleCount = buf.readVarInt();
+        if (styleCount < 0 || styleCount > MAX_STYLES) {
+            throw new IllegalArgumentException("Too many styles in a Foundry Apparatus menu layout: " + styleCount);
+        }
+        List<Style> styles = new ArrayList<>(styleCount);
+        for (int i = 0; i < styleCount; i++) {
+            styles.add(new Style(buf.readUtf(MAX_STRING), buf.readUtf(MAX_STRING), buf.readUtf(MAX_STRING), buf.readUtf(MAX_STRING),
+                    buf.readUtf(MAX_STRING), buf.readUtf(MAX_STRING), buf.readUtf(MAX_STRING)));
+        }
+        List<Panel> checked = new ArrayList<>(panelCount);
+        for (Panel p : panels) {
+            checked.add(new Panel(p.x(), p.y(), p.width(), p.height(), p.toggle(), p.parent(), p.background(),
+                    p.style() >= 0 && p.style() < styleCount ? p.style() : -1));
+        }
+        panels = checked;
+        int colorCount = buf.readVarInt();
+        if (colorCount < 0 || colorCount > MAX_COLORS) {
+            throw new IllegalArgumentException("Too many colours in a Foundry Apparatus menu layout: " + colorCount);
+        }
+        Map<String, String> colors = new java.util.HashMap<>();
+        for (int i = 0; i < colorCount; i++) {
+            colors.put(buf.readUtf(MAX_STRING), buf.readUtf(MAX_COLORS_VALUE));
         }
         int count = buf.readVarInt();
         if (count < 0 || count > MAX_WIDGETS) {
@@ -334,8 +448,11 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
             int limit = buf.readVarInt();
             int layer = buf.readVarInt();
             int target = buf.readVarInt();
+            String icon = buf.readUtf(MAX_STRING);
+            String tooltip = buf.readUtf(MAX_TOOLTIP);
+            int style = buf.readVarInt();
             widgets.add(new Widget(kind, x, y, w, h, storage, direction, slot, limit, layer >= 0 && layer < panelCount ? layer : -1,
-                    target >= 0 && target < panelCount ? target : -1, buf.readUtf(MAX_STRING), buf.readUtf(MAX_TOOLTIP)));
+                    target >= 0 && target < panelCount ? target : -1, icon, tooltip, style >= 0 && style < styleCount ? style : -1));
         }
         Title title = new Title(buf.readUtf(16), buf.readOptional(FriendlyByteBuf::readVarInt), buf.readOptional(FriendlyByteBuf::readVarInt));
         boolean editable = buf.readBoolean();
@@ -347,6 +464,6 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
         for (int i = 0; i < storageCount; i++) {
             storages.add(new StorageInfo(buf.readUtf(MAX_STRING), buf.readUtf(MAX_STRING), buf.readUtf(MAX_STRING), buf.readInt()));
         }
-        return new MenuLayout(width, height, background, widgets, editable, storages, title, panels);
+        return new MenuLayout(width, height, background, widgets, editable, storages, title, panels, theme, styles, colors);
     }
 }

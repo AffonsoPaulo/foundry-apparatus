@@ -64,6 +64,7 @@ public final class AssetIndex {
         return switch (kind) {
             case "model" -> "assets/" + id.namespace() + "/models/" + id.path() + ".json";
             case "texture" -> "assets/" + id.namespace() + "/textures/" + id.path() + ".png";
+            case "gui_sprite" -> "assets/" + id.namespace() + "/textures/gui/sprites/" + id.path() + ".png";
             default -> throw new IllegalArgumentException("Unknown asset kind: " + kind);
         };
     }

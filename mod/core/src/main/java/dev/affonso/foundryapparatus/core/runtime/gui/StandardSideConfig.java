@@ -5,7 +5,9 @@ import dev.affonso.foundryapparatus.core.json.JsonValue.JsonObject;
 import dev.affonso.foundryapparatus.core.json.JsonValue.JsonString;
 import dev.affonso.foundryapparatus.core.json.SourceSpan;
 import dev.affonso.foundryapparatus.core.model.GuiLayoutDefinition;
+import dev.affonso.foundryapparatus.core.model.GuiLayoutDefinition.Anchor;
 import dev.affonso.foundryapparatus.core.model.GuiLayoutDefinition.GuiPanelDefinition;
+import dev.affonso.foundryapparatus.core.model.GuiLayoutDefinition.WidgetStyle;
 import dev.affonso.foundryapparatus.core.model.GuiLayoutDefinition.GuiWidgetDefinition;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -15,8 +17,8 @@ import java.util.Optional;
 import java.util.OptionalInt;
 
 /**
- * The side configuration a machine gets when its author declares none: a strip of buttons on the right of the screen,
- * one per storage in that storage's colour, and a panel below the strip with the faces of the selected storage. It is
+ * The side configuration a machine gets when its author declares none: tabs attached to the right edge of the screen,
+ * one per storage in that storage's colour, and a panel beside the tabs with the faces of the selected storage. It is
  * built as ordinary panels and widgets (exactly what an author could write), so the screen has one code path. Ids start
  * with {@code $}, which author ids cannot, so they never clash.
  */
@@ -24,14 +26,20 @@ public final class StandardSideConfig {
 
     public static final String STRIP_ID = "$side_buttons";
     public static final String PANEL_ID = "$sides";
-    static final int BUTTON = 18;
-    static final int PITCH = 23;
-    static final int STRIP_WIDTH = 26;
+    static final int TAB_WIDTH = 24;
+    static final int TAB_HEIGHT = 22;
+    static final int PITCH = 24;
+    /** The tabs overlap the main panel's outline and shadow, so they read as attached to it. */
+    static final int OVERLAP = 3;
     static final int PANEL_WIDTH = 80;
     static final int PANEL_HEIGHT = 76;
     private static final Identifier SIDE_CONFIG_PANEL = Identifier.of("foundry_apparatus", "side_config_panel");
     private static final Identifier SIDE_CONFIG_BUTTON = Identifier.of("foundry_apparatus", "side_config_button");
     private static final SourceSpan GENERATED = SourceSpan.of("<generated>", "");
+    private static final WidgetStyle TAB = new WidgetStyle(Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
+            Optional.empty(), Optional.of(WidgetStyle.Variant.TAB), Optional.empty());
+    private static final WidgetStyle NO_FRAME = new WidgetStyle(Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
+            Optional.empty(), Optional.empty(), Optional.of(WidgetStyle.Frame.NONE));
 
     private StandardSideConfig() {
     }
@@ -47,22 +55,21 @@ public final class StandardSideConfig {
         if (!gui.autoSideConfig() || declared || storages.isEmpty()) {
             return gui;
         }
-        List<GuiWidgetDefinition> buttons = new ArrayList<>(storages.size());
-        int inset = (STRIP_WIDTH - BUTTON) / 2;
+        List<GuiWidgetDefinition> tabs = new ArrayList<>(storages.size());
         for (int i = 0; i < storages.size(); i++) {
             String storage = storages.get(i);
-            buttons.add(new GuiWidgetDefinition("$side_" + storage, SIDE_CONFIG_BUTTON, inset, inset + 4 + i * PITCH, BUTTON, BUTTON,
-                    Optional.of(storage), params(Map.of("panel", PANEL_ID)), GENERATED));
+            tabs.add(new GuiWidgetDefinition("$side_" + storage, SIDE_CONFIG_BUTTON, 0, i * PITCH, TAB_WIDTH, TAB_HEIGHT,
+                    Optional.of(storage), params(Map.of("panel", PANEL_ID)), Optional.of(TAB), GENERATED));
         }
-        int stripHeight = 2 * (inset + 4) + storages.size() * PITCH - (PITCH - BUTTON);
-        GuiPanelDefinition strip = new GuiPanelDefinition(STRIP_ID, GuiPanelDefinition.Show.ALWAYS,
-                Optional.of(GuiPanelDefinition.Placement.RIGHT), Optional.empty(), OptionalInt.of(STRIP_WIDTH), OptionalInt.of(stripHeight),
-                Optional.empty(), buttons, GENERATED);
+        int stripHeight = storages.size() * PITCH - (PITCH - TAB_HEIGHT);
+        GuiPanelDefinition strip = new GuiPanelDefinition(STRIP_ID, GuiPanelDefinition.Show.ALWAYS, Optional.empty(),
+                Optional.of(new Anchor(Anchor.MAIN, Anchor.Side.RIGHT, -OVERLAP, 4, Anchor.Align.START)), OptionalInt.of(TAB_WIDTH),
+                OptionalInt.of(stripHeight), Optional.empty(), Optional.of(NO_FRAME), tabs, GENERATED);
         GuiWidgetDefinition faces = new GuiWidgetDefinition("$faces", SIDE_CONFIG_PANEL, 0, 16, PANEL_WIDTH, PANEL_HEIGHT - 18,
                 Optional.empty(), params(Map.of()), GENERATED);
-        GuiPanelDefinition panel = new GuiPanelDefinition(PANEL_ID, GuiPanelDefinition.Show.TOGGLE,
-                Optional.of(GuiPanelDefinition.Placement.RIGHT), Optional.empty(), OptionalInt.of(PANEL_WIDTH), OptionalInt.of(PANEL_HEIGHT),
-                Optional.empty(), List.of(faces), GENERATED);
+        GuiPanelDefinition panel = new GuiPanelDefinition(PANEL_ID, GuiPanelDefinition.Show.TOGGLE, Optional.empty(),
+                Optional.of(new Anchor(STRIP_ID, Anchor.Side.RIGHT, 2, 0, Anchor.Align.START)), OptionalInt.of(PANEL_WIDTH),
+                OptionalInt.of(PANEL_HEIGHT), Optional.empty(), List.of(faces), GENERATED);
         return gui.withPanels(List.of(strip, panel));
     }
 

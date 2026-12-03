@@ -38,14 +38,7 @@ import net.minecraft.world.level.material.Fluids;
  */
 public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
 
-    private static final int PANEL = 0xFFC6C6C6;
-    private static final int LIGHT = 0xFFFFFFFF;
-    private static final int DARK = 0xFF555555;
-    private static final int SLOT_DARK = 0xFF373737;
-    private static final int SLOT_FILL = 0xFF8B8B8B;
     /** Colours for storages the layout gives none: energy is red, the others take these in order. */
-    private static final int[] PALETTE = {0x4C8BF5, 0xF59F00, 0x3BC9DB, 0xF06595, 0x9775FA, 0x51CF66, 0xFCC419, 0x20C997};
-    private static final int ENERGY_COLOR = 0xE03131;
     private static final int NONE = Integer.MIN_VALUE;
 
     /** A background texture and its size: drawn 1:1 from its corner when it covers the area, stretched when smaller. */
@@ -61,6 +54,12 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
     private String selectedStorage;
     /** Whether any button picks the storage; if none does, clicking the storage name cycles through them. */
     private final boolean storageButtons;
+    /** Theme sprites resolved for this screen: element and style override to the sprite drawn. */
+    private final java.util.Map<String, ResourceLocation> spriteCache = new java.util.HashMap<>();
+    /** The storage highlighted this frame (see {@link #focusedStorage}). */
+    private String focus = "";
+    /** The theme's colours (see {@link ThemeColors}). */
+    private final ThemeColors colors;
 
     public RuntimeScreen(RuntimeMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
@@ -69,6 +68,7 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
         this.imageHeight = layout.height();
         this.mainRect = new GuiGeometry.Rect(0, 0, imageWidth, imageHeight);
         this.mainBackground = layout.background().flatMap(RuntimeScreen::background);
+        this.colors = ThemeColors.load(layout.theme(), layout.colors());
         List<GuiGeometry.PlacedPanel> placed = new ArrayList<>();
         for (int i = 0; i < layout.panels().size(); i++) {
             MenuLayout.Panel p = layout.panels().get(i);
@@ -163,13 +163,14 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
         int others = 0;
         for (MenuLayout.StorageInfo s : storages) {
             if (s.id().equals(id)) {
-                return s.color() >= 0 ? s.color() : s.kind().equals("energy") ? ENERGY_COLOR : PALETTE[others % PALETTE.length];
+                int[] palette = colors.storagePalette();
+                return s.color() >= 0 ? s.color() : s.kind().equals("energy") ? colors.energy() : palette[others % palette.length];
             }
             if (!s.kind().equals("energy")) {
                 others++;
             }
         }
-        return PALETTE[0];
+        return colors.storagePalette()[0];
     }
 
     // ---------------------------------------------------------------------------------------------- input
@@ -317,18 +318,19 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
             });
             int y = placement.y().orElse(titleLabelY);
             if (shown(PanelState.MAIN, new GuiGeometry.Rect(x, y, width, 9))) {
-                graphics.drawString(font, title, x, y, 0xFF404040, false);
+                graphics.drawString(font, title, x, y, colors.title(), false);
             }
         }
         if (inventory.isPresent() && shown(inventory.get().layer(),
                 new GuiGeometry.Rect(inventoryLabelX, inventoryLabelY, font.width(playerInventoryTitle), 9))) {
-            graphics.drawString(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, 0xFF404040, false);
+            graphics.drawString(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, colors.title(), false);
         }
     }
 
     @Override
     protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY) {
-        drawBackground(graphics, mainBackground, leftPos, topPos, imageWidth, imageHeight);
+        focus = focusedStorage(mouseX, mouseY);
+        drawBackground(graphics, mainBackground, MenuLayout.Style.NONE, leftPos, topPos, imageWidth, imageHeight);
         drawWidgets(graphics, PanelState.MAIN, mainBackground.isPresent(), mouseX, mouseY);
         for (int i = 0; i < panels.panels().size(); i++) {
             if (!panels.visible(i)) {
@@ -336,14 +338,68 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
             }
             GuiGeometry.Rect r = panels.panels().get(i).rect();
             Optional<Background> background = panelBackgrounds.get(i);
-            drawBackground(graphics, background, leftPos + r.x(), topPos + r.y(), r.width(), r.height());
+            drawBackground(graphics, background, menu.layout().style(menu.layout().panels().get(i).style()), leftPos + r.x(), topPos + r.y(),
+                    r.width(), r.height());
             drawWidgets(graphics, i, background.isPresent(), mouseX, mouseY);
         }
     }
 
-    private static void drawBackground(GuiGraphics graphics, Optional<Background> background, int x, int y, int width, int height) {
+    // ---------------------------------------------------------------------------------------------- theme
+
+    /**
+     * The sprite for a theme element: the style's own sprite when it exists, else the layout theme's
+     * ({@code <theme>/<element>}), else the default theme's. A missing sprite never shows as the missing texture.
+     */
+    ResourceLocation sprite(String element, String override) {
+        return spriteCache.computeIfAbsent(element + "|" + override, key -> {
+            ResourceLocation own = override.isEmpty() ? null : ResourceLocation.tryParse(override);
+            if (own != null && spriteExists(own)) {
+                return own;
+            }
+            ResourceLocation theme = ResourceLocation.tryParse(menu.layout().theme());
+            if (theme != null) {
+                ResourceLocation themed = ResourceLocation.fromNamespaceAndPath(theme.getNamespace(), theme.getPath() + "/" + element);
+                if (spriteExists(themed)) {
+                    return themed;
+                }
+            }
+            return ResourceLocation.fromNamespaceAndPath("foundry_apparatus", "default/" + element);
+        });
+    }
+
+    private static boolean spriteExists(ResourceLocation id) {
+        TextureAtlasSprite sprite = Minecraft.getInstance().getGuiSprites().getSprite(id);
+        return !sprite.contents().name().equals(net.minecraft.client.renderer.texture.MissingTextureAtlasSprite.getLocation());
+    }
+
+    /** A sprite multiplied by a colour ({@code 0xRRGGBB}): greyscale theme sprites take the storage's colour this way. */
+    private static void tinted(GuiGraphics graphics, ResourceLocation sprite, int x, int y, int width, int height, int rgb) {
+        graphics.setColor(((rgb >> 16) & 0xFF) / 255f, ((rgb >> 8) & 0xFF) / 255f, (rgb & 0xFF) / 255f, 1f);
+        graphics.blitSprite(sprite, x, y, width, height);
+        graphics.setColor(1f, 1f, 1f, 1f);
+    }
+
+    /**
+     * The storage the screen points at: the one under a hovered storage button, else the one the side configuration
+     * shows while it is open. Its slots and gauges are highlighted.
+     */
+    private String focusedStorage(int mouseX, int mouseY) {
+        for (MenuLayout.Widget w : widgetsAt(mouseX, mouseY)) {
+            if (w.kind() == MenuLayout.Kind.SIDE_CONFIG_BUTTON) {
+                return w.storage();
+            }
+        }
+        boolean configuring = menu.layout().widgets().stream().anyMatch(w -> w.kind() == MenuLayout.Kind.SIDE_CONFIG_PANEL && shown(w));
+        return configuring ? selectedStorage : "";
+    }
+
+    private void drawBackground(GuiGraphics graphics, Optional<Background> background, MenuLayout.Style style, int x, int y, int width,
+            int height) {
+        if (style.frame().equals("NONE")) {
+            return;
+        }
         if (background.isEmpty()) {
-            panel(graphics, x, y, width, height);
+            graphics.blitSprite(sprite("panel", style.sprite()), x, y, width, height);
             return;
         }
         Background b = background.get();
@@ -359,133 +415,104 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
             if (w.layer() != layer) {
                 continue;
             }
+            MenuLayout.Style style = menu.layout().style(w.style());
             int wx = leftPos + w.x();
             int wy = topPos + w.y();
             boolean hovered = mouseX >= wx && mouseY >= wy && mouseX < wx + w.width() && mouseY < wy + w.height()
                     && layerAt(mouseX, mouseY) == layer;
             switch (w.kind()) {
                 case ITEM_SLOT -> {
-                    if (!textured) {
-                        slotFrame(graphics, wx, wy);
+                    if (!textured || !style.sprite().isEmpty()) { // a background texture draws its own slots
+                        graphics.blitSprite(sprite("slot", style.sprite()), wx, wy, 18, 18);
                     }
+                    highlight(graphics, w.storage(), style, wx, wy, 18, 18);
                 }
                 case PLAYER_INVENTORY -> {
                     if (!textured) {
+                        ResourceLocation slot = sprite("slot", style.sprite());
                         for (int row = 0; row < 3; row++) {
                             for (int col = 0; col < 9; col++) {
-                                slotFrame(graphics, wx + col * 18, wy + row * 18);
+                                graphics.blitSprite(slot, wx + col * 18, wy + row * 18, 18, 18);
                             }
                         }
                         for (int col = 0; col < 9; col++) {
-                            slotFrame(graphics, wx + col * 18, wy + 58);
+                            graphics.blitSprite(slot, wx + col * 18, wy + 58, 18, 18);
                         }
                     }
                 }
-                case RESOURCE_GAUGE -> gauge(graphics, w, wx, wy);
-                case PROGRESS_BAR -> progress(graphics, w, wx, wy);
-                case STATUS_INDICATOR -> statusLight(graphics, w, wx, wy);
+                case RESOURCE_GAUGE -> gauge(graphics, w, style, wx, wy);
+                case PROGRESS_BAR -> progress(graphics, w, style, wx, wy);
+                case STATUS_INDICATOR -> tinted(graphics, sprite("status", style.sprite()), wx, wy, w.width(), w.height(),
+                        colors.status(menu.status().state()) & 0xFFFFFF);
                 case SIDE_CONFIG_PANEL -> {
                     if (!selectedStorage.isEmpty()) {
-                        SidePanel.render(graphics, font, wx, wy, w.width(), w.height(), storageName(selectedStorage),
-                                storageColor(selectedStorage), SidePanel.modes(menu.clientSides(), selectedStorage));
+                        SidePanel.render(graphics, font, this::sprite, wx, wy, w.width(), w.height(), storageName(selectedStorage),
+                                storageColor(selectedStorage), colors, SidePanel.modes(menu.clientSides(), selectedStorage));
                     }
                 }
-                case PANEL_BUTTON -> panelButton(graphics, w, wx, wy, hovered);
-                case SIDE_CONFIG_BUTTON -> storageButton(graphics, w, wx, wy, hovered,
-                        w.storage().equals(selectedStorage) && panels.visible(w.target()));
-            }
-        }
-    }
-
-    private static final ResourceLocation BUTTON = ResourceLocation.withDefaultNamespace("widget/button");
-    private static final ResourceLocation BUTTON_HOVERED = ResourceLocation.withDefaultNamespace("widget/button_highlighted");
-
-    /** A vanilla button with the layout's icon (a texture) centred on it. */
-    private void panelButton(GuiGraphics graphics, MenuLayout.Widget w, int x, int y, boolean hovered) {
-        graphics.blitSprite(hovered ? BUTTON_HOVERED : BUTTON, x, y, w.width(), w.height());
-        ResourceLocation icon = w.icon().isEmpty() ? null : ResourceLocation.tryParse(w.icon());
-        if (icon != null) {
-            ResourceLocation texture = ResourceLocation.fromNamespaceAndPath(icon.getNamespace(), "textures/" + icon.getPath() + ".png");
-            int size = Math.max(1, Math.min(16, Math.min(w.width(), w.height()) - 2));
-            graphics.blit(texture, x + (w.width() - size) / 2, y + (w.height() - size) / 2, size, size, 0f, 0f, 16, 16, 16, 16);
-        }
-    }
-
-    /** A button in its storage's colour, outlined while its storage is the one being configured. */
-    private void storageButton(GuiGraphics graphics, MenuLayout.Widget w, int x, int y, boolean hovered, boolean selected) {
-        int color = 0xFF000000 | storageColor(w.storage());
-        int r = x + w.width();
-        int b = y + w.height();
-        graphics.fill(x, y, r, b, 0xFF1D1D1D);
-        graphics.fill(x + 1, y + 1, r - 1, b - 1, color);
-        graphics.fill(x + 1, y + 1, r - 1, y + 2, 0x8CFFFFFF);
-        graphics.fill(x + 1, y + 2, x + 2, b - 1, 0x8CFFFFFF);
-        graphics.fill(x + 2, b - 2, r - 1, b - 1, 0x59000000);
-        graphics.fill(r - 2, y + 2, r - 1, b - 2, 0x59000000);
-        if (hovered) {
-            graphics.fill(x + 1, y + 1, r - 1, b - 1, 0x30FFFFFF);
-        }
-        if (selected) {
-            graphics.renderOutline(x - 1, y - 1, w.width() + 2, w.height() + 2, 0xFFFFFFFF);
-        }
-    }
-
-    private static final int OUTLINE = 0xFF000000;
-
-    /** The four 4x4 corners of the vanilla container panel (K outline, W light, g panel, D shadow, . transparent). */
-    private static final String[] TOP_LEFT = {"..KK", ".KWW", "KWWW", "KWWW"};
-    private static final String[] TOP_RIGHT = {"K...", "WK..", "WgK.", "gDDK"};
-    private static final String[] BOTTOM_LEFT = {"KWWg", ".KgD", "..KD", "...K"};
-    private static final String[] BOTTOM_RIGHT = {"DDDK", "DDDK", "DDK.", "KK.."};
-
-    /** A panel drawn like the vanilla container backgrounds: black outline with rounded corners, light and shadow bevels. */
-    static void panel(GuiGraphics graphics, int x, int y, int width, int height) {
-        int r = x + width;
-        int b = y + height;
-        graphics.fill(x + 3, y + 3, r - 3, b - 3, PANEL);
-        // edges between the corners: outline, two bevel pixels, panel
-        graphics.fill(x + 4, y, r - 4, y + 1, OUTLINE);
-        graphics.fill(x + 4, y + 1, r - 4, y + 3, LIGHT);
-        graphics.fill(x + 4, b - 1, r - 4, b, OUTLINE);
-        graphics.fill(x + 4, b - 3, r - 4, b - 1, DARK);
-        graphics.fill(x, y + 4, x + 1, b - 4, OUTLINE);
-        graphics.fill(x + 1, y + 4, x + 3, b - 4, LIGHT);
-        graphics.fill(r - 1, y + 4, r, b - 4, OUTLINE);
-        graphics.fill(r - 3, y + 4, r - 1, b - 4, DARK);
-        graphics.fill(x + 3, y + 3, x + 4, y + 4, LIGHT); // the vanilla extra highlight pixel
-        corner(graphics, x, y, TOP_LEFT);
-        corner(graphics, r - 4, y, TOP_RIGHT);
-        corner(graphics, x, b - 4, BOTTOM_LEFT);
-        corner(graphics, r - 4, b - 4, BOTTOM_RIGHT);
-    }
-
-    private static void corner(GuiGraphics graphics, int x, int y, String[] rows) {
-        for (int dy = 0; dy < rows.length; dy++) {
-            for (int dx = 0; dx < rows[dy].length(); dx++) {
-                int color = switch (rows[dy].charAt(dx)) {
-                    case 'K' -> OUTLINE;
-                    case 'W' -> LIGHT;
-                    case 'g' -> PANEL;
-                    case 'D' -> DARK;
-                    default -> 0;
-                };
-                if (color != 0) {
-                    graphics.fill(x + dx, y + dy, x + dx + 1, y + dy + 1, color);
+                case PANEL_BUTTON -> {
+                    button(graphics, w, style, wx, wy, hovered, panels.visible(w.target()), -1);
+                    ResourceLocation icon = w.icon().isEmpty() ? null : ResourceLocation.tryParse(w.icon());
+                    if (icon != null) {
+                        ResourceLocation texture = ResourceLocation.fromNamespaceAndPath(icon.getNamespace(), "textures/" + icon.getPath() + ".png");
+                        int size = Math.max(1, Math.min(16, Math.min(w.width(), w.height()) - 2));
+                        graphics.blit(texture, wx + (w.width() - size) / 2, wy + (w.height() - size) / 2, size, size, 0f, 0f, 16, 16, 16, 16);
+                    }
+                }
+                case SIDE_CONFIG_BUTTON -> {
+                    boolean selected = w.storage().equals(selectedStorage) && panels.visible(w.target());
+                    button(graphics, w, style, wx, wy, hovered, selected, storageColor(w.storage()));
+                    String kind = storage(w.storage()).map(MenuLayout.StorageInfo::kind).orElse("item");
+                    ResourceLocation icon = sprite("icon_" + kind, "");
+                    TextureAtlasSprite atlas = Minecraft.getInstance().getGuiSprites().getSprite(icon);
+                    int iw = atlas.contents().width();
+                    int ih = atlas.contents().height();
+                    int shift = style.variant().equals("TAB") ? (w.x() + w.width() / 2 >= imageWidth ? 1 : -1) : 0;
+                    graphics.blitSprite(icon, wx + (w.width() - iw) / 2 + shift, wy + (w.height() - ih) / 2, iw, ih);
                 }
             }
         }
     }
 
-    private static void slotFrame(GuiGraphics graphics, int x, int y) {
-        graphics.fill(x, y, x + 18, y + 18, SLOT_DARK);
-        graphics.fill(x + 1, y + 1, x + 18, y + 18, LIGHT);
-        graphics.fill(x + 1, y + 1, x + 17, y + 17, SLOT_FILL);
+    /**
+     * A button: the theme's raised button, or with {@code variant: tab} a tab attached to the panel edge it sits on;
+     * hovered and selected states have their own sprites. Storage buttons are tinted with the storage's colour.
+     */
+    private void button(GuiGraphics graphics, MenuLayout.Widget w, MenuLayout.Style style, int x, int y, boolean hovered, boolean selected,
+            int tint) {
+        String base = "button";
+        if (style.variant().equals("TAB")) {
+            base = w.x() + w.width() / 2 < 0 ? "tab_left" : "tab_right";
+        }
+        String state = selected ? "_selected" : hovered ? "_hovered" : "";
+        String own = selected ? style.selectedSprite() : hovered ? style.hoverSprite() : style.sprite();
+        ResourceLocation sprite = sprite(base + state, own);
+        if (tint < 0) {
+            graphics.blitSprite(sprite, x, y, w.width(), w.height());
+        } else {
+            tinted(graphics, sprite, x, y, w.width(), w.height(), tint);
+        }
     }
 
-    private static void inset(GuiGraphics graphics, int x, int y, int width, int height) {
-        graphics.fill(x, y, x + width, y + height, SLOT_DARK);
-        graphics.fill(x + 1, y + 1, x + width, y + height, LIGHT);
-        graphics.fill(x + 1, y + 1, x + width - 1, y + height - 1, 0xFF1E1E1E);
+    /**
+     * The storage's colour on a slot or gauge: an outline (default), a tint over its inside, or nothing. The focused
+     * storage (hovered button, or open in the side configuration) is outlined in white and lightened.
+     */
+    private void highlight(GuiGraphics graphics, String storage, MenuLayout.Style style, int x, int y, int width, int height) {
+        if (storage.isEmpty()) {
+            return;
+        }
+        int color = storageColor(storage);
+        switch (style.highlight()) {
+            case "NONE" -> {
+            }
+            case "TINT" -> graphics.fill(x + 1, y + 1, x + width - 1, y + height - 1, (colors.tintAlpha() << 24) | color);
+            default -> tinted(graphics, sprite("outline", ""), x, y, width, height, color);
+        }
+        if (storage.equals(focus)) {
+            graphics.fill(x + 1, y + 1, x + width - 1, y + height - 1, colors.focusFill());
+            graphics.renderOutline(x - 1, y - 1, width + 2, height + 2, colors.focusOutline());
+        }
     }
 
     /** The filled part of a widget box for a fraction, growing in the widget's direction (default up for gauges). */
@@ -501,100 +528,79 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
         };
     }
 
-    private void gauge(GuiGraphics graphics, MenuLayout.Widget w, int x, int y) {
-        inset(graphics, x, y, w.width(), w.height());
+    private void gauge(GuiGraphics graphics, MenuLayout.Widget w, MenuLayout.Style style, int x, int y) {
+        graphics.blitSprite(sprite("gauge", style.sprite()), x, y, w.width(), w.height());
         Optional<MenuState.Gauge> gauge = menu.gauge(w.storage());
-        if (gauge.isEmpty() || gauge.get().capacity() <= 0 || gauge.get().amount() <= 0) {
-            ticks(graphics, w, x, y);
-            return;
-        }
-        MenuState.Gauge g = gauge.get();
-        int[] box = fillBox(x + 1, y + 1, w.width() - 2, w.height() - 2, (double) g.amount() / g.capacity(), w.direction(), "up");
-        switch (g.kind()) {
-            case FLUID -> {
-                Fluid fluid = g.fluid().map(BuiltInRegistries.FLUID::get).orElse(Fluids.EMPTY);
-                FluidLook.Look look = FluidLook.of(fluid);
-                TextureAtlasSprite sprite = Minecraft.getInstance().getTextureAtlas(InventoryMenu.BLOCK_ATLAS).apply(look.sprite());
-                float r = ((look.tint() >> 16) & 0xFF) / 255f;
-                float gr = ((look.tint() >> 8) & 0xFF) / 255f;
-                float b = (look.tint() & 0xFF) / 255f;
-                graphics.enableScissor(box[0], box[1], box[2], box[3]);
-                for (int ty = y + 1; ty < y + w.height() - 1; ty += 16) {
-                    for (int tx = x + 1; tx < x + w.width() - 1; tx += 16) {
-                        graphics.blit(tx, ty, 0, 16, 16, sprite, r, gr, b, 1f);
+        if (gauge.isPresent() && gauge.get().capacity() > 0 && gauge.get().amount() > 0) {
+            MenuState.Gauge g = gauge.get();
+            int[] box = fillBox(x + 1, y + 1, w.width() - 2, w.height() - 2, (double) g.amount() / g.capacity(), w.direction(), "up");
+            graphics.enableScissor(box[0], box[1], box[2], box[3]);
+            switch (g.kind()) {
+                case FLUID -> {
+                    Fluid fluid = g.fluid().map(BuiltInRegistries.FLUID::get).orElse(Fluids.EMPTY);
+                    FluidLook.Look look = FluidLook.of(fluid);
+                    TextureAtlasSprite sprite = Minecraft.getInstance().getTextureAtlas(InventoryMenu.BLOCK_ATLAS).apply(look.sprite());
+                    float r = ((look.tint() >> 16) & 0xFF) / 255f;
+                    float gr = ((look.tint() >> 8) & 0xFF) / 255f;
+                    float b = (look.tint() & 0xFF) / 255f;
+                    for (int ty = y + 1; ty < y + w.height() - 1; ty += 16) {
+                        for (int tx = x + 1; tx < x + w.width() - 1; tx += 16) {
+                            graphics.blit(tx, ty, 0, 16, 16, sprite, r, gr, b, 1f);
+                        }
                     }
                 }
-                graphics.disableScissor();
+                // tiled from the gauge's corner, so the pattern stays still while the level moves
+                case ENERGY -> graphics.blitSprite(sprite("energy", style.fillSprite()), x + 1, y + 1, w.width() - 2, w.height() - 2);
+                case ITEM -> graphics.blitSprite(sprite("item_bar", style.fillSprite()), x + 1, y + 1, w.width() - 2, w.height() - 2);
             }
-            case ENERGY -> graphics.fillGradient(box[0], box[1], box[2], box[3], 0xFFE04040, 0xFF801010);
-            case ITEM -> graphics.fill(box[0], box[1], box[2], box[3], 0xFF9A9A9A);
+            graphics.disableScissor();
         }
         ticks(graphics, w, x, y);
+        highlight(graphics, w.storage(), style, x, y, w.width(), w.height());
     }
 
     /** Quarter marks along the gauge's long side. */
-    private static void ticks(GuiGraphics graphics, MenuLayout.Widget w, int x, int y) {
+    private void ticks(GuiGraphics graphics, MenuLayout.Widget w, int x, int y) {
+        ResourceLocation mark = sprite("gauge_mark", "");
         boolean vertical = w.height() >= w.width();
         for (int i = 1; i < 4; i++) {
             if (vertical) {
                 int ty = y + 1 + (w.height() - 2) * i / 4;
                 int length = i == 2 ? Math.max(3, (w.width() - 2) / 2) : Math.max(2, (w.width() - 2) / 3);
-                graphics.fill(x + w.width() - 1 - length, ty, x + w.width() - 1, ty + 1, 0x90000000);
+                graphics.blitSprite(mark, x + w.width() - 1 - length, ty, length, 1);
             } else {
                 int tx = x + 1 + (w.width() - 2) * i / 4;
                 int length = i == 2 ? Math.max(3, (w.height() - 2) / 2) : Math.max(2, (w.height() - 2) / 3);
-                graphics.fill(tx, y + w.height() - 1 - length, tx + 1, y + w.height() - 1, 0x90000000);
+                graphics.blitSprite(mark, tx, y + w.height() - 1 - length, 1, length);
             }
         }
     }
 
-    private static final ResourceLocation FURNACE = ResourceLocation.withDefaultNamespace("textures/gui/container/furnace.png");
-    private static final ResourceLocation ARROW = ResourceLocation.withDefaultNamespace("container/furnace/burn_progress");
-
     /**
-     * A rightward bar of at least 24x16 is the vanilla furnace arrow (grey, filling white); other sizes and directions are
-     * an inset bar filling in their direction.
+     * A rightward bar of at least 24x16 is the theme's arrow (empty, filling with the full arrow); other sizes and
+     * directions are a gauge-like bar filling in their direction.
      */
-    private void progress(GuiGraphics graphics, MenuLayout.Widget w, int x, int y) {
+    private void progress(GuiGraphics graphics, MenuLayout.Widget w, MenuLayout.Style style, int x, int y) {
         MenuState.Progress p = menu.progress();
         double fraction = p.duration() > 0 ? Math.min(1.0, (double) p.elapsed() / p.duration()) : 0.0;
         boolean arrow = (w.direction().isEmpty() || w.direction().equals("right")) && w.width() >= 24 && w.height() >= 16;
         if (arrow) {
             int ax = x + (w.width() - 24) / 2;
             int ay = y + (w.height() - 16) / 2;
-            graphics.blit(FURNACE, ax, ay, 79, 34, 24, 16); // the empty arrow of the furnace background
+            graphics.blitSprite(sprite("progress", style.sprite()), ax, ay, 24, 16);
             int filled = (int) Math.ceil(24 * fraction);
             if (filled > 0) {
-                graphics.blitSprite(ARROW, 24, 16, 0, 0, ax, ay, filled, 16);
+                graphics.blitSprite(sprite("progress_full", style.fillSprite()), 24, 16, 0, 0, ax, ay, filled, 16);
             }
             return;
         }
-        inset(graphics, x, y, w.width(), w.height());
+        graphics.blitSprite(sprite("gauge", style.sprite()), x, y, w.width(), w.height());
         if (fraction > 0) {
             int[] box = fillBox(x + 1, y + 1, w.width() - 2, w.height() - 2, fraction, w.direction(), "right");
-            graphics.fill(box[0], box[1], box[2], box[3], 0xFFFFFFFF);
+            graphics.fill(box[0], box[1], box[2], box[3], colors.progressFill());
         }
     }
 
-    /** A small light: dark rim, the state's colour and a highlight pixel. */
-    private void statusLight(GuiGraphics graphics, MenuLayout.Widget w, int x, int y) {
-        int color = statusColor(menu.status().state());
-        graphics.fill(x, y, x + w.width(), y + w.height(), SLOT_DARK);
-        graphics.fill(x + 1, y + 1, x + w.width() - 1, y + w.height() - 1, color);
-        if (w.width() >= 4 && w.height() >= 4) {
-            graphics.fill(x + 1, y + 1, x + 2, y + 2, 0x80FFFFFF);
-        }
-    }
-
-    private static int statusColor(String state) {
-        return switch (state) {
-            case "RUNNING" -> 0xFF3FBF3F;
-            case "PAUSED" -> 0xFFD8B030;
-            case "ERRORED" -> 0xFFD03030;
-            case "PROTECTED" -> 0xFF9040C0;
-            default -> 0xFF7F7F7F;
-        };
-    }
 
     /** The tooltip of the topmost widget under the mouse (the vanilla slot tooltip is drawn separately). */
     private List<Component> widgetTooltip(int mouseX, int mouseY) {
