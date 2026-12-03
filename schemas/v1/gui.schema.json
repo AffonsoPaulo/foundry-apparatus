@@ -34,7 +34,8 @@
           "$ref": "common.schema.json#/$defs/identifier"
         },
         "theme": {
-          "type": "string"
+          "description": "Theme id (namespace:name). Each element is drawn with the GUI sprite <namespace>:<name>/<element> when the pack has it, else with foundry_apparatus:default/<element>.",
+          "$ref": "common.schema.json#/$defs/identifier"
         },
         "widgets": {
           "type": "array",
@@ -109,6 +110,9 @@
           "items": {
             "$ref": "#/$defs/panel"
           }
+        },
+        "colors": {
+          "$ref": "#/$defs/colors"
         }
       }
     },
@@ -163,11 +167,112 @@
           "type": "object"
         },
         "style": {
-          "description": "Per-widget look (shape defined with the GUI visuals; accepted and reported as inactive until then).",
-          "type": "object"
+          "$ref": "#/$defs/style",
+          "description": "How the widget looks; options its type does not use are rejected.",
+          "properties": {
+            "frame": false,
+            "depth": false
+          }
         }
       },
-      "additionalProperties": false
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "type"
+            ],
+            "properties": {
+              "type": {
+                "enum": [
+                  "foundry_apparatus:panel_button",
+                  "foundry_apparatus:side_config_button"
+                ]
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "style": {
+                "properties": {
+                  "variant": false,
+                  "hover_sprite": false,
+                  "selected_sprite": false
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "type"
+            ],
+            "properties": {
+              "type": {
+                "enum": [
+                  "foundry_apparatus:item_slot",
+                  "foundry_apparatus:resource_gauge"
+                ]
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "style": {
+                "properties": {
+                  "highlight": false
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "type"
+            ],
+            "properties": {
+              "type": {
+                "enum": [
+                  "foundry_apparatus:resource_gauge",
+                  "foundry_apparatus:progress_bar"
+                ]
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "style": {
+                "properties": {
+                  "fill_sprite": false
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "type"
+            ],
+            "properties": {
+              "type": {
+                "const": "foundry_apparatus:resource_gauge"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "style": {
+                "properties": {
+                  "marks": false
+                }
+              }
+            }
+          }
+        }
+      ]
     },
     "panel": {
       "type": "object",
@@ -257,6 +362,18 @@
           "items": {
             "$ref": "#/$defs/widget"
           }
+        },
+        "style": {
+          "$ref": "#/$defs/style",
+          "description": "How the panel looks: 'frame' and 'sprite' only.",
+          "properties": {
+            "highlight": false,
+            "hover_sprite": false,
+            "selected_sprite": false,
+            "fill_sprite": false,
+            "variant": false,
+            "marks": false
+          }
         }
       },
       "oneOf": [
@@ -311,6 +428,144 @@
         }
       ],
       "additionalProperties": false
+    },
+    "style": {
+      "description": "How a widget or panel looks, on top of the layout's theme. Every field is optional; a field the widget type does not use is reported (FA-SCH-004).",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "highlight": {
+          "description": "item_slot and resource_gauge: show the storage's colour as an outline (default), a tint over the inside, or not at all.",
+          "enum": [
+            "outline",
+            "tint",
+            "none"
+          ]
+        },
+        "sprite": {
+          "description": "GUI sprite id (assets/<ns>/textures/gui/sprites/<path>.png) for the widget's frame or base, or the panel's background. Replaces the theme's sprite.",
+          "$ref": "common.schema.json#/$defs/identifier"
+        },
+        "hover_sprite": {
+          "description": "panel_button and side_config_button: sprite while the mouse is over the button.",
+          "$ref": "common.schema.json#/$defs/identifier"
+        },
+        "selected_sprite": {
+          "description": "panel_button and side_config_button: sprite while the button's panel is open.",
+          "$ref": "common.schema.json#/$defs/identifier"
+        },
+        "fill_sprite": {
+          "description": "resource_gauge and progress_bar: sprite for the filled part.",
+          "$ref": "common.schema.json#/$defs/identifier"
+        },
+        "variant": {
+          "description": "panel_button and side_config_button: a plain button (default) or a tab attached to the edge of the panel it sits on.",
+          "enum": [
+            "button",
+            "tab"
+          ]
+        },
+        "frame": {
+          "description": "Panels only: draw the panel background (default) or nothing, for panels that only hold buttons or tabs.",
+          "enum": [
+            "panel",
+            "none"
+          ]
+        },
+        "marks": {
+          "description": "resource_gauge: how many level marks to draw along the long side, 0 for none (default 3, at the quarters).",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 16
+        },
+        "depth": {
+          "description": "Panels only: drawn over the main panel (default) or under it, so the main panel's edge covers where they meet (tabs that come out from under the screen).",
+          "enum": [
+            "above",
+            "below"
+          ]
+        }
+      }
+    },
+    "colors": {
+      "description": "Colours of this GUI, over its theme's (assets/<ns>/gui_themes/<name>.json). Every key is optional.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "storage_palette": {
+          "description": "Colours given in order to storages without their own colour (energy has its own).",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 32,
+          "items": {
+            "type": "string",
+            "pattern": "^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
+          }
+        },
+        "energy": {
+          "type": "string",
+          "pattern": "^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$",
+          "description": "Colour of energy storages without their own colour."
+        },
+        "blocked_face": {
+          "type": "string",
+          "pattern": "^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$",
+          "description": "Colour of a blocked face in the side configuration."
+        },
+        "title": {
+          "type": "string",
+          "pattern": "^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$",
+          "description": "Colour of the title and the inventory label."
+        },
+        "focus_outline": {
+          "type": "string",
+          "pattern": "^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$",
+          "description": "Outline around the slots of the storage being pointed at."
+        },
+        "focus_fill": {
+          "type": "string",
+          "pattern": "^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$",
+          "description": "Overlay on the slots of the storage being pointed at (use #AARRGGBB for transparency)."
+        },
+        "progress_fill": {
+          "type": "string",
+          "pattern": "^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$",
+          "description": "Fill of progress bars that are not the arrow."
+        },
+        "tint_opacity": {
+          "description": "How strong 'highlight: tint' colours a slot, from 0 to 1.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "status": {
+          "description": "Status indicator colour per machine state.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "running": {
+              "type": "string",
+              "pattern": "^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
+            },
+            "paused": {
+              "type": "string",
+              "pattern": "^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
+            },
+            "errored": {
+              "type": "string",
+              "pattern": "^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
+            },
+            "protected": {
+              "type": "string",
+              "pattern": "^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
+            },
+            "idle": {
+              "type": "string",
+              "pattern": "^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
+            }
+          }
+        }
+      }
     }
   }
 }

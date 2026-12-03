@@ -66,6 +66,9 @@
       "target_binding": "output",
       "params": {
         "slot": 0
+      },
+      "style": {
+        "highlight": "tint"
       }
     },
     {
@@ -78,6 +81,9 @@
       "target_binding": "output",
       "params": {
         "slot": 1
+      },
+      "style": {
+        "highlight": "tint"
       }
     },
     {

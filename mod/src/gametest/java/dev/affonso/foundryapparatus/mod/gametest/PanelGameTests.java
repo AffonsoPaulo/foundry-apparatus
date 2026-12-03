@@ -50,11 +50,25 @@ public final class PanelGameTests {
         helper.assertTrue(layout.panels().size() == 3, "power + side buttons + sides panels, got " + layout.panels().size());
         MenuLayout.Panel power = layout.panels().get(0);
         helper.assertTrue(power.toggle() && power.x() == -30 && power.width() == 28, "power opens on the left: " + power);
-        helper.assertTrue(!layout.panels().get(1).toggle() && layout.panels().get(1).x() == 178, "the button strip is always shown on the right");
+        MenuLayout.Panel strip = layout.panels().get(1);
+        helper.assertTrue(!strip.toggle() && strip.x() == 173, "the tabs are always shown, attached to the right edge: " + strip);
+        helper.assertTrue(layout.style(strip.style()).frame().equals("NONE"), "the tab strip draws no panel behind the tabs");
+        helper.assertTrue(layout.style(strip.style()).depth().equals("BELOW"), "the tabs come out from under the main panel");
         helper.assertTrue(layout.panels().get(2).toggle(), "the sides panel opens from a button");
         List<MenuLayout.Widget> buttons = layout.widgets().stream().filter(w -> w.kind() == MenuLayout.Kind.SIDE_CONFIG_BUTTON).toList();
         helper.assertTrue(buttons.size() == 3 && buttons.stream().allMatch(w -> w.layer() == 1 && w.target() == 2),
                 "one button per storage (input, output, energy) on the strip, opening the sides panel: " + buttons);
+        helper.assertTrue(buttons.stream().allMatch(w -> layout.style(w.style()).variant().equals("TAB")), "the side buttons are tabs");
+        helper.assertTrue(layout.theme().equals(MenuLayout.DEFAULT_THEME), "a layout without a theme uses the default one");
+        io.netty.buffer.ByteBuf raw = io.netty.buffer.Unpooled.buffer();
+        net.minecraft.network.FriendlyByteBuf wire = new net.minecraft.network.FriendlyByteBuf(raw);
+        MenuLayout.CODEC.encode(wire, layout);
+        MenuLayout decoded = MenuLayout.CODEC.decode(wire);
+        raw.release();
+        helper.assertTrue(decoded.styles().equals(layout.styles()) && decoded.theme().equals(layout.theme())
+                && decoded.panels().equals(layout.panels()) && decoded.widgets().equals(layout.widgets()), "styles and theme reach the client unchanged");
+        helper.assertTrue(layout.colors().equals(java.util.Map.of("energy", "#f2c94c")) && decoded.colors().equals(layout.colors()),
+                "the furnace's own colours reach the client: " + decoded.colors());
         helper.assertTrue(layout.widgets().stream().anyMatch(w -> w.kind() == MenuLayout.Kind.PANEL_BUTTON && w.target() == 0
                 && w.icon().equals("minecraft:item/redstone")), "the author's button opens the power panel");
         helper.assertTrue(layout.widgets().stream().anyMatch(w -> w.kind() == MenuLayout.Kind.RESOURCE_GAUGE && w.layer() == 0
@@ -87,7 +101,8 @@ public final class PanelGameTests {
         for (int i = 0; i < MenuLayout.MAX_STORAGES; i++) {
             storages.add(new MenuLayout.StorageInfo("s" + i + "_".repeat(100), "fluid", "n".repeat(128), 0x123456));
         }
-        MenuLayout huge = new MenuLayout(176, 166, Optional.empty(), widgets, true, storages, MenuLayout.Title.CENTER, List.of());
+        MenuLayout huge = new MenuLayout(176, 166, Optional.empty(), widgets, true, storages, MenuLayout.Title.CENTER, List.of(),
+                MenuLayout.DEFAULT_THEME, List.of());
         helper.assertTrue(MenuLayout.encodedSize(huge) > MenuLayout.MAX_BYTES, "the test layout must exceed the budget");
         MenuLayout fitted = MenuLayout.fit(huge);
         helper.assertTrue(MenuLayout.encodedSize(fitted) <= MenuLayout.MAX_BYTES && !fitted.widgets().isEmpty(),

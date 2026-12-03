@@ -23,11 +23,49 @@ import java.util.OptionalInt;
  */
 public record GuiLayoutDefinition(Optional<DefinitionHeader> header, int width, int height,
         Optional<Identifier> backgroundTexture, Optional<String> theme, GuiTitle title, boolean autoSideConfig,
-        Map<String, StorageStyle> storageStyles, List<GuiWidgetDefinition> widgets, List<GuiPanelDefinition> panels, SourceSpan span) {
+        Map<String, StorageStyle> storageStyles, Map<String, String> colors, List<GuiWidgetDefinition> widgets,
+        List<GuiPanelDefinition> panels, SourceSpan span) {
+
+    /**
+     * The colour keys a layout ({@code colors}) or a theme file can set. {@code storage_palette} holds a comma-separated
+     * list, {@code tint_opacity} a number from 0 to 1, and {@code status.<state>} the status indicator colour per machine
+     * state; every other key holds one {@code #RRGGBB} or {@code #AARRGGBB} colour.
+     */
+    public static final List<String> COLOR_KEYS = List.of("storage_palette", "energy", "blocked_face", "title", "focus_outline",
+            "focus_fill", "tint_opacity", "progress_fill");
+    public static final List<String> STATUS_KEYS = List.of("running", "paused", "errored", "protected", "idle");
+
+    /**
+     * How a widget or panel looks, beyond its theme. Every field is optional: {@code highlight} (slots and gauges: the
+     * storage colour as an outline, a tint or nothing), {@code sprite} (the frame or base, a GUI sprite id),
+     * {@code hoverSprite}/{@code selectedSprite} (buttons), {@code fillSprite} (gauges and progress bars),
+     * {@code variant} (buttons: a plain button or a tab attached to the panel edge), {@code frame} (panels: drawn or
+     * not), {@code marks} (gauges: how many level marks, 0 for none; 3 by default) and {@code depth} (panels: over or
+     * under the main panel).
+     */
+    public record WidgetStyle(Optional<Highlight> highlight, Optional<Identifier> sprite, Optional<Identifier> hoverSprite,
+            Optional<Identifier> selectedSprite, Optional<Identifier> fillSprite, Optional<Variant> variant, Optional<Frame> frame,
+            java.util.OptionalInt marks, Optional<Depth> depth) {
+
+        public enum Highlight { OUTLINE, TINT, NONE }
+
+        public enum Variant { BUTTON, TAB }
+
+        public enum Frame { PANEL, NONE }
+
+        /** Panels: drawn over the main panel (default) or under it, so the main panel's edge covers where they meet. */
+        public enum Depth { ABOVE, BELOW }
+
+        public static final WidgetStyle NONE = new WidgetStyle(Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
+                Optional.empty(), Optional.empty(), Optional.empty(), java.util.OptionalInt.empty(), Optional.empty());
+
+        /** Most level marks a gauge can have. */
+        public static final int MAX_MARKS = 16;
+    }
 
     /** One widget; {@code type} is an open-vocabulary id validated against widget descriptors. */
     public record GuiWidgetDefinition(String id, Identifier type, int x, int y, int width, int height,
-            Optional<String> targetBinding, JsonObject params, Optional<JsonObject> style, SourceSpan span) {
+            Optional<String> targetBinding, JsonObject params, Optional<WidgetStyle> style, SourceSpan span) {
 
         public GuiWidgetDefinition(String id, Identifier type, int x, int y, int width, int height, Optional<String> targetBinding,
                 JsonObject params, SourceSpan span) {
@@ -48,8 +86,8 @@ public record GuiLayoutDefinition(Optional<DefinitionHeader> header, int width, 
 
     /** An extra panel. Exactly one of {@code placement} and {@code anchor} is set. */
     public record GuiPanelDefinition(String id, Show show, Optional<Placement> placement, Optional<Anchor> anchor,
-            OptionalInt width, OptionalInt height, Optional<Identifier> backgroundTexture, List<GuiWidgetDefinition> widgets,
-            SourceSpan span) {
+            OptionalInt width, OptionalInt height, Optional<Identifier> backgroundTexture, Optional<WidgetStyle> style,
+            List<GuiWidgetDefinition> widgets, SourceSpan span) {
 
         public enum Show { ALWAYS, TOGGLE }
 
@@ -58,6 +96,12 @@ public record GuiLayoutDefinition(Optional<DefinitionHeader> header, int width, 
 
         public GuiPanelDefinition {
             widgets = List.copyOf(widgets);
+        }
+
+        /** A panel with no style. */
+        public GuiPanelDefinition(String id, Show show, Optional<Placement> placement, Optional<Anchor> anchor, OptionalInt width,
+                OptionalInt height, Optional<Identifier> backgroundTexture, List<GuiWidgetDefinition> widgets, SourceSpan span) {
+            this(id, show, placement, anchor, width, height, backgroundTexture, Optional.empty(), widgets, span);
         }
     }
 
@@ -75,6 +119,7 @@ public record GuiLayoutDefinition(Optional<DefinitionHeader> header, int width, 
 
     public GuiLayoutDefinition {
         storageStyles = Map.copyOf(storageStyles);
+        colors = java.util.Collections.unmodifiableSortedMap(new java.util.TreeMap<>(colors));
         widgets = List.copyOf(widgets);
         panels = List.copyOf(panels);
     }
@@ -82,21 +127,28 @@ public record GuiLayoutDefinition(Optional<DefinitionHeader> header, int width, 
     /** Older shape: no title, styles or panels (defaults). */
     public GuiLayoutDefinition(Optional<DefinitionHeader> header, int width, int height, Optional<Identifier> backgroundTexture,
             Optional<String> theme, List<GuiWidgetDefinition> widgets, SourceSpan span) {
-        this(header, width, height, backgroundTexture, theme, GuiTitle.DEFAULT, true, Map.of(), widgets, List.of(), span);
+        this(header, width, height, backgroundTexture, theme, GuiTitle.DEFAULT, true, Map.of(), Map.of(), widgets, List.of(), span);
+    }
+
+    /** A layout without its own colours. */
+    public GuiLayoutDefinition(Optional<DefinitionHeader> header, int width, int height, Optional<Identifier> backgroundTexture,
+            Optional<String> theme, GuiTitle title, boolean autoSideConfig, Map<String, StorageStyle> storageStyles,
+            List<GuiWidgetDefinition> widgets, List<GuiPanelDefinition> panels, SourceSpan span) {
+        this(header, width, height, backgroundTexture, theme, title, autoSideConfig, storageStyles, Map.of(), widgets, panels, span);
     }
 
     /** The same layout with another header (a standalone layout read from an inline-shaped object). */
     public GuiLayoutDefinition withHeader(Optional<DefinitionHeader> newHeader) {
-        return new GuiLayoutDefinition(newHeader, width, height, backgroundTexture, theme, title, autoSideConfig, storageStyles, widgets,
-                panels, span);
+        return new GuiLayoutDefinition(newHeader, width, height, backgroundTexture, theme, title, autoSideConfig, storageStyles, colors,
+                widgets, panels, span);
     }
 
     /** The same layout with extra panels appended (the standard side configuration tab, for example). */
     public GuiLayoutDefinition withPanels(List<GuiPanelDefinition> extra) {
         List<GuiPanelDefinition> all = new ArrayList<>(panels);
         all.addAll(extra);
-        return new GuiLayoutDefinition(header, width, height, backgroundTexture, theme, title, autoSideConfig, storageStyles, widgets, all,
-                span);
+        return new GuiLayoutDefinition(header, width, height, backgroundTexture, theme, title, autoSideConfig, storageStyles, colors,
+                widgets, all, span);
     }
 
     /** Every widget of every panel: the main panel's first, then each extra panel's in declared order. */

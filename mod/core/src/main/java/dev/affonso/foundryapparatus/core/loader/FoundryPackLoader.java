@@ -559,7 +559,26 @@ public final class FoundryPackLoader {
         for (GuiLayoutDefinition g : layouts) {
             g.backgroundTexture().ifPresent(t -> index.resolve("texture", t,
                     g.span().withFieldPath(JsonPointer.child(g.span().fieldPath(), "background_texture")), out, fallbacks));
+            // Sprites a style names itself must exist; theme sprites fall back to the default theme, so they need not.
+            for (GuiLayoutDefinition.GuiWidgetDefinition w : g.allWidgets()) {
+                w.style().ifPresent(st -> styleSprites(st, w.span(), index, out, fallbacks));
+            }
+            for (GuiLayoutDefinition.GuiPanelDefinition p : g.panels()) {
+                p.style().ifPresent(st -> styleSprites(st, p.span(), index, out, fallbacks));
+            }
         }
+    }
+
+    private static void styleSprites(GuiLayoutDefinition.WidgetStyle style, dev.affonso.foundryapparatus.core.json.SourceSpan owner,
+            AssetIndex index, DiagnosticCollector out, Set<String> fallbacks) {
+        Map<String, java.util.Optional<Identifier>> sprites = new java.util.LinkedHashMap<>();
+        sprites.put("sprite", style.sprite());
+        sprites.put("hover_sprite", style.hoverSprite());
+        sprites.put("selected_sprite", style.selectedSprite());
+        sprites.put("fill_sprite", style.fillSprite());
+        String base = JsonPointer.child(owner.fieldPath(), "style");
+        sprites.forEach((field, id) -> id.ifPresent(sprite -> index.resolve("gui_sprite", sprite,
+                owner.withFieldPath(JsonPointer.child(base, field)), out, fallbacks)));
     }
 
     private static PrecomputedIndices buildIndices(StartupModels models, SortedMap<Identifier, RecipeDefinition> recipes) {
