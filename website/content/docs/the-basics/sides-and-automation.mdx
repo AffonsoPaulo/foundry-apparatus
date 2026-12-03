@@ -52,17 +52,17 @@ With this machine, pipes feed it from the left, right and back, results come out
 
 ## Letting players choose
 
-By default players can change the sides themselves, from the machine's screen. A tab with a hopper icon appears on the right of the screen; it opens a panel with the six sides of the machine.
+By default players can change the sides themselves, from the machine's screen. A strip of colored buttons appears on the right of the screen, one per storage (the water tank, the output, the energy...). Click one and a panel opens below the strip with the six sides of the machine for that storage. Click the same button again to close it.
 
 In the panel:
 
-- choose a storage at the top (for example the water tank or the output);
+- the storage's name is at the top; the buttons and the panel use the storage's color, which you can choose with [`storage_styles`](/docs/digging-deeper/panels-and-buttons#storage-names-and-colors);
 - **left-click** a side for the next mode, **right-click** for the previous one;
 - **Shift + left-click** puts every side of every storage back to the defaults.
 
 Each storage has its own sides, so the top can be the water input and the item output at the same time. Changes apply to pipes immediately and are saved with the machine.
 
-To keep the sides fixed to your defaults, turn the tab off:
+To keep the sides fixed to your defaults, turn player configuration off:
 
 ```json
 "carrier": {

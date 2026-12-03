@@ -26,10 +26,18 @@ val requiredJava = when {
 
 repositories {
     mavenCentral()
+    // Just Enough Items (compile-only API).
+    maven("https://modmaven.dev/") {
+        name = "ModMaven"
+        content { includeGroup("mezz.jei") }
+    }
 }
 
 dependencies {
     implementation(project(":core"))
+    // Optional integrations: compiled against, never bundled; their code only runs when the mod is installed.
+    compileOnly("mezz.jei:jei-${sc.current.version}-common-api:${sc.properties["deps.jei"]}")
+    compileOnly("mezz.jei:jei-${sc.current.version}-neoforge-api:${sc.properties["deps.jei"]}")
 }
 
 // Platform classes of other loaders are filtered out by path, never by versioned comments (ADR 0006).

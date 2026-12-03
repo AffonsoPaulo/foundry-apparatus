@@ -26,12 +26,22 @@ public final class StorageSlot extends Slot {
     /** During a click: items of the live stack's kind kept aside because they exceed one stack. */
     private int aside;
 
-    StorageSlot(RuntimeMenu menu, String storageId, int index, int declaredLimit, int x, int y) {
+    /** The panel the slot is drawn on ({@code -1} for the main panel). */
+    private final int layer;
+
+    StorageSlot(RuntimeMenu menu, String storageId, int index, int declaredLimit, int x, int y, int layer) {
         super(new OneStack(), 0, x, y);
         this.menu = menu;
         this.storageId = storageId;
         this.index = index;
         this.declaredLimit = declaredLimit;
+        this.layer = layer;
+    }
+
+    /** On the client, hidden while its panel is closed or covered by another panel; always active on the server. */
+    @Override
+    public boolean isActive() {
+        return menu.slotShown(layer, x, y);
     }
 
     public String storageId() {

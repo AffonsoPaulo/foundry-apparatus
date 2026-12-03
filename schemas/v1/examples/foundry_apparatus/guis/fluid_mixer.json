@@ -108,5 +108,79 @@
       "width": 162,
       "height": 76
     }
+  ],
+  "panels": [
+    {
+      "id": "tabs",
+      "show": "always",
+      "placement": "right",
+      "width": 26,
+      "height": 103,
+      "widgets": [
+        {
+          "id": "side_water_in",
+          "type": "foundry_apparatus:side_config_button",
+          "x": 4,
+          "y": 8,
+          "width": 18,
+          "height": 18,
+          "target_binding": "water_in",
+          "params": {
+            "panel": "sides"
+          }
+        },
+        {
+          "id": "side_lava_in",
+          "type": "foundry_apparatus:side_config_button",
+          "x": 4,
+          "y": 31,
+          "width": 18,
+          "height": 18,
+          "target_binding": "lava_in",
+          "params": {
+            "panel": "sides"
+          }
+        },
+        {
+          "id": "side_output",
+          "type": "foundry_apparatus:side_config_button",
+          "x": 4,
+          "y": 54,
+          "width": 18,
+          "height": 18,
+          "target_binding": "output",
+          "params": {
+            "panel": "sides"
+          }
+        },
+        {
+          "id": "side_energy",
+          "type": "foundry_apparatus:side_config_button",
+          "x": 4,
+          "y": 77,
+          "width": 18,
+          "height": 18,
+          "target_binding": "energy",
+          "params": {
+            "panel": "sides"
+          }
+        }
+      ]
+    },
+    {
+      "id": "sides",
+      "show": "toggle",
+      "placement": "content",
+      "widgets": [
+        {
+          "id": "faces",
+          "type": "foundry_apparatus:side_config_panel",
+          "x": 61,
+          "y": 18,
+          "width": 54,
+          "height": 58
+        }
+      ]
+    }
   ]
 }

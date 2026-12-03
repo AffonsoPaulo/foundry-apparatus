@@ -42,8 +42,14 @@ public record LoadEnvironment(
      * The defaults shared with {@code case-environment.schema.json}: Minecraft {@code 1.21.1}, NeoForge, no
      * loaded mods, no active features, base resource types and the built-in vocabulary.
      */
+    /**
+     * Phase-gate keys this build runs (see {@code FeatureGate.Construct}): constructs of other keys are accepted and
+     * validated but reported as not active yet (FA-COMPAT-006). GUI panels, buttons and storage styles: spec 002 T045.
+     */
+    public static final Set<String> BUILD_FEATURES = Set.of("gui_panels");
+
     public static LoadEnvironment defaults() {
-        return new LoadEnvironment(SemanticVersion.parse("1.21.1"), Platform.NEOFORGE, Set.of(), Set.of(),
+        return new LoadEnvironment(SemanticVersion.parse("1.21.1"), Platform.NEOFORGE, Set.of(), BUILD_FEATURES,
                 ResourceTypeRegistry.baseTypes(), BuiltinVocabulary.registry());
     }
 
