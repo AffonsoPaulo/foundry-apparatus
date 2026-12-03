@@ -82,7 +82,7 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
     public static final int MAX_PANELS = 40;
     public static final int MAX_STYLES = 64;
     /** Colour keys a layout can set, and the longest value (a palette of 32 colours). */
-    public static final int MAX_COLORS = 16;
+    public static final int MAX_COLORS = 32;
     static final int MAX_COLORS_VALUE = 32 * 10;
     /** Bytes a layout may take in the opening packet, leaving room for the position, machine id and generation. */
     public static final int MAX_BYTES = 30000;

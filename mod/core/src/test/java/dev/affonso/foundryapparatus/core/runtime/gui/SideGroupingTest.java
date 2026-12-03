@@ -51,6 +51,19 @@ class SideGroupingTest {
         assertEquals("NONE", SideGrouping.current(Group.MACHINE, ALL, Map.of()));
     }
 
+    /** Defaults give every storage the same mode on a face; a mode a storage cannot use does not count as exposing it. */
+    @Test
+    void facesShowWhatTheDefaultsReallyExpose() {
+        List<Member> items = List.of(INPUT, OUTPUT);
+        assertEquals("storage:input", SideGrouping.current(Group.TYPE, items, Map.of("input", "IN", "output", "IN")), "an 'in' face");
+        assertEquals("storage:output", SideGrouping.current(Group.TYPE, items, Map.of("input", "OUT", "output", "OUT")), "an 'out' face");
+        assertEquals("ALL", SideGrouping.current(Group.TYPE, items, Map.of("input", "BOTH", "output", "BOTH")), "a 'both' face");
+        assertEquals("storage:output", SideGrouping.step(Group.TYPE, items, Map.of("input", "IN", "output", "IN"), 1),
+                "the first click from an 'in' face goes to the output, not to blocked");
+        assertEquals("IN", SideGrouping.current(Group.MACHINE, items, Map.of("input", "IN", "output", "IN")));
+        assertEquals("NONE", SideGrouping.current(Group.TYPE, List.of(OUTPUT), Map.of("output", "IN")), "an output set to input exposes nothing");
+    }
+
     @Test
     void byStorageIsTheModeOfThatStorage() {
         assertEquals("OUT", SideGrouping.current(Group.STORAGE, List.of(INPUT), Map.of("input", "OUT")));

@@ -33,6 +33,18 @@ public final class SideGrouping {
                 default -> "BOTH";
             };
         }
+
+        /**
+         * What a mode really does for this storage: an input storage set to output (or an output storage set to input)
+         * exposes nothing, so it counts as blocked.
+         */
+        public String effective(String mode) {
+            return switch (naturalMode()) {
+                case "IN" -> mode.equals("IN") || mode.equals("BOTH") ? "IN" : "NONE";
+                case "OUT" -> mode.equals("OUT") || mode.equals("BOTH") ? "OUT" : "NONE";
+                default -> mode;
+            };
+        }
     }
 
     public static final List<String> MODES = List.of("IN", "OUT", "BOTH", "NONE");
@@ -100,19 +112,20 @@ public final class SideGrouping {
     public static String current(Group group, List<Member> members, Map<String, String> modes) {
         switch (group) {
             case STORAGE:
+                // the mode the player picked for this storage, as Industrial Foregoing shows it
                 return members.isEmpty() ? "NONE" : modes.getOrDefault(members.get(0).id(), "NONE");
             case MACHINE: {
                 boolean in = false;
                 boolean out = false;
                 for (Member m : members) {
-                    String mode = modes.getOrDefault(m.id(), "NONE");
+                    String mode = m.effective(modes.getOrDefault(m.id(), "NONE"));
                     in |= mode.equals("IN") || mode.equals("BOTH");
                     out |= mode.equals("OUT") || mode.equals("BOTH");
                 }
                 return in && out ? "BOTH" : in ? "IN" : out ? "OUT" : "NONE";
             }
             default: {
-                List<Member> open = members.stream().filter(m -> !modes.getOrDefault(m.id(), "NONE").equals("NONE")).toList();
+                List<Member> open = members.stream().filter(m -> !m.effective(modes.getOrDefault(m.id(), "NONE")).equals("NONE")).toList();
                 return open.isEmpty() ? "NONE" : open.size() == 1 ? STORAGE_PREFIX + open.get(0).id() : ALL;
             }
         }

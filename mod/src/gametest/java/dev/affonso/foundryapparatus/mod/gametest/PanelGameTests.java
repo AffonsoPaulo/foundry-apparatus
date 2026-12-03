@@ -95,6 +95,28 @@ public final class PanelGameTests {
         helper.succeed();
     }
 
+    /** A layout that sets every colour key the contract allows still reaches the client. */
+    @GameTest(template = "empty_3x3x3")
+    public static void everyColourKeyFitsThePacket(GameTestHelper helper) {
+        java.util.Map<String, String> colors = new java.util.HashMap<>();
+        for (String key : dev.affonso.foundryapparatus.core.model.GuiLayoutDefinition.COLOR_KEYS) {
+            colors.put(key, key.equals("storage_palette") ? String.join(",", java.util.Collections.nCopies(32, "#123456"))
+                    : key.equals("tint_opacity") ? "0.5" : "#abcdef");
+        }
+        for (String state : dev.affonso.foundryapparatus.core.model.GuiLayoutDefinition.STATUS_KEYS) {
+            colors.put("status." + state, "#abcdef");
+        }
+        MenuLayout layout = new MenuLayout(176, 166, Optional.empty(), List.of(), true, List.of(), MenuLayout.Title.CENTER, List.of(),
+                MenuLayout.DEFAULT_THEME, List.of(), colors);
+        io.netty.buffer.ByteBuf raw = Unpooled.buffer();
+        net.minecraft.network.FriendlyByteBuf wire = new net.minecraft.network.FriendlyByteBuf(raw);
+        MenuLayout.CODEC.encode(wire, layout);
+        MenuLayout decoded = MenuLayout.CODEC.decode(wire);
+        raw.release();
+        helper.assertTrue(decoded.colors().equals(colors), colors.size() + " colour keys survive the trip");
+        helper.succeed();
+    }
+
     /** However large the layout, what is sent fits the menu-opening packet, and both sides build from the trimmed value. */
     @GameTest(template = "empty_3x3x3")
     public static void layoutsAlwaysFitTheOpeningPacket(GameTestHelper helper) {
