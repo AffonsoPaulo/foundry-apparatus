@@ -194,6 +194,35 @@ A few details worth knowing:
 - A machine mined with the wrong tool (see `requires_correct_tool`) drops no item, so what it keeps is lost. Items set to `drop` still spill.
 - [Item machines](#carriers-the-shape-of-the-machine) are never broken as blocks, so `on_break` has no effect on them, and the validator tells you so.
 
+## Variables
+
+Variables are values a machine keeps, like its heat or a mode. Declare them in `variables`:
+
+```json
+"variables": [
+  {
+    "name": "heat",
+    "type": "number",
+    "min": 0,
+    "max": 1000,
+    "default": 0,
+    "unit": "°C"
+  },
+  {
+    "name": "mode",
+    "type": "string",
+    "default": "normal",
+    "allowed_values": ["normal", "turbo"]
+  }
+]
+```
+
+- `type` is `number`, `boolean` or `string`.
+- A `number` needs `min` and `max`, and can have a `unit`.
+- A `string` can limit itself to `allowed_values`.
+
+Variables are saved with the machine. You can show them on its screen with a [variable bar or text](/docs/the-basics/screens#variable-bar-and-text).
+
 ## Rotation
 
 By default a machine faces the player who places it, like a furnace. `rotation` changes that:
