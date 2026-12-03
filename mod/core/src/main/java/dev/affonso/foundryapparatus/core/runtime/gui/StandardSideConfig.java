@@ -49,9 +49,22 @@ public final class StandardSideConfig {
      * The layout with the standard side configuration added, when the layout wants it ({@code auto_side_config}), places
      * no side configuration widget itself and there are storages to configure; otherwise the layout unchanged.
      *
-     * @param storages ids of the storages pipes and cables can reach, in definition order
+     * @param storages ids of the storages pipes and cables can reach, in definition order (each its own tab)
      */
     public static GuiLayoutDefinition apply(GuiLayoutDefinition gui, List<String> storages) {
+        return applyTabs(gui, storages);
+    }
+
+    /**
+     * The same, grouped as the layout says ({@code side_config_group}): one tab per resource type (default), per
+     * storage, or one tab for the whole machine. Each tab points at the first storage of its group.
+     */
+    public static GuiLayoutDefinition applyGrouped(GuiLayoutDefinition gui, List<SideGrouping.Member> storages) {
+        List<SideGrouping.Member> tabs = SideGrouping.tabs(SideGrouping.parse(gui.sideConfigGroup()), storages);
+        return applyTabs(gui, tabs.stream().map(SideGrouping.Member::id).toList());
+    }
+
+    private static GuiLayoutDefinition applyTabs(GuiLayoutDefinition gui, List<String> storages) {
         boolean declared = gui.allWidgets().stream().anyMatch(w -> SIDE_CONFIG_PANEL.equals(w.type()));
         if (!gui.autoSideConfig() || declared || storages.isEmpty()) {
             return gui;

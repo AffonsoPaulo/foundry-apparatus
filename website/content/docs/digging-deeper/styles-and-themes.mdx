@@ -176,6 +176,7 @@ The screen's `colors` change the colors that are not part of a sprite. Every key
   "storage_palette": ["#4c8bf5", "#f59f00", "#3bc9db"],
   "energy": "#f2c94c",
   "blocked_face": "#5a5a5a",
+  "mixed_face": "#d0d0d0",
   "title": "#404040",
   "focus_outline": "#ffffff",
   "focus_fill": "#40ffffff",
@@ -196,6 +197,9 @@ The screen's `colors` change the colors that are not part of a sprite. Every key
 | `storage_palette` | Storages without a color in `storage_styles`, in order (1 to 32 colors). |
 | `energy` | Energy storages without a color in `storage_styles`. |
 | `blocked_face` | Faces set to "blocked" in the side configuration. |
+| `mixed_face` | Faces that connect every storage of a kind (`side_config_group: type`). |
+| `side_tab` | The side configuration tab when there is only one (`side_config_group: machine`). |
+| `mode_in`, `mode_out`, `mode_both` | Faces set to input, output or both when there is only one tab (`side_config_group: machine`). |
 | `title` | The screen title and the "Inventory" label. |
 | `focus_outline`, `focus_fill` | The light on the storage a player points at. |
 | `tint_opacity` | How strong `highlight: tint` is, from `0` (invisible) to `1` (solid). The default is `0.55`. |

@@ -140,6 +140,17 @@ public final class SingleApparatusBlockEntity extends BlockEntity implements Run
         return editSides(matrix -> matrix.set(storageId, face, mode));
     }
 
+    /** Several storages' modes on one face, as one change (one client update, one capability refresh). */
+    public boolean setSides(RelativeFace face, Map<String, SideMode> modes) {
+        return editSides(matrix -> {
+            boolean changed = false;
+            for (Map.Entry<String, SideMode> e : modes.entrySet()) {
+                changed |= matrix.set(e.getKey(), face, e.getValue());
+            }
+            return changed;
+        });
+    }
+
     /** Puts every storage's faces back on the definition's defaults (same conditions as {@link #setSide}). */
     public boolean resetSides() {
         return editSides(SideConfigMatrix::reset);

@@ -87,6 +87,8 @@
   "gui.foundry_apparatus.face.bottom": "Bottom",
   "gui.foundry_apparatus.side.storage_hint": "Left-click: next storage · Right-click: previous",
   "gui.foundry_apparatus.side.kind.item": "Items",
-  "gui.foundry_apparatus.side.kind.fluid": "Fluid",
-  "gui.foundry_apparatus.side.kind.energy": "Energy"
+  "gui.foundry_apparatus.side.kind.fluid": "Fluids",
+  "gui.foundry_apparatus.side.kind.energy": "Energy",
+  "gui.foundry_apparatus.side.machine": "Sides",
+  "gui.foundry_apparatus.side.all": "Every storage of this type"
 }

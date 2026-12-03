@@ -52,16 +52,38 @@ With this machine, pipes feed it from the left, right and back, results come out
 
 ## Letting players choose
 
-By default players can change the sides themselves, from the machine's screen. Colored tabs appear on the right edge of the screen, one per storage (the water tank, the output, the energy...). Click one and a panel opens beside the tabs with the six sides of the machine for that storage, and that storage's slots and gauges light up. Click the same tab again to close it.
+By default players can change the sides themselves, from the machine's screen. Colored tabs appear on the right edge of the screen, one per kind of resource: one for items, one for fluids, one for energy. Click one and a panel opens beside the tabs with the six sides of the machine, and the slots and gauges of that kind light up. Click the same tab again to close it.
 
-In the panel:
+In the panel, each side shows which storage it connects to pipes:
 
-- the storage's name is at the top; the tabs, the faces and the storage's slots use the storage's color, which you can choose with [`storage_styles`](/docs/digging-deeper/panels-and-buttons#storage-names-and-colors);
-- each side shows its mode: in the storage's color with an arrow into the machine (input), out of it (output) or both ways, or dark gray when it is blocked;
-- **left-click** a side for the next mode, **right-click** for the previous one;
-- **Shift + left-click** puts every side of every storage back to the defaults.
+- in that storage's color, with an arrow into the machine (an input storage), out of it (an output storage) or both ways;
+- light gray when it connects every storage of that kind at once;
+- dark gray when it is blocked.
 
-Each storage has its own sides, so the top can be the water input and the item output at the same time. Changes apply to pipes immediately and are saved with the machine.
+**Left-click** a side to go to the next storage, **right-click** to go back, and **Shift + left-click** puts every side back to the defaults. On a furnace, the items tab lets a side be the input, the output, both, or blocked. Each storage keeps its own direction: a side set to the output never lets pipes push items into it.
+
+Changes apply to pipes immediately and are saved with the machine. The storages' colors come from [`storage_styles`](/docs/digging-deeper/panels-and-buttons#storage-names-and-colors).
+
+### One tab per storage, or one for the whole machine
+
+`side_config_group` in the [screen file](/docs/the-basics/screens) chooses how the tabs are grouped:
+
+| Value | Tabs | A click on a side |
+| --- | --- | --- |
+| `type` | One per kind of resource. This is the default. | Picks which storage of that kind the side connects. |
+| `storage` | One per storage. | Picks input, output, both or blocked, for that storage only. |
+| `machine` | A single tab. | Picks input, output, both or blocked, for every storage at once (an input storage is never made an output). |
+
+```json
+{
+  "width": 176,
+  "height": 166,
+  "side_config_group": "storage",
+  "widgets": []
+}
+```
+
+The grouping only changes the screen: the machine always remembers each storage's mode on each side, so you can change `side_config_group` with `/reload` in a world that already has machines.
 
 To keep the sides fixed to your defaults, turn player configuration off:
 

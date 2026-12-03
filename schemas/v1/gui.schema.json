@@ -83,6 +83,15 @@
           "type": "boolean",
           "default": true
         },
+        "side_config_group": {
+          "description": "How the side configuration groups the machine's storages. 'type' (default): one tab per resource type, and each face picks which storage of that type it exposes (like Mekanism). 'storage': one tab per storage, each face picks input, output, both or blocked (like Industrial Foregoing). 'machine': one tab, each face picks input, output, both or blocked for every storage at once (like Thermal).",
+          "enum": [
+            "type",
+            "storage",
+            "machine"
+          ],
+          "default": "type"
+        },
         "storage_styles": {
           "description": "Display name and colour of each storage in this GUI (slots, tanks, buttons, side faces); reloadable.",
           "type": "object",
@@ -564,6 +573,31 @@
               "pattern": "^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
             }
           }
+        },
+        "side_tab": {
+          "description": "Color of the side configuration tab when side_config_group is 'machine'.",
+          "type": "string",
+          "pattern": "^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
+        },
+        "mode_in": {
+          "description": "Face color for input when side_config_group is 'machine'.",
+          "type": "string",
+          "pattern": "^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
+        },
+        "mode_out": {
+          "description": "Face color for output when side_config_group is 'machine'.",
+          "type": "string",
+          "pattern": "^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
+        },
+        "mode_both": {
+          "description": "Face color for input and output when side_config_group is 'machine'.",
+          "type": "string",
+          "pattern": "^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
+        },
+        "mixed_face": {
+          "description": "Face color when a face exposes every storage of a type (side_config_group 'type').",
+          "type": "string",
+          "pattern": "^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
         }
       }
     }

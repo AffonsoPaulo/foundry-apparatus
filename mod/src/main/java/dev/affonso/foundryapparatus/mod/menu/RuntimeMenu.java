@@ -437,24 +437,28 @@ public final class RuntimeMenu extends AbstractContainerMenu {
     }
 
     /**
-     * Checks and applies a side configuration change: the menu must be this player's and still valid, the machine
-     * writable and its definition must allow player side configuration, the storage one of the machine's, and the face
-     * and mode must exist.
+     * Checks and applies a side configuration change to one face: the menu must be this player's and still valid, the
+     * machine writable and its definition must allow player side configuration, every storage one of the machine's
+     * (each at most once), and the face and modes must exist. All changes apply, or none.
      */
     public boolean applySideConfig(ServerPlayer player, MenuPayloads.SideConfigSet payload) {
-        if (!mayEditSides(player, payload.containerId())
-                || layout.storages().stream().noneMatch(s -> s.id().equals(payload.storageId()))) {
+        if (!mayEditSides(player, payload.containerId()) || payload.changes().isEmpty()) {
             return false;
         }
         RelativeFace face;
-        SideMode mode;
+        Map<String, SideMode> modes = new java.util.LinkedHashMap<>();
         try {
             face = RelativeFace.valueOf(payload.face());
-            mode = SideMode.valueOf(payload.mode());
+            for (MenuPayloads.SideConfigSet.Change c : payload.changes()) {
+                boolean known = layout.storages().stream().anyMatch(s -> s.id().equals(c.storageId()));
+                if (!known || modes.put(c.storageId(), SideMode.valueOf(c.mode())) != null) {
+                    return false;
+                }
+            }
         } catch (IllegalArgumentException e) {
             return false;
         }
-        boolean applied = entity.setSide(payload.storageId(), face, mode);
+        boolean applied = entity.setSides(face, modes);
         if (applied) {
             broadcastSides();
         }

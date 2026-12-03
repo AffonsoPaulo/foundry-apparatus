@@ -327,14 +327,16 @@ public final class DefinitionReader {
 
     /** Reads layout fields; {@code header} is present for standalone files. */
     public Optional<GuiLayoutDefinition> guiLayout(ObjectReader r, Optional<DefinitionHeader> header) {
-        r.allow("width", "height", "background_texture", "theme", "title", "auto_side_config", "storage_styles", "colors", "widgets",
-                "panels");
+        r.allow("width", "height", "background_texture", "theme", "title", "auto_side_config", "side_config_group", "storage_styles",
+                "colors", "widgets", "panels");
         OptionalLong width = r.integer("width", true, 1, Integer.MAX_VALUE);
         OptionalLong height = r.integer("height", true, 1, Integer.MAX_VALUE);
         Optional<Identifier> background = r.identifier("background_texture", false);
         Optional<String> theme = r.identifier("theme", false).map(Identifier::toString);
         GuiTitle title = guiTitle(r);
         boolean autoSideConfig = r.bool("auto_side_config", true);
+        String sideConfigGroup = r.enumValue("side_config_group", false, GuiLayoutDefinition.SIDE_CONFIG_GROUPS)
+                .orElse(GuiLayoutDefinition.DEFAULT_SIDE_CONFIG_GROUP);
         Map<String, StorageStyle> styles = storageStyles(r);
         Map<String, String> colors = r.object("colors", false).map(this::guiColors).orElse(Map.of());
         Set<String> ids = new HashSet<>();
@@ -348,7 +350,7 @@ public final class DefinitionReader {
             return Optional.empty();
         }
         GuiLayoutDefinition layout = new GuiLayoutDefinition(header, (int) width.getAsLong(), (int) height.getAsLong(),
-                background, theme, title, autoSideConfig, styles, colors, widgets, panels, r.object().span());
+                background, theme, title, autoSideConfig, sideConfigGroup, styles, colors, widgets, panels, r.object().span());
         checkPanels(r, layout);
         return Optional.of(layout);
     }

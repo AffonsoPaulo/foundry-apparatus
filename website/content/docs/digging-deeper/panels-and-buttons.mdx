@@ -155,11 +155,11 @@ The panel it opens contains a `foundry_apparatus:side_config_panel` widget:
 }
 ```
 
-Put one `side_config_button` per storage (each with its storage's color from `storage_styles`) and you have a side configuration like Industrial Foregoing or Mekanism.
+Put one `side_config_button` per storage (each with its storage's color from `storage_styles`) and you have a side configuration like Industrial Foregoing. A button opens the configuration for its storage's group, as set by [`side_config_group`](/docs/the-basics/sides-and-automation#one-tab-per-storage-or-one-for-the-whole-machine): with the default `type`, one button per kind of resource is enough, like Mekanism.
 
 ## The automatic side buttons
 
-When a machine lets players [configure its sides](/docs/the-basics/sides-and-automation#letting-players-choose) and your screen places no `side_config_panel` of its own, the screen gets the standard one by itself. It is built from the same pieces as this page: a column of `side_config_button` [tabs](/docs/digging-deeper/styles-and-themes#buttons-and-tabs) attached to the right edge (one per storage, in its color) and a panel with the six faces that opens beside them.
+When a machine lets players [configure its sides](/docs/the-basics/sides-and-automation#letting-players-choose) and your screen places no `side_config_panel` of its own, the screen gets the standard one by itself. It is built from the same pieces as this page: a column of `side_config_button` [tabs](/docs/digging-deeper/styles-and-themes#buttons-and-tabs) under the right edge (one per group of [`side_config_group`](/docs/the-basics/sides-and-automation#one-tab-per-storage-or-one-for-the-whole-machine), in its color) and a panel with the six faces that opens beside them.
 
 If you place a `side_config_panel` anywhere in your screen, the automatic one is left out. To turn it off without placing your own:
 
