@@ -1,13 +1,43 @@
 ---
 title: "FA-SCH-004"
-description: "Value … of '…' violates its allowed domain (…)."
+description: "A field has a value outside what it allows."
 since: "0.1.0"
 ---
 
 <DiagnosticFacts code="FA-SCH-004" />
 
+## Why this happened
+
+The field exists and has the right kind of value, but not one it accepts: a word that is not in its list of options, a number that is too big or too small, or a combination of fields that does not make sense together. The message says which values are allowed.
+
+## Wrong
+
+A storage `direction` that is not one of the options:
+
+```json
+{
+  "id": "input",
+  "resource_type": "foundry_apparatus:item",
+  "slots": 1,
+  "direction": "inside"
+}
+```
+
+```text
+machines/iron_smelter.json:13:20 /storages/0/direction [FA-SCH-004] Value 'inside' of 'direction' violates its allowed domain (one of in, out, both).
+```
+
+## Fixed
+
+```json
+{
+  "id": "input",
+  "resource_type": "foundry_apparatus:item",
+  "slots": 1,
+  "direction": "in"
+}
+```
+
 ## How to fix
 
-Change '…' to ….
-
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+Change the value to one of those listed in the message (here, `in`, `out` or `both`). The [reference pages](/docs/reference/machine-schema) list the allowed values of every field.

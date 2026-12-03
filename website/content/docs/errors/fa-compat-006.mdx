@@ -1,13 +1,27 @@
 ---
 title: "FA-COMPAT-006"
-description: "Feature '…' used by '…' is not active in this build; the field was accepted and ignored."
+description: "The file uses a feature that this version accepts but does not run yet."
 since: "0.1.0"
 ---
 
 <DiagnosticFacts code="FA-COMPAT-006" />
 
+## Why this happened
+
+You used a field that is part of the file format but whose feature is not active in this version yet, such as screen [panels and buttons](/docs/digging-deeper/panels-and-buttons). The field was checked and kept, so your file is ready; the game simply ignores it until a release turns the feature on.
+
+## Wrong
+
+Nothing is wrong in the file. The message only lets you know:
+
+```text
+guis/fluid_mixer.json:63:5 /panels/0 [FA-COMPAT-006] Feature 'gui_panels' used by 'gui panels' is not active in this build; the field was accepted and ignored.
+```
+
+## Fixed
+
+Keep the file as it is. When the feature becomes available, it starts working without any change.
+
 ## How to fix
 
-No action needed; the field takes effect once the feature becomes available.
-
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+Nothing to do. This is information, not an error.

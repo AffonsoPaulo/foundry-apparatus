@@ -1,13 +1,39 @@
 ---
 title: "FA-SCH-001"
-description: "Unsupported schema_version: found …, supported …."
+description: "The file declares a schema_version this version of the mod does not support."
 since: "0.1.0"
 ---
 
 <DiagnosticFacts code="FA-SCH-001" />
 
+## Why this happened
+
+Every file starts with `schema_version`, the version of the file format. This version of Foundry Apparatus reads version `1`. Any other number means the file was written for a different version of the mod, or it is a typo.
+
+## Wrong
+
+A file that asks for version 2:
+
+```json
+{
+  "schema_version": 2,
+  "id": "mypack:iron_smelter"
+}
+```
+
+```text
+machines/iron_smelter.json:2:21 /schema_version [FA-SCH-001] Unsupported schema_version: found 2, supported 1.
+```
+
+## Fixed
+
+```json
+{
+  "schema_version": 1,
+  "id": "mypack:iron_smelter"
+}
+```
+
 ## How to fix
 
-Set "schema_version": ….
-
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+Set `"schema_version": 1`. If the file came from a newer pack, check the [Upgrade Guide](/docs/upgrade-guide) for what changed.

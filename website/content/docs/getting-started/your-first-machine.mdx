@@ -111,7 +111,7 @@ That looks like a lot, but it is only three ideas. Let's go through them.
 - `schema_version` is the version of the file format. It is always `1` for now.
 - `id` is the machine's unique name. The part before the `:` is your pack's name (any lowercase word you like), and the part after is the machine's name. Other files use this id to point at the machine.
 - `display_name` is the name players see in game.
-- `carrier` says what shape the machine has. `single_block` means one block you place in the world.
+- `carrier` says what [shape](/docs/the-basics/machines#carriers-the-shape-of-the-machine) the machine has. `single_block` means one block you place in the world.
 
 ### What the machine holds
 
@@ -132,11 +132,11 @@ That looks like a lot, but it is only three ideas. Let's go through them.
 ]
 ```
 
-A machine keeps what it works with in **storages**. This one has two: an `input` with one slot for raw iron, and an `output` with one slot for the ingots. `"direction": "in"` means hoppers and pipes can only put items into it; `"direction": "out"` means they can only take items out of it.
+A machine keeps what it works with in [storages](/docs/the-basics/storages). This one has two: an `input` with one slot for raw iron, and an `output` with one slot for the ingots. `"direction": "in"` means [hoppers and pipes](/docs/the-basics/sides-and-automation) can only put items into it; `"direction": "out"` means they can only take items out of it.
 
 ### What the screen looks like
 
-The `gui` part describes the screen that opens when you right-click the machine: a 176 by 166 pixel window (the size of a furnace screen) with four **widgets**. Each widget has a position (`x`, `y`) and a size (`width`, `height`) in pixels, counted from the top-left corner of the window:
+The `gui` part describes the [screen](/docs/the-basics/screens) that opens when you right-click the machine: a 176 by 166 pixel window (the size of a furnace screen) with four **widgets**. Each widget has a position (`x`, `y`) and a size (`width`, `height`) in pixels, counted from the top-left corner of the window:
 
 - two `item_slot` widgets, each showing one of the storages (`target_binding` says which one),
 - a `progress_bar`, the arrow that fills up while the machine works,
@@ -146,7 +146,7 @@ If you want to play with the layout, change an `x` or a `y` later and see the sl
 
 ## Teach it a recipe
 
-A machine without recipes does nothing, so let's teach it one. Create a second file, `foundry_apparatus/recipes/smelt_iron.json`:
+A machine without [recipes](/docs/the-basics/recipes) does nothing, so let's teach it one. Create a second file, `foundry_apparatus/recipes/smelt_iron.json`:
 
 ```json title="foundry_apparatus/recipes/smelt_iron.json"
 {
@@ -183,7 +183,7 @@ Notice that `machines` uses the same id you gave the machine, `mypack:iron_smelt
 <Steps>
 <Step>
 
-Start Minecraft (or restart it, if it was open). A **new machine** needs a restart; when you only change **recipes** later, typing `/reload` in game is enough.
+Start Minecraft (or restart it, if it was open). A **new machine** needs a restart; when you only change **recipes** later, typing [`/reload`](/docs/getting-started/the-pack-folder#restart-or-reload) in game is enough.
 
 </Step>
 <Step>
@@ -204,4 +204,4 @@ Something not working? Don't worry: when the game loads your files, Foundry Appa
 
 ## Next steps
 
-You just built a machine with two storages, a screen and a recipe. Every field you used, and every field you did not, is listed in the [machine reference](/docs/reference/machine-schema) and the [GUI reference](/docs/reference/gui-schema).
+You just built a machine with two storages, a screen and a recipe. Next, read [The Pack Folder](/docs/getting-started/the-pack-folder) to learn where everything goes and when `/reload` is enough. Then **The Basics** covers each part in depth, starting with [Machines](/docs/the-basics/machines).

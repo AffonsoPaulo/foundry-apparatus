@@ -1,13 +1,48 @@
 ---
 title: "FA-SYN-001"
-description: "Malformed JSONC syntax: …."
+description: "The file is not valid JSON: a comma, quote or bracket is missing or extra."
 since: "0.1.0"
 ---
 
 <DiagnosticFacts code="FA-SYN-001" />
 
+## Why this happened
+
+The game could not even read the file, because its JSON is broken. The most common causes are a comma after the last item of a list or object, a missing comma between two items, a missing quote, or a bracket that is never closed. The message tells you the line and column where the reader got lost.
+
+## Wrong
+
+A comma after the last field of an object:
+
+```json
+{
+  "id": "output",
+  "resource_type": "foundry_apparatus:item",
+  "slots": 1,
+  "direction": "out",
+}
+```
+
+```text
+machines/iron_smelter.json:19:25 [FA-SYN-001] Malformed JSONC syntax: trailing comma before '}'.
+```
+
+## Fixed
+
+```json
+{
+  "id": "output",
+  "resource_type": "foundry_apparatus:item",
+  "slots": 1,
+  "direction": "out"
+}
+```
+
 ## How to fix
 
-Fix the syntax at the reported line and column (check for trailing commas, missing quotes, commas or closing brackets).
+1. Open the file at the line and column in the message.
+2. Look just before that spot: the problem is usually on the previous line.
+3. Remove the extra comma, or add the missing comma, quote or bracket.
+4. Save and run `/reload` (or restart, for a machine, block or item).
 
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+An editor such as [VS Code](https://code.visualstudio.com/) underlines these mistakes in red as you type.

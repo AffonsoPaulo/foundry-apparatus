@@ -2,8 +2,13 @@
   "title": "Foundry Apparatus",
   "pages": [
     "index",
+    "upgrade-guide",
     "---Getting Started---",
     "...getting-started",
+    "---The Basics---",
+    "...the-basics",
+    "---Digging Deeper---",
+    "...digging-deeper",
     "---Reference---",
     "...reference",
     "errors"

@@ -1,0 +1,41 @@
+---
+title: Recipe
+description: Every field of a recipe file (foundry_apparatus/recipes/*.json), read straight from the official schema.
+since: 0.1.0
+---
+
+A recipe file lives in `foundry_apparatus/recipes/`. These tables are generated from the official schema, [`recipe.schema.json`](/schemas/v1/recipe.schema.json), so they always match what the validator checks. To learn recipes step by step, read [Recipes](/docs/the-basics/recipes).
+
+## Fields every file has
+
+<SchemaFields file="common.schema.json" def="definition_header" />
+
+## Machine recipes
+
+`"type": "foundry_apparatus:machine_recipe"`
+
+<SchemaFields file="recipe.schema.json" def="machine_recipe" />
+
+## Inputs and outputs
+
+Each entry of `inputs` and `outputs` is a resource amount:
+
+<SchemaFields file="common.schema.json" def="resource_amount" />
+
+## Groups of results
+
+An entry of `outputs` can also be a group that produces exactly one of its results:
+
+<SchemaFields file="recipe.schema.json" def="output_group" />
+
+## Shaped crafting
+
+`"type": "foundry_apparatus:crafting_shaped"`
+
+<SchemaFields file="recipe.schema.json" def="crafting_shaped" />
+
+## Shapeless crafting
+
+`"type": "foundry_apparatus:crafting_shapeless"`
+
+<SchemaFields file="recipe.schema.json" def="crafting_shapeless" />

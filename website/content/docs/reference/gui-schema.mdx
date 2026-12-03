@@ -6,6 +6,10 @@ since: 0.1.0
 
 A GUI layout describes the screen of a machine. It can live in its own file in `foundry_apparatus/guis/` (and machines point at it by id), or directly inside a machine file as `"gui": { ... }`. These tables are generated from the official schema, [`gui.schema.json`](/schemas/v1/gui.schema.json). For a first screen, see [Your First Machine](/docs/getting-started/your-first-machine).
 
+## Fields every file has
+
+<SchemaFields file="common.schema.json" def="definition_header" />
+
 ## Layout
 
 <SchemaFields file="gui.schema.json" def="layout" />
