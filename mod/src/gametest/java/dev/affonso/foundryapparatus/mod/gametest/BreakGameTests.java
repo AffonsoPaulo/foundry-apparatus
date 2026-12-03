@@ -151,6 +151,33 @@ public final class BreakGameTests {
         helper.succeed();
     }
 
+    /**
+     * A filled item placed the way a player places it (the real item path) restores the energy, and once the machine is
+     * emptied it drops a plain, stackable item again: nothing about being filled sticks to the block.
+     */
+    @GameTest(template = "empty_3x3x3")
+    public static void aMachineEmptiedAfterPlacingDropsAPlainItem(GameTestHelper helper) {
+        filled(helper);
+        helper.getLevel().destroyBlock(helper.absolutePos(POS), true);
+        List<ItemEntity> drops = drops(helper);
+        ItemStack item = machineItems(drops).get(0).copy();
+        clear(drops);
+        ServerPlayer player = player(helper, GameType.SURVIVAL);
+        player.setItemInHand(InteractionHand.MAIN_HAND, item);
+        helper.placeAt(player, item, POS.below(), net.minecraft.core.Direction.UP);
+        SingleApparatusBlockEntity placed = (SingleApparatusBlockEntity) helper.getBlockEntity(POS);
+        EnergyResourceStorage energy = (EnergyResourceStorage) placed.instance().orElseThrow().storages().get("energy");
+        helper.assertTrue(energy.stored() == 5000, "placing the item restores the 5 000 FE, got " + energy.stored());
+        helper.assertTrue(!placed.components().has(DataComponents.MAX_STACK_SIZE), "the block does not remember the item's stack size");
+        energy.extract(5000, false);
+        helper.getLevel().destroyBlock(helper.absolutePos(POS), true);
+        List<ItemStack> machines = machineItems(drops(helper));
+        helper.assertTrue(machines.size() == 1 && !machines.get(0).has(ApparatusContentsHandler.STATE)
+                && machines.get(0).getMaxStackSize() == 64, "the emptied furnace drops a plain, stackable item: " + machines);
+        clear(drops(helper));
+        helper.succeed();
+    }
+
     /** An empty machine drops a plain item that stacks with others. */
     @GameTest(template = "empty_3x3x3")
     public static void anEmptyMachineDropsAPlainItem(GameTestHelper helper) {

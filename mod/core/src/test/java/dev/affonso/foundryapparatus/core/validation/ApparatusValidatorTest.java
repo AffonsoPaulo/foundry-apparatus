@@ -311,6 +311,13 @@ class ApparatusValidatorTest {
         assertEquals(List.of("FA-SCH-004", "FA-SCH-004", "FA-SCH-011"), codes().stream().sorted().toList());
     }
 
+    @Test
+    void onBreakOnAnItemMachineHasNoEffect() {
+        String machine = "{\"schema_version\":1,\"id\":\"mypack:x\",\"display_name\":\"X\",\"carrier\":{\"type\":\"item\",\"operation_modes\":[\"on_use\"]},\"on_break\":\"keep\"}";
+        validator.machine(json(machine), "machines/x.json");
+        assertEquals(List.of("FA-SCH-004"), codes());
+    }
+
     // ------------------------------------------------------------------ auxiliary blocks, items and hatches
 
     @Test

@@ -168,7 +168,7 @@ public final class SingleApparatusBlock extends BaseEntityBlock {
         return RenderShape.MODEL;
     }
 
-    /** Breaking the machine drops the items it holds (other resources are lost; {@code keep_contents} arrives with T013a). */
+    /** Breaking the machine spills what its {@code on_break} rules drop (what they keep travels in the item: see the loot table). */
     @Override
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
         if (!state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof SingleApparatusBlockEntity entity) {

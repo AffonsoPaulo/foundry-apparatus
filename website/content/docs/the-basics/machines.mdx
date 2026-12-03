@@ -142,10 +142,12 @@ A single [storage](/docs/the-basics/storages) can also have its own rule, which 
 
 A few details worth knowing:
 
-- A recipe in progress always stays in the item, because its inputs were already used.
+- A recipe in progress stays in the item, because its inputs were already used. With `"on_break": "discard"` it is lost with everything else.
+- An input the recipe only uses when it finishes (`"consumption": "end"`) and that spilled on the ground is simply missing when the machine is placed again: the recipe waits for it, it never finishes without it.
 - A storage that would spill more than 256 stacks keeps its items in the item instead, so breaking a huge buffer never floods the world with item entities.
 - When a creative player breaks a machine that keeps something, the filled item still drops, like a shulker box.
 - A machine mined with the wrong tool (see `requires_correct_tool`) drops no item, so what it keeps is lost. Items set to `drop` still spill.
+- [Item machines](#carriers-the-shape-of-the-machine) are never broken as blocks, so `on_break` has no effect on them, and the validator tells you so.
 
 ## Rotation
 

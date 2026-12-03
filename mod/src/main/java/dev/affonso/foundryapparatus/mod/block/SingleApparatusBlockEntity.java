@@ -337,6 +337,8 @@ public final class SingleApparatusBlockEntity extends BlockEntity implements Run
     @Override
     protected void applyImplicitComponents(BlockEntity.DataComponentInput input) {
         super.applyImplicitComponents(input);
+        // Read so the game does not store it on the block: an emptied machine must drop a stackable item again.
+        input.get(net.minecraft.core.component.DataComponents.MAX_STACK_SIZE);
         net.minecraft.world.item.component.CustomData state = input.get(ApparatusContentsHandler.STATE);
         if (state == null) {
             return;

@@ -96,6 +96,9 @@ public final class ApparatusValidator {
         List<VariableDefinition> variables = reader.variables(r);
         Optional<CarrierDefinition> carrier = r.object("carrier", true).flatMap(c -> carrier(r.child(c)));
         BreakRules onBreak = onBreak(r, storageRules);
+        if (carrier.isPresent() && carrier.get() instanceof ItemCarrier && (r.has("on_break") || !storageRules.isEmpty())) {
+            r.domain("on_break", "'on_break'", "item machines are never broken as blocks: 'on_break' has no effect on them");
+        }
 
         Optional<Identifier> guiRef = Optional.empty();
         Optional<GuiLayoutDefinition> inlineGui = Optional.empty();

@@ -22,8 +22,9 @@ import java.util.List;
  * once to a copy for the dropped item, in either order) always splits the contents the same way: nothing is dropped
  * twice or lost. Safety rules: an item storage that would spill more than {@code maxDropStacks} stacks goes into the
  * item instead of the ground (never thousands of entities); with {@code spillKeptItems} (the kept state is too large
- * for an item), kept item storages spill instead. A recipe in progress stays with the item, since its inputs were
- * already consumed.
+ * for an item), kept item storages spill instead. A recipe in progress stays with the item when the rules keep
+ * anything (its {@code START} inputs were already consumed; {@code END} inputs that spilled are simply missing when it
+ * completes, and completion is all-or-nothing), and is lost with everything else under {@code discard}.
  */
 public final class BreakPlanner {
 
@@ -76,7 +77,8 @@ public final class BreakPlanner {
                 }
             }
         }
-        boolean keeps = copy.activeRecipe().isPresent() || !copy.preservedStorages().isEmpty()
+        boolean rulesKeep = spillKeptItems || copy.definition().storages().stream().anyMatch(s -> rules.rule(s) == Rule.KEEP);
+        boolean keeps = !copy.preservedStorages().isEmpty() || copy.activeRecipe().isPresent() && rulesKeep
                 || copy.storages().values().stream().anyMatch(s -> !s.isEmpty() && !(s instanceof dev.affonso.foundryapparatus.core.runtime.storage.RedstoneResourceStorage));
         return new Result(drops, xp, keeps);
     }
