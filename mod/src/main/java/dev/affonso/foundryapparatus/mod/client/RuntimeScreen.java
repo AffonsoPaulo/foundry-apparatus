@@ -403,14 +403,18 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
         if (grouping == SideGrouping.Group.TYPE && choice.startsWith(SideGrouping.STORAGE_PREFIX)) {
             String id = choice.substring(SideGrouping.STORAGE_PREFIX.length());
             String natural = members.stream().filter(m -> m.id().equals(id)).findFirst().map(SideGrouping.Member::naturalMode).orElse("BOTH");
-            lines.add(Component.literal(storageName(id)).withStyle(ChatFormatting.GRAY).append(Component.literal(" · "))
-                    .append(Component.translatable("gui.foundry_apparatus.side.mode." + natural.toLowerCase(Locale.ROOT))));
+            Component mode = Component.translatable("gui.foundry_apparatus.side.mode." + natural.toLowerCase(Locale.ROOT));
+            String name = storageName(id);
+            // "Input" alone for a storage named "input"; "Water · Input" when the name says something else
+            lines.add(name.equalsIgnoreCase(mode.getString()) ? mode.copy().withStyle(ChatFormatting.GRAY)
+                    : Component.literal(name).withStyle(ChatFormatting.GRAY).append(Component.literal(" · ")).append(mode));
         } else if (choice.equals(SideGrouping.ALL)) {
             lines.add(Component.translatable("gui.foundry_apparatus.side.all").withStyle(ChatFormatting.GRAY));
         } else {
             lines.add(Component.translatable("gui.foundry_apparatus.side.mode." + choice.toLowerCase(Locale.ROOT)).withStyle(ChatFormatting.GRAY));
         }
-        lines.add(Component.translatable("gui.foundry_apparatus.side.hint").withStyle(ChatFormatting.DARK_GRAY));
+        lines.add(Component.translatable(grouping == SideGrouping.Group.TYPE ? "gui.foundry_apparatus.side.hint_type"
+                : "gui.foundry_apparatus.side.hint").withStyle(ChatFormatting.DARK_GRAY));
         return lines;
     }
 
