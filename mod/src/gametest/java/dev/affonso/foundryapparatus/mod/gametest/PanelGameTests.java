@@ -53,6 +53,7 @@ public final class PanelGameTests {
         MenuLayout.Panel strip = layout.panels().get(1);
         helper.assertTrue(!strip.toggle() && strip.x() == 173, "the tabs are always shown, attached to the right edge: " + strip);
         helper.assertTrue(layout.style(strip.style()).frame().equals("NONE"), "the tab strip draws no panel behind the tabs");
+        helper.assertTrue(layout.style(strip.style()).depth().equals("BELOW"), "the tabs come out from under the main panel");
         helper.assertTrue(layout.panels().get(2).toggle(), "the sides panel opens from a button");
         List<MenuLayout.Widget> buttons = layout.widgets().stream().filter(w -> w.kind() == MenuLayout.Kind.SIDE_CONFIG_BUTTON).toList();
         helper.assertTrue(buttons.size() == 3 && buttons.stream().allMatch(w -> w.layer() == 1 && w.target() == 2),

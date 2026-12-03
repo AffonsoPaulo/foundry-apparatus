@@ -60,6 +60,8 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
     private String focus = "";
     /** The theme's colours (see {@link ThemeColors}). */
     private final ThemeColors colors;
+    /** Per panel: drawn under the main panel. */
+    private final boolean[] below;
 
     public RuntimeScreen(RuntimeMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
@@ -69,6 +71,10 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
         this.mainRect = new GuiGeometry.Rect(0, 0, imageWidth, imageHeight);
         this.mainBackground = layout.background().flatMap(RuntimeScreen::background);
         this.colors = ThemeColors.load(layout.theme(), layout.colors());
+        this.below = new boolean[layout.panels().size()];
+        for (int i = 0; i < below.length; i++) {
+            below[i] = layout.style(layout.panels().get(i).style()).depth().equals("BELOW");
+        }
         List<GuiGeometry.PlacedPanel> placed = new ArrayList<>();
         for (int i = 0; i < layout.panels().size(); i++) {
             MenuLayout.Panel p = layout.panels().get(i);
@@ -108,7 +114,32 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
 
     /** Whether something on {@code layer} at {@code area} (main-panel coordinates) is showing: its panel is, and nothing covers it. */
     private boolean shown(int layer, GuiGeometry.Rect area) {
-        return panels.visible(layer) && !panels.covered(area, layer);
+        return panels.visible(layer) && !covered(area, layer);
+    }
+
+    /** Whether the panel is drawn under the main panel ({@code style.depth: below}). */
+    private boolean below(int layer) {
+        return layer >= 0 && layer < below.length && below[layer];
+    }
+
+    /**
+     * True when something drawn over {@code layer} hides {@code area}: panels under the main panel are hidden by it and
+     * by everything above them; the main panel by the panels over it; a panel over the main panel by later ones.
+     */
+    private boolean covered(GuiGeometry.Rect area, int layer) {
+        if (below(layer) && mainRect.intersects(area)) {
+            return true;
+        }
+        for (int i = 0; i < panels.panels().size(); i++) {
+            if (i == layer || !panels.visible(i) || !panels.panels().get(i).rect().intersects(area)) {
+                continue;
+            }
+            boolean over = layer == PanelState.MAIN ? !below(i) : below(layer) ? !below(i) || i > layer : !below(i) && i > layer;
+            if (over) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private boolean shown(MenuLayout.Widget w) {
@@ -120,11 +151,19 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
         double x = mouseX - leftPos;
         double y = mouseY - topPos;
         for (int i = panels.panels().size() - 1; i >= 0; i--) {
-            if (panels.visible(i) && panels.panels().get(i).rect().contains(x, y)) {
+            if (!below(i) && panels.visible(i) && panels.panels().get(i).rect().contains(x, y)) {
                 return i;
             }
         }
-        return mainRect.contains(x, y) ? PanelState.MAIN : NONE;
+        if (mainRect.contains(x, y)) {
+            return PanelState.MAIN;
+        }
+        for (int i = panels.panels().size() - 1; i >= 0; i--) {
+            if (below(i) && panels.visible(i) && panels.panels().get(i).rect().contains(x, y)) {
+                return i;
+            }
+        }
+        return NONE;
     }
 
     /** The widgets of the topmost layer under a screen point. */
@@ -330,10 +369,16 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
     @Override
     protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY) {
         focus = focusedStorage(mouseX, mouseY);
+        drawPanels(graphics, true, mouseX, mouseY);
         drawBackground(graphics, mainBackground, MenuLayout.Style.NONE, leftPos, topPos, imageWidth, imageHeight);
         drawWidgets(graphics, PanelState.MAIN, mainBackground.isPresent(), mouseX, mouseY);
+        drawPanels(graphics, false, mouseX, mouseY);
+    }
+
+    /** Draws the visible panels under the main panel ({@code under}) or over it, in declared order. */
+    private void drawPanels(GuiGraphics graphics, boolean under, int mouseX, int mouseY) {
         for (int i = 0; i < panels.panels().size(); i++) {
-            if (!panels.visible(i)) {
+            if (!panels.visible(i) || below(i) != under) {
                 continue;
             }
             GuiGeometry.Rect r = panels.panels().get(i).rect();
@@ -467,8 +512,18 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
                     TextureAtlasSprite atlas = Minecraft.getInstance().getGuiSprites().getSprite(icon);
                     int iw = atlas.contents().width();
                     int ih = atlas.contents().height();
-                    int shift = style.variant().equals("TAB") ? (w.x() + w.width() / 2 >= imageWidth ? 1 : -1) : 0;
-                    graphics.blitSprite(icon, wx + (w.width() - iw) / 2 + shift, wy + (w.height() - ih) / 2, iw, ih);
+                    // centred on the part of the button not hidden under the main panel
+                    int left = wx;
+                    int right = wx + w.width();
+                    if (below(layer)) {
+                        if (w.x() + w.width() / 2 >= imageWidth / 2) {
+                            left = Math.max(left, leftPos + imageWidth);
+                        } else {
+                            right = Math.min(right, leftPos);
+                        }
+                    }
+                    int shift = style.variant().equals("TAB") ? (w.x() + w.width() / 2 >= imageWidth / 2 ? 1 : -1) : 0;
+                    graphics.blitSprite(icon, left + (right - left - iw) / 2 + (below(layer) ? 0 : shift), wy + (w.height() - ih) / 2, iw, ih);
                 }
             }
         }
@@ -506,7 +561,15 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
         switch (style.highlight()) {
             case "NONE" -> {
             }
-            case "TINT" -> graphics.fill(x + 1, y + 1, x + width - 1, y + height - 1, (colors.tintAlpha() << 24) | color);
+            case "TINT" -> {
+                // the inside in the storage's colour, keeping the slot's bevel, and a soft ring around it
+                graphics.fill(x + 1, y + 1, x + width - 1, y + height - 1, (colors.tintAlpha() << 24) | color);
+                int ring = ((colors.tintAlpha() / 2) << 24) | color;
+                graphics.fill(x - 1, y - 1, x + width + 1, y, ring);
+                graphics.fill(x - 1, y + height, x + width + 1, y + height + 1, ring);
+                graphics.fill(x - 1, y, x, y + height, ring);
+                graphics.fill(x + width, y, x + width + 1, y + height, ring);
+            }
             default -> tinted(graphics, sprite("outline", ""), x, y, width, height, color);
         }
         if (storage.equals(focus)) {

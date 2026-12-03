@@ -62,7 +62,7 @@ class GuiStyleValidationTest {
         return """
                 {"schema_version": 1, "id": "mypack:mixer", "width": 176, "height": 166, %s
                  "widgets": [%s],
-                 "panels": [{"id": "tabs", "show": "always", "placement": "right", "width": 26, "height": 30, "style": {"frame": "none"},
+                 "panels": [{"id": "tabs", "show": "always", "placement": "right", "width": 26, "height": 30, "style": {"frame": "none", "depth": "below"},
                              "widgets": [{"id": "b", "type": "foundry_apparatus:side_config_button", "x": 2, "y": 4, "width": 24,
                                           "height": 22, "target_binding": "input", "params": {"panel": "sides"},
                                           "style": {"variant": "tab", "sprite": "mypack:tab"}}]},
@@ -94,6 +94,7 @@ class GuiStyleValidationTest {
         assertEquals(Optional.of(WidgetStyle.Highlight.TINT), slot.highlight());
         assertEquals(java.util.OptionalInt.of(0), g.widgets().get(1).style().orElseThrow().marks());
         assertEquals(Optional.of(WidgetStyle.Frame.NONE), g.panels().get(0).style().orElseThrow().frame());
+        assertEquals(Optional.of(WidgetStyle.Depth.BELOW), g.panels().get(0).style().orElseThrow().depth());
         WidgetStyle tab = g.panels().get(0).widgets().get(0).style().orElseThrow();
         assertEquals(Optional.of(WidgetStyle.Variant.TAB), tab.variant());
         assertEquals(Optional.of(Identifier.parse("mypack:tab")), tab.sprite());
@@ -105,10 +106,10 @@ class GuiStyleValidationTest {
                 {"id": "in", "type": "foundry_apparatus:item_slot", "x": 55, "y": 34, "width": 18, "height": 18, "target_binding": "input",
                  "style": {"variant": "tab", "fill_sprite": "mypack:energy"}},
                 {"id": "inventory", "type": "foundry_apparatus:player_inventory", "x": 7, "y": 83, "width": 162, "height": 76,
-                 "style": {"highlight": "outline", "frame": "none", "marks": 2}}""";
+                 "style": {"highlight": "outline", "frame": "none", "marks": 2, "depth": "below"}}""";
         LoadSnapshot s = load(gui("", widgets), SPRITES);
         assertEquals(List.of("/widgets/0/style/variant", "/widgets/0/style/fill_sprite", "/widgets/1/style/highlight",
-                "/widgets/1/style/frame", "/widgets/1/style/marks"), pointers(s, "FA-SCH-004"));
+                "/widgets/1/style/frame", "/widgets/1/style/marks", "/widgets/1/style/depth"), pointers(s, "FA-SCH-004"));
     }
 
     @Test

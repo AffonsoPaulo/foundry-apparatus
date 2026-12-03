@@ -39,8 +39,8 @@ Slots and gauges show the color of their storage, so players can tell which stor
 
 | Value | What players see |
 | --- | --- |
-| `outline` | A one-pixel border in the storage's color. This is the default. |
-| `tint` | The inside of the slot or gauge colored with the storage's color. |
+| `outline` | A border in the storage's color, darker on the top and left edges like a slot's bevel. This is the default. |
+| `tint` | The inside of the slot or gauge colored with the storage's color, with a soft ring around it. |
 | `none` | No color: a plain slot or gauge. |
 
 The color comes from [`storage_styles`](/docs/digging-deeper/panels-and-buttons#storage-names-and-colors). While a player points at a storage's button, or configures that storage's sides, its slots and gauges are also lit up.
@@ -127,11 +127,30 @@ A gauge can be any size and any look. Set `width` and `height` for its shape, `s
 }
 ```
 
-Give `green_segments.png` a `tile` scaling so the segments repeat instead of stretching. The fill is cut as a rectangle in the gauge's [direction](/docs/the-basics/screens#gauge), so round or curved gauges are not possible yet.
+Give `green_segments.png` a `tile` scaling so the segments repeat instead of stretching.
 
-### Panels without a background
+Gauges can lie down too. Make the gauge wider than tall and set its direction to `right` (or `left`); the level marks follow the long side. This works for every gauge: energy, items, and any fluid tank, including a tank the machine fills itself:
 
-`frame` only exists on panels. `none` draws no background, which is what you want for a panel that only holds tabs:
+```json
+{
+  "id": "steam",
+  "type": "foundry_apparatus:resource_gauge",
+  "x": 44,
+  "y": 62,
+  "width": 88,
+  "height": 10,
+  "target_binding": "steam_out",
+  "params": {
+    "direction": "right"
+  }
+}
+```
+
+ The fill is cut as a rectangle in the gauge's [direction](/docs/the-basics/screens#gauge), so round or curved gauges are not possible yet.
+
+### Panels without a background, or under the screen
+
+Two style fields only exist on panels. `frame: none` draws no background, which is what you want for a panel that only holds tabs. `depth: below` draws the panel under the main panel instead of over it, so tabs that overlap the screen's edge look like they come out from under it:
 
 ```json
 {
@@ -141,7 +160,8 @@ Give `green_segments.png` a `tile` scaling so the segments repeat instead of str
   "width": 24,
   "height": 70,
   "style": {
-    "frame": "none"
+    "frame": "none",
+    "depth": "below"
   },
   "widgets": []
 }
@@ -159,7 +179,7 @@ The screen's `colors` change the colors that are not part of a sprite. Every key
   "title": "#404040",
   "focus_outline": "#ffffff",
   "focus_fill": "#40ffffff",
-  "tint_opacity": 0.38,
+  "tint_opacity": 0.55,
   "progress_fill": "#ffffff",
   "status": {
     "running": "#3fbf3f",
@@ -178,7 +198,7 @@ The screen's `colors` change the colors that are not part of a sprite. Every key
 | `blocked_face` | Faces set to "blocked" in the side configuration. |
 | `title` | The screen title and the "Inventory" label. |
 | `focus_outline`, `focus_fill` | The light on the storage a player points at. |
-| `tint_opacity` | How strong `highlight: tint` is, from `0` (invisible) to `1` (solid). |
+| `tint_opacity` | How strong `highlight: tint` is, from `0` (invisible) to `1` (solid). The default is `0.55`. |
 | `progress_fill` | Progress bars that are not the arrow. |
 | `status` | The status light, per machine state. |
 
@@ -222,7 +242,7 @@ The colors file has the same keys as [`colors`](#colors). A screen's own `colors
 | --- | --- |
 | `panel` | The background of panels without a background texture. |
 | `slot` | An item slot. |
-| `outline` | The storage color border (drawn in the storage's color, so keep it white). |
+| `outline` | The storage color border (multiplied by the storage's color: white for the full color, gray for darker edges). |
 | `gauge`, `gauge_mark` | The empty gauge and its level marks. |
 | `energy`, `item_bar` | The filled part of energy and item gauges. Fluids use their own texture. |
 | `progress`, `progress_full` | The arrow, empty and full. |

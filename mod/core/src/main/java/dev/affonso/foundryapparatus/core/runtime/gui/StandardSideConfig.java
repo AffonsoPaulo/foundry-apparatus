@@ -17,7 +17,7 @@ import java.util.Optional;
 import java.util.OptionalInt;
 
 /**
- * The side configuration a machine gets when its author declares none: tabs attached to the right edge of the screen,
+ * The side configuration a machine gets when its author declares none: tabs coming out from under the right edge of the screen,
  * one per storage in that storage's colour, and a panel beside the tabs with the faces of the selected storage. It is
  * built as ordinary panels and widgets (exactly what an author could write), so the screen has one code path. Ids start
  * with {@code $}, which author ids cannot, so they never clash.
@@ -37,9 +37,10 @@ public final class StandardSideConfig {
     private static final Identifier SIDE_CONFIG_BUTTON = Identifier.of("foundry_apparatus", "side_config_button");
     private static final SourceSpan GENERATED = SourceSpan.of("<generated>", "");
     private static final WidgetStyle TAB = new WidgetStyle(Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
-            Optional.empty(), Optional.of(WidgetStyle.Variant.TAB), Optional.empty(), java.util.OptionalInt.empty());
+            Optional.empty(), Optional.of(WidgetStyle.Variant.TAB), Optional.empty(), java.util.OptionalInt.empty(), Optional.empty());
     private static final WidgetStyle NO_FRAME = new WidgetStyle(Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
-            Optional.empty(), Optional.empty(), Optional.of(WidgetStyle.Frame.NONE), java.util.OptionalInt.empty());
+            Optional.empty(), Optional.empty(), Optional.of(WidgetStyle.Frame.NONE), java.util.OptionalInt.empty(),
+            Optional.of(WidgetStyle.Depth.BELOW));
 
     private StandardSideConfig() {
     }

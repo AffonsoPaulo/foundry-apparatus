@@ -551,7 +551,7 @@ public final class DefinitionReader {
      */
     private WidgetStyle widgetStyle(JsonObject object, String kind) {
         ObjectReader s = ctx.reader(object);
-        s.allow("highlight", "sprite", "hover_sprite", "selected_sprite", "fill_sprite", "variant", "frame", "marks");
+        s.allow("highlight", "sprite", "hover_sprite", "selected_sprite", "fill_sprite", "variant", "frame", "marks", "depth");
         Optional<WidgetStyle.Highlight> highlight = s.enumValue("highlight", false, List.of("outline", "tint", "none"))
                 .map(v -> WidgetStyle.Highlight.valueOf(v.toUpperCase(Locale.ROOT)));
         Optional<Identifier> sprite = s.identifier("sprite", false);
@@ -564,6 +564,8 @@ public final class DefinitionReader {
                 .map(v -> WidgetStyle.Frame.valueOf(v.toUpperCase(Locale.ROOT)));
         java.util.OptionalInt marks = s.integer("marks", false, 0, WidgetStyle.MAX_MARKS).stream()
                 .mapToInt(v -> (int) v).findFirst();
+        Optional<WidgetStyle.Depth> depth = s.enumValue("depth", false, List.of("above", "below"))
+                .map(v -> WidgetStyle.Depth.valueOf(v.toUpperCase(Locale.ROOT)));
         boolean panel = kind.equals("panel");
         noEffect(s, "highlight", !HIGHLIGHTED.contains(kind), "only item_slot and resource_gauge widgets have 'highlight'");
         noEffect(s, "hover_sprite", !BUTTONS.contains(kind), "only panel_button and side_config_button have 'hover_sprite'");
@@ -571,9 +573,10 @@ public final class DefinitionReader {
         noEffect(s, "variant", !BUTTONS.contains(kind), "only panel_button and side_config_button have 'variant'");
         noEffect(s, "fill_sprite", !FILLED.contains(kind), "only resource_gauge and progress_bar have 'fill_sprite'");
         noEffect(s, "frame", !panel, "only panels have 'frame'");
+        noEffect(s, "depth", !panel, "only panels have 'depth'");
         noEffect(s, "marks", !kind.equals("foundry_apparatus:resource_gauge"), "only resource_gauge widgets have 'marks'");
         s.finish();
-        return new WidgetStyle(highlight, sprite, hover, selected, fill, variant, frame, marks);
+        return new WidgetStyle(highlight, sprite, hover, selected, fill, variant, frame, marks, depth);
     }
 
     private static void noEffect(ObjectReader s, String field, boolean condition, String constraint) {

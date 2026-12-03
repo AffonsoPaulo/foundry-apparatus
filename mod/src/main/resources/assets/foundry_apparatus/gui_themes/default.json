@@ -5,7 +5,7 @@
   "title": "#404040",
   "focus_outline": "#ffffff",
   "focus_fill": "#40ffffff",
-  "tint_opacity": 0.38,
+  "tint_opacity": 0.55,
   "progress_fill": "#ffffff",
   "status": {
     "running": "#3fbf3f",

@@ -28,7 +28,7 @@ record ThemeColors(int[] storagePalette, int energy, int blockedFace, int title,
 
     static final ThemeColors BUILT_IN = new ThemeColors(
             new int[] {0x4C8BF5, 0xF59F00, 0x3BC9DB, 0xF06595, 0x9775FA, 0x51CF66, 0xFCC419, 0x20C997}, 0xE03131, 0x5A5A5A,
-            0xFF404040, 0xFFFFFFFF, 0x40FFFFFF, 0x60, 0xFFFFFFFF, 0xFF3FBF3F, 0xFFD8B030, 0xFFD03030, 0xFF9040C0, 0xFF7F7F7F);
+            0xFF404040, 0xFFFFFFFF, 0x40FFFFFF, 0x8C, 0xFFFFFFFF, 0xFF3FBF3F, 0xFFD8B030, 0xFFD03030, 0xFF9040C0, 0xFF7F7F7F);
 
     /** The theme's colours over the default theme's, over {@link #BUILT_IN}. */
     static ThemeColors load(String theme) {

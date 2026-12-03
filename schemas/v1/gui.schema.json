@@ -170,7 +170,8 @@
           "$ref": "#/$defs/style",
           "description": "How the widget looks; options its type does not use are rejected.",
           "properties": {
-            "frame": false
+            "frame": false,
+            "depth": false
           }
         }
       },
@@ -476,6 +477,13 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 16
+        },
+        "depth": {
+          "description": "Panels only: drawn over the main panel (default) or under it, so the main panel's edge covers where they meet (tabs that come out from under the screen).",
+          "enum": [
+            "above",
+            "below"
+          ]
         }
       }
     },

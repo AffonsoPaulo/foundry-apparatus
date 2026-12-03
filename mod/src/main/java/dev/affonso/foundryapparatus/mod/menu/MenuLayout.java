@@ -39,9 +39,9 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
      * panel/none.
      */
     public record Style(String highlight, String sprite, String hoverSprite, String selectedSprite, String fillSprite, String variant,
-            String frame, int marks) {
+            String frame, int marks, String depth) {
         /** {@code marks} -1: the default (quarter marks). */
-        public static final Style NONE = new Style("", "", "", "", "", "", "", -1);
+        public static final Style NONE = new Style("", "", "", "", "", "", "", -1, "");
     }
 
     /** Where the title is drawn: {@code align} is left, center, right or hidden; {@code x}/{@code y} override when set. */
@@ -298,7 +298,7 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
         java.util.function.Function<Optional<Identifier>, String> id = o -> o.map(i -> truncate(i.toString(), MAX_STRING)).orElse("");
         return new Style(ws.highlight().map(Enum::name).orElse(""), id.apply(ws.sprite()), id.apply(ws.hoverSprite()),
                 id.apply(ws.selectedSprite()), id.apply(ws.fillSprite()), ws.variant().map(Enum::name).orElse(""),
-                ws.frame().map(Enum::name).orElse(""), ws.marks().orElse(-1));
+                ws.frame().map(Enum::name).orElse(""), ws.marks().orElse(-1), ws.depth().map(Enum::name).orElse(""));
     }
 
     private static ResourceLocation location(Identifier id) {
@@ -352,6 +352,7 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
                 buf.writeUtf(field, MAX_STRING);
             }
             buf.writeVarInt(st.marks() + 1);
+            buf.writeUtf(st.depth(), MAX_STRING);
         }
         buf.writeVarInt(layout.colors.size());
         new java.util.TreeMap<>(layout.colors).forEach((k, v) -> {
@@ -424,8 +425,9 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
             String variant = buf.readUtf(MAX_STRING);
             String frame = buf.readUtf(MAX_STRING);
             int marks = buf.readVarInt() - 1;
+            String depth = buf.readUtf(MAX_STRING);
             styles.add(new Style(highlight, sprite, hover, selected, fill, variant, frame,
-                    marks >= 0 && marks <= GuiLayoutDefinition.WidgetStyle.MAX_MARKS ? marks : -1));
+                    marks >= 0 && marks <= GuiLayoutDefinition.WidgetStyle.MAX_MARKS ? marks : -1, depth));
         }
         List<Panel> checked = new ArrayList<>(panelCount);
         for (Panel p : panels) {
