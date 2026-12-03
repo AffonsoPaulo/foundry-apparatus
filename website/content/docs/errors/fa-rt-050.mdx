@@ -1,0 +1,13 @@
+---
+title: "FA-RT-050"
+description: "Scheduled action queue is full (…); the action was dropped."
+since: "0.1.0"
+---
+
+<DiagnosticFacts code="FA-RT-050" />
+
+## How to fix
+
+Reduce delayed actions or raise the limit in the server config.
+
+Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).

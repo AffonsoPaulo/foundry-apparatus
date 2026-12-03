@@ -1,0 +1,19 @@
+---
+title: Machine
+description: Every field of a machine file (foundry_apparatus/machines/*.json), read straight from the official schema.
+since: 0.1.0
+---
+
+A machine file lives in `foundry_apparatus/machines/` and describes one machine. These tables are generated from the official schema, [`machine.schema.json`](/schemas/v1/machine.schema.json), so they always match what the validator checks. To learn what each part does step by step, start with [Your First Machine](/docs/getting-started/your-first-machine).
+
+## Top-level fields
+
+<SchemaFields file="machine.schema.json" />
+
+## Storages
+
+Each entry of `storages` is one storage: an inventory, a tank or a battery.
+
+<SchemaFields file="machine.schema.json" def="storage" />
+
+Remember: item storages use `slots` (how many different items fit at once) and, optionally, `slot_limit` (how many of each). Fluid, energy and XP storages use `capacity` instead.

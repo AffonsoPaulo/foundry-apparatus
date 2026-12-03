@@ -52,3 +52,42 @@ jobs:
       # Headless game test server: runs every GameTest and exits non-zero on failure.
       - name: Run GameTests (1.21.1-neoforge)
         run: ./gradlew ":1.21.1-neoforge:runGameTestServer" --console=plain
+
+  docs:
+    name: Docs portal
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: website
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7.0.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 25
+          cache: npm
+          cache-dependency-path: website/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      # Static export (copies schemas/v1 to /schemas/v1/ first).
+      - name: Build
+        run: npm run build
+
+      # After the build, which generates the MDX sources the types refer to.
+      - name: Type check
+        run: npm run types:check
+
+      # Blocking: no internal link, image or script may point nowhere, and every schema $id must match its address.
+      - name: Check links
+        run: npm run verify:links
+
+      # Every diagnostic code has a page and no page is orphaned; the four sections become blocking with spec 005.
+      - name: Check error pages
+        run: npm run verify:errors

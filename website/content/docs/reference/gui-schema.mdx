@@ -1,0 +1,23 @@
+---
+title: GUI
+description: Every field of a GUI layout (foundry_apparatus/guis/*.json, or the "gui" of a machine), read straight from the official schema.
+since: 0.1.0
+---
+
+A GUI layout describes the screen of a machine. It can live in its own file in `foundry_apparatus/guis/` (and machines point at it by id), or directly inside a machine file as `"gui": { ... }`. These tables are generated from the official schema, [`gui.schema.json`](/schemas/v1/gui.schema.json). For a first screen, see [Your First Machine](/docs/getting-started/your-first-machine).
+
+## Layout
+
+<SchemaFields file="gui.schema.json" def="layout" />
+
+## Widgets
+
+Each entry of `widgets` is one piece of the screen: a slot, a gauge, a progress arrow, the player inventory, a button.
+
+<SchemaFields file="gui.schema.json" def="widget" />
+
+## Panels
+
+Each entry of `panels` is an extra panel beside, over or attached to the main one. Panels are accepted and validated in this version; they are drawn in game starting with the next release.
+
+<SchemaFields file="gui.schema.json" def="panel" />

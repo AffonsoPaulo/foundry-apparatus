@@ -1,0 +1,13 @@
+---
+title: "FA-COMPAT-004"
+description: "Definitions of '…' declare partially overlapping mc_version ranges ('…' and '…')."
+since: "0.1.0"
+---
+
+<DiagnosticFacts code="FA-COMPAT-004" />
+
+## How to fix
+
+Make the mc_version ranges disjoint.
+
+Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).

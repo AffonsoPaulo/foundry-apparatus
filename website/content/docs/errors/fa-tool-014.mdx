@@ -1,0 +1,13 @@
+---
+title: "FA-TOOL-014"
+description: "Id '…' is missing in some loaded targets (…)."
+since: "0.1.0"
+---
+
+<DiagnosticFacts code="FA-TOOL-014" />
+
+## How to fix
+
+Guard the element with load_conditions for the missing targets.
+
+Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).

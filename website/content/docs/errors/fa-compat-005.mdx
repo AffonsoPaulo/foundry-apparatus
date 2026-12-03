@@ -1,0 +1,13 @@
+---
+title: "FA-COMPAT-005"
+description: "Datapack file '…' is not an accepted override location and was ignored."
+since: "0.1.0"
+---
+
+<DiagnosticFacts code="FA-COMPAT-005" />
+
+## How to fix
+
+Only guis/ and logic/ can be overridden from data/&lt;namespace&gt;/foundry_apparatus/; machine recipes belong in data/&lt;namespace&gt;/recipe/ with "type": "foundry_apparatus:machine_recipe".
+
+Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).

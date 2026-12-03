@@ -1,0 +1,58 @@
+---
+title: Installation
+description: Put the mod in your Minecraft instance and find the folder where your machines will live.
+since: 0.1.0
+---
+
+## What you need
+
+Before you start, make sure you have:
+
+- **Minecraft 1.21.1** with **NeoForge** installed. Any launcher works: CurseForge, Prism, the official launcher with the NeoForge installer, and so on.
+- The **Foundry Apparatus** jar file, from the project's releases page.
+
+That is all. Foundry Apparatus does not need any other mod.
+
+## Install the mod
+
+<Steps>
+<Step>
+
+Open your Minecraft instance folder. In most launchers you can right-click the instance and choose something like **Open Folder**. It is the folder that contains `mods`, `saves` and `config`.
+
+</Step>
+<Step>
+
+Copy the Foundry Apparatus jar into the `mods` folder.
+
+</Step>
+<Step>
+
+Start the game once to make sure it loads. You can close it right away.
+
+</Step>
+</Steps>
+
+## Create the pack folder
+
+Everything you make lives in one folder called `foundry_apparatus`, next to `mods`. Create it now, with a `machines` folder and a `recipes` folder inside:
+
+<Files>
+  <Folder name="your instance" defaultOpen>
+    <Folder name="mods">
+      <File name="foundry_apparatus-0.1.0+mc1.21.1-neoforge.jar" />
+    </Folder>
+    <Folder name="foundry_apparatus" defaultOpen>
+      <Folder name="machines" />
+      <Folder name="recipes" />
+      <Folder name="guis" />
+    </Folder>
+    <Folder name="saves" />
+  </Folder>
+</Files>
+
+Each kind of thing has its own sub-folder: machines go in `machines`, recipes in `recipes`, screens in `guis`, and so on. Whenever you need a sub-folder that does not exist yet, just create it. Folder and file names must be lowercase.
+
+## Next steps
+
+The folder is empty for now. Let's put something in it: build [your first machine](/docs/getting-started/your-first-machine).

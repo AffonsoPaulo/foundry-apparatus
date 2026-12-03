@@ -1,0 +1,13 @@
+---
+title: "FA-EDIT-002"
+description: "Writes are disabled on this dedicated server."
+since: "0.1.0"
+---
+
+<DiagnosticFacts code="FA-EDIT-002" />
+
+## How to fix
+
+Set editor.server_write_enabled = true in the server config.
+
+Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
