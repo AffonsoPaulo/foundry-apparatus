@@ -26,5 +26,12 @@
       "direction": "in"
     }
   ],
-  "gui": "example:electric_furnace"
+  "gui": "example:electric_furnace",
+  "visual": {
+    "states": {
+      "running": {
+        "light_level": 13
+      }
+    }
+  }
 }

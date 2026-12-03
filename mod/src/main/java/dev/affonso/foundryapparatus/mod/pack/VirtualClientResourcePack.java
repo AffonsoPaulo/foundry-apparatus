@@ -64,8 +64,7 @@ public final class VirtualClientResourcePack {
         Map<String, Map<String, String>> names = new TreeMap<>();
         for (ApparatusDefinition machine : snapshot.startupModels().machines().values()) {
             if (machine.carrier() instanceof SingleBlockCarrier && registeredBlock.test(machine.id())) {
-                block(files, names, machine.id(), machine.displayName(), model(snapshot, machine.visual(), FALLBACK_BLOCK_MODEL),
-                        ((SingleBlockCarrier) machine.carrier()).rotation());
+                machine(files, names, snapshot, machine);
             }
         }
         for (AuxiliaryBlockDefinition block : snapshot.startupModels().blocks().values()) {
@@ -99,6 +98,46 @@ public final class VirtualClientResourcePack {
                 .map(Identifier::toString).orElse(fallback);
     }
 
+    /**
+     * A machine's blockstate: one variant per facing and, when its visual declares per-state looks, per operational
+     * state. A state without its own model or texture shows the base look; a texture alone becomes a model drawing it on
+     * every face.
+     */
+    private static void machine(SortedMap<String, byte[]> files, Map<String, Map<String, String>> names, LoadSnapshot snapshot,
+            ApparatusDefinition machine) {
+        Identifier id = machine.id();
+        VisualDefinition visual = machine.visual();
+        String base = visual.model().isPresent() || visual.texture().isEmpty() ? model(snapshot, visual, FALLBACK_BLOCK_MODEL)
+                : textureModel(files, id, "", visual.texture().get());
+        RotationMode rotation = ((SingleBlockCarrier) machine.carrier()).rotation();
+        if (!visual.hasOperationalStates()) {
+            block(files, names, id, machine.displayName(), base, rotation);
+            return;
+        }
+        Map<String, String> byStatus = new TreeMap<>();
+        for (String status : VisualDefinition.OPERATIONAL_STATES) {
+            VisualDefinition.StateVisual state = visual.states().get(status);
+            String model = base;
+            if (state != null && state.model().isPresent() && !snapshot.disabledElements().contains("asset:model:" + state.model().get())) {
+                model = state.model().get().toString();
+            } else if (state != null && state.model().isEmpty() && state.texture().isPresent()) {
+                model = textureModel(files, id, "_" + status, state.texture().get());
+            }
+            byStatus.put(status, model);
+        }
+        putIfAbsent(files, "assets/" + id.namespace() + "/blockstates/" + id.path() + ".json", blockstate(byStatus::get, rotation, true));
+        putIfAbsent(files, "assets/" + id.namespace() + "/models/item/" + id.path() + ".json", "{\"parent\":\"" + base + "\"}");
+        names.computeIfAbsent(id.namespace(), k -> new TreeMap<>()).put("block." + id.namespace() + "." + id.path(), machine.displayName());
+    }
+
+    /** A generated model drawing one texture on every face, kept apart from the author's own models. */
+    private static String textureModel(SortedMap<String, byte[]> files, Identifier id, String suffix, Identifier texture) {
+        String path = "block/generated/" + id.namespace() + "/" + id.path() + suffix;
+        putIfAbsent(files, "assets/foundry_apparatus/models/" + path + ".json",
+                "{\"parent\":\"minecraft:block/cube_all\",\"textures\":{\"all\":\"" + texture + "\"}}");
+        return "foundry_apparatus:" + path;
+    }
+
     private static void block(SortedMap<String, byte[]> files, Map<String, Map<String, String>> names, Identifier id,
             String displayName, String model, RotationMode rotation) {
         putIfAbsent(files, "assets/" + id.namespace() + "/blockstates/" + id.path() + ".json", blockstate(model, rotation));
@@ -126,15 +165,31 @@ public final class VirtualClientResourcePack {
      * {@code y} turns it horizontally and {@code x} points it up or down.
      */
     public static String blockstate(String model, RotationMode rotation) {
-        String m = "\"model\":\"" + model + "\"";
-        return switch (rotation) {
-            case NONE -> "{\"variants\":{\"\":{" + m + "}}}";
-            case HORIZONTAL -> "{\"variants\":{\"facing=north\":{" + m + "},\"facing=east\":{" + m + ",\"y\":90},"
-                    + "\"facing=south\":{" + m + ",\"y\":180},\"facing=west\":{" + m + ",\"y\":270}}}";
-            case ALL_DIRECTIONS -> "{\"variants\":{\"facing=north\":{" + m + "},\"facing=east\":{" + m + ",\"y\":90},"
-                    + "\"facing=south\":{" + m + ",\"y\":180},\"facing=west\":{" + m + ",\"y\":270},"
-                    + "\"facing=up\":{" + m + ",\"x\":270},\"facing=down\":{" + m + ",\"x\":90}}}";
+        return blockstate(status -> model, rotation, false);
+    }
+
+    /** Variants per facing and, with {@code status}, per operational state ({@code idle}, {@code running}...). */
+    public static String blockstate(java.util.function.Function<String, String> modelForStatus, RotationMode rotation, boolean status) {
+        String[][] facings = switch (rotation) {
+            case NONE -> new String[][] {{"", "", ""}};
+            case HORIZONTAL -> new String[][] {{"facing=north", "", ""}, {"facing=east", "", ",\"y\":90"},
+                    {"facing=south", "", ",\"y\":180"}, {"facing=west", "", ",\"y\":270"}};
+            case ALL_DIRECTIONS -> new String[][] {{"facing=north", "", ""}, {"facing=east", "", ",\"y\":90"},
+                    {"facing=south", "", ",\"y\":180"}, {"facing=west", "", ",\"y\":270"}, {"facing=up", "", ",\"x\":270"},
+                    {"facing=down", "", ",\"x\":90"}};
         };
+        java.util.List<String> statuses = status ? VisualDefinition.OPERATIONAL_STATES : java.util.List.of("");
+        StringBuilder sb = new StringBuilder("{\"variants\":{");
+        boolean first = true;
+        for (String[] facing : facings) {
+            for (String s : statuses) {
+                String key = facing[0].isEmpty() ? (s.isEmpty() ? "" : "status=" + s) : facing[0] + (s.isEmpty() ? "" : ",status=" + s);
+                sb.append(first ? "" : ",").append('"').append(key).append("\":{\"model\":\"").append(modelForStatus.apply(s)).append('"')
+                        .append(facing[2]).append('}');
+                first = false;
+            }
+        }
+        return sb.append("}}").toString();
     }
 
     private static void putIfAbsent(SortedMap<String, byte[]> files, String path, String json) {

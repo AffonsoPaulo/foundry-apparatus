@@ -144,7 +144,9 @@ public final class DefinitionReader {
         List<VisualDefinition.AssetReference> refs = new ArrayList<>();
         Optional<Identifier> model = r.identifier("model", false);
         model.ifPresent(m -> refs.add(new VisualDefinition.AssetReference(m, "model", r.spanOf("model"))));
-        r.identifier("texture", false).ifPresent(t -> refs.add(new VisualDefinition.AssetReference(t, "texture", r.spanOf("texture"))));
+        Optional<Identifier> texture = r.identifier("texture", false);
+        texture.ifPresent(t -> refs.add(new VisualDefinition.AssetReference(t, "texture", r.spanOf("texture"))));
+        Map<String, VisualDefinition.StateVisual> stateVisuals = new java.util.TreeMap<>();
         r.object("states", false).ifPresent(states -> {
             for (JsonObject.Member state : states.members().values()) {
                 if (!List.of("idle", "running", "paused", "errored", "formed", "unformed").contains(state.name())) {
@@ -156,10 +158,15 @@ public final class DefinitionReader {
                     ctx.out().report(DiagnosticCodes.FA_SCH_002, state.value().span(), Map.of("field", state.name(), "expected", "object"));
                     continue;
                 }
-                ObjectReader sr = r.child(so).allow("model", "texture");
-                sr.identifier("model", false).ifPresent(m -> refs.add(new VisualDefinition.AssetReference(m, "model", sr.spanOf("model"))));
-                sr.identifier("texture", false).ifPresent(t -> refs.add(new VisualDefinition.AssetReference(t, "texture", sr.spanOf("texture"))));
+                ObjectReader sr = r.child(so).allow("model", "texture", "light_level");
+                Optional<Identifier> stateModel = sr.identifier("model", false);
+                stateModel.ifPresent(m -> refs.add(new VisualDefinition.AssetReference(m, "model", sr.spanOf("model"))));
+                Optional<Identifier> stateTexture = sr.identifier("texture", false);
+                stateTexture.ifPresent(t -> refs.add(new VisualDefinition.AssetReference(t, "texture", sr.spanOf("texture"))));
+                java.util.OptionalLong light = sr.integer("light_level", false, 0, 15);
                 sr.finish();
+                stateVisuals.put(state.name(), new VisualDefinition.StateVisual(stateModel, stateTexture,
+                        light.isPresent() ? java.util.OptionalInt.of((int) light.getAsLong()) : java.util.OptionalInt.empty()));
             }
         });
         boolean animated = false;
@@ -170,7 +177,7 @@ public final class DefinitionReader {
             }
         }
         r.finish();
-        return new VisualDefinition(model, refs, animated);
+        return new VisualDefinition(model, texture, stateVisuals, refs, animated);
     }
 
     /** A {@code {"id": ...}} or {@code {"tag": ...}} reference, with optional {@code components}/{@code strict} (predicate). */

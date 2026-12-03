@@ -8,13 +8,20 @@
       "description": "Full 'namespace:path' identifier.",
       "type": "string",
       "pattern": "^[a-z0-9_.-]+:[a-z0-9_.-]+(/[a-z0-9_.-]+)*$",
-      "not": { "pattern": "\\.\\." }
+      "not": {
+        "pattern": "\\.\\."
+      }
     },
     "vocabulary_type": {
       "description": "Open-vocabulary type: a full identifier, or a bare name resolved to the foundry_apparatus namespace.",
       "anyOf": [
-        { "$ref": "#/$defs/identifier" },
-        { "type": "string", "pattern": "^[a-z0-9_]+$" }
+        {
+          "$ref": "#/$defs/identifier"
+        },
+        {
+          "type": "string",
+          "pattern": "^[a-z0-9_]+$"
+        }
       ]
     },
     "local_name": {
@@ -25,7 +32,9 @@
     "previous_ids": {
       "description": "Former ids of this definition, used to remap saved data after a rename.",
       "type": "array",
-      "items": { "$ref": "#/$defs/identifier" },
+      "items": {
+        "$ref": "#/$defs/identifier"
+      },
       "uniqueItems": true
     },
     "component_id": {
@@ -36,12 +45,17 @@
     "components_predicate": {
       "description": "Data components the item must have (same JSON values as /give); other components are ignored unless 'strict' is true.",
       "type": "object",
-      "propertyNames": { "$ref": "#/$defs/component_id" }
+      "propertyNames": {
+        "$ref": "#/$defs/component_id"
+      }
     },
     "components_patch": {
       "description": "Data components applied to a produced item (same JSON as vanilla recipe results); a key prefixed with '!' removes a default component.",
       "type": "object",
-      "propertyNames": { "type": "string", "pattern": "^!?([a-z0-9_.-]+:)?[a-z0-9_./-]+$" }
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^!?([a-z0-9_.-]+:)?[a-z0-9_./-]+$"
+      }
     },
     "chance": {
       "description": "Probability in percent, in (0, 100].",
@@ -55,23 +69,56 @@
     },
     "load_condition": {
       "type": "object",
-      "required": ["type"],
+      "required": [
+        "type"
+      ],
       "properties": {
-        "type": { "enum": ["mod_loaded", "mc_version", "platform", "all_of", "any_of", "not"] }
+        "type": {
+          "enum": [
+            "mod_loaded",
+            "mc_version",
+            "platform",
+            "all_of",
+            "any_of",
+            "not"
+          ]
+        }
       },
       "allOf": [
         {
-          "if": { "properties": { "type": { "const": "mod_loaded" } } },
+          "if": {
+            "properties": {
+              "type": {
+                "const": "mod_loaded"
+              }
+            }
+          },
           "then": {
-            "required": ["mod"],
-            "properties": { "type": true, "mod": { "type": "string", "minLength": 1 } },
+            "required": [
+              "mod"
+            ],
+            "properties": {
+              "type": true,
+              "mod": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
             "additionalProperties": false
           }
         },
         {
-          "if": { "properties": { "type": { "const": "mc_version" } } },
+          "if": {
+            "properties": {
+              "type": {
+                "const": "mc_version"
+              }
+            }
+          },
           "then": {
-            "required": ["range"],
+            "required": [
+              "range"
+            ],
             "properties": {
               "type": true,
               "range": {
@@ -84,29 +131,75 @@
           }
         },
         {
-          "if": { "properties": { "type": { "const": "platform" } } },
+          "if": {
+            "properties": {
+              "type": {
+                "const": "platform"
+              }
+            }
+          },
           "then": {
-            "required": ["platform"],
-            "properties": { "type": true, "platform": { "enum": ["neoforge", "fabric"] } },
-            "additionalProperties": false
-          }
-        },
-        {
-          "if": { "properties": { "type": { "enum": ["all_of", "any_of"] } } },
-          "then": {
-            "required": ["conditions"],
+            "required": [
+              "platform"
+            ],
             "properties": {
               "type": true,
-              "conditions": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/load_condition" } }
+              "platform": {
+                "enum": [
+                  "neoforge",
+                  "fabric"
+                ]
+              }
             },
             "additionalProperties": false
           }
         },
         {
-          "if": { "properties": { "type": { "const": "not" } } },
+          "if": {
+            "properties": {
+              "type": {
+                "enum": [
+                  "all_of",
+                  "any_of"
+                ]
+              }
+            }
+          },
           "then": {
-            "required": ["condition"],
-            "properties": { "type": true, "condition": { "$ref": "#/$defs/load_condition" } },
+            "required": [
+              "conditions"
+            ],
+            "properties": {
+              "type": true,
+              "conditions": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "$ref": "#/$defs/load_condition"
+                }
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "not"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "condition"
+            ],
+            "properties": {
+              "type": true,
+              "condition": {
+                "$ref": "#/$defs/load_condition"
+              }
+            },
             "additionalProperties": false
           }
         }
@@ -115,17 +208,30 @@
     "load_conditions": {
       "description": "All conditions must hold for the definition to load (implicit all_of).",
       "type": "array",
-      "items": { "$ref": "#/$defs/load_condition" }
+      "items": {
+        "$ref": "#/$defs/load_condition"
+      }
     },
     "definition_header": {
       "description": "Fields shared by every definition file.",
       "type": "object",
-      "required": ["schema_version", "id"],
+      "required": [
+        "schema_version",
+        "id"
+      ],
       "properties": {
-        "$schema": { "type": "string" },
-        "schema_version": { "const": 1 },
-        "id": { "$ref": "#/$defs/identifier" },
-        "load_conditions": { "$ref": "#/$defs/load_conditions" }
+        "$schema": {
+          "type": "string"
+        },
+        "schema_version": {
+          "const": 1
+        },
+        "id": {
+          "$ref": "#/$defs/identifier"
+        },
+        "load_conditions": {
+          "$ref": "#/$defs/load_conditions"
+        }
       },
       "patternProperties": {
         "^[a-z0-9_.-]+:[a-z0-9_./-]+$": {
@@ -136,10 +242,16 @@
     "typed_entry": {
       "description": "Open-vocabulary entry (trigger, condition, action or widget); params are validated against the registered descriptor.",
       "type": "object",
-      "required": ["type"],
+      "required": [
+        "type"
+      ],
       "properties": {
-        "type": { "$ref": "#/$defs/vocabulary_type" },
-        "params": { "type": "object" }
+        "type": {
+          "$ref": "#/$defs/vocabulary_type"
+        },
+        "params": {
+          "type": "object"
+        }
       },
       "additionalProperties": false
     },
@@ -147,33 +259,87 @@
       "description": "Reference to a concrete resource by id or by tag.",
       "type": "object",
       "properties": {
-        "id": { "$ref": "#/$defs/identifier" },
-        "tag": { "$ref": "#/$defs/identifier" },
-        "components": { "$ref": "#/$defs/components_predicate" },
-        "strict": { "description": "Require exactly the listed components and no others.", "type": "boolean", "default": false }
+        "id": {
+          "$ref": "#/$defs/identifier"
+        },
+        "tag": {
+          "$ref": "#/$defs/identifier"
+        },
+        "components": {
+          "$ref": "#/$defs/components_predicate"
+        },
+        "strict": {
+          "description": "Require exactly the listed components and no others.",
+          "type": "boolean",
+          "default": false
+        }
       },
       "oneOf": [
-        { "required": ["id"], "not": { "required": ["tag"] } },
-        { "required": ["tag"], "not": { "required": ["id"] } }
+        {
+          "required": [
+            "id"
+          ],
+          "not": {
+            "required": [
+              "tag"
+            ]
+          }
+        },
+        {
+          "required": [
+            "tag"
+          ],
+          "not": {
+            "required": [
+              "id"
+            ]
+          }
+        }
       ]
     },
     "resource_amount": {
       "description": "A quantity of a resource in the JSON unit of its type (items, mB, FE, xp, signal).",
       "type": "object",
-      "required": ["type", "amount"],
+      "required": [
+        "type",
+        "amount"
+      ],
       "properties": {
-        "type": { "$ref": "#/$defs/vocabulary_type" },
-        "id": { "$ref": "#/$defs/identifier" },
-        "tag": { "$ref": "#/$defs/identifier" },
-        "amount": { "type": "integer", "minimum": 1 },
-        "chance": { "$ref": "#/$defs/chance" },
-        "consumption": { "enum": ["start", "per_tick", "end"] },
-        "storage": { "$ref": "#/$defs/local_name" },
+        "type": {
+          "$ref": "#/$defs/vocabulary_type"
+        },
+        "id": {
+          "$ref": "#/$defs/identifier"
+        },
+        "tag": {
+          "$ref": "#/$defs/identifier"
+        },
+        "amount": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "chance": {
+          "$ref": "#/$defs/chance"
+        },
+        "consumption": {
+          "enum": [
+            "start",
+            "per_tick",
+            "end"
+          ]
+        },
+        "storage": {
+          "$ref": "#/$defs/local_name"
+        },
         "components": {
           "description": "Inputs: components the resource must have (predicate). Outputs: components applied to the produced resource (patch; '!' removes a default).",
           "$ref": "#/$defs/components_patch"
         },
-        "strict": { "description": "Inputs only: require exactly the listed components.", "type": "boolean", "default": false },
+        "strict": {
+          "description": "Inputs only: require exactly the listed components.",
+          "type": "boolean",
+          "default": false
+        },
         "consume": {
           "description": "Inputs only: false makes the item a catalyst (required, never consumed).",
           "type": "boolean",
@@ -187,31 +353,68 @@
         "remainder": {
           "description": "Inputs only (items): what is left after the item is consumed. 'auto' (default) uses the game's crafting remainder (water bucket -> bucket), 'none' leaves nothing, or an explicit item.",
           "oneOf": [
-            { "enum": ["auto", "none"] },
+            {
+              "enum": [
+                "auto",
+                "none"
+              ]
+            },
             {
               "type": "object",
-              "required": ["id"],
+              "required": [
+                "id"
+              ],
               "properties": {
-                "id": { "$ref": "#/$defs/identifier" },
-                "components": { "$ref": "#/$defs/components_patch" }
+                "id": {
+                  "$ref": "#/$defs/identifier"
+                },
+                "components": {
+                  "$ref": "#/$defs/components_patch"
+                }
               },
               "additionalProperties": false
             }
           ]
         },
-        "params": { "type": "object" }
+        "params": {
+          "type": "object"
+        }
       },
-      "not": { "required": ["id", "tag"] },
+      "not": {
+        "required": [
+          "id",
+          "tag"
+        ]
+      },
       "additionalProperties": false
     },
     "block_properties": {
       "type": "object",
       "properties": {
-        "hardness": { "type": "number", "minimum": 0 },
-        "blast_resistance": { "type": "number", "minimum": 0 },
-        "light_level": { "type": "integer", "minimum": 0, "maximum": 15 },
-        "mining_tool": { "enum": ["pickaxe", "axe", "shovel", "hoe"] },
-        "requires_correct_tool": { "type": "boolean" }
+        "hardness": {
+          "type": "number",
+          "minimum": 0
+        },
+        "blast_resistance": {
+          "type": "number",
+          "minimum": 0
+        },
+        "light_level": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 15
+        },
+        "mining_tool": {
+          "enum": [
+            "pickaxe",
+            "axe",
+            "shovel",
+            "hoe"
+          ]
+        },
+        "requires_correct_tool": {
+          "type": "boolean"
+        }
       },
       "additionalProperties": false
     },
@@ -219,24 +422,68 @@
       "description": "Models and textures per state. 'formed' is separate from the operational state (idle, running, paused, errored).",
       "type": "object",
       "properties": {
-        "model": { "$ref": "#/$defs/identifier" },
-        "texture": { "$ref": "#/$defs/identifier" },
+        "model": {
+          "$ref": "#/$defs/identifier"
+        },
+        "texture": {
+          "$ref": "#/$defs/identifier",
+          "description": "A texture drawn on every face of the block when no 'model' is declared."
+        },
         "states": {
           "type": "object",
-          "propertyNames": { "enum": ["idle", "running", "paused", "errored", "formed", "unformed"] },
+          "propertyNames": {
+            "enum": [
+              "idle",
+              "running",
+              "paused",
+              "errored",
+              "formed",
+              "unformed"
+            ]
+          },
           "additionalProperties": {
             "type": "object",
             "properties": {
-              "model": { "$ref": "#/$defs/identifier" },
-              "texture": { "$ref": "#/$defs/identifier" }
+              "model": {
+                "$ref": "#/$defs/identifier",
+                "description": "The model shown in this state."
+              },
+              "texture": {
+                "$ref": "#/$defs/identifier",
+                "description": "A texture drawn on every face in this state, when the state has no 'model'."
+              },
+              "light_level": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 15,
+                "description": "The light the block gives off in this state, from 0 to 15, instead of the physical 'light_level'."
+              }
             },
             "additionalProperties": false
+          },
+          "description": "What changes per state. 'idle', 'running', 'paused' and 'errored' follow the machine's operational state; 'formed' and 'unformed' are for multiblocks. A state without 'model' or 'texture' keeps the base look."
+        },
+        "animated_parts": {
+          "type": "array",
+          "items": {
+            "type": "object"
           }
         },
-        "animated_parts": { "type": "array", "items": { "type": "object" } },
-        "skeletal": { "type": "object" },
-        "particles": { "type": "array", "items": { "type": "object" } },
-        "sounds": { "type": "array", "items": { "type": "object" } }
+        "skeletal": {
+          "type": "object"
+        },
+        "particles": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "sounds": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        }
       },
       "additionalProperties": false
     }

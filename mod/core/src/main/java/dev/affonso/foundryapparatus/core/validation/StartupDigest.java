@@ -76,6 +76,12 @@ public final class StartupDigest {
     }
 
     private static void assets(StringBuilder sb, VisualDefinition visual) {
+        // The states decide the block's properties and light levels (registry content), so they are part of the digest.
+        new java.util.TreeMap<>(visual.states()).forEach((name, state) -> sb.append("state|").append(name).append('|')
+                .append(state.model().map(Object::toString).orElse("")).append('|')
+                .append(state.texture().map(Object::toString).orElse("")).append('|')
+                .append(state.lightLevel().isPresent() ? state.lightLevel().getAsInt() : -1).append('\n'));
+        sb.append("texture|").append(visual.texture().map(Object::toString).orElse("")).append('\n');
         visual.assetReferences().forEach(a -> sb.append("asset|").append(a.kind()).append('|').append(a.id()).append('\n'));
     }
 

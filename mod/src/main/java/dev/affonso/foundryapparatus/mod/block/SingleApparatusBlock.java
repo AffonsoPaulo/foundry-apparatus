@@ -2,7 +2,10 @@ package dev.affonso.foundryapparatus.mod.block;
 
 import com.mojang.serialization.MapCodec;
 import dev.affonso.foundryapparatus.core.api.Identifier;
+import dev.affonso.foundryapparatus.core.api.ResourceTypeDescriptor;
 import dev.affonso.foundryapparatus.core.model.ApparatusDefinition;
+import dev.affonso.foundryapparatus.core.model.StorageSlotSpec;
+import dev.affonso.foundryapparatus.core.model.VisualDefinition;
 import dev.affonso.foundryapparatus.core.model.BlockPhysicalProperties;
 import dev.affonso.foundryapparatus.core.model.CarrierDefinition.RotationMode;
 import dev.affonso.foundryapparatus.core.model.CarrierDefinition.SingleBlockCarrier;
@@ -37,18 +40,26 @@ import org.jetbrains.annotations.Nullable;
 /**
  * A {@code single_block} apparatus registered from its JSON definition. Pistons cannot move it (the contents live in
  * its block entity). It turns to face the player who places it, horizontally or in all directions as the definition's
- * {@code rotation} says, so its relative faces (front, left...) follow it. Visual state and redstone output belong to
- * later tasks (spec 002 T013).
+ * {@code rotation} says, so its relative faces (front, left...) follow it. When the visual declares per-state looks,
+ * the block carries a {@code status} property that follows the machine's operational state. It emits the signal of its
+ * redstone output storages and gives comparators how full it is.
  */
 public final class SingleApparatusBlock extends BaseEntityBlock {
 
-    /** The block state definition is built inside the super constructor, before fields exist: the rotation travels here. */
-    private static final ThreadLocal<RotationMode> CONSTRUCTING = new ThreadLocal<>();
+    /** The block state definition is built inside the super constructor, before fields exist: these travel here. */
+    private static final ThreadLocal<Building> CONSTRUCTING = new ThreadLocal<>();
+
+    private record Building(RotationMode rotation, boolean status) {
+    }
 
     private final Identifier definitionId;
     private final String displayName;
     private final RotationMode rotation;
     private final boolean hasGui;
+    /** The block shows its operational state ({@code status} property): the visual declares per-state looks. */
+    private final boolean showsStatus;
+    /** A redstone storage that emits ({@code out} or {@code both}) makes the block a signal source. */
+    private final boolean emitsRedstone;
 
     public SingleApparatusBlock(ApparatusDefinition definition) {
         super(constructing(definition));
@@ -57,13 +68,24 @@ public final class SingleApparatusBlock extends BaseEntityBlock {
         this.displayName = definition.displayName();
         this.rotation = rotationOf(definition);
         this.hasGui = definition.guiRef().isPresent() || definition.inlineGui().isPresent();
+        this.showsStatus = definition.visual().hasOperationalStates();
+        this.emitsRedstone = definition.storages().stream().anyMatch(s -> s.resourceType().equals(ResourceTypeDescriptor.REDSTONE)
+                && s.direction() != StorageSlotSpec.Direction.IN);
+        BlockState initial = stateDefinition.any();
         Optional<DirectionProperty> facing = facingProperty(rotation);
-        facing.ifPresent(property -> registerDefaultState(stateDefinition.any().setValue(property, Direction.NORTH)));
+        if (facing.isPresent()) {
+            initial = initial.setValue(facing.get(), Direction.NORTH);
+        }
+        if (showsStatus) {
+            initial = initial.setValue(MachineStatus.PROPERTY, MachineStatus.IDLE);
+        }
+        registerDefaultState(initial);
     }
 
     private static BlockBehaviour.Properties constructing(ApparatusDefinition definition) {
-        CONSTRUCTING.set(rotationOf(definition));
-        return properties(definition.carrier() instanceof SingleBlockCarrier single ? single.properties() : BlockPhysicalProperties.DEFAULT);
+        CONSTRUCTING.set(new Building(rotationOf(definition), definition.visual().hasOperationalStates()));
+        return properties(definition.carrier() instanceof SingleBlockCarrier single ? single.properties() : BlockPhysicalProperties.DEFAULT,
+                definition.visual());
     }
 
     private static RotationMode rotationOf(ApparatusDefinition definition) {
@@ -80,8 +102,11 @@ public final class SingleApparatusBlock extends BaseEntityBlock {
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        RotationMode mode = CONSTRUCTING.get();
-        facingProperty(mode == null ? RotationMode.NONE : mode).ifPresent(builder::add);
+        Building building = CONSTRUCTING.get();
+        facingProperty(building == null ? RotationMode.NONE : building.rotation()).ifPresent(builder::add);
+        if (building != null && building.status()) {
+            builder.add(MachineStatus.PROPERTY);
+        }
     }
 
     public RotationMode rotation() {
@@ -138,9 +163,20 @@ public final class SingleApparatusBlock extends BaseEntityBlock {
 
     /** Game block properties from the JSON physical properties; the loot table is the default {@code <ns>:blocks/<path>}. */
     static BlockBehaviour.Properties properties(BlockPhysicalProperties physical) {
+        return properties(physical, VisualDefinition.NONE);
+    }
+
+    /** Light: the state's own {@code light_level} when it declares one, else the physical {@code light_level}. */
+    static BlockBehaviour.Properties properties(BlockPhysicalProperties physical, VisualDefinition visual) {
+        int[] light = new int[MachineStatus.values().length];
+        for (MachineStatus status : MachineStatus.values()) {
+            VisualDefinition.StateVisual state = visual.states().get(status.getSerializedName());
+            light[status.ordinal()] = state != null && state.lightLevel().isPresent() ? state.lightLevel().getAsInt() : physical.lightLevel();
+        }
         BlockBehaviour.Properties properties = BlockBehaviour.Properties.of()
                 .strength((float) physical.hardness(), (float) physical.blastResistance())
-                .lightLevel(state -> physical.lightLevel())
+                .lightLevel(state -> state.hasProperty(MachineStatus.PROPERTY) ? light[state.getValue(MachineStatus.PROPERTY).ordinal()]
+                        : physical.lightLevel())
                 .pushReaction(PushReaction.BLOCK);
         if (physical.requiresCorrectTool()) {
             properties = properties.requiresCorrectToolForDrops();
@@ -150,6 +186,56 @@ public final class SingleApparatusBlock extends BaseEntityBlock {
 
     public Identifier definitionId() {
         return definitionId;
+    }
+
+    /** True when the block carries the {@code status} property (its visual changes with the operational state). */
+    public boolean showsStatus() {
+        return showsStatus;
+    }
+
+    // ------------------------------------------------------------------------------------------ redstone and owner
+
+    /** A changed neighbour may change the received signal: the machine hears it at once, even when dormant. */
+    @Override
+    protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block neighbor, BlockPos from, boolean moving) {
+        super.neighborChanged(state, level, pos, neighbor, from, moving);
+        if (!level.isClientSide() && level.getBlockEntity(pos) instanceof SingleApparatusBlockEntity entity) {
+            entity.instance().ifPresent(machine -> machine.setRedstonePower(level.getBestNeighborSignal(pos)));
+        }
+    }
+
+    @Override
+    protected boolean isSignalSource(BlockState state) {
+        return emitsRedstone;
+    }
+
+    @Override
+    protected int getSignal(BlockState state, net.minecraft.world.level.BlockGetter level, BlockPos pos, Direction direction) {
+        return emitsRedstone && level.getBlockEntity(pos) instanceof SingleApparatusBlockEntity entity ? entity.emittedPower() : 0;
+    }
+
+    @Override
+    protected boolean hasAnalogOutputSignal(BlockState state) {
+        return true;
+    }
+
+    /** How full the machine is, like a vanilla container: 0 when empty, 1 to 15 with the average fill of its storages. */
+    @Override
+    protected int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos) {
+        return level.getBlockEntity(pos) instanceof SingleApparatusBlockEntity entity ? entity.comparatorSignal() : 0;
+    }
+
+    /** The player who places the machine owns it (FR-027); a machine placed by automation has no owner. */
+    @Override
+    public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable net.minecraft.world.entity.LivingEntity placer,
+            net.minecraft.world.item.ItemStack stack) {
+        super.setPlacedBy(level, pos, state, placer, stack);
+        if (!level.isClientSide() && placer instanceof Player player && level.getBlockEntity(pos) instanceof SingleApparatusBlockEntity entity) {
+            entity.instance().ifPresent(machine -> {
+                machine.setOwnerUuid(Optional.of(player.getUUID()));
+                machine.setRedstonePower(level.getBestNeighborSignal(pos));
+            });
+        }
     }
 
     /** The {@code display_name} of the definition; a language file can still override it by key. */
