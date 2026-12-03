@@ -1,0 +1,13 @@
+---
+title: "FA-SYN-001"
+description: "Malformed JSONC syntax: …."
+since: "0.1.0"
+---
+
+<DiagnosticFacts code="FA-SYN-001" />
+
+## How to fix
+
+Fix the syntax at the reported line and column (check for trailing commas, missing quotes, commas or closing brackets).
+
+Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).

@@ -1,0 +1,13 @@
+---
+title: "FA-SEC-001"
+description: "Path '…' escapes the foundry_apparatus/ folder or forms a symlink cycle."
+since: "0.1.0"
+---
+
+<DiagnosticFacts code="FA-SEC-001" />
+
+## How to fix
+
+Remove the symlink or move the file inside the foundry_apparatus/ folder.
+
+Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).

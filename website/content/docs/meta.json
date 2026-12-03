@@ -1,0 +1,11 @@
+{
+  "title": "Foundry Apparatus",
+  "pages": [
+    "index",
+    "---Getting Started---",
+    "...getting-started",
+    "---Reference---",
+    "...reference",
+    "errors"
+  ]
+}

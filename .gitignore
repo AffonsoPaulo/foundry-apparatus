@@ -1,5 +1,5 @@
 # Local Documentation, Specs & Agent Config (never commit to Git/GitHub)
-docs/
+/docs/
 specs/
 .specify/
 .agents/
