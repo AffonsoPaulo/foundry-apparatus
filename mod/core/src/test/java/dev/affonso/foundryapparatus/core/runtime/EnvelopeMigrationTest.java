@@ -35,7 +35,7 @@ class EnvelopeMigrationTest {
 
     /** Same machine with different storages (startup change across a restart). */
     private static ApparatusDefinition withStorages(ApparatusDefinition def, List<StorageSlotSpec> storages) {
-        return new ApparatusDefinition(def.header(), def.previousIds(), def.displayName(), def.carrier(), storages, def.keepContents(),
+        return new ApparatusDefinition(def.header(), def.previousIds(), def.displayName(), def.carrier(), storages, def.onBreak(),
                 def.variables(), def.guiRef(), def.inlineGui(), def.logic(), def.logicRefs(), def.visual(), def.upgrades(), def.startupFieldsDigest());
     }
 

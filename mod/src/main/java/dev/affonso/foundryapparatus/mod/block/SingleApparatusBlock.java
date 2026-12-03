@@ -116,6 +116,26 @@ public final class SingleApparatusBlock extends BaseEntityBlock {
                 .map(property -> state.rotate(mirror.getRotation(state.getValue(property)))).orElse(state);
     }
 
+    /**
+     * A creative player's break builds no drops, so a machine whose rules keep contents drops its filled item here, like
+     * a shulker box; an empty machine drops nothing. The check is the one the game uses to skip the drops (the player's
+     * game mode), so the item never drops twice.
+     */
+    @Override
+    public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, net.minecraft.world.entity.player.Player player) {
+        if (player instanceof net.minecraft.server.level.ServerPlayer server && server.gameMode.isCreative()
+                && level.getBlockEntity(pos) instanceof SingleApparatusBlockEntity entity
+                && ApparatusContentsHandler.keptState(entity).isPresent()) {
+            net.minecraft.world.item.ItemStack stack = new net.minecraft.world.item.ItemStack(this);
+            stack.applyComponents(entity.collectComponents());
+            net.minecraft.world.entity.item.ItemEntity drop = new net.minecraft.world.entity.item.ItemEntity(level, pos.getX() + 0.5,
+                    pos.getY() + 0.5, pos.getZ() + 0.5, stack);
+            drop.setDefaultPickUpDelay();
+            level.addFreshEntity(drop);
+        }
+        return super.playerWillDestroy(level, pos, state, player);
+    }
+
     /** Game block properties from the JSON physical properties; the loot table is the default {@code <ns>:blocks/<path>}. */
     static BlockBehaviour.Properties properties(BlockPhysicalProperties physical) {
         BlockBehaviour.Properties properties = BlockBehaviour.Properties.of()
@@ -152,7 +172,7 @@ public final class SingleApparatusBlock extends BaseEntityBlock {
     @Override
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
         if (!state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof SingleApparatusBlockEntity entity) {
-            entity.dropItemContents();
+            ApparatusContentsHandler.spill(entity);
         }
         super.onRemove(state, level, pos, newState, movedByPiston);
     }

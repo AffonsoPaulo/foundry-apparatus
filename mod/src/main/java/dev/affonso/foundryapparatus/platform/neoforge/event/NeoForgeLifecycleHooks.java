@@ -85,6 +85,9 @@ public final class NeoForgeLifecycleHooks {
                 dev.affonso.foundryapparatus.mod.menu.RuntimeMenu.setType(type);
                 return type;
             });
+        } else if (event.getRegistryKey().equals(Registries.DATA_COMPONENT_TYPE)) {
+            event.register(Registries.DATA_COMPONENT_TYPE, net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("foundry_apparatus",
+                    "apparatus_state"), () -> dev.affonso.foundryapparatus.mod.block.ApparatusContentsHandler.STATE);
         } else if (event.getRegistryKey().equals(Registries.CREATIVE_MODE_TAB)) {
             event.register(Registries.CREATIVE_MODE_TAB, helper -> DynamicContentRegistrar.registerCreativeTabs(helper::register));
         }

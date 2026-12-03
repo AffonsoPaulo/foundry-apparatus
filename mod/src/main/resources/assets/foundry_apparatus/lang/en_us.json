@@ -91,5 +91,14 @@
   "gui.foundry_apparatus.side.kind.fluid": "Fluids",
   "gui.foundry_apparatus.side.kind.energy": "Energy",
   "gui.foundry_apparatus.side.machine": "Sides",
-  "gui.foundry_apparatus.side.all": "Every storage of this type"
+  "gui.foundry_apparatus.side.all": "Every storage of this type",
+  "tooltip.foundry_apparatus.contents": "Stored contents:",
+  "tooltip.foundry_apparatus.contents.items": "%s items",
+  "tooltip.foundry_apparatus.contents.xp": "%s experience",
+  "tooltip.foundry_apparatus.contents.recipe": "  A recipe in progress",
+  "tooltip.foundry_apparatus.break.loses": "Breaking it loses its %s",
+  "tooltip.foundry_apparatus.break.type.items": "items",
+  "tooltip.foundry_apparatus.break.type.fluids": "fluids",
+  "tooltip.foundry_apparatus.break.type.energy": "energy",
+  "tooltip.foundry_apparatus.break.type.xp": "experience"
 }
