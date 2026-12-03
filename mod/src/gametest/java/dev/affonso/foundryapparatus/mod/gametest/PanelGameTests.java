@@ -56,8 +56,13 @@ public final class PanelGameTests {
         helper.assertTrue(layout.style(strip.style()).depth().equals("BELOW"), "the tabs come out from under the main panel");
         helper.assertTrue(layout.panels().get(2).toggle(), "the sides panel opens from a button");
         List<MenuLayout.Widget> buttons = layout.widgets().stream().filter(w -> w.kind() == MenuLayout.Kind.SIDE_CONFIG_BUTTON).toList();
-        helper.assertTrue(buttons.size() == 3 && buttons.stream().allMatch(w -> w.layer() == 1 && w.target() == 2),
-                "one button per storage (input, output, energy) on the strip, opening the sides panel: " + buttons);
+        helper.assertTrue(buttons.size() == 2 && buttons.stream().allMatch(w -> w.layer() == 1 && w.target() == 2),
+                "one tab per resource type by default (items, energy) on the strip, opening the sides panel: " + buttons);
+        helper.assertTrue(buttons.get(0).storage().equals("input") && buttons.get(1).storage().equals("energy"),
+                "each tab points at the first storage of its type: " + buttons);
+        helper.assertTrue(layout.sideConfigGroup().equals("type"), "grouped by type when the layout says nothing");
+        helper.assertTrue(layout.storages().stream().anyMatch(st -> st.id().equals("output") && st.direction().equals("OUT")),
+                "storage directions reach the client, so a face can expose each storage the way it works");
         helper.assertTrue(buttons.stream().allMatch(w -> layout.style(w.style()).variant().equals("TAB")), "the side buttons are tabs");
         helper.assertTrue(layout.theme().equals(MenuLayout.DEFAULT_THEME), "a layout without a theme uses the default one");
         io.netty.buffer.ByteBuf raw = io.netty.buffer.Unpooled.buffer();
@@ -65,6 +70,8 @@ public final class PanelGameTests {
         MenuLayout.CODEC.encode(wire, layout);
         MenuLayout decoded = MenuLayout.CODEC.decode(wire);
         raw.release();
+        helper.assertTrue(decoded.sideConfigGroup().equals(layout.sideConfigGroup()) && decoded.storages().equals(layout.storages()),
+                "the grouping and the storages reach the client unchanged");
         helper.assertTrue(decoded.styles().equals(layout.styles()) && decoded.theme().equals(layout.theme())
                 && decoded.panels().equals(layout.panels()) && decoded.widgets().equals(layout.widgets()), "styles and theme reach the client unchanged");
         helper.assertTrue(layout.colors().equals(java.util.Map.of("energy", "#f2c94c")) && decoded.colors().equals(layout.colors()),
@@ -85,6 +92,28 @@ public final class PanelGameTests {
         client.setSlotVisibility((layer, x, y) -> false);
         helper.assertTrue(!client.slots.get(0).isActive() && !client.slots.get(5).isActive(), "client slots follow the screen");
         helper.assertTrue(server.slots.get(0).isActive() && server.slots.get(5).isActive(), "server slots are always active");
+        helper.succeed();
+    }
+
+    /** A layout that sets every colour key the contract allows still reaches the client. */
+    @GameTest(template = "empty_3x3x3")
+    public static void everyColourKeyFitsThePacket(GameTestHelper helper) {
+        java.util.Map<String, String> colors = new java.util.HashMap<>();
+        for (String key : dev.affonso.foundryapparatus.core.model.GuiLayoutDefinition.COLOR_KEYS) {
+            colors.put(key, key.equals("storage_palette") ? String.join(",", java.util.Collections.nCopies(32, "#123456"))
+                    : key.equals("tint_opacity") ? "0.5" : "#abcdef");
+        }
+        for (String state : dev.affonso.foundryapparatus.core.model.GuiLayoutDefinition.STATUS_KEYS) {
+            colors.put("status." + state, "#abcdef");
+        }
+        MenuLayout layout = new MenuLayout(176, 166, Optional.empty(), List.of(), true, List.of(), MenuLayout.Title.CENTER, List.of(),
+                MenuLayout.DEFAULT_THEME, List.of(), colors);
+        io.netty.buffer.ByteBuf raw = Unpooled.buffer();
+        net.minecraft.network.FriendlyByteBuf wire = new net.minecraft.network.FriendlyByteBuf(raw);
+        MenuLayout.CODEC.encode(wire, layout);
+        MenuLayout decoded = MenuLayout.CODEC.decode(wire);
+        raw.release();
+        helper.assertTrue(decoded.colors().equals(colors), colors.size() + " colour keys survive the trip");
         helper.succeed();
     }
 

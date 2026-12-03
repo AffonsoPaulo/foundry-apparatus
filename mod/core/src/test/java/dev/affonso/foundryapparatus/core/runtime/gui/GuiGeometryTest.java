@@ -182,4 +182,22 @@ class GuiGeometryTest {
         GuiLayoutDefinition own = gui(List.of(INVENTORY, widget("faces", "side_config_panel", 50, 6, 76, 64)), List.of());
         assertSame(own, StandardSideConfig.apply(own, List.of("input")), "the author placed a side configuration");
     }
+
+    @org.junit.jupiter.api.Test
+    void theStandardSideTabsFollowTheLayoutsGrouping() {
+        List<SideGrouping.Member> members = List.of(new SideGrouping.Member("input", "item", "IN"),
+                new SideGrouping.Member("output", "item", "OUT"), new SideGrouping.Member("energy", "energy", "IN"));
+        GuiLayoutDefinition plain = gui(List.of(INVENTORY), List.of());
+        for (String group : List.of("type", "storage", "machine")) {
+            GuiLayoutDefinition gui = new GuiLayoutDefinition(plain.header(), plain.width(), plain.height(), plain.backgroundTexture(),
+                    plain.theme(), plain.title(), true, group, plain.storageStyles(), plain.colors(), plain.widgets(), plain.panels(), plain.span());
+            long tabs = StandardSideConfig.applyGrouped(gui, members).panels().stream().flatMap(p -> p.widgets().stream())
+                    .filter(w -> w.type().path().equals("side_config_button")).count();
+            org.junit.jupiter.api.Assertions.assertEquals(switch (group) {
+                case "type" -> 2L;
+                case "storage" -> 3L;
+                default -> 1L;
+            }, tabs, group);
+        }
+    }
 }

@@ -28,7 +28,7 @@ import net.minecraft.resources.ResourceLocation;
  */
 public record MenuLayout(int width, int height, Optional<ResourceLocation> background, List<Widget> widgets,
         boolean sideConfigEditable, List<StorageInfo> storages, Title title, List<Panel> panels, String theme, List<Style> styles,
-        Map<String, String> colors) {
+        Map<String, String> colors, String sideConfigGroup) {
 
     /** The theme sprites come from when a layout names none: {@code foundry_apparatus:default/<element>}. */
     public static final String DEFAULT_THEME = "foundry_apparatus:default";
@@ -53,7 +53,15 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
      * A storage the side configuration can bind a face to: its id, resource kind (item, fluid, energy) and the name and
      * colour the layout gives it ({@code name} empty and {@code color} {@code -1} when it gives none).
      */
-    public record StorageInfo(String id, String kind, String name, int color) {
+    public record StorageInfo(String id, String kind, String name, int color, String direction) {
+
+        public StorageInfo(String id, String kind, String name, int color) {
+            this(id, kind, name, color, "BOTH");
+        }
+
+        public dev.affonso.foundryapparatus.core.runtime.gui.SideGrouping.Member member() {
+            return new dev.affonso.foundryapparatus.core.runtime.gui.SideGrouping.Member(id, kind, direction);
+        }
     }
 
     /**
@@ -74,7 +82,7 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
     public static final int MAX_PANELS = 40;
     public static final int MAX_STYLES = 64;
     /** Colour keys a layout can set, and the longest value (a palette of 32 colours). */
-    public static final int MAX_COLORS = 16;
+    public static final int MAX_COLORS = 32;
     static final int MAX_COLORS_VALUE = 32 * 10;
     /** Bytes a layout may take in the opening packet, leaving room for the position, machine id and generation. */
     public static final int MAX_BYTES = 30000;
@@ -114,6 +122,13 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
         colors = Map.copyOf(colors);
     }
 
+    /** A layout with the default side configuration grouping. */
+    public MenuLayout(int width, int height, Optional<ResourceLocation> background, List<Widget> widgets, boolean sideConfigEditable,
+            List<StorageInfo> storages, Title title, List<Panel> panels, String theme, List<Style> styles, Map<String, String> colors) {
+        this(width, height, background, widgets, sideConfigEditable, storages, title, panels, theme, styles, colors,
+                GuiLayoutDefinition.DEFAULT_SIDE_CONFIG_GROUP);
+    }
+
     /** A layout without its own colours. */
     public MenuLayout(int width, int height, Optional<ResourceLocation> background, List<Widget> widgets, boolean sideConfigEditable,
             List<StorageInfo> storages, Title title, List<Panel> panels, String theme, List<Style> styles) {
@@ -151,10 +166,11 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
                 GuiLayoutDefinition.StorageStyle style = source.storageStyles().get(spec.id());
                 String name = style == null ? "" : truncate(style.name().orElse(""), MAX_STRING);
                 int color = style == null || style.color().isEmpty() ? -1 : style.color().getAsInt() & 0xFFFFFF;
-                storages.add(new StorageInfo(spec.id(), kind, name, color));
+                storages.add(new StorageInfo(spec.id(), kind, name, color, spec.direction().name()));
             }
         }
-        GuiLayoutDefinition gui = editable ? StandardSideConfig.apply(source, storages.stream().map(StorageInfo::id).toList()) : source;
+        GuiLayoutDefinition gui = editable ? StandardSideConfig.applyGrouped(source, storages.stream().map(StorageInfo::member).toList())
+                : source;
         List<GuiGeometry.PlacedPanel> placed = GuiGeometry.place(gui);
         List<Style> styles = new ArrayList<>();
         java.util.function.Function<Optional<GuiLayoutDefinition.WidgetStyle>, Integer> intern = ws -> {
@@ -269,7 +285,7 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
                 t.y().isPresent() ? Optional.of(t.y().getAsInt()) : Optional.empty());
         String theme = gui.theme().filter(th -> ResourceLocation.tryParse(th) != null).map(th -> truncate(th, MAX_STRING)).orElse(DEFAULT_THEME);
         return fit(new MenuLayout(clamp(gui.width()), clamp(gui.height()), background, widgets, editable, storages, title, panels, theme,
-                styles, gui.colors()));
+                styles, gui.colors(), gui.sideConfigGroup()));
     }
 
     /** Drops widgets from the end until the layout fits the opening packet; both sides then build the same menu. */
@@ -279,7 +295,7 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
             int keep = Math.max(0, current.widgets.size() - Math.max(1, current.widgets.size() / 8));
             current = new MenuLayout(current.width, current.height, current.background, current.widgets.subList(0, keep),
                     current.sideConfigEditable, current.storages, current.title, current.panels, current.theme, current.styles,
-                    current.colors);
+                    current.colors, current.sideConfigGroup);
         }
         return current;
     }
@@ -386,7 +402,9 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
             buf.writeUtf(s.kind(), MAX_STRING);
             buf.writeUtf(s.name(), MAX_STRING);
             buf.writeInt(s.color());
+            buf.writeUtf(s.direction(), 8);
         }
+        buf.writeUtf(layout.sideConfigGroup, 16);
     }
 
     private static MenuLayout read(FriendlyByteBuf buf) {
@@ -474,8 +492,11 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
         }
         List<StorageInfo> storages = new ArrayList<>(storageCount);
         for (int i = 0; i < storageCount; i++) {
-            storages.add(new StorageInfo(buf.readUtf(MAX_STRING), buf.readUtf(MAX_STRING), buf.readUtf(MAX_STRING), buf.readInt()));
+            storages.add(new StorageInfo(buf.readUtf(MAX_STRING), buf.readUtf(MAX_STRING), buf.readUtf(MAX_STRING), buf.readInt(),
+                    buf.readUtf(8)));
         }
-        return new MenuLayout(width, height, background, widgets, editable, storages, title, panels, theme, styles, colors);
+        String sideConfigGroup = buf.readUtf(16);
+        return new MenuLayout(width, height, background, widgets, editable, storages, title, panels, theme, styles, colors,
+                sideConfigGroup);
     }
 }

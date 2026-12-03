@@ -22,7 +22,7 @@ import java.util.OptionalInt;
  * @param panels extra panels, in declared order
  */
 public record GuiLayoutDefinition(Optional<DefinitionHeader> header, int width, int height,
-        Optional<Identifier> backgroundTexture, Optional<String> theme, GuiTitle title, boolean autoSideConfig,
+        Optional<Identifier> backgroundTexture, Optional<String> theme, GuiTitle title, boolean autoSideConfig, String sideConfigGroup,
         Map<String, StorageStyle> storageStyles, Map<String, String> colors, List<GuiWidgetDefinition> widgets,
         List<GuiPanelDefinition> panels, SourceSpan span) {
 
@@ -32,7 +32,11 @@ public record GuiLayoutDefinition(Optional<DefinitionHeader> header, int width, 
      * state; every other key holds one {@code #RRGGBB} or {@code #AARRGGBB} colour.
      */
     public static final List<String> COLOR_KEYS = List.of("storage_palette", "energy", "blocked_face", "title", "focus_outline",
-            "focus_fill", "tint_opacity", "progress_fill");
+            "focus_fill", "tint_opacity", "progress_fill", "side_tab", "mode_in", "mode_out", "mode_both", "mixed_face");
+    /** How the side configuration groups storages: one tab per resource type (default), per storage, or one for all. */
+    public static final List<String> SIDE_CONFIG_GROUPS = List.of("type", "storage", "machine");
+    public static final String DEFAULT_SIDE_CONFIG_GROUP = "type";
+
     public static final List<String> STATUS_KEYS = List.of("running", "paused", "errored", "protected", "idle");
 
     /**
@@ -127,28 +131,30 @@ public record GuiLayoutDefinition(Optional<DefinitionHeader> header, int width, 
     /** Older shape: no title, styles or panels (defaults). */
     public GuiLayoutDefinition(Optional<DefinitionHeader> header, int width, int height, Optional<Identifier> backgroundTexture,
             Optional<String> theme, List<GuiWidgetDefinition> widgets, SourceSpan span) {
-        this(header, width, height, backgroundTexture, theme, GuiTitle.DEFAULT, true, Map.of(), Map.of(), widgets, List.of(), span);
+        this(header, width, height, backgroundTexture, theme, GuiTitle.DEFAULT, true, DEFAULT_SIDE_CONFIG_GROUP, Map.of(), Map.of(), widgets,
+                List.of(), span);
     }
 
     /** A layout without its own colours. */
     public GuiLayoutDefinition(Optional<DefinitionHeader> header, int width, int height, Optional<Identifier> backgroundTexture,
             Optional<String> theme, GuiTitle title, boolean autoSideConfig, Map<String, StorageStyle> storageStyles,
             List<GuiWidgetDefinition> widgets, List<GuiPanelDefinition> panels, SourceSpan span) {
-        this(header, width, height, backgroundTexture, theme, title, autoSideConfig, storageStyles, Map.of(), widgets, panels, span);
+        this(header, width, height, backgroundTexture, theme, title, autoSideConfig, DEFAULT_SIDE_CONFIG_GROUP, storageStyles, Map.of(), widgets,
+                panels, span);
     }
 
     /** The same layout with another header (a standalone layout read from an inline-shaped object). */
     public GuiLayoutDefinition withHeader(Optional<DefinitionHeader> newHeader) {
-        return new GuiLayoutDefinition(newHeader, width, height, backgroundTexture, theme, title, autoSideConfig, storageStyles, colors,
-                widgets, panels, span);
+        return new GuiLayoutDefinition(newHeader, width, height, backgroundTexture, theme, title, autoSideConfig, sideConfigGroup,
+                storageStyles, colors, widgets, panels, span);
     }
 
     /** The same layout with extra panels appended (the standard side configuration tab, for example). */
     public GuiLayoutDefinition withPanels(List<GuiPanelDefinition> extra) {
         List<GuiPanelDefinition> all = new ArrayList<>(panels);
         all.addAll(extra);
-        return new GuiLayoutDefinition(header, width, height, backgroundTexture, theme, title, autoSideConfig, storageStyles, colors,
-                widgets, all, span);
+        return new GuiLayoutDefinition(header, width, height, backgroundTexture, theme, title, autoSideConfig, sideConfigGroup,
+                storageStyles, colors, widgets, all, span);
     }
 
     /** Every widget of every panel: the main panel's first, then each extra panel's in declared order. */

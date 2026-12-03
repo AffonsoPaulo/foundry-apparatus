@@ -2,6 +2,7 @@ package dev.affonso.foundryapparatus.mod.client;
 
 import dev.affonso.foundryapparatus.core.runtime.gui.GuiGeometry;
 import dev.affonso.foundryapparatus.core.runtime.gui.PanelState;
+import dev.affonso.foundryapparatus.core.runtime.gui.SideGrouping;
 import dev.affonso.foundryapparatus.core.runtime.storage.FluidUnits;
 import dev.affonso.foundryapparatus.mod.menu.MenuLayout;
 import dev.affonso.foundryapparatus.mod.menu.MenuPayloads;
@@ -10,6 +11,7 @@ import dev.affonso.foundryapparatus.mod.menu.RuntimeMenu;
 import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Locale;
 import java.util.Optional;
 import net.minecraft.ChatFormatting;
@@ -57,7 +59,10 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
     /** Theme sprites resolved for this screen: element and style override to the sprite drawn. */
     private final java.util.Map<String, ResourceLocation> spriteCache = new java.util.HashMap<>();
     /** The storage highlighted this frame (see {@link #focusedStorage}). */
-    private String focus = "";
+    private java.util.Set<String> focus = java.util.Set.of();
+    /** How the side configuration groups storages ({@code side_config_group}), and the storages it can configure. */
+    private final SideGrouping.Group grouping;
+    private final List<SideGrouping.Member> members;
     /** The theme's colours (see {@link ThemeColors}). */
     private final ThemeColors colors;
     /** Per panel: drawn under the main panel. */
@@ -84,6 +89,8 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
         this.panels = new PanelState(placed);
         this.inventory = layout.widgets().stream().filter(w -> w.kind() == MenuLayout.Kind.PLAYER_INVENTORY).findFirst();
         this.selectedStorage = layout.storages().isEmpty() ? "" : layout.storages().get(0).id();
+        this.grouping = SideGrouping.parse(layout.sideConfigGroup());
+        this.members = layout.storages().stream().map(MenuLayout.StorageInfo::member).toList();
         this.storageButtons = layout.widgets().stream().anyMatch(w -> w.kind() == MenuLayout.Kind.SIDE_CONFIG_BUTTON);
         this.inventoryLabelX = inventory.map(w -> w.x() + 1).orElse(8);
         this.inventoryLabelY = inventory.map(w -> w.y() - 10).orElse(-1000);
@@ -252,7 +259,7 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
                 return true;
             }
             case SIDE_CONFIG_BUTTON -> {
-                if (w.storage().equals(selectedStorage) && panels.isOpen(w.target())) {
+                if (sameGroup(w.storage(), selectedStorage) && panels.isOpen(w.target())) {
                     panels.toggle(w.target());
                 } else {
                     selectedStorage = w.storage();
@@ -269,10 +276,12 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
                 if (button == 0 && Screen.hasShiftDown()) {
                     MenuPayloads.sendToServer(new MenuPayloads.SideConfigReset(menu.containerId));
                 } else {
-                    List<String> modes = SidePanel.modes(menu.clientSides(), selectedStorage);
-                    String current = face < modes.size() ? modes.get(face) : "BOTH";
-                    MenuPayloads.sendToServer(new MenuPayloads.SideConfigSet(menu.containerId, selectedStorage, SidePanel.FACES[face],
-                            SidePanel.step(current, button == 0 ? 1 : -1)));
+                    List<SideGrouping.Member> group = group();
+                    Map<String, String> modes = modesOn(face, group);
+                    String choice = SideGrouping.step(grouping, group, modes, button == 0 ? 1 : -1);
+                    List<MenuPayloads.SideConfigSet.Change> changes = new ArrayList<>();
+                    SideGrouping.apply(grouping, group, choice).forEach((id, mode) -> changes.add(new MenuPayloads.SideConfigSet.Change(id, mode)));
+                    MenuPayloads.sendToServer(new MenuPayloads.SideConfigSet(menu.containerId, SidePanel.FACES[face], changes));
                 }
                 sound();
                 return true;
@@ -300,15 +309,113 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
     }
 
     private void cycleStorage(int step) {
-        List<MenuLayout.StorageInfo> storages = menu.layout().storages();
+        List<SideGrouping.Member> tabs = SideGrouping.tabs(grouping, members);
+        if (tabs.isEmpty()) {
+            return;
+        }
         int index = 0;
-        for (int i = 0; i < storages.size(); i++) {
-            if (storages.get(i).id().equals(selectedStorage)) {
+        for (int i = 0; i < tabs.size(); i++) {
+            if (sameGroup(tabs.get(i).id(), selectedStorage)) {
                 index = i;
             }
         }
-        selectedStorage = storages.get(Math.floorMod(index + step, storages.size())).id();
+        selectedStorage = tabs.get(Math.floorMod(index + step, tabs.size())).id();
         sound();
+    }
+
+    // ---------------------------------------------------------------------------------------------- side groups
+
+    /** The storages the side configuration shows together with the selected one. */
+    private List<SideGrouping.Member> group() {
+        return SideGrouping.group(grouping, members, selectedStorage);
+    }
+
+    private boolean sameGroup(String storage, String other) {
+        return !storage.isEmpty() && SideGrouping.group(grouping, members, other).stream().anyMatch(m -> m.id().equals(storage));
+    }
+
+    /** Each group member's mode on a face. */
+    private Map<String, String> modesOn(int face, List<SideGrouping.Member> group) {
+        Map<String, String> modes = new java.util.HashMap<>();
+        for (SideGrouping.Member m : group) {
+            List<String> faces = SidePanel.modes(menu.clientSides(), m.id());
+            modes.put(m.id(), face < faces.size() ? faces.get(face) : "NONE");
+        }
+        return modes;
+    }
+
+    /** The name of the group a storage belongs to: the storage's, its resource type's, or the whole machine's. */
+    private Component groupName(String storage) {
+        return switch (grouping) {
+            case STORAGE -> Component.literal(storageName(storage));
+            case TYPE -> {
+                String kind = storage(storage).map(MenuLayout.StorageInfo::kind).orElse("item");
+                yield Component.translatableWithFallback("gui.foundry_apparatus.side.kind." + kind, SidePanel.pretty(kind));
+            }
+            case MACHINE -> Component.translatable("gui.foundry_apparatus.side.machine");
+        };
+    }
+
+    /** The colour of a group's tab: its storage's, the first storage of its type, or the theme's side tab colour. */
+    private int groupColor(String storage) {
+        return switch (grouping) {
+            case STORAGE -> storageColor(storage);
+            case TYPE -> {
+                List<SideGrouping.Member> group = SideGrouping.group(grouping, members, storage);
+                yield storageColor(group.isEmpty() ? storage : group.get(0).id());
+            }
+            case MACHINE -> colors.sideTab();
+        };
+    }
+
+    /** What each face shows for the selected group: its colour and the direction glyph ({@code NONE}: no glyph). */
+    private List<SidePanel.Face> faces() {
+        List<SideGrouping.Member> group = group();
+        List<SidePanel.Face> faces = new ArrayList<>();
+        for (int f = 0; f < SidePanel.FACES.length; f++) {
+            String choice = SideGrouping.current(grouping, group, modesOn(f, group));
+            faces.add(switch (grouping) {
+                case STORAGE -> new SidePanel.Face(choice.equals("NONE") ? colors.blockedFace() : storageColor(selectedStorage), choice);
+                case MACHINE -> new SidePanel.Face(colors.mode(choice), choice);
+                case TYPE -> {
+                    if (choice.equals("NONE")) {
+                        yield new SidePanel.Face(colors.blockedFace(), "NONE");
+                    }
+                    if (choice.equals(SideGrouping.ALL)) {
+                        yield new SidePanel.Face(colors.mixedFace(), "BOTH");
+                    }
+                    String id = choice.substring(SideGrouping.STORAGE_PREFIX.length());
+                    String natural = members.stream().filter(m -> m.id().equals(id)).findFirst().map(SideGrouping.Member::naturalMode)
+                            .orElse("BOTH");
+                    yield new SidePanel.Face(storageColor(id), natural);
+                }
+            });
+        }
+        return faces;
+    }
+
+    /** The tooltip of a face: its name, then what it does for the selected group. */
+    private List<Component> faceTooltip(int face) {
+        List<SideGrouping.Member> group = group();
+        String choice = SideGrouping.current(grouping, group, modesOn(face, group));
+        List<Component> lines = new ArrayList<>();
+        lines.add(Component.translatable("gui.foundry_apparatus.face." + SidePanel.FACES[face].toLowerCase(Locale.ROOT)));
+        if (grouping == SideGrouping.Group.TYPE && choice.startsWith(SideGrouping.STORAGE_PREFIX)) {
+            String id = choice.substring(SideGrouping.STORAGE_PREFIX.length());
+            String natural = members.stream().filter(m -> m.id().equals(id)).findFirst().map(SideGrouping.Member::naturalMode).orElse("BOTH");
+            Component mode = Component.translatable("gui.foundry_apparatus.side.mode." + natural.toLowerCase(Locale.ROOT));
+            String name = storageName(id);
+            // "Input" alone for a storage named "input"; "Water · Input" when the name says something else
+            lines.add(name.equalsIgnoreCase(mode.getString()) ? mode.copy().withStyle(ChatFormatting.GRAY)
+                    : Component.literal(name).withStyle(ChatFormatting.GRAY).append(Component.literal(" · ")).append(mode));
+        } else if (choice.equals(SideGrouping.ALL)) {
+            lines.add(Component.translatable("gui.foundry_apparatus.side.all").withStyle(ChatFormatting.GRAY));
+        } else {
+            lines.add(Component.translatable("gui.foundry_apparatus.side.mode." + choice.toLowerCase(Locale.ROOT)).withStyle(ChatFormatting.GRAY));
+        }
+        lines.add(Component.translatable(grouping == SideGrouping.Group.TYPE ? "gui.foundry_apparatus.side.hint_type"
+                : "gui.foundry_apparatus.side.hint").withStyle(ChatFormatting.DARK_GRAY));
+        return lines;
     }
 
     private static void sound() {
@@ -428,14 +535,21 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
      * The storage the screen points at: the one under a hovered storage button, else the one the side configuration
      * shows while it is open. Its slots and gauges are highlighted.
      */
-    private String focusedStorage(int mouseX, int mouseY) {
+    private java.util.Set<String> focusedStorage(int mouseX, int mouseY) {
+        String storage = "";
         for (MenuLayout.Widget w : widgetsAt(mouseX, mouseY)) {
             if (w.kind() == MenuLayout.Kind.SIDE_CONFIG_BUTTON) {
-                return w.storage();
+                storage = w.storage();
+                break;
             }
         }
-        boolean configuring = menu.layout().widgets().stream().anyMatch(w -> w.kind() == MenuLayout.Kind.SIDE_CONFIG_PANEL && shown(w));
-        return configuring ? selectedStorage : "";
+        if (storage.isEmpty()) {
+            boolean configuring = menu.layout().widgets().stream().anyMatch(w -> w.kind() == MenuLayout.Kind.SIDE_CONFIG_PANEL && shown(w));
+            storage = configuring ? selectedStorage : "";
+        }
+        java.util.Set<String> ids = new java.util.HashSet<>();
+        SideGrouping.group(grouping, members, storage).forEach(m -> ids.add(m.id()));
+        return ids;
     }
 
     private void drawBackground(GuiGraphics graphics, Optional<Background> background, MenuLayout.Style style, int x, int y, int width,
@@ -491,8 +605,8 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
                         colors.status(menu.status().state()) & 0xFFFFFF);
                 case SIDE_CONFIG_PANEL -> {
                     if (!selectedStorage.isEmpty()) {
-                        SidePanel.render(graphics, font, this::sprite, wx, wy, w.width(), w.height(), storageName(selectedStorage),
-                                storageColor(selectedStorage), colors, SidePanel.modes(menu.clientSides(), selectedStorage));
+                        SidePanel.render(graphics, font, this::sprite, wx, wy, w.width(), w.height(), groupName(selectedStorage).getString(),
+                                colors, faces());
                     }
                 }
                 case PANEL_BUTTON -> {
@@ -505,10 +619,10 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
                     }
                 }
                 case SIDE_CONFIG_BUTTON -> {
-                    boolean selected = w.storage().equals(selectedStorage) && panels.visible(w.target());
-                    button(graphics, w, style, wx, wy, hovered, selected, storageColor(w.storage()));
+                    boolean selected = sameGroup(w.storage(), selectedStorage) && panels.visible(w.target());
+                    button(graphics, w, style, wx, wy, hovered, selected, groupColor(w.storage()));
                     String kind = storage(w.storage()).map(MenuLayout.StorageInfo::kind).orElse("item");
-                    ResourceLocation icon = sprite("icon_" + kind, "");
+                    ResourceLocation icon = sprite(grouping == SideGrouping.Group.MACHINE ? "icon_sides" : "icon_" + kind, "");
                     TextureAtlasSprite atlas = Minecraft.getInstance().getGuiSprites().getSprite(icon);
                     int iw = atlas.contents().width();
                     int ih = atlas.contents().height();
@@ -572,7 +686,7 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
             }
             default -> tinted(graphics, sprite("outline", ""), x, y, width, height, color);
         }
-        if (storage.equals(focus)) {
+        if (focus.contains(storage)) {
             graphics.fill(x + 1, y + 1, x + width - 1, y + height - 1, colors.focusFill());
             graphics.renderOutline(x - 1, y - 1, width + 2, height + 2, colors.focusOutline());
         }
@@ -675,13 +789,12 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
                 case PROGRESS_BAR -> progressTooltip();
                 case STATUS_INDICATOR -> statusTooltip();
                 case PANEL_BUTTON -> w.tooltip().isEmpty() ? List.of() : List.of(Component.translatableWithFallback(w.tooltip(), w.tooltip()));
-                case SIDE_CONFIG_BUTTON -> List.of(Component.literal(storageName(w.storage())),
+                case SIDE_CONFIG_BUTTON -> List.of(groupName(w.storage()),
                         (w.tooltip().isEmpty() ? Component.translatable("gui.foundry_apparatus.side.title")
                                 : Component.translatableWithFallback(w.tooltip(), w.tooltip())).withStyle(ChatFormatting.GRAY));
                 case SIDE_CONFIG_PANEL -> {
                     int face = SidePanel.faceAt(mouseX - leftPos, mouseY - topPos, w.x(), w.y(), w.width(), w.height());
-                    yield face < 0 || selectedStorage.isEmpty() ? List.of()
-                            : SidePanel.faceTooltip(face, SidePanel.modes(menu.clientSides(), selectedStorage));
+                    yield face < 0 || selectedStorage.isEmpty() ? List.of() : faceTooltip(face);
                 }
                 default -> List.of();
             };
@@ -690,7 +803,7 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
             }
         }
         if (!storageButtons && headingAt(mouseX, mouseY).isPresent() && !selectedStorage.isEmpty()) {
-            return List.of(Component.literal(storageName(selectedStorage)),
+            return List.of(groupName(selectedStorage),
                     Component.translatable("gui.foundry_apparatus.side.storage_hint").withStyle(ChatFormatting.DARK_GRAY));
         }
         return List.of();

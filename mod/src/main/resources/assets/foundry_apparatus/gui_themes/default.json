@@ -1,5 +1,14 @@
 {
-  "storage_palette": ["#4c8bf5", "#f59f00", "#3bc9db", "#f06595", "#9775fa", "#51cf66", "#fcc419", "#20c997"],
+  "storage_palette": [
+    "#4c8bf5",
+    "#f59f00",
+    "#3bc9db",
+    "#f06595",
+    "#9775fa",
+    "#51cf66",
+    "#fcc419",
+    "#20c997"
+  ],
   "energy": "#e03131",
   "blocked_face": "#5a5a5a",
   "title": "#404040",
@@ -7,6 +16,11 @@
   "focus_fill": "#40ffffff",
   "tint_opacity": 0.55,
   "progress_fill": "#ffffff",
+  "side_tab": "#7f8fa6",
+  "mode_in": "#4c8bf5",
+  "mode_out": "#f59f00",
+  "mode_both": "#51cf66",
+  "mixed_face": "#d0d0d0",
   "status": {
     "running": "#3fbf3f",
     "paused": "#d8b030",

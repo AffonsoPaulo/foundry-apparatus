@@ -3,6 +3,7 @@
   "id": "example:fluid_mixer",
   "width": 176,
   "height": 166,
+  "side_config_group": "storage",
   "background_texture": "example:gui/fluid_mixer",
   "title": "center",
   "storage_styles": {

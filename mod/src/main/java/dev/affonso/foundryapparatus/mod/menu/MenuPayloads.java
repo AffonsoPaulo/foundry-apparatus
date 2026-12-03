@@ -1,5 +1,6 @@
 package dev.affonso.foundryapparatus.mod.menu;
 
+import java.util.List;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -32,16 +33,48 @@ public final class MenuPayloads {
      * A player's change of one storage's mode on one face (face and mode as enum names). Everything is re-checked on the
      * server ({@link RuntimeMenu#applySideConfig}).
      */
-    public record SideConfigSet(int containerId, String storageId, String face, String mode) implements CustomPacketPayload {
+    public record SideConfigSet(int containerId, String face, List<Change> changes) implements CustomPacketPayload {
+
+        /** One storage's new mode on the face. */
+        public record Change(String storageId, String mode) {
+        }
+
+        /** Most storages one face change can touch (a whole machine, grouped). */
+        public static final int MAX_CHANGES = 32;
+
+        public SideConfigSet {
+            changes = List.copyOf(changes);
+        }
+
+        /** One storage's mode on one face. */
+        public SideConfigSet(int containerId, String storageId, String face, String mode) {
+            this(containerId, face, List.of(new Change(storageId, mode)));
+        }
+
         public static final Type<SideConfigSet> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath("foundry_apparatus", "side_config_set"));
         public static final StreamCodec<FriendlyByteBuf, SideConfigSet> CODEC = StreamCodec.of(
                 (buf, p) -> {
                     buf.writeVarInt(p.containerId());
-                    buf.writeUtf(p.storageId(), 128);
                     buf.writeUtf(p.face(), 16);
-                    buf.writeUtf(p.mode(), 16);
+                    buf.writeVarInt(p.changes().size());
+                    for (Change c : p.changes()) {
+                        buf.writeUtf(c.storageId(), 128);
+                        buf.writeUtf(c.mode(), 16);
+                    }
                 },
-                buf -> new SideConfigSet(buf.readVarInt(), buf.readUtf(128), buf.readUtf(16), buf.readUtf(16)));
+                buf -> {
+                    int id = buf.readVarInt();
+                    String face = buf.readUtf(16);
+                    int count = buf.readVarInt();
+                    if (count < 0 || count > MAX_CHANGES) {
+                        throw new IllegalArgumentException("Too many side changes in one Foundry Apparatus packet: " + count);
+                    }
+                    List<Change> changes = new java.util.ArrayList<>(count);
+                    for (int i = 0; i < count; i++) {
+                        changes.add(new Change(buf.readUtf(128), buf.readUtf(16)));
+                    }
+                    return new SideConfigSet(id, face, changes);
+                });
 
         @Override
         public Type<SideConfigSet> type() {

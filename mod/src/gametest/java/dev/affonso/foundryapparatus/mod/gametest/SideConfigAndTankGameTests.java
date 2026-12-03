@@ -106,6 +106,48 @@ public final class SideConfigAndTankGameTests {
         helper.succeed();
     }
 
+    /** A grouped face change (one tab per type) sets several storages on that face at once, or none of them. */
+    @GameTest(template = "empty_3x3x3")
+    public static void groupedFaceChangesApplyToEveryStorageOrNone(GameTestHelper helper) {
+        SingleApparatusBlockEntity entity = mixer(helper);
+        ServerPlayer player = playerWithMenu(helper, entity, 26);
+        BlockCapabilityCache<?, Direction> items = BlockCapabilityCache.create(Capabilities.ItemHandler.BLOCK, helper.getLevel(),
+                helper.absolutePos(POS), Direction.UP);
+        BlockCapabilityCache<?, Direction> fluids = BlockCapabilityCache.create(Capabilities.FluidHandler.BLOCK, helper.getLevel(),
+                helper.absolutePos(POS), Direction.UP);
+        // "every fluid storage" on the top: water and lava in, in one packet
+        var both = new MenuPayloads.SideConfigSet(26, "TOP", List.of(new MenuPayloads.SideConfigSet.Change("water_in", "IN"),
+                new MenuPayloads.SideConfigSet.Change("lava_in", "IN")));
+        helper.assertTrue(RuntimeMenu.handleSideConfig(player, both), "a grouped change is applied");
+        helper.assertTrue(modes(entity).get("water_in").get(RelativeFace.TOP) == SideMode.IN
+                && modes(entity).get("lava_in").get(RelativeFace.TOP) == SideMode.IN, "both fluid storages changed");
+        helper.assertTrue(fluids.getCapability() != null && items.getCapability() == null, "fluid pipes connect, item pipes do not");
+        Map<String, Map<RelativeFace, SideMode>> before = modes(entity);
+        var duplicate = new MenuPayloads.SideConfigSet(26, "TOP", List.of(new MenuPayloads.SideConfigSet.Change("output", "OUT"),
+                new MenuPayloads.SideConfigSet.Change("output", "NONE")));
+        var oneUnknown = new MenuPayloads.SideConfigSet(26, "TOP", List.of(new MenuPayloads.SideConfigSet.Change("output", "OUT"),
+                new MenuPayloads.SideConfigSet.Change("secret_storage", "IN")));
+        var empty = new MenuPayloads.SideConfigSet(26, "TOP", List.of());
+        for (var spoof : List.of(duplicate, oneUnknown, empty)) {
+            helper.assertTrue(!RuntimeMenu.handleSideConfig(player, spoof), "refused: " + spoof);
+        }
+        helper.assertTrue(modes(entity).equals(before) && items.getCapability() == null, "a refused packet changes nothing, not even its valid part");
+        io.netty.buffer.ByteBuf raw = io.netty.buffer.Unpooled.buffer();
+        net.minecraft.network.FriendlyByteBuf wire = new net.minecraft.network.FriendlyByteBuf(raw);
+        wire.writeVarInt(26);
+        wire.writeUtf("TOP", 16);
+        wire.writeVarInt(MenuPayloads.SideConfigSet.MAX_CHANGES + 1);
+        boolean thrown = false;
+        try {
+            MenuPayloads.SideConfigSet.CODEC.decode(wire);
+        } catch (IllegalArgumentException e) {
+            thrown = true;
+        }
+        raw.release();
+        helper.assertTrue(thrown, "a packet claiming too many changes is rejected before reading them");
+        helper.succeed();
+    }
+
     @GameTest(template = "empty_3x3x3")
     public static void spoofedSideConfigChangesAreRefused(GameTestHelper helper) {
         SingleApparatusBlockEntity entity = mixer(helper);

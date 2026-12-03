@@ -22,13 +22,15 @@ import org.slf4j.LoggerFactory;
  * Colours are {@code #RRGGBB} or {@code #AARRGGBB}.
  */
 record ThemeColors(int[] storagePalette, int energy, int blockedFace, int title, int focusOutline, int focusFill, int tintAlpha,
-        int progressFill, int statusRunning, int statusPaused, int statusErrored, int statusProtected, int statusIdle) {
+        int progressFill, int statusRunning, int statusPaused, int statusErrored, int statusProtected, int statusIdle, int sideTab,
+        int modeIn, int modeOut, int modeBoth, int mixedFace) {
 
     private static final Logger LOG = LoggerFactory.getLogger("foundry_apparatus");
 
     static final ThemeColors BUILT_IN = new ThemeColors(
             new int[] {0x4C8BF5, 0xF59F00, 0x3BC9DB, 0xF06595, 0x9775FA, 0x51CF66, 0xFCC419, 0x20C997}, 0xE03131, 0x5A5A5A,
-            0xFF404040, 0xFFFFFFFF, 0x40FFFFFF, 0x8C, 0xFFFFFFFF, 0xFF3FBF3F, 0xFFD8B030, 0xFFD03030, 0xFF9040C0, 0xFF7F7F7F);
+            0xFF404040, 0xFFFFFFFF, 0x40FFFFFF, 0x8C, 0xFFFFFFFF, 0xFF3FBF3F, 0xFFD8B030, 0xFFD03030, 0xFF9040C0, 0xFF7F7F7F, 0x7F8FA6,
+            0x4C8BF5, 0xF59F00, 0x51CF66, 0xD0D0D0);
 
     /** The theme's colours over the default theme's, over {@link #BUILT_IN}. */
     static ThemeColors load(String theme) {
@@ -94,7 +96,9 @@ record ThemeColors(int[] storagePalette, int energy, int blockedFace, int title,
                     opacity(o, base.tintAlpha(), file), argb(o, "progress_fill", base.progressFill(), file),
                     argb(status, "running", base.statusRunning(), file), argb(status, "paused", base.statusPaused(), file),
                     argb(status, "errored", base.statusErrored(), file), argb(status, "protected", base.statusProtected(), file),
-                    argb(status, "idle", base.statusIdle(), file));
+                    argb(status, "idle", base.statusIdle(), file), rgb(o, "side_tab", base.sideTab(), file),
+                    rgb(o, "mode_in", base.modeIn(), file), rgb(o, "mode_out", base.modeOut(), file), rgb(o, "mode_both", base.modeBoth(), file),
+                    rgb(o, "mixed_face", base.mixedFace(), file));
         }
     }
 
@@ -161,6 +165,16 @@ record ThemeColors(int[] storagePalette, int energy, int blockedFace, int title,
             return fallback;
         }
         return colors.stream().mapToInt(Integer::intValue).toArray();
+    }
+
+    /** The colour of a face set to a mode when the side configuration covers the whole machine. */
+    int mode(String mode) {
+        return switch (mode) {
+            case "IN" -> modeIn;
+            case "OUT" -> modeOut;
+            case "BOTH" -> modeBoth;
+            default -> blockedFace;
+        };
     }
 
     /** The colour of a machine state shown by the status indicator. */

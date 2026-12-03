@@ -79,6 +79,7 @@
   "gui.foundry_apparatus.side.mode.both": "Input and output",
   "gui.foundry_apparatus.side.mode.none": "Blocked",
   "gui.foundry_apparatus.side.hint": "Left-click: next mode · Right-click: previous · Shift-click: reset all",
+  "gui.foundry_apparatus.side.hint_type": "Left-click: next option · Right-click: previous · Shift-click: reset all",
   "gui.foundry_apparatus.face.front": "Front",
   "gui.foundry_apparatus.face.back": "Back",
   "gui.foundry_apparatus.face.left": "Left",
@@ -87,6 +88,8 @@
   "gui.foundry_apparatus.face.bottom": "Bottom",
   "gui.foundry_apparatus.side.storage_hint": "Left-click: next storage · Right-click: previous",
   "gui.foundry_apparatus.side.kind.item": "Items",
-  "gui.foundry_apparatus.side.kind.fluid": "Fluid",
-  "gui.foundry_apparatus.side.kind.energy": "Energy"
+  "gui.foundry_apparatus.side.kind.fluid": "Fluids",
+  "gui.foundry_apparatus.side.kind.energy": "Energy",
+  "gui.foundry_apparatus.side.machine": "Sides",
+  "gui.foundry_apparatus.side.all": "Every storage of this type"
 }

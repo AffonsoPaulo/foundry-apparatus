@@ -42,27 +42,28 @@ final class SidePanel {
         return y + Math.max(0, (height - GRID) / 2);
     }
 
-    /**
-     * Draws the storage's name above the widget and its six faces: in the storage's colour where pipes connect, grey
-     * where the face is blocked, with a glyph for the direction (in, out or both).
-     */
+    /** What one face shows: its colour ({@code 0xRRGGBB}) and the direction glyph ({@code IN}, {@code OUT}, {@code BOTH}, {@code NONE}). */
+    record Face(int color, String glyph) {
+    }
+
+    /** Draws the group's name above the widget and its six faces, each in its colour with its direction glyph. */
     static void render(GuiGraphics graphics, Font font, BiFunction<String, String, ResourceLocation> sprites, int x, int y, int width,
-            int height, String name, int color, ThemeColors colors, List<String> modes) {
+            int height, String name, ThemeColors colors, List<Face> faces) {
         String fitted = font.plainSubstrByWidth(name, Math.max(8, width));
         graphics.drawString(font, fitted, x + (width - font.width(fitted)) / 2, y - HEADING, colors.title(), false);
         int gx = gridX(x, width);
         int gy = gridY(y, height);
         ResourceLocation face = sprites.apply("face", "");
-        for (int i = 0; i < FACES.length; i++) {
+        for (int i = 0; i < FACES.length && i < faces.size(); i++) {
             int cx = gx + CELLS[i][0] * PITCH + 1;
             int cy = gy + CELLS[i][1] * PITCH + 1;
-            String mode = i < modes.size() ? modes.get(i) : "BOTH";
-            int tint = mode.equals("NONE") ? colors.blockedFace() : color;
+            Face f = faces.get(i);
+            int tint = f.color();
             graphics.setColor(((tint >> 16) & 0xFF) / 255f, ((tint >> 8) & 0xFF) / 255f, (tint & 0xFF) / 255f, 1f);
             graphics.blitSprite(face, cx, cy, CELL, CELL);
             graphics.setColor(1f, 1f, 1f, 1f);
-            if (!mode.equals("NONE")) {
-                ResourceLocation glyph = sprites.apply("mode_" + mode.toLowerCase(Locale.ROOT), "");
+            if (!f.glyph().equals("NONE")) {
+                ResourceLocation glyph = sprites.apply("mode_" + f.glyph().toLowerCase(Locale.ROOT), "");
                 TextureAtlasSprite atlas = Minecraft.getInstance().getGuiSprites().getSprite(glyph);
                 int gw = atlas.contents().width();
                 int gh = atlas.contents().height();
@@ -88,26 +89,6 @@ final class SidePanel {
     /** True over the storage name drawn above the widget. */
     static boolean onHeading(double mx, double my, int x, int y, int width) {
         return mx >= x && mx < x + width && my >= y - HEADING - 1 && my < y - 1;
-    }
-
-    static List<Component> faceTooltip(int face, List<String> modes) {
-        List<Component> lines = new ArrayList<>();
-        lines.add(Component.translatable("gui.foundry_apparatus.face." + FACES[face].toLowerCase(Locale.ROOT)));
-        String mode = face < modes.size() ? modes.get(face) : "BOTH";
-        lines.add(Component.translatable("gui.foundry_apparatus.side.mode." + mode.toLowerCase(Locale.ROOT)).withStyle(ChatFormatting.GRAY));
-        lines.add(Component.translatable("gui.foundry_apparatus.side.hint").withStyle(ChatFormatting.DARK_GRAY));
-        return lines;
-    }
-
-    /** The mode after {@code current} ({@code step} 1) or before it ({@code step} -1). */
-    static String step(String current, int step) {
-        int index = 0;
-        for (int i = 0; i < MODES.length; i++) {
-            if (MODES[i].equals(current)) {
-                index = i;
-            }
-        }
-        return MODES[Math.floorMod(index + step, MODES.length)];
     }
 
     /** The modes of one storage's side, in face order. */
