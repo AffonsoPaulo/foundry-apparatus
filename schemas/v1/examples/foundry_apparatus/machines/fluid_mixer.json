@@ -88,7 +88,8 @@
     "model": "example:block/fluid_mixer",
     "states": {
       "running": {
-        "model": "example:block/fluid_mixer_running"
+        "model": "example:block/fluid_mixer_running",
+        "light_level": 13
       }
     }
   }

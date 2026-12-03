@@ -77,9 +77,13 @@ public final class BreakPlanner {
                 }
             }
         }
+        return new Result(drops, xp, keepsContents(copy, rules, spillKeptItems));
+    }
+
+    /** Whether the copy, after {@link #apply}, still holds something worth keeping in the machine item. */
+    public static boolean keepsContents(ApparatusInstance copy, BreakRules rules, boolean spillKeptItems) {
         boolean rulesKeep = spillKeptItems || copy.definition().storages().stream().anyMatch(s -> rules.rule(s) == Rule.KEEP);
-        boolean keeps = !copy.preservedStorages().isEmpty() || copy.activeRecipe().isPresent() && rulesKeep
+        return !copy.preservedStorages().isEmpty() || copy.activeRecipe().isPresent() && rulesKeep
                 || copy.storages().values().stream().anyMatch(s -> !s.isEmpty() && !(s instanceof dev.affonso.foundryapparatus.core.runtime.storage.RedstoneResourceStorage));
-        return new Result(drops, xp, keeps);
     }
 }

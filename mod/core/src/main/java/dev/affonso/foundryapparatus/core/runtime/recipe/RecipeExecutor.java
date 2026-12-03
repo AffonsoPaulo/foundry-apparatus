@@ -99,6 +99,15 @@ public final class RecipeExecutor {
         return transaction(storages, inputs(recipe, ConsumptionTiming.START), modifiers, true);
     }
 
+    /**
+     * Whether the {@code END} inputs are still there (simulated, nothing changes). A recipe whose inputs were taken out
+     * while it ran is cancelled, like the vanilla furnace, Mekanism and Thermal machines do.
+     */
+    public boolean endInputsPresent(Map<String, ResourceStorage> storages, MachineRecipe recipe, UpgradeModifiers modifiers) {
+        List<Op> ops = inputs(recipe, ConsumptionTiming.END);
+        return ops.isEmpty() || transaction(storages, ops, modifiers, false).success();
+    }
+
     /** Consumes one tick of {@code PER_TICK} inputs. */
     public Attempt perTick(Map<String, ResourceStorage> storages, MachineRecipe recipe, UpgradeModifiers modifiers) {
         List<Op> ops = inputs(recipe, ConsumptionTiming.PER_TICK);

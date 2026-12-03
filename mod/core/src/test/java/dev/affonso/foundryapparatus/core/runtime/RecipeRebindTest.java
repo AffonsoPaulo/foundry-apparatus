@@ -85,8 +85,8 @@ class RecipeRebindTest {
         MachineRecipeIndex after = index(recipe(SMELT.replace("minecraft:iron_ingot", "minecraft:gold_ingot")));
         assertTrue(engine.rebindSnapshot(edited, definition, 2, after, Optional.of(before)).recipeCancelled());
         assertTrue(edited.activeRecipe().isEmpty());
-        assertEquals(0, ((ItemResourceStorage) edited.storage("input").orElseThrow()).count(v -> true),
-                "the raw iron was consumed when the recipe started");
+        assertEquals(1, ((ItemResourceStorage) edited.storage("input").orElseThrow()).count(v -> true),
+                "the raw iron stays: it is only used when the recipe finishes");
         assertEquals(10_000, ((EnergyResourceStorage) edited.storage("energy").orElseThrow()).stored(),
                 "storages are kept as they were (smelt_iron has no per-tick energy here)");
     }

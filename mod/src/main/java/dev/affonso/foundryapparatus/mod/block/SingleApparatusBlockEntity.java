@@ -37,6 +37,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.Containers;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LightLayer;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import org.slf4j.Logger;
@@ -104,6 +105,8 @@ public final class SingleApparatusBlockEntity extends BlockEntity implements Run
         }
         instance = created;
         RuntimeSnapshotHolder.track(this);
+        showStatus(created.state()); // a block saved while running shows idle again after a restart, and vice versa
+        lastEmitted = emittedPower();
         PlatformServices.get().invalidateCapabilities(level, worldPosition); // storages now exist on every face
     }
 
@@ -314,6 +317,81 @@ public final class SingleApparatusBlockEntity extends BlockEntity implements Run
         RuntimeSnapshotHolder.untrack(this);
     }
 
+    /** The redstone signal the machine emits last told its neighbours (they are told again only when it changes). */
+    private int lastEmitted;
+
+    /** Puts the machine's operational state on the block, for blocks whose visual changes with it. */
+    private void showStatus(ApparatusOperationalState state) {
+        if (level == null || level.isClientSide() || isRemoved()) {
+            return;
+        }
+        BlockState current = getBlockState();
+        if (!current.hasProperty(MachineStatus.PROPERTY)) {
+            return;
+        }
+        MachineStatus status = MachineStatus.of(state);
+        if (current.getValue(MachineStatus.PROPERTY) != status && level.getBlockState(worldPosition).is(current.getBlock())) {
+            level.setBlock(worldPosition, current.setValue(MachineStatus.PROPERTY, status), Block.UPDATE_CLIENTS);
+        }
+    }
+
+    /** The strongest signal of the machine's redstone output storages (0 to 15). */
+    public int emittedPower() {
+        if (instance == null) {
+            return 0;
+        }
+        int power = 0;
+        for (ResourceStorage storage : instance.storages().values()) {
+            if (storage instanceof dev.affonso.foundryapparatus.core.runtime.storage.RedstoneResourceStorage redstone
+                    && redstone.direction() != StorageSlotSpec.Direction.IN) {
+                power = Math.max(power, redstone.emittedPower());
+            }
+        }
+        return power;
+    }
+
+    /**
+     * How full the machine is, the way vanilla containers report it: the average fill of its item, fluid, energy and
+     * experience storages, as 0 when everything is empty and 1 to 15 otherwise. Item slots count against their own limit.
+     */
+    public int comparatorSignal() {
+        Optional<ApparatusInstance> running = instance();
+        if (running.isEmpty()) {
+            return 0;
+        }
+        double fill = 0;
+        int counted = 0;
+        boolean any = false;
+        for (ResourceStorage storage : running.get().storages().values()) {
+            double part;
+            if (storage instanceof ItemResourceStorage items) {
+                double slots = 0;
+                for (int i = 0; i < items.slotCount(); i++) {
+                    Optional<ItemStackValue> stack = items.slot(i);
+                    if (stack.isPresent()) {
+                        slots += (double) stack.get().count() / Math.max(1, items.slotLimitFor(stack.get().variant()));
+                    }
+                }
+                part = items.slotCount() == 0 ? 0 : slots / items.slotCount();
+            } else if (storage instanceof dev.affonso.foundryapparatus.core.runtime.storage.FluidResourceStorage fluid) {
+                part = (double) fluid.droplets() / Math.max(1, fluid.capacityDroplets());
+            } else if (storage instanceof dev.affonso.foundryapparatus.core.runtime.storage.EnergyResourceStorage energy) {
+                part = (double) energy.stored() / Math.max(1, energy.capacity());
+            } else if (storage instanceof dev.affonso.foundryapparatus.core.runtime.storage.XpResourceStorage xp) {
+                part = (double) xp.points() / Math.max(1, xp.capacity());
+            } else {
+                continue; // redstone is a signal, not contents
+            }
+            fill += Math.min(1, part);
+            counted++;
+            any |= !storage.isEmpty();
+        }
+        if (counted == 0 || !any) {
+            return 0;
+        }
+        return (int) Math.floor(fill / counted * 14.0) + 1;
+    }
+
     /** The saved state as it would be written now: the instance's, or the envelope not built yet. */
     Optional<CompoundTag> savedEnvelope() {
         if (instance != null && level != null) {
@@ -386,7 +464,7 @@ public final class SingleApparatusBlockEntity extends BlockEntity implements Run
         return new CarrierHostCallbacks() {
             @Override
             public void onVisualStateChanged(ApparatusOperationalState state, boolean formed) {
-                // Visual block states arrive with the visual tasks (spec 002 T013).
+                showStatus(state);
             }
 
             @Override
@@ -405,8 +483,13 @@ public final class SingleApparatusBlockEntity extends BlockEntity implements Run
 
             @Override
             public void onComparatorSignalChanged() {
-                if (level != null) {
+                if (level != null && !level.isClientSide()) {
                     level.updateNeighbourForOutputSignal(worldPosition, getBlockState().getBlock());
+                    int emitted = emittedPower();
+                    if (emitted != lastEmitted) {
+                        lastEmitted = emitted;
+                        level.updateNeighborsAt(worldPosition, getBlockState().getBlock()); // the redstone output changed
+                    }
                 }
             }
         };

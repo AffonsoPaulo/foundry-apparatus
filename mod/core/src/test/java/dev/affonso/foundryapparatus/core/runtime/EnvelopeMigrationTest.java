@@ -69,7 +69,7 @@ class EnvelopeMigrationTest {
         assertTrue(b.loadTree(tree).isEmpty());
         assertEquals(a.activeRecipe(), b.activeRecipe());
         assertEquals(29, b.activeRecipe().orElseThrow().elapsed());
-        assertEquals(1, ((ItemResourceStorage) b.storage("input").orElseThrow()).totalCount());
+        assertEquals(2, ((ItemResourceStorage) b.storage("input").orElseThrow()).totalCount()); // END input not used yet
         assertEquals(tree, b.saveTree(DATA_VERSION));
     }
 

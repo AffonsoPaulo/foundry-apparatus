@@ -137,9 +137,11 @@ Two new fields appear here:
 
 | Value | When it is taken |
 | --- | --- |
-| `start` (default) | All at once, when the recipe starts. |
+| `end` (default) | All at once, when the recipe finishes, like the ore in a vanilla furnace. |
+| `start` | All at once, when the recipe starts, like the fuel in a vanilla furnace. |
 | `per_tick` | `amount` every tick while the machine works. 40 FE per tick for 60 ticks is 2,400 FE in total. |
-| `end` | All at once, when the recipe finishes. |
+
+With the default `end`, the input stays in its slot while the machine works. If a player or a pipe takes it out before the recipe finishes, the recipe stops and its progress is lost, like a vanilla furnace. Energy already spent is not given back.
 
 A recipe only starts when **every** input is there and **every** output fits in the machine. If the output is full, the machine waits instead of losing anything.
 

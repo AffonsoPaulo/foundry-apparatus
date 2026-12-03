@@ -89,6 +89,12 @@ public final class ApparatusRuntimeEngine {
             cancelActive(instance);
             return;
         }
+        if (!executor.endInputsPresent(instance.storages(), recipe.get().recipe(), instance.modifiers())) {
+            // The inputs it would use at the end were taken out: the recipe stops and its progress is lost.
+            instance.setActiveRecipe(Optional.empty());
+            instance.setStatus(ApparatusOperationalState.IDLE, StatusReasonCode.NONE, Optional.empty());
+            return;
+        }
         Attempt perTick = executor.perTick(instance.storages(), recipe.get().recipe(), instance.modifiers());
         if (!perTick.success()) {
             pause(instance, perTick);
@@ -110,6 +116,23 @@ public final class ApparatusRuntimeEngine {
         instance.setLastMatchedRecipeId(Optional.of(recipe.get().id()));
         // Re-evaluate on the next tick without waiting for an event.
         instance.setStatus(ApparatusOperationalState.IDLE, StatusReasonCode.NONE, Optional.empty());
+    }
+
+    /**
+     * Drops the active recipe when the inputs it uses at the end are no longer in the machine (for example, they spilled
+     * when it was broken). The same check runs every tick, so this only makes the saved state honest earlier.
+     */
+    public boolean dropRecipeWithoutEndInputs(ApparatusInstance instance, MachineRecipeIndex index) {
+        Optional<ActiveRecipeState> active = instance.activeRecipe();
+        if (active.isEmpty()) {
+            return false;
+        }
+        Optional<SourcedMachineRecipe> recipe = index.find(active.get().recipeId());
+        if (recipe.isPresent() && executor.endInputsPresent(instance.storages(), recipe.get().recipe(), instance.modifiers())) {
+            return false;
+        }
+        instance.setActiveRecipe(Optional.empty());
+        return true;
     }
 
     private void evaluate(ApparatusInstance instance, MachineRecipeIndex index) {

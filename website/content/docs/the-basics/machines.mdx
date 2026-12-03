@@ -76,6 +76,52 @@ Multiblock structures and machines that live inside an item are already accepted
 - `mining_tool`: the tool that mines it fastest, such as `pickaxe` or `axe`.
 - `requires_correct_tool`: when `true`, mining it with the wrong tool drops nothing.
 
+## How it looks while it works
+
+A machine can change its look with what it is doing, like a furnace that lights up while it smelts. Add `visual.states` and give a look to any of these states:
+
+| State | When |
+| --- | --- |
+| `idle` | Nothing to do. |
+| `running` | A recipe is in progress. |
+| `paused` | A recipe is waiting, for example for energy. |
+| `errored` | The machine cannot work, for example with a full output. |
+
+Each state can have its own `model`, a `texture` drawn on every face, and a `light_level` from 0 to 15:
+
+```json
+"visual": {
+  "model": "mypack:block/smelter",
+  "states": {
+    "running": {
+      "model": "mypack:block/smelter_on",
+      "light_level": 13
+    }
+  }
+}
+```
+
+A state you leave out keeps the base look. If you only want the machine to glow while it works, `light_level` is enough:
+
+```json
+"visual": {
+  "states": {
+    "running": {
+      "light_level": 13
+    }
+  }
+}
+```
+
+When a machine has states, its block gets a `status` property (`idle`, `running`, `paused`, `errored`), so you can also write your own blockstate file for it. A blockstate file of yours always wins over the generated one.
+
+## Redstone, comparators and owner
+
+- **Comparators** read how full the machine is, like a chest: `0` when everything is empty, and `1` to `15` with the average fill of its item, fluid, energy and experience [storages](/docs/the-basics/storages).
+- **Redstone output:** a machine with a `foundry_apparatus:redstone` storage set to `out` or `both` emits the signal its [recipes](/docs/the-basics/recipes) set.
+- **Redstone input** is heard as soon as a neighbour changes, even when the machine is resting.
+- **Owner:** the player who places the machine owns it. A machine placed by automation has no owner.
+
 ## What happens to the contents when it breaks
 
 When a player breaks a machine, its contents have three possible fates:
@@ -142,8 +188,7 @@ A single [storage](/docs/the-basics/storages) can also have its own rule, which 
 
 A few details worth knowing:
 
-- A recipe in progress stays in the item, because its inputs were already used. With `"on_break": "discard"` it is lost with everything else.
-- An input the recipe only uses when it finishes (`"consumption": "end"`) and that spilled on the ground is simply missing when the machine is placed again: the recipe waits for it, it never finishes without it.
+- A recipe in progress stays in the item only when it can still finish: its `start` inputs were already used, and its `end` inputs (the [default](/docs/the-basics/recipes#fluids-and-energy)) are kept in the item too. If those inputs spill on the ground, the recipe is dropped and starts over when it gets its inputs again. With `"on_break": "discard"` it is lost with everything else.
 - A storage that would spill more than 256 stacks keeps its items in the item instead, so breaking a huge buffer never floods the world with item entities.
 - When a creative player breaks a machine that keeps something, the filled item still drops, like a shulker box.
 - A machine mined with the wrong tool (see `requires_correct_tool`) drops no item, so what it keeps is lost. Items set to `drop` still spill.

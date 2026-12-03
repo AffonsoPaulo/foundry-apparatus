@@ -228,7 +228,7 @@ public final class ReloadableDefinitionValidator {
             OptionalLong amount = e.integer("amount", true, 1, Long.MAX_VALUE);
             OptionalDouble chance = e.chance("chance");
             ConsumptionTiming timing = e.enumValue("consumption", false, List.of("start", "per_tick", "end"))
-                    .map(t -> ConsumptionTiming.valueOf(t.toUpperCase(Locale.ROOT))).orElse(ConsumptionTiming.START);
+                    .map(t -> ConsumptionTiming.valueOf(t.toUpperCase(Locale.ROOT))).orElse(ConsumptionTiming.END);
             Optional<String> storage = e.localName("storage", false);
             e.object("params", false);
             boolean isItem = type.isPresent() && type.get().equals(dev.affonso.foundryapparatus.core.api.ResourceTypeDescriptor.ITEM);
