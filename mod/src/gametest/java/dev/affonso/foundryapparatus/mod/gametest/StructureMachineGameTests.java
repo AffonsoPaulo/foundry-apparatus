@@ -280,6 +280,23 @@ public final class StructureMachineGameTests {
         helper.succeed();
     }
 
+    /** Part of the structure in an unloaded chunk pauses it (formed, not running); it resumes when the chunk is back. */
+    @GameTest(template = "empty_3x3x3")
+    public static void anUnloadedChunkPausesAStructureMachine(GameTestHelper helper) {
+        BlockPos center = new BlockPos(1, 1, 1);
+        buildPress(helper, center, false);
+        StructureMachine machine = formedAt(helper, center).orElseThrow();
+        helper.assertTrue(machine.running(), "running");
+        net.minecraft.world.level.ChunkPos chunk = new net.minecraft.world.level.ChunkPos(helper.absolutePos(center.east()));
+        dev.affonso.foundryapparatus.mod.multiblock.MultiblockWorlds.onChunkUnloaded(helper.getLevel(), chunk);
+        dev.affonso.foundryapparatus.mod.multiblock.MultiblockWorlds.drainChunkEvents(helper.getLevel());
+        helper.assertTrue(machine.isFormed() && !machine.running(), "paused: still formed, not running");
+        dev.affonso.foundryapparatus.mod.multiblock.MultiblockWorlds.onChunkLoaded(helper.getLevel(), chunk);
+        dev.affonso.foundryapparatus.mod.multiblock.MultiblockWorlds.drainChunkEvents(helper.getLevel());
+        helper.assertTrue(machine.isFormed() && machine.running(), "resumed once the chunk is back");
+        helper.succeed();
+    }
+
     /** A piston cannot push a block of a formed structure machine. */
     @GameTest(template = "empty_3x3x3", timeoutTicks = 60)
     public static void pistonsCannotMoveAStructureMachine(GameTestHelper helper) {
