@@ -23,6 +23,7 @@ Each kind of file has its own sub-folder:
     </Folder>
     <Folder name="blocks" />
     <Folder name="items" />
+    <Folder name="creative_tabs" />
     <Folder name="assets">
       <Folder name="mypack">
         <Folder name="models" />
@@ -38,6 +39,7 @@ Each kind of file has its own sub-folder:
 | `recipes` | One file per [recipe](/docs/the-basics/recipes). |
 | `guis` | [Screens](/docs/the-basics/screens) you want to reuse. A machine can also describe its screen right inside its own file. |
 | `blocks`, `items` | Extra blocks and items your machines need, such as casings or upgrades. |
+| `creative_tabs` | Your own [creative tabs](/docs/digging-deeper/items-and-creative-tabs#creative-tabs). Optional: without them, everything goes in the Foundry Apparatus tab. |
 | `assets/<namespace>` | Models, textures and translations, exactly like a resource pack. |
 
 Folder and file names must be lowercase: letters, digits, `_`, `-` and `.`.
@@ -82,7 +84,7 @@ The game reads your files when it starts. After that, some changes apply right a
 | --- | --- |
 | A recipe | Type `/reload` in game. |
 | A screen (a file in `guis`) | Type `/reload` in game. Screens that are open when the layout changes close; open them again to see the new one. |
-| A machine, block or item | Restart the game (or the server). |
+| A machine, block, item or creative tab | Restart the game (or the server). |
 
 When a `/reload` sees that a machine, block or item changed, it tells you that a restart is needed, so you never wonder why a change did not show up.
 

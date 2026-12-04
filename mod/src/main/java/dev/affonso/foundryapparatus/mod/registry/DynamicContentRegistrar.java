@@ -15,6 +15,9 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import net.minecraft.core.registries.BuiltInRegistries;
 import java.util.TreeMap;
 import java.util.function.BiConsumer;
 import net.minecraft.network.chat.Component;
@@ -43,6 +46,8 @@ public final class DynamicContentRegistrar {
 
     private static final List<SingleApparatusBlock> BLOCKS = new ArrayList<>();
     private static final Map<ResourceLocation, Block> AUXILIARY_BLOCKS = new LinkedHashMap<>();
+    /** The pack's own creative tabs, in display order. */
+    private static final List<dev.affonso.foundryapparatus.core.model.CreativeTabDefinition> CREATIVE_TABS = new java.util.ArrayList<>();
 
     /** The auxiliary blocks that are hatches, in registration order. */
     public static List<AuxiliaryBlock> hatchBlocks() {
@@ -64,6 +69,11 @@ public final class DynamicContentRegistrar {
         if (!BLOCKS.isEmpty() || !AUXILIARY_BLOCKS.isEmpty() || !ITEM_MACHINES.isEmpty()) {
             return;
         }
+        CREATIVE_TABS.clear();
+        CREATIVE_TABS.addAll(startup.startupModels().creativeTabs().values().stream()
+                .sorted(java.util.Comparator.comparingInt(dev.affonso.foundryapparatus.core.model.CreativeTabDefinition::order)
+                        .thenComparing(t -> t.id().toString()))
+                .toList());
         Map<String, List<String>> skipped = new TreeMap<>();
         for (ApparatusDefinition definition : startup.startupModels().machines().values()) {
             if (definition.carrier() instanceof SingleBlockCarrier || isControllerMultiblock(definition)) {
@@ -105,7 +115,8 @@ public final class DynamicContentRegistrar {
             return;
         }
         for (SingleApparatusBlock block : BLOCKS) {
-            Item item = new ApparatusBlockItem(block, new Item.Properties());
+            Item item = new ApparatusBlockItem(block, dev.affonso.foundryapparatus.mod.item.ItemLook.apply(new Item.Properties(),
+                    block.presentation(), dev.affonso.foundryapparatus.mod.item.ItemLook.descriptionId("block", block.definitionId())));
             register.accept(location(block), item);
             ITEMS.add(item);
         }
@@ -116,7 +127,15 @@ public final class DynamicContentRegistrar {
             ITEMS.add(item);
         }
         AUXILIARY_BLOCKS.forEach((id, block) -> {
-            Item item = new BlockItem(block, new Item.Properties());
+            var look = block instanceof dev.affonso.foundryapparatus.mod.block.AuxiliaryBlock aux ? aux.presentation()
+                    : dev.affonso.foundryapparatus.core.model.ItemPresentation.DEFAULT;
+            Item item = new BlockItem(block, dev.affonso.foundryapparatus.mod.item.ItemLook.apply(new Item.Properties(), look,
+                    "block." + id.getNamespace() + "." + id.getPath())) {
+                @Override
+                public net.minecraft.network.chat.Component getName(net.minecraft.world.item.ItemStack stack) {
+                    return dev.affonso.foundryapparatus.mod.item.ItemLook.name(getBlock().getName(), look);
+                }
+            };
             register.accept(id, item);
             ITEMS.add(item);
         });
@@ -168,12 +187,50 @@ public final class DynamicContentRegistrar {
         return placeholders;
     }
 
+    /**
+     * The default tab ("Foundry Apparatus") with the pack's content no tab of the pack lists, then the pack's own tabs in
+     * their order. A tab of the pack shows its contents in the order written, skipping ids the game does not have and
+     * placeholders; the default tab is left out when the pack's tabs list everything.
+     */
     public static void registerCreativeTabs(BiConsumer<ResourceLocation, CreativeModeTab> register) {
-        register.accept(CREATIVE_TAB, CreativeModeTab.builder()
-                .title(Component.translatableWithFallback("itemGroup.foundry_apparatus.main", "Foundry Apparatus"))
-                .icon(() -> ITEMS.isEmpty() ? new ItemStack(Items.FURNACE) : new ItemStack(ITEMS.get(0)))
-                .displayItems((parameters, output) -> ITEMS.forEach(output::accept))
-                .build());
+        Set<ResourceLocation> listed = new java.util.HashSet<>();
+        CREATIVE_TABS.forEach(t -> t.contents().forEach(e -> listed.add(ResourceLocation.fromNamespaceAndPath(e.id().namespace(), e.id().path()))));
+        List<Item> unlisted = ITEMS.stream().filter(i -> !listed.contains(BuiltInRegistries.ITEM.getKey(i))).toList();
+        ResourceLocation previous = null;
+        if (!unlisted.isEmpty() || CREATIVE_TABS.isEmpty()) {
+            register.accept(CREATIVE_TAB, CreativeModeTab.builder()
+                    .title(Component.translatableWithFallback("itemGroup.foundry_apparatus.main", "Foundry Apparatus"))
+                    .icon(() -> unlisted.isEmpty() ? new ItemStack(Items.FURNACE) : new ItemStack(unlisted.get(0)))
+                    .displayItems((parameters, output) -> unlisted.forEach(output::accept))
+                    .build());
+            previous = CREATIVE_TAB;
+        }
+        for (var tab : CREATIVE_TABS) {
+            ResourceLocation id = ResourceLocation.fromNamespaceAndPath(tab.id().namespace(), tab.id().path());
+            CreativeModeTab.Builder builder = CreativeModeTab.builder()
+                    .title(Component.translatableWithFallback("itemGroup." + tab.id().namespace() + "." + tab.id().path(), tab.displayName()))
+                    .icon(() -> tab.icon().flatMap(i -> shown(i.id())).or(() -> tab.contents().stream().map(e -> shown(e.id()))
+                            .flatMap(Optional::stream).findFirst()).map(ItemStack::new).orElseGet(() -> new ItemStack(Items.FURNACE)))
+                    .displayItems((parameters, output) -> tab.contents().forEach(e -> shown(e.id()).ifPresent(output::accept)));
+            if (previous != null) {
+                builder.withTabsBefore(previous);
+            }
+            register.accept(id, builder.build());
+            previous = id;
+        }
+    }
+
+    /** The item a tab may show for an id: absent when the game does not have it or it is a placeholder. */
+    static Optional<Item> shown(dev.affonso.foundryapparatus.core.api.Identifier id) {
+        if (placeholders.placeholders().stream().anyMatch(p -> p.id().equals(id))) {
+            return Optional.empty();
+        }
+        return BuiltInRegistries.ITEM.getOptional(ResourceLocation.fromNamespaceAndPath(id.namespace(), id.path())).filter(i -> i != Items.AIR);
+    }
+
+    /** The pack's tabs, in display order (for tests). */
+    public static List<dev.affonso.foundryapparatus.core.model.CreativeTabDefinition> creativeTabs() {
+        return List.copyOf(CREATIVE_TABS);
     }
 
     private static ResourceLocation location(ApparatusDefinition definition) {

@@ -9,12 +9,14 @@ import net.minecraft.world.item.ItemStack;
 public final class AuxiliaryItem extends Item {
 
     private final String displayName;
+    private final dev.affonso.foundryapparatus.core.model.ItemPresentation presentation;
     private final java.util.Optional<dev.affonso.foundryapparatus.core.model.AuxiliaryDefinitions.UpgradeModifierSpec> upgrade;
 
     public AuxiliaryItem(AuxiliaryItemDefinition definition) {
         super(properties(definition));
         this.displayName = definition.displayName();
         this.upgrade = definition.upgrade();
+        this.presentation = definition.presentation();
     }
 
     /** An upgrade lists what it does in a machine's upgrade slots (each item of a stack counts). */
@@ -36,13 +38,15 @@ public final class AuxiliaryItem extends Item {
     }
 
     private static Properties properties(AuxiliaryItemDefinition definition) {
-        Properties properties = new Properties();
+        Properties properties = dev.affonso.foundryapparatus.mod.item.ItemLook.apply(new Properties(), definition.presentation(),
+                dev.affonso.foundryapparatus.mod.item.ItemLook.descriptionId("item", definition.header().id()));
         return definition.maxDurability() > 0 ? properties.durability(definition.maxDurability())
                 : properties.stacksTo(Math.max(1, Math.min(99, definition.maxStackSize())));
     }
 
     @Override
     public Component getName(ItemStack stack) {
-        return Component.translatableWithFallback(getDescriptionId(stack), displayName);
+        return dev.affonso.foundryapparatus.mod.item.ItemLook.name(Component.translatableWithFallback(getDescriptionId(stack), displayName),
+                presentation);
     }
 }

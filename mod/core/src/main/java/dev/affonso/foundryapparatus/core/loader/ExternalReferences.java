@@ -89,6 +89,11 @@ public final class ExternalReferences {
                 });
             }
         }
+        for (var tab : models.creativeTabs().values()) { // a missing id is only left out of the tab when it is shown
+            String key = "creative_tab:" + tab.id();
+            tab.icon().ifPresent(i -> add(refs, packIds, Kind.ITEM, i.id(), i.span(), key));
+            tab.contents().forEach(e -> add(refs, packIds, Kind.ITEM, e.id(), e.span(), key));
+        }
         for (RecipeDefinition recipe : recipes) {
             String key = "recipe:" + recipe.header().id();
             switch (recipe) {

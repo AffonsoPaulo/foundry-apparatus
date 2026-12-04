@@ -70,9 +70,9 @@ import java.util.function.Function;
  */
 public final class FoundryPackLoader {
 
-    private static final List<String> DEFINITION_CATEGORIES = List.of("machines", "blocks", "items", "recipes", "guis", "logic");
+    private static final List<String> DEFINITION_CATEGORIES = List.of("machines", "blocks", "items", "recipes", "guis", "logic", "creative_tabs");
     private static final List<String> OVERLAY_CATEGORIES = List.of("guis", "logic");
-    private static final List<String> CATEGORY_FOLDERS = List.of("machines", "blocks", "items", "recipes", "guis", "logic", "assets");
+    private static final List<String> CATEGORY_FOLDERS = List.of("machines", "blocks", "items", "recipes", "guis", "logic", "creative_tabs", "assets");
 
     private final IncrementalPackCache cache = new IncrementalPackCache();
     private LoadEnvironment lastEnvironment = LoadEnvironment.defaults();
@@ -144,6 +144,7 @@ public final class FoundryPackLoader {
         List<Loaded<RecipeDefinition>> recipeDefs = new ArrayList<>();
         List<Loaded<GuiLayoutDefinition>> guiDefs = new ArrayList<>();
         List<Loaded<LogicDefinition>> logicDefs = new ArrayList<>();
+        List<Loaded<dev.affonso.foundryapparatus.core.model.CreativeTabDefinition>> tabDefs = new ArrayList<>();
         Set<String> seenPaths = new HashSet<>();
         Set<String> unknownFolders = new TreeSet<>();
 
@@ -203,6 +204,8 @@ public final class FoundryPackLoader {
                         startupDefs.add(new Loaded<>(p.definition(), path, p.definition().header(), root, Optional.of(p.identity()), DefinitionKind.ITEM)));
                 case "recipes" -> reloadableValidator.recipe(root, path).ifPresent(r ->
                         recipeDefs.add(new Loaded<>(r, path, r.header(), root, Optional.empty(), null)));
+                case "creative_tabs" -> startupValidator.creativeTab(root, path).ifPresent(t ->
+                        tabDefs.add(new Loaded<>(t, path, t.header(), root, Optional.empty(), null)));
                 case "guis" -> reloadableValidator.gui(root, path).ifPresent(g ->
                         guiDefs.add(new Loaded<>(g, path, g.header().orElseThrow(), root, Optional.empty(), null)));
                 default -> reloadableValidator.logic(root, path).ifPresent(l ->
@@ -261,7 +264,19 @@ public final class FoundryPackLoader {
 
         StartupRegistryPlan plan = new StartupRegistryPlan(entries, assets);
         String fingerprint = IncrementalPackCache.fingerprint(entries, assets);
-        StartupModels models = new StartupModels(machines, blocks, items);
+        SortedMap<Identifier, dev.affonso.foundryapparatus.core.model.CreativeTabDefinition> tabs = new TreeMap<>();
+        for (Loaded<dev.affonso.foundryapparatus.core.model.CreativeTabDefinition> tab : resolveLayer(tabDefs, env, out)) {
+            Set<Identifier> packContent = new java.util.HashSet<>(machines.keySet());
+            packContent.addAll(blocks.keySet());
+            packContent.addAll(items.keySet());
+            for (var entry : tab.model().contents()) { // the pack's own ids must exist; other mods' are checked by pass 2
+                if (packContent.stream().anyMatch(id -> id.namespace().equals(entry.id().namespace())) && !packContent.contains(entry.id())) {
+                    out.report(DiagnosticCodes.FA_REF_001, entry.span(), Map.of("kind", "machine, block or item of this pack", "value", entry.id()));
+                }
+            }
+            tabs.put(tab.model().id(), tab.model());
+        }
+        StartupModels models = new StartupModels(machines, blocks, items, tabs);
 
         if (previous.isPresent()) {
             boolean changed = reportStartupChanges(plan, previous.get().startup(), out);
@@ -502,7 +517,7 @@ public final class FoundryPackLoader {
         SortedMap<Identifier, AuxiliaryItemDefinition> items = new TreeMap<>();
         previous.startupModels().items().forEach((id, i) ->
                 items.put(id, same.apply("ITEM|" + id) && current.items().containsKey(id) ? current.items().get(id) : i));
-        return new StartupModels(machines, blocks, items);
+        return new StartupModels(machines, blocks, items, previous.startupModels().creativeTabs()); // tabs are registered at startup
     }
 
     // ------------------------------------------------------------------------------------------ assets and indices

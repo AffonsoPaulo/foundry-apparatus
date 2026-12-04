@@ -73,8 +73,15 @@ public record LoadSnapshot(
 
     /** Validated startup models, by id. */
     public record StartupModels(SortedMap<Identifier, ApparatusDefinition> machines,
-            SortedMap<Identifier, AuxiliaryBlockDefinition> blocks, SortedMap<Identifier, AuxiliaryItemDefinition> items) {
+            SortedMap<Identifier, AuxiliaryBlockDefinition> blocks, SortedMap<Identifier, AuxiliaryItemDefinition> items,
+            SortedMap<Identifier, CreativeTabDefinition> creativeTabs) {
+        public StartupModels(SortedMap<Identifier, ApparatusDefinition> machines, SortedMap<Identifier, AuxiliaryBlockDefinition> blocks,
+                SortedMap<Identifier, AuxiliaryItemDefinition> items) {
+            this(machines, blocks, items, new TreeMap<>());
+        }
+
         public StartupModels {
+            creativeTabs = Collections.unmodifiableSortedMap(new TreeMap<>(creativeTabs));
             machines = Collections.unmodifiableSortedMap(new TreeMap<>(machines));
             blocks = Collections.unmodifiableSortedMap(new TreeMap<>(blocks));
             items = Collections.unmodifiableSortedMap(new TreeMap<>(items));

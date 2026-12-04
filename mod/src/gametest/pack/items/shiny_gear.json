@@ -1,0 +1,8 @@
+{
+  "schema_version": 1,
+  "id": "fatest:shiny_gear",
+  "display_name": "Shiny Gear",
+  "kind": "assembly_tool",
+  "tooltip": ["Polished to a shine.", "Second line."],
+  "rarity": "epic"
+}

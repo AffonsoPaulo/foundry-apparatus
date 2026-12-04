@@ -488,6 +488,37 @@
         }
       },
       "additionalProperties": false
+    },
+    "item_tooltip": {
+      "description": "Description lines under the item's name, in gray (one string, or up to 16). Each line is also the translation key <description id>.tooltip.<n> (from 1), so a language file can translate it.",
+      "oneOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "maxItems": 16
+        }
+      ]
+    },
+    "item_rarity": {
+      "description": "The vanilla rarity: the name's colour (common white, uncommon yellow, rare aqua, epic light purple). Not together with name_color.",
+      "enum": [
+        "common",
+        "uncommon",
+        "rare",
+        "epic"
+      ]
+    },
+    "name_color": {
+      "description": "The item's name colour, as #RRGGBB. Wins over the rarity, so do not set both.",
+      "type": "string",
+      "pattern": "^#[0-9a-fA-F]{6}$"
     }
   }
 }

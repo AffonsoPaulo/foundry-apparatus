@@ -90,7 +90,7 @@ public final class ApparatusValidator {
             return Optional.empty();
         }
         Optional<DefinitionReader.HeaderParts> parts = reader.header(r);
-        r.allow("previous_ids", "display_name", "carrier", "storages", "on_break", "variables", "gui", "logic",
+        r.allow("previous_ids", "display_name", "tooltip", "rarity", "name_color", "carrier", "storages", "on_break", "variables", "gui", "logic",
                 "logic_refs", "visual", "upgrades", "processing");
         List<IdentityValidator.PreviousId> previous = List.of();
         if (parts.isPresent()) {
@@ -141,6 +141,7 @@ public final class ApparatusValidator {
             ctx.gate().use(FeatureGate.Construct.LOGIC, r.spanOf("logic_refs")).ifPresent(ctx.out()::add);
         }
         VisualDefinition visual = reader.visual(r);
+        dev.affonso.foundryapparatus.core.model.ItemPresentation presentation = reader.presentation(r);
         UpgradeConfig upgrades = upgrades(r);
         ProcessingRules processing = processing(r);
         if (carrier.isPresent() && !processing.redstone().equals(ProcessingRules.RedstoneControl.DEFAULT)
@@ -170,9 +171,9 @@ public final class ApparatusValidator {
             return Optional.empty();
         }
         String digest = StartupDigest.machine(header.get().id(), previousIds, displayName.get(), carrier.get(), storages,
-                onBreak, visual);
+                onBreak, visual, presentation);
         ApparatusDefinition definition = new ApparatusDefinition(header.get(), previousIds, displayName.get(), carrier.get(),
-                storages, onBreak, variables, guiRef, inlineGui, logic, logicRefs, visual, upgrades, processing, digest);
+                storages, onBreak, variables, guiRef, inlineGui, logic, logicRefs, visual, upgrades, processing, presentation, digest);
         return Optional.of(new Parsed<>(definition, new IdentityValidator.IdentityEntry(header.get().id(), previous)));
     }
 
@@ -833,6 +834,68 @@ public final class ApparatusValidator {
         return Optional.empty();
     }
 
+    // ------------------------------------------------------------------------------------------ creative tabs
+
+    /**
+     * {@code creative_tabs/<path>.json}: {@code display_name}, optional {@code icon} (an item id), {@code order} (default
+     * 0) and {@code contents} (item ids, in the order shown; repeated ids are reported and shown once).
+     */
+    public Optional<dev.affonso.foundryapparatus.core.model.CreativeTabDefinition> creativeTab(JsonObject root, String relativePath) {
+        int mark = ctx.out().size();
+        ObjectReader r = ctx.reader(root);
+        if (!reader.checkSchemaVersion(r)) {
+            return Optional.empty();
+        }
+        Optional<DefinitionReader.HeaderParts> parts = reader.header(r);
+        r.allow("display_name", "icon", "order", "contents");
+        if (parts.isPresent()) {
+            identity.checkDeclaration(parts.get().id(), root, relativePath);
+        }
+        Optional<String> displayName = r.nonEmptyString("display_name", true);
+        Optional<dev.affonso.foundryapparatus.core.model.CreativeTabDefinition.Entry> icon = r.identifier("icon", false)
+                .map(id -> new dev.affonso.foundryapparatus.core.model.CreativeTabDefinition.Entry(id, r.spanOf("icon")));
+        int order = r.integer("order", -10_000, 10_000, 0);
+        List<dev.affonso.foundryapparatus.core.model.CreativeTabDefinition.Entry> contents = new ArrayList<>();
+        Set<Identifier> seen = new HashSet<>();
+        boolean broken = ctx.out().hasErrorsSince(mark);
+        Optional<JsonArray> array = r.array("contents", true);
+        broken |= array.isEmpty() && r.has("contents");
+        if (array.isPresent()) {
+            List<JsonValue> values = array.get().elements();
+            for (int i = 0; i < values.size(); i++) {
+                SourceSpan span = values.get(i).span();
+                if (!(values.get(i) instanceof JsonString text)) {
+                    ctx.out().report(DiagnosticCodes.FA_SCH_002, span, Map.of("field", "contents/" + i, "expected", "an item id"));
+                    continue;
+                }
+                Optional<Identifier> id = r.parseIdentifier(text.value(), span);
+                if (id.isEmpty()) {
+                    continue;
+                }
+                if (!seen.add(id.get())) {
+                    r.domain("contents", "'" + id.get() + "'", "each id listed once");
+                    continue;
+                }
+                if (contents.size() == dev.affonso.foundryapparatus.core.model.CreativeTabDefinition.MAX_CONTENTS) {
+                    r.domain("contents", values.size() + " entries", "at most "
+                            + dev.affonso.foundryapparatus.core.model.CreativeTabDefinition.MAX_CONTENTS + " entries in one tab");
+                    break;
+                }
+                contents.add(new dev.affonso.foundryapparatus.core.model.CreativeTabDefinition.Entry(id.get(), span));
+            }
+        }
+        int afterContents = ctx.out().size(); // a bad entry is left out; the tab stays
+        Optional<DefinitionHeader> header = parts.map(p -> reader.finishHeader(p, r));
+        if (header.isEmpty()) {
+            r.finish();
+        }
+        if (broken || ctx.out().hasErrorsSince(afterContents) || header.isEmpty() || displayName.isEmpty() || array.isEmpty()) {
+            return Optional.empty();
+        }
+        return Optional.of(new dev.affonso.foundryapparatus.core.model.CreativeTabDefinition(header.get(), displayName.get(), icon, order,
+                contents));
+    }
+
     // ------------------------------------------------------------------------------------------ blocks and items
 
     public Optional<Parsed<AuxiliaryBlockDefinition>> block(JsonObject root, String relativePath) {
@@ -842,7 +905,7 @@ public final class ApparatusValidator {
             return Optional.empty();
         }
         Optional<DefinitionReader.HeaderParts> parts = reader.header(r);
-        r.allow("previous_ids", "display_name", "kind", "properties", "hatch", "visual");
+        r.allow("previous_ids", "display_name", "tooltip", "rarity", "name_color", "kind", "properties", "hatch", "visual");
         List<IdentityValidator.PreviousId> previous = List.of();
         if (parts.isPresent()) {
             identity.checkDeclaration(parts.get().id(), root, relativePath);
@@ -861,6 +924,7 @@ public final class ApparatusValidator {
                     Map.of("field", "hatch", "expected", "nothing ('hatch' is only allowed when kind is 'hatch')"));
         }
         VisualDefinition visual = reader.visual(r);
+        dev.affonso.foundryapparatus.core.model.ItemPresentation presentation = reader.presentation(r);
         Optional<DefinitionHeader> header = parts.map(p -> reader.finishHeader(p, r));
         if (header.isEmpty()) {
             r.finish();
@@ -869,7 +933,7 @@ public final class ApparatusValidator {
             return Optional.empty();
         }
         AuxiliaryBlockDefinition def = new AuxiliaryBlockDefinition(header.get(), previousIds, displayName.get(), kind.get(),
-                properties, hatch, visual);
+                properties, hatch, visual, presentation);
         return Optional.of(new Parsed<>(def, new IdentityValidator.IdentityEntry(header.get().id(), previous)));
     }
 
@@ -895,7 +959,7 @@ public final class ApparatusValidator {
             return Optional.empty();
         }
         Optional<DefinitionReader.HeaderParts> parts = reader.header(r);
-        r.allow("previous_ids", "display_name", "kind", "max_stack_size", "max_durability", "upgrade", "visual");
+        r.allow("previous_ids", "display_name", "tooltip", "rarity", "name_color", "kind", "max_stack_size", "max_durability", "upgrade", "visual");
         List<IdentityValidator.PreviousId> previous = List.of();
         if (parts.isPresent()) {
             identity.checkDeclaration(parts.get().id(), root, relativePath);
@@ -934,6 +998,7 @@ public final class ApparatusValidator {
             }
         }
         VisualDefinition visual = reader.visual(r);
+        dev.affonso.foundryapparatus.core.model.ItemPresentation presentation = reader.presentation(r);
         Optional<DefinitionHeader> header = parts.map(pp -> reader.finishHeader(pp, r));
         if (header.isEmpty()) {
             r.finish();
@@ -942,7 +1007,7 @@ public final class ApparatusValidator {
             return Optional.empty();
         }
         AuxiliaryItemDefinition def = new AuxiliaryItemDefinition(header.get(), previousIds, displayName.get(), kind.get(),
-                stack, durability, upgrade, visual);
+                stack, durability, upgrade, visual, presentation);
         return Optional.of(new Parsed<>(def, new IdentityValidator.IdentityEntry(header.get().id(), previous)));
     }
 

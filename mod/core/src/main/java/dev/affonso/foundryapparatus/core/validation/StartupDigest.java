@@ -27,8 +27,17 @@ public final class StartupDigest {
     /** Digest of a machine's startup fields (multiblock pattern/key, GUI, logic and upgrades excluded). */
     public static String machine(Identifier id, List<Identifier> previousIds, String displayName, CarrierDefinition carrier,
             List<StorageSlotSpec> storages, dev.affonso.foundryapparatus.core.model.BreakRules onBreak, VisualDefinition visual) {
+        return machine(id, previousIds, displayName, carrier, storages, onBreak, visual,
+                dev.affonso.foundryapparatus.core.model.ItemPresentation.DEFAULT);
+    }
+
+    /** As above, with how the machine's item looks (its rarity is registry content; description and colour go with it). */
+    public static String machine(Identifier id, List<Identifier> previousIds, String displayName, CarrierDefinition carrier,
+            List<StorageSlotSpec> storages, dev.affonso.foundryapparatus.core.model.BreakRules onBreak, VisualDefinition visual,
+            dev.affonso.foundryapparatus.core.model.ItemPresentation presentation) {
         StringBuilder sb = new StringBuilder("machine\n");
         common(sb, id, previousIds, displayName);
+        sb.append("presentation|").append(presentation.digest()).append('\n');
         switch (carrier) {
             case SingleBlockCarrier s -> sb.append("single_block|").append(s.properties()).append('|')
                     .append(s.rotation()).append('|').append(s.defaultSides()).append('|').append(s.allowPlayerSideConfig());
@@ -65,6 +74,7 @@ public final class StartupDigest {
     public static String block(AuxiliaryBlockDefinition b) {
         StringBuilder sb = new StringBuilder("block\n");
         common(sb, b.header().id(), b.previousIds(), b.displayName());
+        sb.append("presentation|").append(b.presentation().digest()).append('\n');
         sb.append(b.kind()).append('|').append(b.properties()).append('\n');
         b.hatch().ifPresent(h -> sb.append("hatch|").append(h.resourceType()).append('|').append(h.storage()).append('|')
                 .append(h.direction()).append('|').append(h.maxTransferPerTick()).append('|').append(h.exclusive()).append('\n'));
@@ -75,6 +85,7 @@ public final class StartupDigest {
     public static String item(AuxiliaryItemDefinition i) {
         StringBuilder sb = new StringBuilder("item\n");
         common(sb, i.header().id(), i.previousIds(), i.displayName());
+        sb.append("presentation|").append(i.presentation().digest()).append('\n');
         sb.append(i.kind()).append('|').append(i.maxStackSize()).append('|').append(i.maxDurability()).append('|')
                 .append(i.upgrade()).append('\n');
         assets(sb, i.visual());

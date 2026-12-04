@@ -35,7 +35,8 @@ class SchemaContractTest {
             "items", "item.schema.json",
             "recipes", "recipe.schema.json",
             "guis", "gui.schema.json",
-            "logic", "logic.schema.json");
+            "logic", "logic.schema.json",
+            "creative_tabs", "creative-tab.schema.json");
 
     static Path repoRoot() {
         return Path.of(System.getProperty("foundry.repoRoot", "../..")).toAbsolutePath().normalize();

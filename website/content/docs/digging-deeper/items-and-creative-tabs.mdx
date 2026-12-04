@@ -1,0 +1,93 @@
+---
+title: Items and Creative Tabs
+description: Give your machines, blocks and items a description, a rarity and a name colour, and put them in creative tabs of your own.
+since: 0.1.0
+---
+
+Your machines, blocks and items are items too: they sit in inventories, chests and the creative menu. This page shows
+how to make them look the way you want there.
+
+## Description, rarity and name colour
+
+Add any of these three fields to a [machine](/docs/the-basics/machines), a block or an item file:
+
+```json title="foundry_apparatus/items/speed_upgrade.json"
+{
+  "schema_version": 1,
+  "id": "mypack:speed_upgrade",
+  "display_name": "Speed Upgrade",
+  "tooltip": [
+    "Makes recipes 25% faster.",
+    "Stack up to 16 in a machine."
+  ],
+  "rarity": "uncommon",
+  "kind": "upgrade",
+  "upgrade": {
+    "speed": 0.25
+  }
+}
+```
+
+- `tooltip` adds gray lines under the item's name. Write one string, or a list of up to 16.
+- `rarity` colours the name like vanilla items: `common` (white), `uncommon` (yellow), `rare` (aqua) or `epic` (light
+  purple).
+- `name_color` sets an exact colour instead, written as `#RRGGBB`:
+
+```json
+{
+  "display_name": "Assembly Wrench",
+  "name_color": "#F0A030"
+}
+```
+
+A name colour wins over the rarity, so use one or the other: the validator reports
+[`FA-SCH-004`](/docs/errors/fa-sch-004) when you set both, or when a colour is not written as `#RRGGBB`.
+
+### Translating the description
+
+Each line is also a translation key: `<description id>.tooltip.<line>`, counting from 1. For the speed upgrade above,
+that is `item.mypack.speed_upgrade.tooltip.1` and `item.mypack.speed_upgrade.tooltip.2` (machine blocks and blocks
+start with `block.` instead). Put them in a language file under
+[`assets/<namespace>/lang`](/docs/getting-started/the-pack-folder) and the game uses your translation; without one, it
+shows the text from the definition.
+
+These fields are read when the game starts, so changing them needs a restart.
+
+## Creative tabs
+
+Without any setup, everything your pack adds goes in the **Foundry Apparatus** tab. To sort things your way, add a file
+to `foundry_apparatus/creative_tabs/` for each tab you want:
+
+```json title="foundry_apparatus/creative_tabs/tools.json"
+{
+  "schema_version": 1,
+  "id": "mypack:tools",
+  "display_name": "My Pack Tools",
+  "icon": "mypack:assembly_wrench",
+  "order": 1,
+  "contents": [
+    "mypack:assembly_wrench",
+    "mypack:speed_upgrade",
+    "minecraft:redstone"
+  ]
+}
+```
+
+- `display_name` is the tab's title. It is also the translation key `itemGroup.<namespace>.<path>`
+  (`itemGroup.mypack.tools` here), if you want to translate it.
+- `icon` is the item drawn on the tab. Without it, the tab uses its first item.
+- `order` sorts your tabs among themselves (lowest first, then by id). They always come after the game's own tabs.
+- `contents` lists the items in the order you want them. It can hold your own machines, blocks and items, and items
+  from any other mod or from Minecraft.
+
+How the tabs share your content:
+
+- Anything a tab of yours lists **leaves** the Foundry Apparatus tab. What no tab lists stays there.
+- An item listed in two tabs shows up in both.
+- When every item is in one of your tabs, the Foundry Apparatus tab disappears.
+- An id from a mod that is not installed is simply left out of the tab.
+
+The validator reports [`FA-REF-001`](/docs/errors/fa-ref-001) when a tab lists an id of your own pack that does not
+exist (a typo, most of the time), and [`FA-SCH-004`](/docs/errors/fa-sch-004) when the same id is listed twice.
+
+Tabs are read when the game starts, so changing them needs a restart.
