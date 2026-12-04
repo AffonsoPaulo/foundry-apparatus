@@ -84,6 +84,25 @@ public final class SideConfigAndTankGameTests {
         helper.succeed();
     }
 
+    /**
+     * A side change notifies the neighbors, as a block change would: pipes (Pipez) only re-check whether to connect then. An
+     * observer watching the machine stands in for the pipe.
+     */
+    @GameTest(template = "empty_3x3x3")
+    public static void aSideChangeNotifiesTheNeighbors(GameTestHelper helper) {
+        SingleApparatusBlockEntity entity = mixer(helper);
+        BlockPos observer = POS.above();
+        helper.setBlock(observer, net.minecraft.world.level.block.Blocks.OBSERVER.defaultBlockState()
+                .setValue(net.minecraft.world.level.block.ObserverBlock.FACING, Direction.DOWN));
+        helper.runAfterDelay(4, () -> {
+            helper.assertBlockProperty(observer, net.minecraft.world.level.block.ObserverBlock.POWERED, false);
+            ServerPlayer player = playerWithMenu(helper, entity, 27);
+            helper.assertTrue(RuntimeMenu.handleSideConfig(player, new MenuPayloads.SideConfigSet(27, "xp", "TOP", "OUT")),
+                    "the change is applied");
+            helper.succeedWhen(() -> helper.assertBlockProperty(observer, net.minecraft.world.level.block.ObserverBlock.POWERED, true));
+        });
+    }
+
     /** The client builds the same faces as the server from the definition and the synchronized configuration. */
     @GameTest(template = "empty_3x3x3")
     public static void clientFacesMatchTheServer(GameTestHelper helper) {
