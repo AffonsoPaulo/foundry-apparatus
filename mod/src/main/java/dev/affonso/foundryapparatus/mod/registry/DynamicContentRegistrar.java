@@ -46,6 +46,10 @@ public final class DynamicContentRegistrar {
     private static final List<AuxiliaryItemDefinition> AUXILIARY_ITEMS = new ArrayList<>();
     private static final List<Item> ITEMS = new ArrayList<>();
     private static final List<ApparatusDefinition> ITEM_MACHINES = new ArrayList<>();
+    private static final List<dev.affonso.foundryapparatus.mod.lifecycle.PlaceholderBlock> PLACEHOLDER_BLOCKS = new ArrayList<>();
+    private static dev.affonso.foundryapparatus.core.runtime.lifecycle.PlaceholderPlan placeholders =
+            dev.affonso.foundryapparatus.core.runtime.lifecycle.PlaceholderPlan.NONE;
+    private static dev.affonso.foundryapparatus.core.runtime.lifecycle.PreviousIdResolver aliases;
 
     private DynamicContentRegistrar() {
     }
@@ -74,6 +78,16 @@ public final class DynamicContentRegistrar {
             AUXILIARY_BLOCKS.put(id, block);
         }
         AUXILIARY_ITEMS.addAll(startup.startupModels().items().values());
+        aliases = dev.affonso.foundryapparatus.core.runtime.lifecycle.PreviousIdResolver.of(startup.startupModels());
+        placeholders = Lifecycle.plan(startup, aliases);
+        for (var p : placeholders.placeholders()) {
+            if (p.kind().hasBlock()) {
+                var block = dev.affonso.foundryapparatus.mod.lifecycle.PlaceholderBlock.create(p.id(), p.kind(), p.reason());
+                register.accept(ResourceLocation.fromNamespaceAndPath(p.id().namespace(), p.id().path()), block);
+                PLACEHOLDER_BLOCKS.add(block);
+            }
+        }
+        Lifecycle.aliasBlocks(aliases);
         LOGGER.info("Foundry Apparatus registered {} machine block(s), {} item machine(s) and {} auxiliary block(s)", BLOCKS.size(),
                 ITEM_MACHINES.size(), AUXILIARY_BLOCKS.size());
         skipped.forEach((carrier, ids) ->
@@ -105,16 +119,28 @@ public final class DynamicContentRegistrar {
             register.accept(ResourceLocation.fromNamespaceAndPath(definition.header().id().namespace(), definition.header().id().path()), item);
             ITEMS.add(item);
         }
+        // Placeholders are not listed in the creative tab: they only keep what the world already holds.
+        for (var p : placeholders.placeholders()) {
+            register.accept(ResourceLocation.fromNamespaceAndPath(p.id().namespace(), p.id().path()),
+                    new dev.affonso.foundryapparatus.mod.lifecycle.PlaceholderItem(p.id(), p.reason()));
+        }
+        if (aliases != null) {
+            Lifecycle.aliasItems(aliases);
+        }
     }
 
     public static void registerBlockEntityTypes(BiConsumer<ResourceLocation, BlockEntityType<?>> register) {
         BlockEntityType<SingleApparatusBlockEntity> type = BlockEntityType.Builder.of(SingleApparatusBlockEntity::new,
-                BLOCKS.stream().filter(b -> !(b instanceof dev.affonso.foundryapparatus.mod.block.MultiblockControllerBlock)).toArray(Block[]::new)).build(null);
+                java.util.stream.Stream.concat(BLOCKS.stream().filter(b -> !(b instanceof dev.affonso.foundryapparatus.mod.block.MultiblockControllerBlock)),
+                        PLACEHOLDER_BLOCKS.stream().filter(b -> b.kind() == dev.affonso.foundryapparatus.core.runtime.lifecycle.RegistryManifest.Kind.SINGLE_BLOCK_MACHINE))
+                        .toArray(Block[]::new)).build(null);
         ApparatusBlockEntities.setSingle(type);
         register.accept(SINGLE_BLOCK_ENTITY, type);
         BlockEntityType<dev.affonso.foundryapparatus.mod.block.MultiblockHostBlockEntity> multiblock = BlockEntityType.Builder
                 .of(dev.affonso.foundryapparatus.mod.block.MultiblockHostBlockEntity::new,
-                        BLOCKS.stream().filter(b -> b instanceof dev.affonso.foundryapparatus.mod.block.MultiblockControllerBlock).toArray(Block[]::new))
+                        java.util.stream.Stream.concat(BLOCKS.stream().filter(b -> b instanceof dev.affonso.foundryapparatus.mod.block.MultiblockControllerBlock),
+                                PLACEHOLDER_BLOCKS.stream().filter(b -> b.kind() == dev.affonso.foundryapparatus.core.runtime.lifecycle.RegistryManifest.Kind.MULTIBLOCK_CONTROLLER))
+                                .toArray(Block[]::new))
                 .build(null);
         ApparatusBlockEntities.setMultiblock(multiblock);
         register.accept(MULTIBLOCK_ENTITY, multiblock);
@@ -129,6 +155,11 @@ public final class DynamicContentRegistrar {
     /** Whether the machine is a placed block (single block or multiblock controller). */
     public static boolean isPlacedMachine(ApparatusDefinition definition) {
         return definition.carrier() instanceof SingleBlockCarrier || isControllerMultiblock(definition);
+    }
+
+    /** The placeholders registered at startup (empty when every previously registered id still has a definition). */
+    public static dev.affonso.foundryapparatus.core.runtime.lifecycle.PlaceholderPlan placeholders() {
+        return placeholders;
     }
 
     public static void registerCreativeTabs(BiConsumer<ResourceLocation, CreativeModeTab> register) {

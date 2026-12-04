@@ -14,11 +14,11 @@ public final class SingleApparatusBlockEntity extends ApparatusHostBlockEntity {
 
     @Override
     public Identifier definitionId() {
-        return ((SingleApparatusBlock) getBlockState().getBlock()).definitionId();
+        return ((MachineBlock) getBlockState().getBlock()).definitionId();
     }
 
     @Override
     protected Direction front() {
-        return ((SingleApparatusBlock) getBlockState().getBlock()).front(getBlockState());
+        return ((MachineBlock) getBlockState().getBlock()).front(getBlockState());
     }
 }

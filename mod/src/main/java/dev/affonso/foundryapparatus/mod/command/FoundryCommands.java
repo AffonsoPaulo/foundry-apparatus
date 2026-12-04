@@ -65,7 +65,10 @@ public final class FoundryCommands {
         export.then(Commands.literal("catalog")
                 .executes(context -> export(context.getSource(), Optional.empty(), Optional.empty(), false))
                 .then(Commands.literal("overwrite").executes(context -> export(context.getSource(), Optional.empty(), Optional.empty(), true))));
-        LiteralCommandNode<CommandSourceStack> root = dispatcher.register(Commands.literal(ROOT).then(export));
+        LiteralArgumentBuilder<CommandSourceStack> purge = Commands.literal("purge-missing").requires(source -> source.hasPermission(4))
+                .executes(context -> LifecycleCommands.purgeMissing(context.getSource(), false))
+                .then(Commands.literal("confirm").executes(context -> LifecycleCommands.purgeMissing(context.getSource(), true)));
+        LiteralCommandNode<CommandSourceStack> root = dispatcher.register(Commands.literal(ROOT).then(export).then(purge));
         for (String alias : ALIASES) {
             dispatcher.register(Commands.literal(alias).redirect(root));
         }

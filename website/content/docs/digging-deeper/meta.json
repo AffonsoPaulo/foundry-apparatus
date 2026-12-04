@@ -3,6 +3,7 @@
   "pages": [
     "panels-and-buttons",
     "styles-and-themes",
-    "commands"
+    "commands",
+    "renaming-and-removing"
   ]
 }
