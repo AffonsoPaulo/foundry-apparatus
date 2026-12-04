@@ -9,12 +9,24 @@ import java.util.Map;
 public final class XpResourceStorage extends ResourceStorage {
 
     private final long capacity;
+    private final dev.affonso.foundryapparatus.core.model.XpFluidSpec fluid;
     private long points;
 
     public XpResourceStorage(String storageId, StorageSlotSpec.Direction direction, long capacity) {
+        this(storageId, direction, capacity, dev.affonso.foundryapparatus.core.model.XpFluidSpec.AUTO);
+    }
+
+    public XpResourceStorage(String storageId, StorageSlotSpec.Direction direction, long capacity,
+            dev.affonso.foundryapparatus.core.model.XpFluidSpec fluid) {
         super(storageId, ResourceTypeDescriptor.XP, direction);
         requirePositive(capacity);
         this.capacity = capacity;
+        this.fluid = fluid;
+    }
+
+    /** How pipes see this storage as a liquid experience fluid. */
+    public dev.affonso.foundryapparatus.core.model.XpFluidSpec fluid() {
+        return fluid;
     }
 
     public long points() {

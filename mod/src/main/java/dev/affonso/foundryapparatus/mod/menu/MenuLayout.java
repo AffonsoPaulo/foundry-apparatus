@@ -161,7 +161,8 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
         for (StorageSlotSpec spec : definition.storages()) {
             String kind = ResourceTypeDescriptor.ITEM.equals(spec.resourceType()) ? "item"
                     : ResourceTypeDescriptor.FLUID.equals(spec.resourceType()) ? "fluid"
-                    : ResourceTypeDescriptor.ENERGY.equals(spec.resourceType()) ? "energy" : "";
+                    : ResourceTypeDescriptor.ENERGY.equals(spec.resourceType()) ? "energy"
+                    : ResourceTypeDescriptor.XP.equals(spec.resourceType()) && spec.xpFluid().exposed() ? "xp" : "";
             if (!kind.isEmpty() && storages.size() < MAX_STORAGES) { // what pipes and cables can reach
                 GuiLayoutDefinition.StorageStyle style = source.storageStyles().get(spec.id());
                 String name = style == null ? "" : truncate(style.name().orElse(""), MAX_STRING);

@@ -43,6 +43,12 @@ public final class StartupDigest {
             sb.append("storage|").append(s.id()).append('|').append(s.resourceType()).append('|').append(s.capacity()).append('|').append(s.slots()).append('|').append(s.slotLimit().isPresent() ? s.slotLimit().getAsLong() : -1).append('|').append(s.acceptAnyItem())
                     .append('|').append(s.direction());
             s.filter().forEach(f -> sb.append('|').append(f.tag() ? "#" : "").append(f.id()));
+            var x = s.xpFluid(); // pipes on the client must see the same experience fluid as on the server
+            sb.append("|xpfluid|").append(x.exposed()).append('|').append(x.output().map(Object::toString).orElse("")).append('|')
+                    .append(x.millibucketsPerPoint());
+            x.accept().forEach(f -> sb.append('|').append(f.tag() ? "#" : "").append(f.id()));
+            new java.util.TreeMap<>(x.rates().entrySet().stream().collect(java.util.stream.Collectors.toMap(e -> e.getKey().toString(),
+                    java.util.Map.Entry::getValue))).forEach((k, v) -> sb.append("|rate|").append(k).append('=').append(v));
             sb.append('\n');
         }
         sb.append("on_break|").append(onBreak.digest()).append('\n');

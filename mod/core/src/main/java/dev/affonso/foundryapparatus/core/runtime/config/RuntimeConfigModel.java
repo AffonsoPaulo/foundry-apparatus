@@ -30,8 +30,6 @@ public final class RuntimeConfigModel {
     public final IntKey maxItemStateBytes;
     public final BoolKey commandsServerWriteEnabled;
     public final IntKey deltaSyncIntervalTicks;
-    public final StringKey xpFluidTag;
-    public final IntKey xpFluidMbPerPoint;
     public final IntKey maxDelayTicks;
     public final IntKey maxPendingScheduledActionsPerMachine;
     public final IntKey maxPendingScheduledActionsGlobal;
@@ -44,9 +42,6 @@ public final class RuntimeConfigModel {
                 "Allow /foundry commands to write files on a dedicated server (console writes are always allowed).");
         deltaSyncIntervalTicks = new IntKey("network.delta_sync_interval_ticks", Scope.SERVER, 2, 1, 20,
                 "Ticks between coalesced menu delta packets.");
-        xpFluidTag = new StringKey("xp.fluid_tag", Scope.SERVER, "",
-                "Fluid tag exposed to automation as XP; empty disables external XP exposure (FA-RT-012).");
-        xpFluidMbPerPoint = new IntKey("xp.fluid_mb_per_point", Scope.SERVER, 20, 1, 1000, "Millibuckets of XP fluid per XP point.");
         maxDelayTicks = new IntKey("runtime.max_delay_ticks", Scope.SERVER, d.maxDelayTicks(), 0, d.maxDelayTicks(),
                 "Maximum delay of a scheduled logic action (pre-flight always uses the published default).");
         maxPendingScheduledActionsPerMachine = new IntKey("runtime.max_pending_scheduled_actions_per_machine", Scope.SERVER,
@@ -60,7 +55,7 @@ public final class RuntimeConfigModel {
     }
 
     public List<IntKey> intKeys() {
-        return List.of(maxItemStateBytes, deltaSyncIntervalTicks, xpFluidMbPerPoint, maxDelayTicks,
+        return List.of(maxItemStateBytes, deltaSyncIntervalTicks, maxDelayTicks,
                 maxPendingScheduledActionsPerMachine, maxPendingScheduledActionsGlobal);
     }
 }

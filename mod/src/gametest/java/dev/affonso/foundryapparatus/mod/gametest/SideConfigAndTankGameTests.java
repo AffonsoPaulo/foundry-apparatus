@@ -91,6 +91,8 @@ public final class SideConfigAndTankGameTests {
         ServerPlayer player = playerWithMenu(helper, entity, 25);
         RuntimeMenu.handleSideConfig(player, new MenuPayloads.SideConfigSet(25, "output", "LEFT", "OUT"));
         RuntimeMenu.handleSideConfig(player, new MenuPayloads.SideConfigSet(25, "water_in", "BACK", "NONE"));
+        helper.assertTrue(RuntimeMenu.handleSideConfig(player, new MenuPayloads.SideConfigSet(25, "xp", "RIGHT", "NONE")),
+                "experience storages are in the side configuration, since pipes reach them as a fluid");
         var definition = entity.instance().orElseThrow().definition();
         // What a client builds from the chunk/update data it receives (the same code the client runs).
         var host = entity.getUpdateTag(helper.getLevel().registryAccess()).getCompound("host");

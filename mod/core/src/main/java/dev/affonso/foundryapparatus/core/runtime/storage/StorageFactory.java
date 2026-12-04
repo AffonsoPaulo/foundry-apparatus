@@ -41,7 +41,7 @@ public final class StorageFactory {
             return Optional.of(new EnergyResourceStorage(spec.id(), spec.direction(), spec.capacity()));
         }
         if (spec.resourceType().equals(ResourceTypeDescriptor.XP)) {
-            return Optional.of(new XpResourceStorage(spec.id(), spec.direction(), spec.capacity()));
+            return Optional.of(new XpResourceStorage(spec.id(), spec.direction(), spec.capacity(), spec.xpFluid()));
         }
         if (spec.resourceType().equals(ResourceTypeDescriptor.REDSTONE) && !itemApparatus) {
             return Optional.of(new RedstoneResourceStorage(spec.id(), spec.direction()));

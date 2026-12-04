@@ -1,13 +1,44 @@
 ---
 title: "FA-RT-012"
-description: "XP exposure to external automation is inactive (no XP fluid configured)."
+description: "No experience fluid is installed: experience storages show up to pipes but hold no fluid."
 since: "0.1.0"
 ---
 
 <DiagnosticFacts code="FA-RT-012" />
 
+## Why this happens
+
+Other mods' pipes see a machine's [experience storages](/docs/the-basics/sides-and-automation#experience-in-pipes) as a tank of liquid experience. By default, that liquid is any fluid with the `c:experience` tag. This message means the game found no such fluid: no installed mod adds one, and the storage's `fluid` doesn't name one either.
+
+The machine still works. Recipes still fill the storage, and players can still use the experience bar in its screen. Pipes just find nothing to move.
+
 ## How to fix
 
-Configure an XP fluid to enable XP automation.
+Pick one:
 
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+1. **Install a mod with liquid experience**, one that tags its fluid `c:experience`. Nothing else to change.
+2. **Name a fluid yourself**, if the mod you use doesn't tag its fluid:
+
+    ```json
+    {
+      "id": "xp",
+      "resource_type": "foundry_apparatus:xp",
+      "capacity": 1000,
+      "fluid": {
+        "output": "mymod:liquid_experience"
+      }
+    }
+    ```
+
+3. **Hide the storage from pipes**, if you don't want experience moved by pipes at all:
+
+    ```json
+    {
+      "id": "xp",
+      "resource_type": "foundry_apparatus:xp",
+      "capacity": 1000,
+      "fluid": "none"
+    }
+    ```
+
+After changing a machine, restart the game. After installing a mod, the message goes away on the next start.
