@@ -228,8 +228,11 @@ public final class CapabilityGameTests {
         IFluidHandler left = capability(helper, Capabilities.FluidHandler.BLOCK, pos, Direction.SOUTH);
         helper.assertTrue(left != null && left.getFluidInTank(0).getAmount() + left.getFluidInTank(1).getAmount() == 1000,
                 "the left (south when facing east) is 'in' and shows the stored water");
-        helper.assertTrue(capability(helper, Capabilities.FluidHandler.BLOCK, pos, Direction.DOWN) == null,
-                "the bottom is 'out' and binds no output tank");
+        IFluidHandler bottom = capability(helper, Capabilities.FluidHandler.BLOCK, pos, Direction.DOWN);
+        helper.assertTrue(bottom != null && bottom.getTanks() == 1
+                && bottom.fill(new net.neoforged.neoforge.fluids.FluidStack(net.minecraft.world.level.material.Fluids.WATER, 1000),
+                        IFluidHandler.FluidAction.SIMULATE) == 0,
+                "the bottom is 'out': no fluid tank there, only the output experience storage, which takes nothing");
         helper.assertTrue(capability(helper, Capabilities.ItemHandler.BLOCK, pos, Direction.DOWN) != null,
                 "the bottom gives the output items out");
         helper.succeed();

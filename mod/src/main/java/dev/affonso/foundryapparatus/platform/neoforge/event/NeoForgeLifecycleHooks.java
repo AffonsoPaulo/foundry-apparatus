@@ -53,6 +53,14 @@ public final class NeoForgeLifecycleHooks {
         NeoForge.EVENT_BUS.addListener(ServerStoppedEvent.class, e -> RuntimeSnapshotHolder.onServerStopped());
         NeoForge.EVENT_BUS.addListener(RegisterCommandsEvent.class, e -> FoundryCommands.register(e.getDispatcher()));
         NeoForge.EVENT_BUS.addListener(AddReloadListenerEvent.class, e -> e.addListener(new FoundryReloadListener()));
+        // Tags load before the runtime exists at startup, so check once the server is up and again after each /reload.
+        NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.server.ServerStartedEvent.class,
+                e -> dev.affonso.foundryapparatus.platform.neoforge.capability.XpFluids.reportUnresolved());
+        NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.TagsUpdatedEvent.class, e -> {
+            if (e.getUpdateCause() == net.neoforged.neoforge.event.TagsUpdatedEvent.UpdateCause.SERVER_DATA_LOAD) {
+                dev.affonso.foundryapparatus.platform.neoforge.capability.XpFluids.reportUnresolved();
+            }
+        });
         // After /reload the game syncs data to everyone (player == null) once recipes and tags are applied: commit then.
         NeoForge.EVENT_BUS.addListener(OnDatapackSyncEvent.class, e -> {
             if (e.getPlayer() == null) {

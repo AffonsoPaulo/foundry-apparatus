@@ -447,6 +447,63 @@
           ],
           "default": "recipe_inputs"
         },
+        "fluid": {
+          "description": "Experience storages only: how other mods' pipes and tanks see it, as a liquid experience fluid. 'auto' (default) takes any fluid tagged c:experience at 20 mB per point (NeoForge's standard) and gives the first such fluid by id; 'none' hides the storage from pipes; an object picks the fluids and rates. Only whole points move.",
+          "oneOf": [
+            {
+              "enum": [
+                "auto",
+                "none"
+              ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "output": {
+                  "description": "The fluid pipes drain from the storage. Default: the first source fluid of 'accept', by id.",
+                  "$ref": "common.schema.json#/$defs/identifier"
+                },
+                "accept": {
+                  "description": "The fluids pipes may fill it with (ids or tags). Default: the c:experience tag. The output fluid is always accepted.",
+                  "type": "array",
+                  "items": {
+                    "$ref": "common.schema.json#/$defs/resource_ref"
+                  }
+                },
+                "mb_per_point": {
+                  "description": "Millibuckets of fluid per experience point, for fluids without their own rate.",
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 1000000,
+                  "default": 20
+                },
+                "rates": {
+                  "description": "A rate per fluid, for fluids worth a different amount than 'mb_per_point'.",
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "id",
+                      "mb_per_point"
+                    ],
+                    "properties": {
+                      "id": {
+                        "$ref": "common.schema.json#/$defs/identifier"
+                      },
+                      "mb_per_point": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 1000000
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
         "on_break": {
           "description": "This storage's own rule when the machine is broken, overriding the machine's 'on_break' for its type. Only item and experience storages can use 'drop'.",
           "enum": [
@@ -468,7 +525,8 @@
           "slots"
         ],
         "properties": {
-          "capacity": false
+          "capacity": false,
+          "fluid": false
         }
       },
       "else": {
@@ -490,6 +548,7 @@
         "then": {},
         "else": {
           "properties": {
+            "fluid": false,
             "on_break": {
               "enum": [
                 "keep",

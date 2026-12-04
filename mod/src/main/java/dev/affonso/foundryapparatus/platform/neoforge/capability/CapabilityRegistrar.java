@@ -13,7 +13,7 @@ import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 /**
  * Exposes machine storages to pipes, hoppers and cables: items, fluids (whole millibuckets) and energy (int per call),
  * per face. A face whose side mode is {@code none}, or that binds no storage of the queried kind, exposes nothing.
- * XP is not exposed to automation yet (no XP fluid configured, {@code FA-RT-012}).
+ * Experience storages join the fluid view as a liquid experience fluid (see {@link XpFluids}).
  */
 public final class CapabilityRegistrar {
 
@@ -27,8 +27,10 @@ public final class CapabilityRegistrar {
             return items.isEmpty() ? null : new ApparatusItemHandler(access.machineId(), items, registries(entity));
         });
         event.registerBlockEntity(Capabilities.FluidHandler.BLOCK, ApparatusBlockEntities.single(), (entity, side) -> {
-            List<FaceAccess.Entry> tanks = entity.access(side).of(FluidResourceStorage.class);
-            return tanks.isEmpty() ? null : new ApparatusFluidHandler(tanks);
+            FaceAccess access = entity.access(side);
+            List<FaceAccess.Entry> tanks = access.of(FluidResourceStorage.class);
+            List<FaceAccess.Entry> xp = access.of(dev.affonso.foundryapparatus.core.runtime.storage.XpResourceStorage.class);
+            return tanks.isEmpty() && xp.isEmpty() ? null : new ApparatusFluidHandler(tanks, xp);
         });
         event.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, ApparatusBlockEntities.single(), (entity, side) -> {
             List<FaceAccess.Entry> energy = entity.access(side).of(EnergyResourceStorage.class);

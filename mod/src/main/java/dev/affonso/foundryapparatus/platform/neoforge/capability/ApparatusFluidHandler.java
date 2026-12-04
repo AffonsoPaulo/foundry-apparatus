@@ -1,5 +1,8 @@
 package dev.affonso.foundryapparatus.platform.neoforge.capability;
 
+import dev.affonso.foundryapparatus.core.runtime.storage.XpResourceStorage;
+import java.util.Optional;
+
 import dev.affonso.foundryapparatus.core.runtime.storage.FluidResourceStorage;
 import dev.affonso.foundryapparatus.core.runtime.storage.FluidUnits;
 import dev.affonso.foundryapparatus.core.runtime.storage.FluidVariant;
@@ -12,18 +15,42 @@ import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 /**
  * The fluid storages one face exposes, as NeoForge tanks in whole millibuckets (storages keep droplets internally:
  * 81 per mB). Fluid data components are phase-gated and ignored here.
+ *
+ * <p>Experience storages follow the fluid tanks as liquid experience: they keep points, and only whole points move, at the
+ * fluid's rate in mB per point ({@link XpFluids}). A fill of 30 mB at 20 mB per point takes 20 mB; nothing is rounded up,
+ * and a simulated transfer returns exactly what the real one does.
  */
 public final class ApparatusFluidHandler implements IFluidHandler {
 
     private final List<FaceAccess.Entry> tanks;
+    private final List<FaceAccess.Entry> xp;
 
     ApparatusFluidHandler(List<FaceAccess.Entry> tanks) {
+        this(tanks, List.of());
+    }
+
+    ApparatusFluidHandler(List<FaceAccess.Entry> tanks, List<FaceAccess.Entry> xp) {
         this.tanks = tanks;
+        this.xp = xp;
+    }
+
+    /** The handler a face with these fluid tanks and experience storages exposes (the capability's own construction). */
+    public static ApparatusFluidHandler of(List<FaceAccess.Entry> tanks, List<FaceAccess.Entry> xp) {
+        return new ApparatusFluidHandler(tanks, xp);
     }
 
     /** One tank, for a player's bucket or container interaction in a menu. */
     public static ApparatusFluidHandler single(FluidResourceStorage tank, boolean insert, boolean extract) {
         return new ApparatusFluidHandler(List.of(new FaceAccess.Entry(tank, insert, extract)));
+    }
+
+    /** Points times a rate in mB, saturating instead of overflowing. */
+    private static long times(long points, int rate) {
+        return points > Long.MAX_VALUE / rate ? Long.MAX_VALUE : points * rate;
+    }
+
+    private static XpResourceStorage xpStorage(FaceAccess.Entry entry) {
+        return (XpResourceStorage) entry.storage();
     }
 
     private FluidResourceStorage tank(int index) {
@@ -36,11 +63,25 @@ public final class ApparatusFluidHandler implements IFluidHandler {
 
     @Override
     public int getTanks() {
-        return tanks.size();
+        return tanks.size() + xp.size();
+    }
+
+    /** The experience entry at a tank index past the fluid tanks, if any. */
+    private Optional<FaceAccess.Entry> xpAt(int index) {
+        int i = index - tanks.size();
+        return i >= 0 && i < xp.size() ? Optional.of(xp.get(i)) : Optional.empty();
     }
 
     @Override
     public FluidStack getFluidInTank(int index) {
+        Optional<FaceAccess.Entry> experience = xpAt(index);
+        if (experience.isPresent()) {
+            XpResourceStorage storage = xpStorage(experience.get());
+            return XpFluids.output(storage.fluid()).map(fluid -> {
+                long mb = times(storage.points(), XpFluids.rate(storage.fluid(), fluid));
+                return mb > 0 ? new FluidStack(fluid, toInt(mb)) : FluidStack.EMPTY;
+            }).orElse(FluidStack.EMPTY);
+        }
         if (index < 0 || index >= tanks.size()) {
             return FluidStack.EMPTY;
         }
@@ -52,11 +93,21 @@ public final class ApparatusFluidHandler implements IFluidHandler {
 
     @Override
     public int getTankCapacity(int index) {
+        Optional<FaceAccess.Entry> experience = xpAt(index);
+        if (experience.isPresent()) {
+            XpResourceStorage storage = xpStorage(experience.get());
+            int rate = XpFluids.output(storage.fluid()).map(f -> XpFluids.rate(storage.fluid(), f)).orElse(storage.fluid().millibucketsPerPoint());
+            return toInt(times(storage.capacity(), rate));
+        }
         return index < 0 || index >= tanks.size() ? 0 : toInt(FluidUnits.toMillibucketsFloor(tank(index).capacityDroplets()));
     }
 
     @Override
     public boolean isFluidValid(int index, FluidStack stack) {
+        Optional<FaceAccess.Entry> experience = xpAt(index);
+        if (experience.isPresent()) {
+            return experience.get().insert() && XpFluids.accepts(xpStorage(experience.get()).fluid(), stack.getFluid());
+        }
         return index >= 0 && index < tanks.size() && tanks.get(index).insert() && tank(index).accepts(MinecraftVariants.toVariant(stack.getFluid()));
     }
 
@@ -78,7 +129,21 @@ public final class ApparatusFluidHandler implements IFluidHandler {
                 remaining -= accepted;
             }
         }
-        return toInt(FluidUnits.toMillibucketsFloor(filled));
+        long millibuckets = FluidUnits.toMillibucketsFloor(filled);
+        long left = resource.getAmount() - millibuckets;
+        for (FaceAccess.Entry entry : xp) {
+            if (left <= 0) {
+                break;
+            }
+            XpResourceStorage storage = xpStorage(entry);
+            if (entry.insert() && XpFluids.accepts(storage.fluid(), resource.getFluid())) {
+                int rate = XpFluids.rate(storage.fluid(), resource.getFluid());
+                long points = storage.insert(left / rate, action.simulate()); // whole points only
+                millibuckets += points * rate;
+                left -= points * rate;
+            }
+        }
+        return toInt(millibuckets);
     }
 
     @Override
@@ -87,7 +152,26 @@ public final class ApparatusFluidHandler implements IFluidHandler {
             return FluidStack.EMPTY;
         }
         FluidVariant wanted = MinecraftVariants.toVariant(resource.getFluid());
-        return drain(wanted, FluidUnits.fromMillibuckets(resource.getAmount()), action);
+        FluidStack fromTanks = drain(wanted, FluidUnits.fromMillibuckets(resource.getAmount()), action);
+        if (!fromTanks.isEmpty()) {
+            return fromTanks;
+        }
+        return drainXp(resource.getFluid(), resource.getAmount(), action);
+    }
+
+    /** Drains whole points of experience as the given fluid, from the storages whose output it is. */
+    private FluidStack drainXp(net.minecraft.world.level.material.Fluid fluid, long millibuckets, FluidAction action) {
+        long drained = 0;
+        for (FaceAccess.Entry entry : xp) {
+            XpResourceStorage storage = xpStorage(entry);
+            if (!entry.extract() || XpFluids.output(storage.fluid()).filter(fluid::isSame).isEmpty()) {
+                continue;
+            }
+            int rate = XpFluids.rate(storage.fluid(), fluid);
+            long points = storage.extract((millibuckets - drained) / rate, action.simulate());
+            drained += points * rate;
+        }
+        return drained == 0 ? FluidStack.EMPTY : new FluidStack(fluid, toInt(drained));
     }
 
     @Override
@@ -96,6 +180,13 @@ public final class ApparatusFluidHandler implements IFluidHandler {
             FluidResourceStorage tank = (FluidResourceStorage) entry.storage();
             if (entry.extract() && tank.fluid().isPresent()) {
                 return drain(tank.fluid().get(), FluidUnits.fromMillibuckets(maxDrain), action);
+            }
+        }
+        for (FaceAccess.Entry entry : xp) {
+            XpResourceStorage storage = xpStorage(entry);
+            Optional<net.minecraft.world.level.material.Fluid> out = XpFluids.output(storage.fluid());
+            if (entry.extract() && storage.points() > 0 && out.isPresent()) {
+                return drainXp(out.get(), maxDrain, action);
             }
         }
         return FluidStack.EMPTY;

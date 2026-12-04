@@ -94,9 +94,59 @@ To keep the sides fixed to your defaults, turn player configuration off:
 }
 ```
 
+## Experience in pipes
+
+Minecraft has no "experience pipe", so mods that move experience treat it as a liquid, like Liquid XP or Essence. Your machine's [experience storages](/docs/the-basics/storages#fluid-energy-and-experience-storages) work the same way: fluid pipes and tanks from other mods see them as a tank of liquid experience.
+
+You don't need to write anything for this. By default, a storage of type `foundry_apparatus:xp`:
+
+- takes any fluid with the `c:experience` tag, which is how mods mark their liquid experience;
+- counts **20 mB as 1 point**, NeoForge's standard rate;
+- gives back the first of those fluids, sorted by id.
+
+Only whole points move. A pipe pushing 30 mB puts in 1 point (20 mB) and keeps the other 10 mB, so no experience is ever created or lost.
+
+If no installed mod has an experience fluid, the storage still shows up to pipes but holds nothing, and the game reports [FA-RT-012](/docs/errors/fa-rt-012). The players can still use the [experience bar](/docs/the-basics/screens) in the machine's screen.
+
+### Choosing the fluid and the rate
+
+Some mods value their liquid experience differently. Give the storage a `fluid` object to pick the fluids and rates yourself:
+
+```json
+{
+  "id": "xp",
+  "resource_type": "foundry_apparatus:xp",
+  "capacity": 1000,
+  "direction": "out",
+  "fluid": {
+    "output": "mymod:liquid_experience",
+    "accept": [
+      { "tag": "c:experience" }
+    ],
+    "mb_per_point": 20,
+    "rates": [
+      { "id": "othermod:essence", "mb_per_point": 50 }
+    ]
+  }
+}
+```
+
+| Field | What it does | Default |
+| --- | --- | --- |
+| `output` | The fluid pipes take out of the storage. | The first fluid of `accept`, by id. |
+| `accept` | The fluids pipes may put in (ids or tags). The `output` fluid is always accepted. | The `c:experience` tag. |
+| `mb_per_point` | Millibuckets per point, for any fluid without its own rate. | `20` |
+| `rates` | A rate for one fluid. | None. |
+
+Check each mod's own rate before you change it. If two mods disagree on how much a fluid is worth, players can turn experience into fluid in one and back into experience in the other, and end up with more than they started with.
+
+To keep a storage away from pipes entirely, write `"fluid": "none"`.
+
+Experience storages also get their own tab in the [side configuration](#letting-players-choose), so players can choose which faces pipes pull experience from.
+
 ## Machine info in Jade and The One Probe
 
-[Jade](https://www.curseforge.com/minecraft/mc-mods/jade) and [The One Probe](https://www.curseforge.com/minecraft/mc-mods/the-one-probe) show what is inside a machine when you look at it: items, fluids and energy. Nothing to configure.
+[Jade](https://www.curseforge.com/minecraft/mc-mods/jade) and [The One Probe](https://www.curseforge.com/minecraft/mc-mods/the-one-probe) show what is inside a machine when you look at it: items, fluids, energy and experience (shown as its fluid). Nothing to configure.
 
 With The One Probe's default settings, items and tanks only show while you hold the probe and sneak; energy always shows. That is The One Probe's own setting (`needsProbe` in `config/theoneprobe-common.toml`), not something Foundry Apparatus controls.
 

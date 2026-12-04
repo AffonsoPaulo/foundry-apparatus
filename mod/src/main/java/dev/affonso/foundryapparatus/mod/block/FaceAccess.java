@@ -27,6 +27,10 @@ public record FaceAccess(Identifier machineId, List<Entry> entries) {
 
     public static final FaceAccess NONE = new FaceAccess(Identifier.of("foundry_apparatus", "none"), List.of());
 
+    /** The client's experience storages accept no fluid (contents live on the server) but stay visible to pipes. */
+    private static final dev.affonso.foundryapparatus.core.model.XpFluidSpec READ_ONLY_XP =
+            new dev.affonso.foundryapparatus.core.model.XpFluidSpec(true, java.util.Optional.empty(), List.of(), 20, java.util.Map.of());
+
     public FaceAccess {
         entries = List.copyOf(entries);
     }
@@ -38,8 +42,10 @@ public record FaceAccess(Identifier machineId, List<Entry> entries) {
     public static FaceAccess of(Identifier machineId, RelativeFace face, SideConfigMatrix sides, Collection<ResourceStorage> storages) {
         List<Entry> entries = new ArrayList<>();
         for (ResourceStorage storage : storages) {
-            if (!(storage instanceof ItemResourceStorage || storage instanceof FluidResourceStorage || storage instanceof EnergyResourceStorage)) {
-                continue; // only what pipes and cables can reach (experience joins with the fluid view, T015)
+            boolean xpAsFluid = storage instanceof dev.affonso.foundryapparatus.core.runtime.storage.XpResourceStorage xp && xp.fluid().exposed();
+            if (!(storage instanceof ItemResourceStorage || storage instanceof FluidResourceStorage || storage instanceof EnergyResourceStorage
+                    || xpAsFluid)) {
+                continue; // only what pipes and cables can reach (experience as a liquid experience fluid)
             }
             SideMode mode = face == null ? SideMode.BOTH : sides.mode(storage.storageId(), face);
             boolean insert = SideConfigMatrix.allowsInsertion(mode) && storage.direction() != StorageSlotSpec.Direction.OUT;
@@ -65,6 +71,9 @@ public record FaceAccess(Identifier machineId, List<Entry> entries) {
                 storages.add(new FluidResourceStorage(spec.id(), spec.direction(), FluidUnits.fromMillibuckets(spec.capacity()), v -> false));
             } else if (spec.resourceType().equals(ResourceTypeDescriptor.ENERGY)) {
                 storages.add(new EnergyResourceStorage(spec.id(), spec.direction(), spec.capacity()));
+            } else if (spec.resourceType().equals(ResourceTypeDescriptor.XP)) {
+                storages.add(new dev.affonso.foundryapparatus.core.runtime.storage.XpResourceStorage(spec.id(), spec.direction(),
+                        spec.capacity(), spec.xpFluid().exposed() ? READ_ONLY_XP : spec.xpFluid()));
             }
         }
         return of(definition.id(), face, sides, storages);

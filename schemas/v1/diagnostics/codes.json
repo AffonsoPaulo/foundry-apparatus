@@ -745,8 +745,8 @@
       "code": "FA-RT-012",
       "severity": "INFO",
       "category": "runtime",
-      "message": "XP exposure to external automation is inactive (no XP fluid configured).",
-      "suggestion": "Configure an XP fluid to enable XP automation.",
+      "message": "No experience fluid is installed: experience storages show up to pipes but hold no fluid.",
+      "suggestion": "Install a mod with a fluid tagged c:experience, or set the storage's 'fluid' to name one (or to 'none' to hide it from pipes).",
       "docs_slug": "fa-rt-012",
       "since": "0.1.0",
       "scope": "mod"

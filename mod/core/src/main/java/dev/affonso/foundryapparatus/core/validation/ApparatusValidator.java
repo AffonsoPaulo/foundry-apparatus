@@ -10,6 +10,7 @@ import dev.affonso.foundryapparatus.core.json.JsonValue.JsonString;
 import dev.affonso.foundryapparatus.core.json.SourceSpan;
 import dev.affonso.foundryapparatus.core.model.ApparatusDefinition;
 import dev.affonso.foundryapparatus.core.model.BreakRules;
+import dev.affonso.foundryapparatus.core.model.XpFluidSpec;
 import dev.affonso.foundryapparatus.core.model.ApparatusDefinition.UpgradeConfig;
 import dev.affonso.foundryapparatus.core.model.AuxiliaryDefinitions.AuxiliaryBlockDefinition;
 import dev.affonso.foundryapparatus.core.model.AuxiliaryDefinitions.AuxiliaryBlockKind;
@@ -190,7 +191,7 @@ public final class ApparatusValidator {
         List<StorageSlotSpec> result = new ArrayList<>();
         Set<String> ids = new HashSet<>();
         for (ObjectReader s : r.objects("storages", false)) {
-            s.allow("id", "resource_type", "capacity", "slots", "slot_limit", "direction", "filter", "accept", "on_break");
+            s.allow("id", "resource_type", "capacity", "slots", "slot_limit", "direction", "filter", "accept", "on_break", "fluid");
             Optional<String> id = s.localName("id", true);
             Optional<Identifier> type = s.vocabularyType("resource_type", true);
             boolean items = type.filter(ResourceTypeDescriptor.ITEM::equals).isPresent();
@@ -227,6 +228,7 @@ public final class ApparatusValidator {
                 s.domain("on_break", "'drop'", "only item and experience storages can be dropped on the ground: use 'keep' or 'discard'");
                 breakRule = Optional.empty();
             }
+            XpFluidSpec xpFluid = xpFluid(s, type.filter(ResourceTypeDescriptor.XP::equals).isPresent());
             List<StorageSlotSpec.ResourceRef> filter = new ArrayList<>();
             for (ObjectReader f : s.objects("filter", false)) {
                 f.allow("id", "tag");
@@ -249,10 +251,60 @@ public final class ApparatusValidator {
                 result.add(StorageSlotSpec.items(id.get(), (int) slots.getAsLong(), slotLimit, direction, filter,
                         accept.filter("any"::equals).isPresent(), s.object().span()));
             } else if (id.isPresent() && type.isPresent() && capacity.isPresent()) {
-                result.add(StorageSlotSpec.of(id.get(), type.get(), capacity.getAsLong(), direction, filter, s.object().span()));
+                result.add(StorageSlotSpec.of(id.get(), type.get(), capacity.getAsLong(), direction, filter, s.object().span())
+                        .withXpFluid(xpFluid));
             }
         }
         return result;
+    }
+
+    /**
+     * An experience storage's {@code fluid}: {@code "auto"} (the default: fluids tagged {@code c:experience} at 20 mB per
+     * point), {@code "none"} (hidden from pipes), or an object with {@code output}, {@code accept}, {@code mb_per_point} and
+     * {@code rates}.
+     */
+    private XpFluidSpec xpFluid(ObjectReader s, boolean xp) {
+        Optional<JsonValue> raw = s.raw("fluid");
+        if (raw.isEmpty()) {
+            return XpFluidSpec.AUTO;
+        }
+        if (!xp) {
+            s.domain("fluid", lexeme(raw), "only experience storages have 'fluid'");
+            return XpFluidSpec.AUTO;
+        }
+        if (raw.get() instanceof JsonString) {
+            return s.enumValue("fluid", false, List.of("auto", "none")).filter("none"::equals)
+                    .map(n -> XpFluidSpec.NONE).orElse(XpFluidSpec.AUTO);
+        }
+        Optional<JsonObject> object = s.object("fluid", false);
+        if (object.isEmpty()) {
+            return XpFluidSpec.AUTO;
+        }
+        ObjectReader f = s.child(object.get());
+        f.allow("output", "accept", "mb_per_point", "rates");
+        Optional<Identifier> output = f.identifier("output", false);
+        List<StorageSlotSpec.ResourceRef> accept = new ArrayList<>();
+        for (ObjectReader a : f.objects("accept", false)) {
+            a.allow("id", "tag");
+            reader.resourceRef(a).ifPresent(accept::add);
+            a.finish();
+        }
+        if (!f.has("accept")) {
+            accept.addAll(XpFluidSpec.AUTO.accept());
+        }
+        int rate = f.integer("mb_per_point", 1, XpFluidSpec.MAX_RATE, XpFluidSpec.STANDARD_RATE);
+        Map<Identifier, Integer> rates = new LinkedHashMap<>();
+        for (ObjectReader r : f.objects("rates", false)) {
+            r.allow("id", "mb_per_point");
+            Optional<Identifier> fluid = r.identifier("id", true);
+            OptionalLong value = r.integer("mb_per_point", true, 1, XpFluidSpec.MAX_RATE);
+            if (fluid.isPresent() && value.isPresent() && rates.putIfAbsent(fluid.get(), (int) value.getAsLong()) != null) {
+                r.domain("id", "'" + fluid.get() + "'", "each fluid listed once in 'rates'");
+            }
+            r.finish();
+        }
+        f.finish();
+        return new XpFluidSpec(true, output, accept, rate, rates);
     }
 
     private UpgradeConfig upgrades(ObjectReader parent) {

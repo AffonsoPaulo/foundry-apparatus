@@ -169,6 +169,10 @@ public final class SingleApparatusBlockEntity extends BlockEntity implements Run
             // Clients predict pipe connections from their own copy: send the new sides, then refresh the capabilities.
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), net.minecraft.world.level.block.Block.UPDATE_CLIENTS);
             PlatformServices.get().invalidateCapabilities(level, worldPosition);
+            // Pipes decide whether to connect when a neighbor updates (Pipez re-checks its sides then), not when a
+            // capability is invalidated: tell the neighbors, as a block change would.
+            level.updateNeighborsAt(worldPosition, getBlockState().getBlock());
+            getBlockState().updateNeighbourShapes(level, worldPosition, net.minecraft.world.level.block.Block.UPDATE_ALL);
         }
         return true;
     }
