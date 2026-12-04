@@ -38,6 +38,9 @@ final class ClientInputRules {
     }
 
     static boolean accepts(Level level, Identifier machineId, String storageId, ItemStack stack) {
+        if (dev.affonso.foundryapparatus.core.runtime.ApparatusInstance.UPGRADES.equals(storageId)) {
+            return acceptsUpgrade(machineId, stack);
+        }
         Optional<StorageSlotSpec> spec = RuntimeSnapshotHolder.startup()
                 .map(s -> s.startupModels().machines().get(machineId))
                 .flatMap((ApparatusDefinition d) -> d.storages().stream().filter(s -> s.id().equals(storageId)).findFirst());
@@ -52,6 +55,17 @@ final class ClientInputRules {
             return allowed;
         }
         return gate(level, factory).accepts(machineId, storageId, variant);
+    }
+
+    /**
+     * Upgrade slots take the pack's upgrade items, the same rule as the server's upgrade storage. Which slots exist comes
+     * from the synchronized layout (upgrade slots are reloadable), so only the item is checked here.
+     */
+    private static boolean acceptsUpgrade(Identifier machineId, ItemStack stack) {
+        Identifier item = MinecraftVariants.id(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()));
+        return RuntimeSnapshotHolder.startup()
+                .map(s -> dev.affonso.foundryapparatus.core.runtime.recipe.UpgradeCatalog.of(s.startupModels().items().values()).isUpgrade(item))
+                .orElse(false);
     }
 
     /** One gate per set of synchronized recipes (the recipe manager replaces its collection on every sync). */

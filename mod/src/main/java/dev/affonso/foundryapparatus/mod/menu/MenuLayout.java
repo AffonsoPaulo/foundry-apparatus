@@ -91,7 +91,7 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
     private static final int MAX_POSITION = 1 << 16;
 
     public enum Kind { ITEM_SLOT, PLAYER_INVENTORY, RESOURCE_GAUGE, PROGRESS_BAR, STATUS_INDICATOR, SIDE_CONFIG_PANEL, PANEL_BUTTON,
-        SIDE_CONFIG_BUTTON, VARIABLE_BAR, VARIABLE_TEXT }
+        SIDE_CONFIG_BUTTON, VARIABLE_BAR, VARIABLE_TEXT, UPGRADE_SLOT }
 
     /**
      * A rendered widget, at {@code x}/{@code y} in main-panel coordinates, on {@code layer} (the panel it belongs to,
@@ -238,6 +238,14 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
                                 int limit = (int) Math.min(Integer.MAX_VALUE, spec.slotLimit().orElse(0));
                                 widgets.add(new Widget(Kind.ITEM_SLOT, x, y, w.width(), w.height(), binding, "", slot, limit, layer, -1, "", ""));
                             }
+                        }
+                    }
+                    case "upgrade_slot" -> {
+                        int slot = integer(w.params(), "slot").orElseGet(() -> nextSlot.getOrDefault(UPGRADES_KEY, 0));
+                        nextSlot.put(UPGRADES_KEY, Math.max(nextSlot.getOrDefault(UPGRADES_KEY, 0), slot + 1));
+                        if (slot < definition.upgrades().slots()) { // a missing slot is reported by the validator
+                            widgets.add(new Widget(Kind.UPGRADE_SLOT, x, y, w.width(), w.height(),
+                                    dev.affonso.foundryapparatus.core.runtime.ApparatusInstance.UPGRADES, "", slot, 0, layer, -1, "", ""));
                         }
                     }
                     case "player_inventory" -> {
@@ -521,6 +529,9 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
         return new MenuLayout(width, height, background, widgets, editable, storages, title, panels, theme, styles, colors,
                 sideConfigGroup);
     }
+
+    /** Slot counter key of upgrade slots (cannot clash with a storage id: the validator reserves it). */
+    private static final String UPGRADES_KEY = dev.affonso.foundryapparatus.core.runtime.ApparatusInstance.UPGRADES;
 
     /** What players may do on an experience gauge (bits of the widget's target field). */
     public static final int XP_DEPOSIT = 1;

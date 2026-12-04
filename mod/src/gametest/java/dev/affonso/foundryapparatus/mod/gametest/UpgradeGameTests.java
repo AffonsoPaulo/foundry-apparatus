@@ -1,0 +1,128 @@
+package dev.affonso.foundryapparatus.mod.gametest;
+
+import dev.affonso.foundryapparatus.core.runtime.ApparatusInstance;
+import dev.affonso.foundryapparatus.mod.block.SingleApparatusBlockEntity;
+import dev.affonso.foundryapparatus.mod.menu.RuntimeMenu;
+import dev.affonso.foundryapparatus.mod.menu.StorageSlot;
+import dev.affonso.foundryapparatus.platform.neoforge.FoundryApparatusNeoForge;
+import io.netty.buffer.Unpooled;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.neoforge.items.IItemHandler;
+import net.neoforged.neoforge.items.ItemHandlerHelper;
+
+/** Upgrade slots in the menu: only upgrades, the modifiers follow them, and automation never reaches them. */
+@GameTestHolder(FoundryApparatusNeoForge.MOD_ID)
+@PrefixGameTestTemplate(false)
+public final class UpgradeGameTests {
+
+    private static final BlockPos POS = new BlockPos(1, 1, 1);
+
+    private UpgradeGameTests() {
+    }
+
+    private static Item speedUpgrade() {
+        return BuiltInRegistries.ITEM.get(ResourceLocation.parse("example:speed_upgrade"));
+    }
+
+    private static SingleApparatusBlockEntity mixer(GameTestHelper helper) {
+        helper.setBlock(POS, BuiltInRegistries.BLOCK.get(ResourceLocation.parse("example:fluid_mixer")));
+        return (SingleApparatusBlockEntity) helper.getBlockEntity(POS);
+    }
+
+    private static ServerPlayer player(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        BlockPos at = helper.absolutePos(POS.east());
+        player.setPos(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
+        return player;
+    }
+
+    private static int upgradeSlot(RuntimeMenu menu) {
+        for (int i = 0; i < menu.slots.size(); i++) {
+            if (menu.slots.get(i) instanceof StorageSlot s && s.storageId().equals(ApparatusInstance.UPGRADES)) {
+                return i;
+            }
+        }
+        throw new IllegalStateException("the mixer menu has no upgrade slot");
+    }
+
+    @GameTest(template = "empty_3x3x3")
+    public static void upgradeSlotsTakeOnlyUpgradesOnBothSides(GameTestHelper helper) {
+        SingleApparatusBlockEntity entity = mixer(helper);
+        ServerPlayer player = player(helper);
+        RuntimeMenu server = RuntimeMenu.server(5, player.getInventory(), entity).orElseThrow();
+        RegistryFriendlyByteBuf buf = new RegistryFriendlyByteBuf(Unpooled.buffer(), helper.getLevel().registryAccess());
+        server.writeOpenData(buf);
+        RuntimeMenu client = RuntimeMenu.client(5, player.getInventory(), buf);
+        int index = upgradeSlot(server);
+        ItemStack upgrade = new ItemStack(speedUpgrade());
+        ItemStack dirt = new ItemStack(Items.DIRT);
+        Slot s = server.slots.get(index);
+        Slot c = client.slots.get(index);
+        helper.assertTrue(s.mayPlace(upgrade) && !s.mayPlace(dirt), "the server upgrade slot takes upgrades only");
+        helper.assertTrue(c.mayPlace(upgrade) == s.mayPlace(upgrade) && c.mayPlace(dirt) == s.mayPlace(dirt),
+                "the client upgrade slot agrees with the server");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty_3x3x3")
+    public static void clickingUpgradesInAndOutChangesTheModifiers(GameTestHelper helper) {
+        SingleApparatusBlockEntity entity = mixer(helper);
+        ServerPlayer player = player(helper);
+        RuntimeMenu menu = RuntimeMenu.server(6, player.getInventory(), entity).orElseThrow();
+        player.containerMenu = menu;
+        int index = upgradeSlot(menu);
+        menu.setCarried(new ItemStack(speedUpgrade(), 2));
+        menu.clicked(index, 0, ClickType.PICKUP, player);
+        ApparatusInstance instance = entity.instance().orElseThrow();
+        helper.assertTrue(menu.getCarried().isEmpty(), "both upgrades went in, carried " + menu.getCarried());
+        helper.assertTrue(instance.upgrades().orElseThrow().totalCount() == 2, "the slot holds 2 upgrades");
+        helper.assertTrue(Math.abs(instance.modifiers().speedMultiplier() - 1.5) < 1e-9,
+                "two 25% speed upgrades make 1.5, got " + instance.modifiers().speedMultiplier());
+        menu.clicked(index, 0, ClickType.QUICK_MOVE, player);
+        helper.assertTrue(instance.upgrades().orElseThrow().isEmpty(), "shift-click took the upgrades out");
+        helper.assertTrue(instance.modifiers().speedMultiplier() == 1.0, "no upgrades, no speed bonus");
+        int back = 0;
+        for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
+            ItemStack stack = player.getInventory().getItem(i);
+            back += stack.is(speedUpgrade()) ? stack.getCount() : 0;
+        }
+        helper.assertTrue(back == 2, "the player got both upgrades back, got " + back);
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty_3x3x3")
+    public static void automationAndTheComparatorNeverSeeUpgrades(GameTestHelper helper) {
+        SingleApparatusBlockEntity entity = mixer(helper);
+        entity.instance().orElseThrow().upgrades().orElseThrow()
+                .insert(dev.affonso.foundryapparatus.core.runtime.storage.ItemVariant.of("example:speed_upgrade"), 3, false);
+        Direction[] sides = {null, Direction.UP, Direction.DOWN, Direction.NORTH, Direction.SOUTH, Direction.EAST, Direction.WEST};
+        for (Direction side : sides) {
+            IItemHandler items = helper.getLevel().getCapability(Capabilities.ItemHandler.BLOCK, helper.absolutePos(POS), side);
+            if (items == null) {
+                continue;
+            }
+            for (int slot = 0; slot < items.getSlots(); slot++) {
+                helper.assertTrue(!items.getStackInSlot(slot).is(speedUpgrade()), "side " + side + " exposes an upgrade in slot " + slot);
+            }
+            ItemStack rest = ItemHandlerHelper.insertItem(items, new ItemStack(speedUpgrade()), true);
+            helper.assertTrue(!rest.isEmpty(), "side " + side + " lets a pipe push an upgrade in");
+        }
+        helper.assertTrue(entity.comparatorSignal() == 0, "upgrades do not count as contents, got " + entity.comparatorSignal());
+        helper.succeed();
+    }
+}

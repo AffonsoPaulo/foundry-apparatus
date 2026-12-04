@@ -9,10 +9,30 @@ import net.minecraft.world.item.ItemStack;
 public final class AuxiliaryItem extends Item {
 
     private final String displayName;
+    private final java.util.Optional<dev.affonso.foundryapparatus.core.model.AuxiliaryDefinitions.UpgradeModifierSpec> upgrade;
 
     public AuxiliaryItem(AuxiliaryItemDefinition definition) {
         super(properties(definition));
         this.displayName = definition.displayName();
+        this.upgrade = definition.upgrade();
+    }
+
+    /** An upgrade lists what it does in a machine's upgrade slots (each item of a stack counts). */
+    @Override
+    public void appendHoverText(ItemStack stack, Item.TooltipContext context, java.util.List<Component> lines,
+            net.minecraft.world.item.TooltipFlag flag) {
+        upgrade.ifPresent(spec -> {
+            spec.speed().ifPresent(v -> lines.add(effect("speed", v)));
+            spec.efficiency().ifPresent(v -> lines.add(effect("efficiency", -v)));
+        });
+    }
+
+    /** "+25% speed" or "-10% energy use", green when it helps and red when it hurts. */
+    private static Component effect(String key, double change) {
+        String percent = (change >= 0 ? "+" : "-") + dev.affonso.foundryapparatus.mod.menu.RuntimeMenuNumbers.plain(Math.abs(change) * 100);
+        boolean good = key.equals("speed") ? change >= 0 : change <= 0;
+        return Component.translatable("item.foundry_apparatus.upgrade." + key, percent)
+                .withStyle(good ? net.minecraft.ChatFormatting.GREEN : net.minecraft.ChatFormatting.RED);
     }
 
     private static Properties properties(AuxiliaryItemDefinition definition) {

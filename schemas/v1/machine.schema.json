@@ -611,8 +611,11 @@
       "type": "object",
       "properties": {
         "slots": {
+          "description": "How many upgrade slots the machine has. Each slot holds one stack of one upgrade item; every item of the stack counts. Show them with foundry_apparatus:upgrade_slot widgets.",
           "type": "integer",
-          "minimum": 0
+          "minimum": 0,
+          "maximum": 1024,
+          "default": 0
         },
         "max_parallelism": {
           "type": "integer",
@@ -643,7 +646,8 @@
           "additionalProperties": false
         }
       },
-      "additionalProperties": false
+      "additionalProperties": false,
+      "description": "Upgrade slots, plus parallelism and overclock (not active yet). Upgrade slots hold the pack's upgrade items (items of kind 'upgrade'); they stay out of recipes, automation, the side configuration and the comparator, and follow the machine's on_break rule for items."
     }
   }
 }

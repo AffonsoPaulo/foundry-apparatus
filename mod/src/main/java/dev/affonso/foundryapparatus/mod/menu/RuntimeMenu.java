@@ -86,7 +86,7 @@ public final class RuntimeMenu extends AbstractContainerMenu {
         this.viewer = entity != null && inventory.player instanceof ServerPlayer sp ? sp : null;
         int machineSlots = 0;
         for (MenuLayout.Widget w : layout.widgets()) {
-            if (w.kind() == MenuLayout.Kind.ITEM_SLOT) {
+            if (w.kind() == MenuLayout.Kind.ITEM_SLOT || w.kind() == MenuLayout.Kind.UPGRADE_SLOT) {
                 addSlot(new StorageSlot(this, w.storage(), w.slot(), w.limit(), w.x() + 1, w.y() + 1, w.layer()));
                 machineSlots++;
             }

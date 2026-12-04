@@ -124,6 +124,31 @@ When a storage has several slots, each `item_slot` shows the next one, in order.
 }
 ```
 
+### Upgrade slot
+
+`foundry_apparatus:upgrade_slot` shows one of the machine's [upgrade slots](/docs/the-basics/machines#upgrades). It has no `target_binding`, because a machine has only one set of upgrade slots:
+
+```json
+{
+  "id": "upgrade",
+  "type": "foundry_apparatus:upgrade_slot",
+  "x": 134,
+  "y": 56,
+  "width": 18,
+  "height": 18
+}
+```
+
+Like item slots, each `upgrade_slot` shows the next upgrade slot. To pick one, give its number in `params`:
+
+```json
+"params": {
+  "slot": 1
+}
+```
+
+An empty upgrade slot shows a faint arrow and the tooltip "Upgrade slot". It only takes your pack's upgrade items. The validator reports an `upgrade_slot` on a machine without `upgrades.slots`, or one that points past the last slot.
+
 ### Gauge
 
 `foundry_apparatus:resource_gauge` shows how full a tank or battery is. Hovering it shows the exact amount, such as `4,000 / 8,000 mB`:

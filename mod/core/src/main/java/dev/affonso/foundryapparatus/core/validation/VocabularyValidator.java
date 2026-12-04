@@ -41,7 +41,12 @@ public final class VocabularyValidator {
     public enum Kind { TRIGGER, CONDITION, ACTION, WIDGET }
 
     /** Variables and storages of the machine an entry is evaluated for. */
-    public record MachineScope(Identifier machineId, List<VariableDefinition> variables, List<StorageSlotSpec> storages) {
+    public record MachineScope(Identifier machineId, List<VariableDefinition> variables, List<StorageSlotSpec> storages,
+            int upgradeSlots) {
+        public MachineScope(Identifier machineId, List<VariableDefinition> variables, List<StorageSlotSpec> storages) {
+            this(machineId, variables, storages, 0);
+        }
+
         public Optional<VariableDefinition> variable(String name) {
             return variables.stream().filter(v -> v.name().equals(name)).findFirst();
         }
@@ -104,6 +109,9 @@ public final class VocabularyValidator {
             ctx.gate().use(FeatureGate.Construct.VARIABLE_WIDGET, typeSpan(widget.span())).ifPresent(ctx.out()::add);
         }
         SourceSpan bindingSpan = widget.span().withFieldPath(JsonPointer.child(widget.span().fieldPath(), "target_binding"));
+        if (widget.type().equals(UPGRADE_SLOT) && scope.isPresent()) {
+            checkUpgradeSlot(widget, scope.get());
+        }
         if (descriptor.bindingKind().isEmpty()) {
             if (widget.targetBinding().isPresent()) {
                 ctx.out().report(DiagnosticCodes.FA_SCH_004, bindingSpan, Map.of("field", "target_binding",
@@ -140,6 +148,24 @@ public final class VocabularyValidator {
     }
 
     private static final Identifier ITEM_SLOT = Identifier.of("foundry_apparatus", "item_slot");
+    private static final Identifier UPGRADE_SLOT = Identifier.of("foundry_apparatus", "upgrade_slot");
+
+    /** An upgrade slot shows one of the machine's upgrade slots: the machine needs upgrades.slots and the slot must exist. */
+    private void checkUpgradeSlot(GuiWidgetDefinition widget, MachineScope scope) {
+        if (scope.upgradeSlots() <= 0) {
+            ctx.out().report(DiagnosticCodes.FA_SCH_004, typeSpan(widget.span()), Map.of("field", "type",
+                    "value", "'foundry_apparatus:upgrade_slot'",
+                    "constraint", "a machine with upgrade slots ('" + scope.machineId() + "' declares no upgrades.slots)"));
+            return;
+        }
+        Optional<JsonValue> slot = widget.params().get("slot");
+        if (slot.isPresent() && slot.get() instanceof JsonValue.JsonNumber number
+                && number.value().compareTo(java.math.BigDecimal.valueOf(scope.upgradeSlots())) >= 0) {
+            ctx.out().report(DiagnosticCodes.FA_SCH_004, number.span(), Map.of("field", "slot", "value", number.lexeme(),
+                    "constraint", "an upgrade slot of '" + scope.machineId() + "', which has " + scope.upgradeSlots()
+                            + " (0 to " + (scope.upgradeSlots() - 1) + ")"));
+        }
+    }
 
     /** An item slot shows one slot of an item storage: the storage must hold items and the slot must exist. */
     private void checkItemSlot(GuiWidgetDefinition widget, StorageSlotSpec storage, SourceSpan bindingSpan) {

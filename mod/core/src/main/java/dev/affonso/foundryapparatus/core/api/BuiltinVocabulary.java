@@ -37,7 +37,7 @@ public final class BuiltinVocabulary {
         return List.of(
                 // Widgets
                 widget("item_slot", true, ReferenceKind.STORAGE, optional("slot", ValueType.INTEGER).withMin(0)),
-                widget("upgrade_slot", true, null),
+                widget("upgrade_slot", true, null, optional("slot", ValueType.INTEGER).withMin(0)),
                 widget("player_inventory", true, null),
                 widget("resource_gauge", false, ReferenceKind.STORAGE,
                         optional("direction", ValueType.STRING).withAllowedValues("up", "down", "left", "right"),
