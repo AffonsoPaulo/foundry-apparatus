@@ -112,7 +112,7 @@ public final class DynamicContentRegistrar {
         register.accept(MULTIBLOCK_ENTITY, multiblock);
     }
 
-    /** A {@code controller} multiblock gets a controller block; controllerless ones arrive with the key-block proxy. */
+    /** A {@code controller} multiblock gets a controller block; controllerless ones are structure machines, with no block of their own. */
     public static boolean isControllerMultiblock(ApparatusDefinition definition) {
         return definition.carrier() instanceof dev.affonso.foundryapparatus.core.model.CarrierDefinition.MultiblockCarrier m
                 && m.mode() == dev.affonso.foundryapparatus.core.model.CarrierDefinition.FormationMode.CONTROLLER;

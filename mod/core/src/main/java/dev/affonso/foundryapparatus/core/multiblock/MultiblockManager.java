@@ -91,7 +91,7 @@ public final class MultiblockManager {
     // ------------------------------------------------------------------------------------------------- forming
 
     /**
-     * Tries to form the machine whose controller or key block is at {@code anchor}.
+     * Tries to form the machine whose controller (or, controllerless, anchor cell) is at {@code anchor}.
      *
      * @param toolSatisfied whether the player holds a valid assembly tool (ignored when the machine needs none)
      */
@@ -194,7 +194,8 @@ public final class MultiblockManager {
                     new FormationFailure(FormationFailureReason.PATTERN_MISMATCH, anchor, "", "")));
         }
         TransformedPatternVariant variant = MultiblockCarrier.transform(c.pattern(), p.transform().matrix(), p.transform().mirrored());
-        MultiblockMatcher.Match m = MultiblockMatcher.match(p.machineId(), c, variant, world, anchor, true);
+        boolean anchorIsHost = c.mode() == dev.affonso.foundryapparatus.core.model.CarrierDefinition.FormationMode.CONTROLLER;
+        MultiblockMatcher.Match m = MultiblockMatcher.match(p.machineId(), c, variant, world, anchor, anchorIsHost);
         if (!m.success() && m.failure().reason() == FormationFailureReason.CHUNK_NOT_LOADED) {
             Set<Long> missing = missingChunks(m.positions());
             unregisterChunks(anchor);

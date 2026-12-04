@@ -30,7 +30,7 @@ public final class MultiblockMatcher {
      *
      * @param anchorIsHost whether the anchor already holds the machine's own host block (a formed or loading multiblock):
      *     then it is not checked against the pattern; otherwise the controller symbol must be the machine's controller
-     *     block, and a key block must match its entry and hold no data
+     *     block (a controllerless structure has no host block: every cell is always checked)
      */
     public static Match match(Identifier machineId, MultiblockCarrier carrier, TransformedPatternVariant variant,
             WorldView world, long anchor, boolean anchorIsHost) {
@@ -53,10 +53,6 @@ public final class MultiblockMatcher {
             BlockMatchInfo found = world.getBlockAt(pos);
             if (entry == null || !matches(machineId, entry, found)) {
                 return new Match(transform, positions, new FormationFailure(FormationFailureReason.PATTERN_MISMATCH, pos,
-                        expected(machineId, entry), describe(found)), matched);
-            }
-            if (entry.keyBlock() && found.hasNonEmptyBlockEntity()) {
-                return new Match(transform, positions, new FormationFailure(FormationFailureReason.KEY_BLOCK_HAS_DATA, pos,
                         expected(machineId, entry), describe(found)), matched);
             }
             matched++;

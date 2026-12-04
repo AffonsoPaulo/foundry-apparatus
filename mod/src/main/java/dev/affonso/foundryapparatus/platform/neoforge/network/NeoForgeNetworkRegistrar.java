@@ -19,6 +19,9 @@ public final class NeoForgeNetworkRegistrar {
                 (payload, context) -> ClientPayloadBridge.fullSync(payload));
         registrar.playToClient(MenuPayloads.Delta.TYPE, MenuPayloads.Delta.CODEC,
                 (payload, context) -> ClientPayloadBridge.delta(payload));
+        registrar.playToClient(dev.affonso.foundryapparatus.mod.machine.StructureCells.Payload.TYPE,
+                dev.affonso.foundryapparatus.mod.machine.StructureCells.Payload.CODEC,
+                (payload, context) -> dev.affonso.foundryapparatus.mod.machine.StructureCells.accept(payload));
         registrar.playToServer(MenuPayloads.SideConfigSet.TYPE, MenuPayloads.SideConfigSet.CODEC, (payload, context) -> {
             if (context.player() instanceof net.minecraft.server.level.ServerPlayer player) {
                 dev.affonso.foundryapparatus.mod.menu.RuntimeMenu.handleSideConfig(player, payload);

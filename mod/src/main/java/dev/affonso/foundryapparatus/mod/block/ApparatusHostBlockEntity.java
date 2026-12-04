@@ -35,7 +35,7 @@ import org.slf4j.LoggerFactory;
 
 /**
  * Hosts the runtime instance of an apparatus placed in the world: a single-block machine or a multiblock host (controller
- * or controllerless key block). Everything a placed machine does lives here once, so every kind behaves the same: side
+ * block). Everything a placed machine does lives here once, so every kind behaves the same: side
  * configuration (saved, synchronized to clients, neighbours notified on change), redstone in and out, the comparator,
  * the item it drops with its contents, upgrades that no longer fit, ticking and the versioned save envelope (under
  * {@code envelope}).

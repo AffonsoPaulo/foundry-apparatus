@@ -1,5 +1,8 @@
 package dev.affonso.foundryapparatus.platform.neoforge.event;
 
+import dev.affonso.foundryapparatus.mod.machine.StructureCells;
+import dev.affonso.foundryapparatus.mod.machine.StructureFormation;
+import dev.affonso.foundryapparatus.mod.machine.StructureMachines;
 import dev.affonso.foundryapparatus.mod.multiblock.MultiblockWorlds;
 import java.util.ArrayList;
 import java.util.List;
@@ -37,11 +40,26 @@ public final class NeoForgeWorldEventHooks {
         NeoForge.EVENT_BUS.addListener(ChunkEvent.Unload.class, e -> {
             if (e.getLevel() instanceof ServerLevel level) {
                 MultiblockWorlds.onChunkUnloaded(level, e.getChunk().getPos());
+            } else if (e.getLevel() != null && e.getLevel().isClientSide()) {
+                StructureCells.forgetChunk(e.getChunk().getPos().toLong()); // the client forgets what it knew about it
+            }
+        });
+        NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.level.ChunkWatchEvent.Sent.class,
+                e -> StructureMachines.of(e.getLevel()).onChunkSent(e.getPlayer(), e.getPos()));
+        NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock.class, e -> {
+            if (StructureFormation.onUse(e.getLevel(), e.getPos(), e.getEntity(), e.getHand())) {
+                e.setCanceled(true); // decided the same way on both sides: the client never predicts a placement
+                e.setCancellationResult(net.minecraft.world.InteractionResult.SUCCESS);
             }
         });
         NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.tick.LevelTickEvent.Pre.class, e -> {
             if (e.getLevel() instanceof ServerLevel level) {
                 MultiblockWorlds.drainChunkEvents(level); // chunk events are handled here, never while a chunk loads
+            }
+        });
+        NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.tick.LevelTickEvent.Post.class, e -> {
+            if (e.getLevel() instanceof ServerLevel level) {
+                StructureMachines.of(level).tick(); // structure machines run where block entities would
             }
         });
         NeoForge.EVENT_BUS.addListener(PistonEvent.Pre.class, e -> {
@@ -61,6 +79,8 @@ public final class NeoForgeWorldEventHooks {
         NeoForge.EVENT_BUS.addListener(LevelEvent.Unload.class, e -> {
             if (e.getLevel() instanceof ServerLevel level) {
                 MultiblockWorlds.onLevelUnloaded(level);
+            } else if (e.getLevel().isClientSide()) {
+                StructureCells.clear();
             }
         });
         NeoForge.EVENT_BUS.addListener(ServerStoppedEvent.class, e -> MultiblockWorlds.clear());

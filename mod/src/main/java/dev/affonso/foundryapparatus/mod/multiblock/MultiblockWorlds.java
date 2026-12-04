@@ -41,9 +41,15 @@ public final class MultiblockWorlds {
         return Optional.ofNullable(MANAGERS.get(level));
     }
 
-    /** Applies events to the hosts they are about (a host whose chunk is gone simply misses them: it restores on load). */
+    /**
+     * Applies events to what they are about: a structure machine (it lives in the level), or a controller host (a host
+     * whose chunk is gone simply misses them: it restores on load).
+     */
     public static void dispatch(ServerLevel level, List<MultiblockEvent> events) {
         for (MultiblockEvent event : events) {
+            if (dev.affonso.foundryapparatus.mod.machine.StructureMachines.of(level).apply(event)) {
+                continue;
+            }
             BlockPos pos = BlockPos.of(event.anchor());
             if (LevelWorldView.isFullyLoaded(level, pos) && level.getBlockEntity(pos) instanceof MultiblockHostBlockEntity host) {
                 host.apply(event);
@@ -51,9 +57,14 @@ public final class MultiblockWorlds {
         }
     }
 
-    /** A block changed and told its neighbours: the structure owning it is checked again, candidates may form. */
+    /**
+     * A block changed and told its neighbours: the structure owning it is checked again, candidates may form, structure
+     * machines next to it read their redstone signal again, and a taken-apart structure releases its contents.
+     */
     public static void onBlockChanged(ServerLevel level, BlockPos pos) {
         existing(level).ifPresent(manager -> dispatch(level, manager.onBlockMutated(pos.asLong())));
+        dev.affonso.foundryapparatus.mod.machine.StructureMachines.of(level).onBlockChanged(pos);
+        dev.affonso.foundryapparatus.mod.machine.StructureFormation.onBlockChanged(level, pos);
     }
 
     /** Queued: handled on the level's next tick (see {@link #drainChunkEvents}). */

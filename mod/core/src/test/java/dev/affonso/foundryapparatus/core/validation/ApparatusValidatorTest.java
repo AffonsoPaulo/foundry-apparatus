@@ -1,6 +1,7 @@
 package dev.affonso.foundryapparatus.core.validation;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.affonso.foundryapparatus.core.json.JsonValue.JsonObject;
@@ -109,7 +110,7 @@ class ApparatusValidatorTest {
                 {"schema_version": 1, "id": "mypack:asym", "display_name": "A",
                  "carrier": {"type": "multiblock", "mode": "controllerless", "allowed_rotations": ["all_directions"],
                    "pattern": {"layers": [["KAB"], ["C  "]]},
-                   "key": {"K": {"block": "minecraft:stone", "key_block": true}, "A": {"block": "minecraft:dirt"},
+                   "key": {"K": {"block": "minecraft:stone"}, "A": {"block": "minecraft:dirt"},
                            "B": {"block": "minecraft:sand"}, "C": {"block": "minecraft:clay"}}}}
                 """;
         ApparatusDefinition def = validator.machine(json(machine), "machines/asym.json").orElseThrow().definition();
@@ -212,21 +213,79 @@ class ApparatusValidatorTest {
     void oversizedPatternIsSch007() {
         String row = "C".repeat(33);
         String m = "{\"schema_version\":1,\"id\":\"mypack:x\",\"display_name\":\"X\",\"carrier\":{\"type\":\"multiblock\","
-                + "\"mode\":\"controllerless\",\"pattern\":{\"layers\":[[\"" + row + "\"]]},\"key\":{\"C\":{\"block\":\"mypack:c\",\"key_block\":true}}}}";
+                + "\"mode\":\"controllerless\",\"pattern\":{\"layers\":[[\"" + row + "\"]]},\"key\":{\"C\":{\"block\":\"mypack:c\"}}}}";
         validator.machine(json(m), "machines/x.json");
         assertEquals(List.of("FA-SCH-007"), codes());
         assertTrue(ctx.out().diagnostics().get(0).message().contains("exceeds the maximum of 32 per axis"));
     }
 
     @Test
-    void controllerlessNeedsExactlyOneKeyBlock() {
+    void interactIsOnlyForControllerlessStructures() {
         String m = """
                 {"schema_version": 1, "id": "mypack:x", "display_name": "X",
-                 "carrier": {"type": "multiblock", "mode": "controllerless", "pattern": {"layers": [["SS"]]},
-                   "key": {"S": {"block": "minecraft:stone"}}}}
+                 "carrier": {"type": "multiblock", "mode": "controller", "controller_properties": {"hardness": 1},
+                   "pattern": {"layers": [["KS"]]},
+                   "key": {"K": {"controller": true}, "S": {"block": "minecraft:stone", "interact": true}}}}
                 """;
         validator.machine(json(m), "machines/x.json");
         assertEquals(List.of("FA-SCH-007"), codes());
+    }
+
+    @Test
+    void aControllerlessStructureNeedsNoSpecialBlockAndMayMarkInteractCells() {
+        String m = """
+                {"schema_version": 1, "id": "mypack:x", "display_name": "X",
+                 "carrier": {"type": "multiblock", "mode": "controllerless", "pattern": {"layers": [["SAS"]]},
+                   "key": {"S": {"block": "minecraft:stone"}, "A": {"block": "minecraft:lodestone", "interact": true}}}}
+                """;
+        MultiblockCarrier carrier = (MultiblockCarrier) validator.machine(json(m), "machines/x.json").orElseThrow().definition().carrier();
+        assertTrue(codes().isEmpty(), codes().toString());
+        assertTrue(carrier.pattern().key().get('A').interact());
+        assertEquals(1, ApparatusValidator.countSymbols(carrier.pattern(), true));
+        assertFalse(carrier.allowPlayerSideConfig(), "no faces of its own");
+    }
+
+    @Test
+    void sideConfigHasNoEffectOnAControllerlessStructure() {
+        String m = """
+                {"schema_version": 1, "id": "mypack:x", "display_name": "X",
+                 "carrier": {"type": "multiblock", "mode": "controllerless", "allow_player_side_config": true,
+                   "pattern": {"layers": [["SS"]]}, "key": {"S": {"block": "minecraft:stone"}}}}
+                """;
+        validator.machine(json(m), "machines/x.json");
+        assertEquals(List.of("FA-SCH-004"), codes());
+    }
+
+    private static String controllerless(String storageExtra, String machineExtra) {
+        return "{\"schema_version\":1,\"id\":\"mypack:x\",\"display_name\":\"X\",\"carrier\":{\"type\":\"multiblock\","
+                + "\"mode\":\"controllerless\",\"pattern\":{\"layers\":[[\"SK\"]]},\"key\":{\"S\":{\"block\":\"minecraft:stone\"},"
+                + "\"K\":{\"block\":\"minecraft:lodestone\"}}},"
+                + "\"storages\":[{\"id\":\"in\",\"resource_type\":\"foundry_apparatus:item\",\"slots\":1" + storageExtra + "}]" + machineExtra + "}";
+    }
+
+    @Test
+    void aControllerlessMultiblockAcceptsDropAndTheDefaults() {
+        assertTrue(validator.machine(json(controllerless("", "")), "machines/x.json").isPresent());
+        validator.machine(json(controllerless("", ",\"on_break\":\"drop\"")), "machines/x.json");
+        assertTrue(codes().isEmpty(), codes().toString());
+    }
+
+    @Test
+    void keepHasNowhereToGoOnAControllerlessMultiblock() {
+        validator.machine(json(controllerless("", ",\"on_break\":\"keep\"")), "machines/x.json");
+        assertEquals(List.of("FA-SCH-004"), codes());
+    }
+
+    @Test
+    void keepForATypeHasNowhereToGoOnAControllerlessMultiblock() {
+        validator.machine(json(controllerless("", ",\"on_break\":{\"fluids\":\"keep\"}")), "machines/x.json");
+        assertEquals(List.of("FA-SCH-004"), codes());
+    }
+
+    @Test
+    void keepForAStorageHasNowhereToGoOnAControllerlessMultiblock() {
+        validator.machine(json(controllerless(",\"on_break\":\"keep\"", "")), "machines/x.json");
+        assertEquals(List.of("FA-SCH-004"), codes());
     }
 
     @Test

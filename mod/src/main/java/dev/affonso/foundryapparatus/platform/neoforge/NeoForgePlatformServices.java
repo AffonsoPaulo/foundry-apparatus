@@ -26,7 +26,9 @@ public final class NeoForgePlatformServices implements PlatformServices {
     @Override
     public void sendToPlayer(net.minecraft.server.level.ServerPlayer player,
             net.minecraft.network.protocol.common.custom.CustomPacketPayload payload) {
-        net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player, payload);
+        if (player.connection != null && player.connection.hasChannel(payload.type())) {
+            net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player, payload); // fake and test players have no channel
+        }
     }
 
     @Override

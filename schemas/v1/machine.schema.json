@@ -307,7 +307,7 @@
       "additionalProperties": false
     },
     "pattern_key_entry": {
-      "description": "What a pattern symbol matches. Exactly one symbol marks the controller (controller mode) or the key block (controllerless mode).",
+      "description": "What a pattern symbol matches. In controller mode exactly one symbol is the controller. In controllerless mode no block is special: the structure is a machine of its own, and 'interact' says which blocks open its screen.",
       "type": "object",
       "properties": {
         "block": {
@@ -324,9 +324,11 @@
           }
         },
         "controller": {
+          "description": "This symbol is the machine's controller block (controller mode only).",
           "type": "boolean"
         },
-        "key_block": {
+        "interact": {
+          "description": "Controllerless mode only: using a block of this symbol opens the machine's screen. When no symbol sets it, every block of the structure does.",
           "type": "boolean"
         }
       },

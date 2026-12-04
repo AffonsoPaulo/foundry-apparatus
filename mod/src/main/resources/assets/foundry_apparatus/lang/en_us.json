@@ -113,7 +113,6 @@
   "message.foundry_apparatus.multiblock.formed": "Structure formed",
   "message.foundry_apparatus.multiblock.pattern_mismatch": "Structure incomplete: %s expected at %s (found %s)",
   "message.foundry_apparatus.multiblock.overlapping_multiblock": "The block at %s already belongs to another structure (%s)",
-  "message.foundry_apparatus.multiblock.key_block_has_data": "Empty the block at %s first",
   "message.foundry_apparatus.multiblock.missing_assembly_tool": "Use %s to assemble this structure",
   "message.foundry_apparatus.multiblock.chunk_not_loaded": "Part of the structure is in an unloaded area (%s)",
   "message.foundry_apparatus.multiblock.component_disabled": "This machine is disabled",

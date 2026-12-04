@@ -61,10 +61,7 @@ public final class MultiblockControllerBlock extends SingleApparatusBlock {
         if (player instanceof ServerPlayer server) {
             FormationResult result = host.tryForm(Optional.of(server.getUUID()), true);
             if (result.success()) {
-                AssemblyToolRequirement requirement = tool.get();
-                if (requirement.consumeDurability() && stack.isDamageableItem() && !server.getAbilities().instabuild) {
-                    stack.hurtAndBreak(requirement.damageAmount(), server, LivingEntity.getSlotForHand(hand));
-                }
+                wear(tool.get(), stack, server, hand);
             }
             tell(server, result);
         }
@@ -91,10 +88,14 @@ public final class MultiblockControllerBlock extends SingleApparatusBlock {
     }
 
     private boolean isTool(ItemStack stack, Level level) {
-        if (stack.isEmpty() || tool.isEmpty()) {
+        return tool.isPresent() && isTool(tool.get(), stack, level);
+    }
+
+    /** Whether the stack satisfies an assembly tool requirement (item or tag, and components). */
+    public static boolean isTool(AssemblyToolRequirement requirement, ItemStack stack, Level level) {
+        if (stack.isEmpty()) {
             return false;
         }
-        AssemblyToolRequirement requirement = tool.get();
         ResourceLocation key = BuiltInRegistries.ITEM.getKey(stack.getItem());
         if (requirement.item().isPresent() && !requirement.item().get().equals(Identifier.of(key.getNamespace(), key.getPath()))) {
             return false;
@@ -107,8 +108,15 @@ public final class MultiblockControllerBlock extends SingleApparatusBlock {
                 .matches(MinecraftVariants.toVariant(stack, level.registryAccess()), requirement.components());
     }
 
+    /** A successful assembly costs the tool its durability (not in creative mode). */
+    public static void wear(AssemblyToolRequirement requirement, ItemStack stack, ServerPlayer player, net.minecraft.world.InteractionHand hand) {
+        if (requirement.consumeDurability() && stack.isDamageableItem() && !player.getAbilities().instabuild) {
+            stack.hurtAndBreak(requirement.damageAmount(), player, LivingEntity.getSlotForHand(hand));
+        }
+    }
+
     /** What happened, on the action bar: formed, or what is missing and where. */
-    static void tell(ServerPlayer player, FormationResult result) {
+    public static void tell(ServerPlayer player, FormationResult result) {
         if (result.success()) {
             player.displayClientMessage(Component.translatableWithFallback("message.foundry_apparatus.multiblock.formed",
                     "Structure formed"), true);
@@ -123,7 +131,6 @@ public final class MultiblockControllerBlock extends SingleApparatusBlock {
                     name(f.expected()), where, name(f.found()));
             case OVERLAPPING_MULTIBLOCK -> Component.translatableWithFallback(key,
                     "The block at %s already belongs to another structure (%s)", where, name(f.found()));
-            case KEY_BLOCK_HAS_DATA -> Component.translatableWithFallback(key, "Empty the block at %s first", where);
             case MISSING_ASSEMBLY_TOOL -> Component.translatableWithFallback(key, "Use %s to assemble this structure", itemName(f.expected()));
             case CHUNK_NOT_LOADED -> Component.translatableWithFallback(key, "Part of the structure is in an unloaded area (%s)", where);
             case COMPONENT_DISABLED -> Component.translatableWithFallback(key, "This machine is disabled");

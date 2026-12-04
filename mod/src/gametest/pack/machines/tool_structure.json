@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "id": "fatest:tool_structure",
+  "display_name": "Tool Structure Test Machine",
+  "gui": "fatest:mini_press",
+  "carrier": {
+    "type": "multiblock",
+    "mode": "controllerless",
+    "pattern": {
+      "layers": [
+        [
+          "GKG"
+        ]
+      ]
+    },
+    "key": {
+      "G": {
+        "block": "minecraft:gold_block"
+      },
+      "K": {
+        "block": "minecraft:crying_obsidian",
+        "interact": true
+      }
+    },
+    "allowed_rotations": [
+      "horizontal"
+    ],
+    "assembly_tool": {
+      "item": "minecraft:iron_shovel",
+      "consume_durability": true,
+      "damage_amount": 2
+    }
+  },
+  "storages": [
+    {
+      "id": "input",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "in"
+    },
+    {
+      "id": "output",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "out"
+    }
+  ]
+}

@@ -100,6 +100,11 @@ public final class ApparatusValidator {
         if (carrier.isPresent() && carrier.get() instanceof ItemCarrier && (r.has("on_break") || !storageRules.isEmpty())) {
             r.domain("on_break", "'on_break'", "item machines are never broken as blocks: 'on_break' has no effect on them");
         }
+        if (carrier.isPresent() && carrier.get() instanceof CarrierDefinition.MultiblockCarrier m
+                && m.mode() == CarrierDefinition.FormationMode.CONTROLLERLESS && explicitKeep(r, storageRules)) {
+            r.domain("on_break", "'keep'", "a controllerless multiblock has no machine item to keep contents in: when its "
+                    + "structure is fully taken apart, items and experience drop and fluids and energy are lost; use 'drop' or 'discard'");
+        }
 
         Optional<Identifier> guiRef = Optional.empty();
         Optional<GuiLayoutDefinition> inlineGui = Optional.empty();
@@ -185,6 +190,19 @@ public final class ApparatusValidator {
                     Map.of("field", "on_break", "expected", "'keep', 'drop', 'discard' or an object with one rule per resource type"));
         }
         return new BreakRules(base.byType(), storageRules);
+    }
+
+    /** Whether the author wrote {@code keep} somewhere: as the preset, for a resource type or for a storage. */
+    private static boolean explicitKeep(ObjectReader r, Map<String, BreakRules.Rule> storageRules) {
+        if (storageRules.containsValue(BreakRules.Rule.KEEP)) {
+            return true;
+        }
+        Optional<JsonValue> raw = r.raw("on_break");
+        if (raw.isPresent() && raw.get() instanceof JsonString str) {
+            return "keep".equals(str.value());
+        }
+        return raw.isPresent() && raw.get() instanceof JsonObject o && o.members().values().stream()
+                .anyMatch(m -> m.value() instanceof JsonString str && "keep".equals(str.value()));
     }
 
     private List<StorageSlotSpec> storages(ObjectReader r, Map<String, BreakRules.Rule> storageRules) {
@@ -441,6 +459,13 @@ public final class ApparatusValidator {
             ctx.gate().use(FeatureGate.Construct.WALL_SHARING, r.spanOf("wall_sharing")).ifPresent(ctx.out()::add);
         }
         boolean playerConfig = r.bool("allow_player_side_config", true);
+        if (mode.isPresent() && mode.get() == FormationMode.CONTROLLERLESS) {
+            if (r.has("allow_player_side_config")) {
+                r.domain("allow_player_side_config", "'allow_player_side_config'", "a controllerless multiblock has no block "
+                        + "faces of its own: its storages reach pipes only through hatches, so it has no side configuration");
+            }
+            playerConfig = false;
+        }
         if (mode.isEmpty() || pattern.isEmpty()) {
             return null;
         }
@@ -464,7 +489,7 @@ public final class ApparatusValidator {
                 ctx.out().report(DiagnosticCodes.FA_SCH_002, m.value().span(), Map.of("field", m.name(), "expected", "object"));
                 continue;
             }
-            ObjectReader e = r.child(entryObject).allow("block", "tag", "properties", "controller", "key_block");
+            ObjectReader e = r.child(entryObject).allow("block", "tag", "properties", "controller", "interact");
             Optional<Identifier> block = e.identifier("block", false);
             Optional<Identifier> tag = e.identifier("tag", false);
             Map<String, String> properties = new java.util.TreeMap<>();
@@ -478,7 +503,7 @@ public final class ApparatusValidator {
                 }
             });
             boolean controller = e.bool("controller", false);
-            boolean keyBlock = e.bool("key_block", false);
+            boolean interact = e.bool("interact", false);
             e.finish();
             SourceSpan span = m.value().span();
             if (block.isPresent() && tag.isPresent()) {
@@ -497,11 +522,12 @@ public final class ApparatusValidator {
                 patternError(span, "controller symbol '" + m.name() + "' is not allowed in controllerless mode");
                 continue;
             }
-            if (keyBlock && mode.isPresent() && mode.get() == FormationMode.CONTROLLER) {
-                patternError(span, "key_block symbol '" + m.name() + "' is only allowed in controllerless mode");
+            if (interact && mode.isPresent() && mode.get() == FormationMode.CONTROLLER) {
+                patternError(span, "'interact' on symbol '" + m.name() + "' is only allowed in controllerless mode "
+                        + "(a controller multiblock opens its screen from the controller)");
                 continue;
             }
-            key.put(m.name().charAt(0), new PatternKeyEntry(block, tag, properties, controller, keyBlock, span));
+            key.put(m.name().charAt(0), new PatternKeyEntry(block, tag, properties, controller, interact, span));
         }
         return key;
     }
@@ -572,13 +598,6 @@ public final class ApparatusValidator {
             patternError(layersArray.get().span(), "volume " + volume + " exceeds the maximum of " + ctx.limits().maxMultiblockVolume());
             return Optional.empty();
         }
-        if (mode.isPresent() && mode.get() == FormationMode.CONTROLLERLESS) {
-            int keyBlocks = countSymbols(pattern, true);
-            if (keyBlocks != 1) {
-                patternError(layersArray.get().span(), "controllerless mode needs exactly one key_block in the pattern, found " + keyBlocks);
-                return Optional.empty();
-            }
-        }
         return Optional.of(pattern);
     }
 
@@ -588,14 +607,14 @@ public final class ApparatusValidator {
                 .map(k -> ((JsonObject) k).has(String.valueOf(c))).orElse(false);
     }
 
-    /** Number of pattern cells whose symbol is a key block ({@code keyBlocks}) or a controller. */
-    public static int countSymbols(StructurePattern pattern, boolean keyBlocks) {
+    /** Number of pattern cells whose symbol opens the screen ({@code interact}) or is the controller. */
+    public static int countSymbols(StructurePattern pattern, boolean interact) {
         int count = 0;
         for (List<String> layer : pattern.layers()) {
             for (String row : layer) {
                 for (int i = 0; i < row.length(); i++) {
                     PatternKeyEntry e = pattern.key().get(row.charAt(i));
-                    if (e != null && (keyBlocks ? e.keyBlock() : e.controller())) {
+                    if (e != null && (interact ? e.interact() : e.controller())) {
                         count++;
                     }
                 }

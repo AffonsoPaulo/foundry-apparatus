@@ -95,7 +95,7 @@ class MultiblockOwnershipTest {
     private static MultiblockCarrier altar() {
         StructurePattern pattern = new StructurePattern(List.of(List.of("SSS", "SAS", "SSS")),
                 Map.of('S', new PatternKeyEntry(Optional.empty(), Optional.of(Identifier.parse("test:altar_stones")), Map.of(), false, false, null),
-                        'A', new PatternKeyEntry(Optional.of(LODESTONE), Optional.empty(), Map.of(), false, true, null)));
+                        'A', new PatternKeyEntry(Optional.of(LODESTONE), Optional.empty(), Map.of(), false, false, null)));
         Set<RotationMode> rotations = EnumSet.of(RotationMode.HORIZONTAL);
         return new MultiblockCarrier(FormationMode.CONTROLLERLESS, Optional.empty(), pattern, rotations, false, Optional.empty(), false,
                 true, MultiblockCarrier.computeVariants(pattern, rotations, false));
@@ -339,23 +339,22 @@ class MultiblockOwnershipTest {
     }
 
     @Test
-    void controllerlessKeyBlocksMustMatchAndHoldNoData() {
+    void controllerlessStructuresCheckEveryCellTheAnchorIncluded() {
         FakeWorld w = new FakeWorld();
         for (int x = -1; x <= 1; x++) {
             for (int z = -1; z <= 1; z++) {
                 w.set(x, 70, z, x == 0 && z == 0 ? LODESTONE : STONE);
             }
         }
-        long key = BlockPosKey.pack(0, 70, 0);
+        // the anchor is the cell closest to the pattern's center, not a special block
+        long anchor = BlockPosKey.pack(0, 70, 0);
         MultiblockManager m = manager(w, furnace(EnumSet.of(RotationMode.HORIZONTAL), true, Optional.empty()));
-        w.withData.add(key);
-        assertEquals(FormationFailureReason.KEY_BLOCK_HAS_DATA, m.tryForm(key, ALTAR, false).failure().orElseThrow().reason());
-        w.withData.clear();
-        MultiblockAssembly a = m.tryForm(key, ALTAR, false).assembly().orElseThrow();
+        w.withData.add(BlockPosKey.pack(0, 70, 0)); // blocks with data (a barrel, a chest) take part like any other
+        MultiblockAssembly a = m.tryForm(anchor, ALTAR, false).assembly().orElseThrow();
         assertEquals(9, a.occupied().length);
-        // after forming, the key block becomes the host (another block): revalidation skips the anchor
-        w.set(0, 70, 0, Identifier.parse("foundry_apparatus:multiblock_proxy"));
-        assertTrue(m.revalidate(key).isEmpty(), "still formed");
+        // no host block sits on the anchor: replacing it unforms the structure
+        w.set(0, 70, 0, Identifier.parse("minecraft:dirt"));
+        assertInstanceOf(MultiblockEvent.Unformed.class, m.revalidate(anchor).orElseThrow());
     }
 
     @Test

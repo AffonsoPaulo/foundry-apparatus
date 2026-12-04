@@ -33,7 +33,7 @@ import net.neoforged.neoforge.items.IItemHandler;
 /**
  * Controller multiblocks in the world (T022, controller part): forming in different rotations, by itself or with the
  * assembly tool, unforming when a block of the structure changes, overlap refusal, pistons, and the formed state across a
- * save and load. Controllerless (key block) multiblocks have their own tests.
+ * save and load. Controllerless multiblocks (structure machines) have their own tests.
  */
 @GameTestHolder(FoundryApparatusNeoForge.MOD_ID)
 @PrefixGameTestTemplate(false)

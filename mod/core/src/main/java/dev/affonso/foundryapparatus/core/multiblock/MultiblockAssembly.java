@@ -8,7 +8,7 @@ import java.util.Set;
 import java.util.TreeSet;
 
 /**
- * A formed multiblock: which machine, where its anchor (controller or key block) is, the orientation it formed with and
+ * A formed multiblock: which machine, where its anchor (the controller, or the pattern's anchor cell) is, the orientation it formed with and
  * every position it occupies, the anchor included. Positions are sorted, so the same structure always describes itself
  * the same way on every machine and operating system.
  */
