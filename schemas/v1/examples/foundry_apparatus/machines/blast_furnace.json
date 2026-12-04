@@ -2,6 +2,7 @@
   "schema_version": 1,
   "id": "example:blast_furnace",
   "display_name": "Blast Furnace",
+  "gui": "example:blast_furnace",
   "carrier": {
     "type": "multiblock",
     "mode": "controller",
