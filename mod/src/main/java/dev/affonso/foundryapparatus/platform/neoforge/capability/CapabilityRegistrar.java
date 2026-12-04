@@ -23,6 +23,7 @@ public final class CapabilityRegistrar {
     public static void register(RegisterCapabilitiesEvent event) {
         register(event, ApparatusBlockEntities.single());
         register(event, ApparatusBlockEntities.multiblock());
+        HatchCapabilities.register(event);
     }
 
     private static <T extends ApparatusHostBlockEntity> void register(RegisterCapabilitiesEvent event,

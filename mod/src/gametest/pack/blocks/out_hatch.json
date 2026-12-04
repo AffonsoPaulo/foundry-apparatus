@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "id": "fatest:out_hatch",
+  "display_name": "Test Item Output Hatch",
+  "kind": "hatch",
+  "properties": {
+    "hardness": 2,
+    "blast_resistance": 6
+  },
+  "hatch": {
+    "resource_type": "foundry_apparatus:item",
+    "storage": "output",
+    "direction": "out"
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "id": "fatest:hatch_structure",
+  "display_name": "Hatch Structure Test Multiblock",
+  "gui": "fatest:mini_press",
+  "carrier": {
+    "type": "multiblock",
+    "mode": "controllerless",
+    "pattern": {
+      "layers": [
+        [
+          "ILO"
+        ]
+      ]
+    },
+    "key": {
+      "I": {
+        "block": "fatest:in_hatch"
+      },
+      "O": {
+        "block": "fatest:out_hatch"
+      },
+      "L": {
+        "block": "minecraft:lodestone"
+      }
+    },
+    "allowed_rotations": [
+      "horizontal"
+    ]
+  },
+  "storages": [
+    {
+      "id": "input",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "in"
+    },
+    {
+      "id": "output",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "out"
+    }
+  ]
+}

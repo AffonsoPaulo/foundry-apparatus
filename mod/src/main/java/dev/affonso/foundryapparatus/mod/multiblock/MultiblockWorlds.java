@@ -32,9 +32,31 @@ public final class MultiblockWorlds {
 
     /** The level's manager, created on first use. */
     public static synchronized MultiblockManager of(ServerLevel level) {
-        return MANAGERS.computeIfAbsent(level, l -> new MultiblockManager(new LevelWorldView(l), id -> RuntimeSnapshotHolder.active()
-                .flatMap(active -> active.machine(id))
-                .flatMap(d -> d.carrier() instanceof MultiblockCarrier m ? Optional.of(m) : Optional.empty())));
+        return MANAGERS.computeIfAbsent(level, l -> {
+            MultiblockManager manager = new MultiblockManager(new LevelWorldView(l), id -> RuntimeSnapshotHolder.active()
+                    .flatMap(active -> active.machine(id))
+                    .flatMap(d -> d.carrier() instanceof MultiblockCarrier m ? Optional.of(m) : Optional.empty()));
+            manager.onExposureChanged(positions -> refreshHatches(l, positions));
+            return manager;
+        });
+    }
+
+    /**
+     * What a structure exposes changed (formed, unformed, paused, resumed): pipes next to its hatches drop their cached
+     * handlers and check their connection again (pipes such as Pipez only look again when a neighbour tells them).
+     */
+    static void refreshHatches(ServerLevel level, long[] positions) {
+        for (long p : positions) {
+            BlockPos pos = BlockPos.of(p);
+            if (!level.isLoaded(pos)) {
+                continue;
+            }
+            net.minecraft.world.level.block.Block block = level.getBlockState(pos).getBlock();
+            if (block instanceof dev.affonso.foundryapparatus.mod.block.AuxiliaryBlock auxiliary && auxiliary.hatch().isPresent()) {
+                dev.affonso.foundryapparatus.platform.PlatformServices.get().invalidateCapabilities(level, pos);
+                level.updateNeighborsAt(pos, block);
+            }
+        }
     }
 
     private static synchronized Optional<MultiblockManager> existing(ServerLevel level) {

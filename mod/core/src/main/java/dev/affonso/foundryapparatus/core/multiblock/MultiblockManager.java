@@ -60,6 +60,10 @@ public final class MultiblockManager {
     private record Pending(Identifier machineId, PatternTransform transform) {
     }
 
+    /** Told the blocks of a structure whenever what it exposes changes: formed, unformed, paused or resumed. */
+    private java.util.function.Consumer<long[]> exposureListener = positions -> {
+    };
+
     public MultiblockManager(WorldView world, Function<Identifier, Optional<MultiblockCarrier>> definitions) {
         this(world, definitions, new BlockOwnershipIndex());
     }
@@ -69,6 +73,15 @@ public final class MultiblockManager {
         this.world = world;
         this.definitions = definitions;
         this.index = index;
+    }
+
+    /**
+     * Called with a structure's blocks whenever what they expose changes (formed, unformed, paused, resumed), never when a
+     * check finds nothing new: hatches refresh their pipe connections there without feeding back into another check.
+     */
+    public void onExposureChanged(java.util.function.Consumer<long[]> listener) {
+        this.exposureListener = listener == null ? positions -> {
+        } : listener;
     }
 
     public BlockOwnershipIndex index() {
@@ -124,6 +137,7 @@ public final class MultiblockManager {
                 }
                 MultiblockAssembly assembly = MultiblockAssembly.of(machineId, anchor, m.transform(), m.positions());
                 install(assembly);
+                exposureListener.accept(assembly.occupied());
                 return FormationResult.formed(assembly);
             }
             if (best == null || m.matched() > best.matched()) {
@@ -202,6 +216,9 @@ public final class MultiblockManager {
             registerChunks(anchor, chunksOfPositions(m.positions()));
             if (wasFormed) {
                 paused.put(anchor, missing);
+                if (!wasPaused) {
+                    exposureListener.accept(formed.get(anchor).occupied());
+                }
                 return wasPaused ? Optional.empty() : Optional.of(new Paused(anchor));
             }
             paused.remove(anchor);
@@ -216,6 +233,9 @@ public final class MultiblockManager {
         }
         MultiblockAssembly assembly = MultiblockAssembly.of(p.machineId(), anchor, p.transform(), m.positions());
         install(assembly);
+        if (!wasFormed || wasPaused) {
+            exposureListener.accept(assembly.occupied());
+        }
         if (!wasFormed) {
             return Optional.of(new Formed(assembly));
         }
@@ -244,11 +264,14 @@ public final class MultiblockManager {
 
     private void forget(long anchor) {
         index.release(anchor);
-        formed.remove(anchor);
+        MultiblockAssembly was = formed.remove(anchor);
         paused.remove(anchor);
         pending.remove(anchor);
         if (!candidates.containsKey(anchor)) {
             unregisterChunks(anchor);
+        }
+        if (was != null) {
+            exposureListener.accept(was.occupied());
         }
     }
 

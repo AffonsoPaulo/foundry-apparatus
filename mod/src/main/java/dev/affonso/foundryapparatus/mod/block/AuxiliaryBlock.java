@@ -6,16 +6,23 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.world.level.block.Block;
 
 /**
- * An auxiliary block (casing, hatch) registered from its JSON definition. Hatch behaviour arrives with spec 002 US4;
- * until then a hatch is placed and broken like a casing.
+ * An auxiliary block (casing, hatch) registered from its JSON definition. A hatch has no block entity and no buffer: while
+ * it is part of a formed multiblock, pipes reach the bound machine storage through it (see {@code HatchCapabilities}).
  */
 public final class AuxiliaryBlock extends Block {
 
     private final String displayName;
+    private final java.util.Optional<dev.affonso.foundryapparatus.core.model.AuxiliaryDefinitions.HatchSpec> hatch;
 
     public AuxiliaryBlock(AuxiliaryBlockDefinition definition) {
         super(SingleApparatusBlock.properties(definition.properties()));
         this.displayName = definition.displayName();
+        this.hatch = definition.hatch();
+    }
+
+    /** The hatch binding, absent for a casing. */
+    public java.util.Optional<dev.affonso.foundryapparatus.core.model.AuxiliaryDefinitions.HatchSpec> hatch() {
+        return hatch;
     }
 
     @Override

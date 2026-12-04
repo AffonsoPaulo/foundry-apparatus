@@ -1,6 +1,6 @@
 ---
 title: Multiblocks
-description: Build machines out of many blocks, with a controller that forms the structure, an optional assembly tool and safe rules for breaking, pistons and chunks.
+description: Build machines out of many blocks, with or without a controller, an optional assembly tool, hatches for pipes and safe rules for breaking, pistons and chunks.
 since: 0.1.0
 ---
 
@@ -226,14 +226,59 @@ The machine keeps its contents in the world, not in a block:
 
 ### What it does not do (yet)
 
-- **Pipes and cables** cannot reach a controllerless machine on its own: blocks such as stone bricks have no faces of
-  their own to configure. Automation arrives with hatches. Until then, `allow_player_side_config` is refused on these
-  machines.
+- **Side configuration:** blocks such as stone bricks have no faces of their own to configure, so
+  `allow_player_side_config` is refused on these machines. Pipes and cables reach them through
+  [hatches](#hatches-connecting-pipes) instead.
 - **Comparators** and the machine's light and model states need a block of the machine, so they only work with a
   controller.
 
-## What comes next
+## Hatches: connecting pipes
 
-Hatches that expose specific storages to pipes are on their way. Until they arrive, a controller multiblock exposes its
-storages on the controller's faces, following the [side configuration](/docs/the-basics/sides-and-automation), and a
-controllerless one exposes nothing.
+A **hatch** is a block of your pack that lets pipes, hoppers and cables reach one storage of a multiblock. It has no
+inventory of its own: whatever goes into a hatch lands straight in the machine, and whatever comes out comes straight
+from it. Hatches work in both kinds of multiblock, with a controller or [without one](#multiblocks-without-a-controller).
+
+A hatch is a file in the `blocks/` folder with `"kind": "hatch"`:
+
+```json
+{
+  "schema_version": 1,
+  "id": "mypack:fluid_input_hatch",
+  "display_name": "Fluid Input Hatch",
+  "kind": "hatch",
+  "properties": {
+    "hardness": 5,
+    "blast_resistance": 12,
+    "mining_tool": "pickaxe"
+  },
+  "hatch": {
+    "resource_type": "foundry_apparatus:fluid",
+    "storage": "fuel",
+    "direction": "in",
+    "max_transfer_per_tick": 1000
+  }
+}
+```
+
+Then put it in the pattern like any other block, as the `I` of the furnace [above](#drawing-the-pattern).
+
+| Field | What it does |
+|---|---|
+| `resource_type` | What the hatch moves: `foundry_apparatus:item`, `fluid`, `energy` or `xp` (experience moves as a [liquid experience fluid](/docs/the-basics/storages)). |
+| `storage` | Which [storage](/docs/the-basics/storages) of the machine it reaches. You may leave it out when the machine has exactly one storage of that resource type. |
+| `direction` | `in`, `out` or `both`. Resources go in only if the hatch **and** the storage allow input, and out only if both allow output. |
+| `max_transfer_per_tick` | Optional. The most that may cross the hatch in one game tick, both ways together: items, millibuckets, FE or millibuckets of experience. Leave it out for no limit. |
+
+How it behaves in the world:
+
+- A hatch exposes its storage on **every face**, and only while the structure is **formed** and running. A lone hatch,
+  or one in a structure that came apart, exposes nothing.
+- When the structure forms or comes apart, pipes next to its hatches are told right away, so they connect and disconnect
+  without being replaced.
+- The validator checks every hatch used in a pattern against that machine's storages and reports
+  [`FA-REF-003`](/docs/errors/fa-ref-003) when the storage does not exist, holds another resource type, or cannot be
+  guessed.
+
+A controller multiblock still exposes its storages on the controller's own faces too, following the
+[side configuration](/docs/the-basics/sides-and-automation). Use hatches when you want pipes to connect somewhere else,
+or to a controllerless machine.

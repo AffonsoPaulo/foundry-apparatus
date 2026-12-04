@@ -43,6 +43,12 @@ public final class DynamicContentRegistrar {
 
     private static final List<SingleApparatusBlock> BLOCKS = new ArrayList<>();
     private static final Map<ResourceLocation, Block> AUXILIARY_BLOCKS = new LinkedHashMap<>();
+
+    /** The auxiliary blocks that are hatches, in registration order. */
+    public static List<AuxiliaryBlock> hatchBlocks() {
+        return AUXILIARY_BLOCKS.values().stream().filter(b -> b instanceof AuxiliaryBlock a && a.hatch().isPresent())
+                .map(AuxiliaryBlock.class::cast).toList();
+    }
     private static final List<AuxiliaryItemDefinition> AUXILIARY_ITEMS = new ArrayList<>();
     private static final List<Item> ITEMS = new ArrayList<>();
     private static final List<ApparatusDefinition> ITEM_MACHINES = new ArrayList<>();

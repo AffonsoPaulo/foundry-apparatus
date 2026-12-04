@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "id": "fatest:in_hatch",
+  "display_name": "Test Item Input Hatch",
+  "kind": "hatch",
+  "properties": {
+    "hardness": 2,
+    "blast_resistance": 6
+  },
+  "hatch": {
+    "resource_type": "foundry_apparatus:item",
+    "storage": "input",
+    "direction": "both",
+    "max_transfer_per_tick": 4
+  }
+}
