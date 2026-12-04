@@ -74,4 +74,23 @@ public final class RedstoneControlGameTests {
         helper.assertTrue("LOW".equals(saved.getCompound("host").getString("redstone_mode")), "the choice is saved: " + saved.getCompound("host"));
         helper.succeedWhen(() -> helper.assertTrue(output(entity) > 0, "'low' with no signal runs"));
     }
+
+    /** Save, then load into a fresh machine: the player's redstone mode and eject toggle must be in effect, not just written. */
+    @GameTest(template = "empty_3x3x3")
+    public static void theChoicesAreBackAfterLoading(GameTestHelper helper) {
+        SingleApparatusBlockEntity entity = press(helper);
+        helper.assertTrue(entity.setRedstoneMode(RedstoneMode.LOW), "low is offered");
+        helper.assertTrue(entity.setAuto("output", new dev.affonso.foundryapparatus.core.runtime.storage.SideConfigMatrix.Auto(true, false)),
+                "the output may eject");
+        CompoundTag saved = entity.saveWithFullMetadata(helper.getLevel().registryAccess());
+        BlockPos other = new BlockPos(1, 2, 1);
+        helper.setBlock(other, BuiltInRegistries.BLOCK.get(ResourceLocation.parse("fatest:redstone_press")));
+        SingleApparatusBlockEntity fresh = (SingleApparatusBlockEntity) helper.getBlockEntity(other);
+        helper.assertTrue(fresh.redstoneMode() == RedstoneMode.HIGH, "a new machine starts on the default");
+        fresh.loadWithComponents(saved, helper.getLevel().registryAccess());
+        helper.assertTrue(fresh.redstoneMode() == RedstoneMode.LOW, "the loaded machine is on low: " + fresh.redstoneMode());
+        helper.assertTrue(fresh.auto("output").eject(), "and still ejects its output");
+        helper.succeedWhen(() -> helper.assertTrue(fresh.instance().orElseThrow().redstoneMode() == RedstoneMode.LOW,
+                "the running machine uses the loaded mode"));
+    }
 }

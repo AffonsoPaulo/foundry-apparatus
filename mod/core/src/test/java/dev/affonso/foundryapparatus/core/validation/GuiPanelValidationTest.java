@@ -71,7 +71,7 @@ class GuiPanelValidationTest {
                            {"id": "b_out", "type": "foundry_apparatus:side_config_button", "x": 3, "y": 27, "width": 18, "height": 18,
                             "target_binding": "output", "params": {"panel": "sides"}}]},
               {"id": "sides", "show": "toggle", "placement": "content",
-               "widgets": [{"id": "faces", "type": "foundry_apparatus:side_config_panel", "x": 56, "y": 16, "width": 86, "height": 58}]}
+               "widgets": [{"id": "faces", "type": "foundry_apparatus:side_config_panel", "x": 56, "y": 8, "width": 86, "height": 66}]}
             ]""".formatted(INVENTORY));
 
     private static final String IF_STYLE = gui("""
@@ -88,7 +88,7 @@ class GuiPanelValidationTest {
                "widgets": [{"id": "x_0", "type": "foundry_apparatus:item_slot", "x": 4, "y": 4, "width": 18, "height": 18,
                             "target_binding": "output", "params": {"slot": 1}}]},
               {"id": "sides", "show": "toggle", "placement": "inventory",
-               "widgets": [{"id": "faces", "type": "foundry_apparatus:side_config_panel", "x": 41, "y": 14, "width": 86, "height": 58}]}
+               "widgets": [{"id": "faces", "type": "foundry_apparatus:side_config_panel", "x": 41, "y": 6, "width": 86, "height": 66}]}
             ]""".formatted(INVENTORY));
 
     @Test
@@ -175,7 +175,7 @@ class GuiPanelValidationTest {
                   {"id": "slot", "type": "foundry_apparatus:item_slot", "x": 60, "y": 20, "width": 18, "height": 18, "target_binding": "output"}],
                 "panels": [
                   {"id": "over", "show": "toggle", "placement": "content", "widgets": [
-                    {"id": "faces", "type": "foundry_apparatus:side_config_panel", "x": 50, "y": 10, "width": 76, "height": 60}]},
+                    {"id": "faces", "type": "foundry_apparatus:side_config_panel", "x": 50, "y": 4, "width": 76, "height": 66}]},
                   {"id": "small", "show": "always", "placement": "right", "width": 20, "height": 20, "widgets": [
                     {"id": "too_big", "type": "foundry_apparatus:side_config_button", "x": 4, "y": 4, "width": 18, "height": 18,
                      "target_binding": "output", "params": {"panel": "over"}}]}]
@@ -183,5 +183,15 @@ class GuiPanelValidationTest {
         LoadSnapshot snapshot = load("machines/mixer.json", MACHINE, "guis/mixer.json", layout);
         assertEquals(List.of("/panels/1/widgets/0"), pointers(snapshot, "FA-PF-006"),
                 "the overlay may cover the main slot; only the button sticking out of its 20x20 panel is reported");
+    }
+
+    @Test
+    void aSidePanelTooShortForItsEjectAndPullButtonsIsReported() throws IOException {
+        LoadSnapshot s = load("machines/mixer.json", MACHINE, "guis/mixer.json", gui("""
+                "widgets": [%s,
+                  {"id": "faces", "type": "foundry_apparatus:side_config_panel", "x": 10, "y": 4, "width": 76, "height": 58},
+                  {"id": "ok", "type": "foundry_apparatus:side_config_panel", "x": 90, "y": 4, "width": 76, "height": 58,
+                   "params": {"auto_buttons": "none"}}]""".formatted(INVENTORY)));
+        assertEquals(List.of("/widgets/1/height"), pointers(s, "FA-SCH-004"));
     }
 }

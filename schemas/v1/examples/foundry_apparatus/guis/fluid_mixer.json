@@ -213,9 +213,9 @@
           "id": "faces",
           "type": "foundry_apparatus:side_config_panel",
           "x": 61,
-          "y": 18,
+          "y": 12,
           "width": 54,
-          "height": 58
+          "height": 66
         }
       ]
     }

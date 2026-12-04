@@ -67,8 +67,8 @@ class GuiStyleValidationTest {
                                           "height": 22, "target_binding": "input", "params": {"panel": "sides"},
                                           "style": {"variant": "tab", "sprite": "mypack:tab"}}]},
                             {"id": "sides", "show": "toggle", "placement": "content",
-                             "widgets": [{"id": "faces", "type": "foundry_apparatus:side_config_panel", "x": 56, "y": 16, "width": 86,
-                                          "height": 58}]}]}
+                             "widgets": [{"id": "faces", "type": "foundry_apparatus:side_config_panel", "x": 56, "y": 8, "width": 86,
+                                          "height": 66}]}]}
                 """.formatted(extraLayout, widgets);
     }
 

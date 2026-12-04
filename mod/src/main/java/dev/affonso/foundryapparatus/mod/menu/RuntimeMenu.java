@@ -605,7 +605,7 @@ public final class RuntimeMenu extends AbstractContainerMenu {
                 return false;
             }
             String direction = shown.get().member().direction();
-            if (payload.pull() ? direction.equals("OUT") : direction.equals("IN")) {
+            if (shown.get().kind().equals("xp") || (payload.pull() ? direction.equals("OUT") : direction.equals("IN"))) { // experience never moves by itself
                 return false;
             }
             var now = entity.auto(id);

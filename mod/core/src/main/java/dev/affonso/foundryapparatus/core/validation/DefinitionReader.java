@@ -472,6 +472,9 @@ public final class DefinitionReader {
         return out;
     }
 
+    /** A side configuration panel's faces need 54 px, and its Eject and Pull buttons 12 more. */
+    private static final int SIDE_PANEL_WITH_AUTO_BUTTONS = 66;
+
     private List<GuiWidgetDefinition> guiWidgets(ObjectReader r, Set<String> ids, boolean required) {
         List<GuiWidgetDefinition> widgets = new ArrayList<>();
         for (ObjectReader w : r.objects("widgets", required)) {
@@ -493,6 +496,12 @@ public final class DefinitionReader {
             if (ids.size() > MAX_GUI_WIDGETS) {
                 w.domain("id", "'" + id.orElse("") + "'", "at most " + MAX_GUI_WIDGETS + " widgets in one GUI");
                 continue;
+            }
+            if (type.map(t -> t.toString().equals("foundry_apparatus:side_config_panel")).orElse(false) && wh.isPresent()
+                    && wh.getAsLong() < SIDE_PANEL_WITH_AUTO_BUTTONS
+                    && !(params.get("auto_buttons").orElse(null) instanceof JsonString ab && ab.value().equals("none"))) {
+                w.domain("height", String.valueOf(wh.getAsLong()), "at least " + SIDE_PANEL_WITH_AUTO_BUTTONS
+                        + " so the Eject and Pull buttons fit below the faces (or set params.auto_buttons to 'none')");
             }
             if (id.isPresent() && type.isPresent() && x.isPresent() && y.isPresent() && ww.isPresent() && wh.isPresent()) {
                 widgets.add(new GuiWidgetDefinition(id.get(), type.get(), (int) x.getAsLong(), (int) y.getAsLong(),
