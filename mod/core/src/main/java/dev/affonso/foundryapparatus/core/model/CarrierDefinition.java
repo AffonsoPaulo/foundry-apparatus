@@ -87,7 +87,7 @@ public sealed interface CarrierDefinition
         }
     }
 
-    /** One block of a transformed pattern, relative to the anchor (controller or key block). */
+    /** One block of a transformed pattern, relative to the anchor (the controller, or the center-most cell of a controllerless pattern). */
     record PatternOffset(int dx, int dy, int dz, char symbol) {
     }
 
