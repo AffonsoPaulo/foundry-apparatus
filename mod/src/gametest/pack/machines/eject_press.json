@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "id": "fatest:eject_press",
+  "display_name": "Eject Press Test Machine",
+  "gui": "fatest:eject_press",
+  "carrier": {
+    "type": "single_block"
+  },
+  "storages": [
+    {
+      "id": "input",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "in",
+      "accept": "any",
+      "automation": {
+        "auto_pull": true,
+        "auto_interval": 5
+      }
+    },
+    {
+      "id": "output",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "out",
+      "automation": {
+        "auto_eject": true,
+        "max_output_per_tick": 2,
+        "auto_interval": 5
+      }
+    }
+  ]
+}

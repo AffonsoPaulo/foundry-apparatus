@@ -149,4 +149,35 @@ class StorageAutomationTest {
         assertEquals("IN", SideGrouping.step(SideGrouping.Group.STORAGE, List.of(input), Map.of("in", "BOTH"), 1),
                 "a shown mode no longer allowed starts again from the first choice");
     }
+
+    @Test
+    void automaticTransfersAreReadAndCheckedAgainstTheDirection() {
+        AutomationSpec a = automation("both", ",\"automation\":{\"auto_eject\":true,\"auto_pull\":true,\"auto_interval\":40}");
+        assertTrue(codes().isEmpty(), codes().toString());
+        assertTrue(a.autoEject() && a.autoPull());
+        assertEquals(40, a.autoInterval());
+        check("in", ",\"automation\":{\"auto_eject\":true}");
+        check("out", ",\"automation\":{\"auto_pull\":true}");
+        check("both", ",\"automation\":{\"exposed\":false,\"auto_eject\":true}");
+        assertEquals(List.of("/storages/0/automation/auto_eject", "/storages/0/automation/auto_pull", "/storages/0/automation/auto_eject"),
+                pointers("FA-SCH-004"));
+    }
+
+    @Test
+    void playersTurnAutomaticTransfersOnAndOffAndResetRestoresThem() {
+        SideConfigMatrix m = new SideConfigMatrix(Map.of(), List.of("a", "b"), true, Map.of(), Map.of(),
+                Map.of("a", new SideConfigMatrix.Auto(true, false)));
+        assertTrue(m.anyAuto());
+        assertEquals(new SideConfigMatrix.Auto(true, false), m.auto("a"));
+        assertTrue(m.setAuto("a", SideConfigMatrix.Auto.OFF));
+        assertTrue(m.setAuto("b", new SideConfigMatrix.Auto(false, true)));
+        assertEquals(Map.of("a", SideConfigMatrix.Auto.OFF, "b", new SideConfigMatrix.Auto(false, true)), m.autoDeviations());
+        m.restoreAuto(Map.of("a", SideConfigMatrix.Auto.OFF, "gone", SideConfigMatrix.Auto.OFF));
+        assertEquals(SideConfigMatrix.Auto.OFF, m.auto("b"), "restore starts from the defaults");
+        assertEquals(Map.of("a", SideConfigMatrix.Auto.OFF), m.autoDeviations(), "unknown storages are dropped");
+        assertTrue(m.reset());
+        assertTrue(m.autoDeviations().isEmpty(), "reset puts eject and pull back too");
+        SideConfigMatrix locked = new SideConfigMatrix(Map.of(), List.of("a"), false, Map.of(), Map.of(), Map.of());
+        assertFalse(locked.setAuto("a", new SideConfigMatrix.Auto(true, true)), "a locked machine refuses");
+    }
 }

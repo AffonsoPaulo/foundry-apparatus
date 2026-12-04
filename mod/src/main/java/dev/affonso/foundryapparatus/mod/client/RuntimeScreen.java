@@ -270,8 +270,19 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
                 return true;
             }
             case SIDE_CONFIG_PANEL -> {
-                int face = SidePanel.faceAt(x, y, w.x(), w.y(), w.width(), w.height());
-                if (face < 0 || selectedStorage.isEmpty()) {
+                if (selectedStorage.isEmpty()) {
+                    return false;
+                }
+                int toggle = autoButtonAt(w, x, y);
+                if (toggle >= 0) {
+                    boolean pull = toggle == 1;
+                    List<String> ids = autoMembers(pull);
+                    MenuPayloads.sendToServer(new MenuPayloads.AutoTransferSet(menu.containerId, ids, pull, !autoOn(pull)));
+                    sound();
+                    return true;
+                }
+                int face = SidePanel.faceAt(x, y, w.x(), grid(w), w.width(), gridHeight(w));
+                if (face < 0) {
                     return false;
                 }
                 if (button == 0 && Screen.hasShiftDown()) {
@@ -305,6 +316,89 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
             default -> {
                 return false;
             }
+        }
+    }
+
+    // ---------------------------------------------------------------------------------------------- automatic transfer
+
+    private static final int AUTO_HEIGHT = 11;
+
+    /** The kinds of storage that eject and pull by themselves (experience and redstone do not). */
+    private static boolean movable(String kind) {
+        return kind.equals("item") || kind.equals("fluid") || kind.equals("energy");
+    }
+
+    /** The selected group's storages a toggle applies to: eject for those that give out, pull for those that take in. */
+    private List<String> autoMembers(boolean pull) {
+        return group().stream().filter(m -> movable(m.kind()) && !m.direction().equals(pull ? "OUT" : "IN")).map(SideGrouping.Member::id).toList();
+    }
+
+    /** True when every storage the toggle applies to has it on. */
+    private boolean autoOn(boolean pull) {
+        List<String> ids = autoMembers(pull);
+        return !ids.isEmpty() && ids.stream().allMatch(id -> menu.clientSides().stream().filter(s -> s.storage().equals(id))
+                .anyMatch(s -> pull ? s.pull() : s.eject()));
+    }
+
+    /** Whether the panel shows the buttons at all (the author may hide them) and they fit. */
+    private boolean autoShown(MenuLayout.Widget w) {
+        return w.slot() != 2 && w.height() >= 54 + AUTO_HEIGHT;
+    }
+
+    /** Top of the face grid's area, relative to the screen. */
+    private int grid(MenuLayout.Widget w) {
+        return w.y() + (autoShown(w) && w.slot() == 1 ? AUTO_HEIGHT + 1 : 0);
+    }
+
+    private int gridHeight(MenuLayout.Widget w) {
+        return w.height() - (autoShown(w) ? AUTO_HEIGHT + 1 : 0);
+    }
+
+    /** The eject (0) and pull (1) buttons that apply to the selected group, with their spots, left to right. */
+    private List<int[]> autoSpots(MenuLayout.Widget w) {
+        if (!autoShown(w)) {
+            return List.of();
+        }
+        List<Integer> kinds = new ArrayList<>();
+        if (!autoMembers(false).isEmpty()) {
+            kinds.add(0);
+        }
+        if (!autoMembers(true).isEmpty()) {
+            kinds.add(1);
+        }
+        if (kinds.isEmpty()) {
+            return List.of();
+        }
+        int y = w.slot() == 1 ? w.y() : w.y() + w.height() - AUTO_HEIGHT;
+        int width = (w.width() - (kinds.size() - 1) * 2) / kinds.size();
+        List<int[]> spots = new ArrayList<>();
+        for (int i = 0; i < kinds.size(); i++) {
+            spots.add(new int[] {kinds.get(i), w.x() + i * (width + 2), y, width});
+        }
+        return spots;
+    }
+
+    /** The toggle under the point: 0 eject, 1 pull, -1 none. */
+    private int autoButtonAt(MenuLayout.Widget w, double x, double y) {
+        for (int[] s : autoSpots(w)) {
+            if (x >= s[1] && x < s[1] + s[3] && y >= s[2] && y < s[2] + AUTO_HEIGHT) {
+                return s[0];
+            }
+        }
+        return -1;
+    }
+
+    private void autoButtons(GuiGraphics graphics, MenuLayout.Widget w, double mx, double my) {
+        for (int[] s : autoSpots(w)) {
+            boolean pull = s[0] == 1;
+            boolean on = autoOn(pull);
+            boolean hovered = mx >= s[1] && mx < s[1] + s[3] && my >= s[2] && my < s[2] + AUTO_HEIGHT;
+            int x = leftPos + s[1];
+            int y = topPos + s[2];
+            graphics.blitSprite(sprite(on ? "button_selected" : hovered ? "button_hovered" : "button", ""), x, y, s[3], AUTO_HEIGHT);
+            Component label = Component.translatable(pull ? "gui.foundry_apparatus.side.pull" : "gui.foundry_apparatus.side.eject");
+            String text = font.plainSubstrByWidth(label.getString(), s[3] - 2);
+            graphics.drawString(font, text, x + (s[3] - font.width(text)) / 2, y + 2, on ? colors.title() : 0xFF808080, false);
         }
     }
 
@@ -625,8 +719,9 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
                         colors.status(menu.status().state()) & 0xFFFFFF);
                 case SIDE_CONFIG_PANEL -> {
                     if (!selectedStorage.isEmpty()) {
-                        SidePanel.render(graphics, font, this::sprite, wx, wy, w.width(), w.height(), groupName(selectedStorage).getString(),
-                                colors, faces());
+                        SidePanel.render(graphics, font, this::sprite, wx, topPos + grid(w), w.width(), gridHeight(w), wy,
+                                groupName(selectedStorage).getString(), colors, faces());
+                        autoButtons(graphics, w, mouseX - leftPos, mouseY - topPos);
                     }
                 }
                 case PANEL_BUTTON -> {
@@ -828,7 +923,14 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
                         (w.tooltip().isEmpty() ? Component.translatable("gui.foundry_apparatus.side.title")
                                 : Component.translatableWithFallback(w.tooltip(), w.tooltip())).withStyle(ChatFormatting.GRAY));
                 case SIDE_CONFIG_PANEL -> {
-                    int face = SidePanel.faceAt(mouseX - leftPos, mouseY - topPos, w.x(), w.y(), w.width(), w.height());
+                    int toggle = selectedStorage.isEmpty() ? -1 : autoButtonAt(w, mouseX - leftPos, mouseY - topPos);
+                    if (toggle >= 0) {
+                        String key = toggle == 1 ? "pull" : "eject";
+                        yield List.of(Component.translatable("gui.foundry_apparatus.side.auto_" + key, Component.translatable(
+                                        autoOn(toggle == 1) ? "gui.foundry_apparatus.side.on" : "gui.foundry_apparatus.side.off")),
+                                Component.translatable("gui.foundry_apparatus.side.auto_" + key + ".hint").withStyle(ChatFormatting.GRAY));
+                    }
+                    int face = SidePanel.faceAt(mouseX - leftPos, mouseY - topPos, w.x(), grid(w), w.width(), gridHeight(w));
                     yield face < 0 || selectedStorage.isEmpty() ? List.of() : faceTooltip(face);
                 }
                 default -> List.of();

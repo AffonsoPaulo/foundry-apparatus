@@ -155,6 +155,24 @@ The panel it opens contains a `foundry_apparatus:side_config_panel` widget:
 }
 ```
 
+Below the faces, the widget shows an **Eject** and a **Pull** button when the open group has storages that can
+[move things by themselves](/docs/the-basics/sides-and-automation#automatic-eject-and-pull). They take 12 pixels of the
+widget's height. Choose where they go with `auto_buttons` in `params`: `"bottom"` (the default), `"top"` or `"none"`:
+
+```json
+{
+  "id": "faces",
+  "type": "foundry_apparatus:side_config_panel",
+  "x": 50,
+  "y": 6,
+  "width": 76,
+  "height": 70,
+  "params": {
+    "auto_buttons": "top"
+  }
+}
+```
+
 Put one `side_config_button` per storage (each with its storage's color from `storage_styles`) and you have a side configuration like Industrial Foregoing. A button opens the configuration for its storage's group, as set by [`side_config_group`](/docs/the-basics/sides-and-automation#one-tab-per-storage-or-one-for-the-whole-machine): with the default `type`, one button per kind of resource is enough, like Mekanism.
 
 ## The automatic side buttons

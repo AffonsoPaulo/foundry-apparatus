@@ -52,6 +52,8 @@ public abstract class ApparatusHostBlockEntity extends BlockEntity
 
     private static final String HOST = "host";
     private static final String SIDE_CONFIG = "side_config";
+    /** {@code {storage: {eject: bool, pull: bool}}}: automatic transfers that differ from the definition. */
+    private static final String AUTO_TRANSFER = "auto_transfer";
 
     private final dev.affonso.foundryapparatus.mod.machine.MachineCore core = new dev.affonso.foundryapparatus.mod.machine.MachineCore(this);
     private SideConfigMatrix sideConfig;
@@ -184,6 +186,29 @@ public abstract class ApparatusHostBlockEntity extends BlockEntity
         });
     }
 
+    /** Whether a storage ejects or pulls by itself now. */
+    @Override
+    public SideConfigMatrix.Auto auto(String storageId) {
+        return sideConfig().auto(storageId);
+    }
+
+    /** Turns a storage's automatic eject and pull on or off (same conditions as {@link #setSide}). */
+    public boolean setAuto(String storageId, SideConfigMatrix.Auto value) {
+        return setAuto(Map.of(storageId, value));
+    }
+
+    /** Several storages' automatic eject and pull, as one change. */
+    @Override
+    public boolean setAuto(Map<String, SideConfigMatrix.Auto> values) {
+        return editSides(matrix -> {
+            boolean changed = false;
+            for (Map.Entry<String, SideConfigMatrix.Auto> e : values.entrySet()) {
+                changed |= !matrix.auto(e.getKey()).equals(e.getValue()) && matrix.setAuto(e.getKey(), e.getValue());
+            }
+            return changed;
+        });
+    }
+
     /** Puts every storage's faces back on the definition's defaults (same conditions as {@link #setSide}). */
     public boolean resetSides() {
         return editSides(SideConfigMatrix::reset);
@@ -216,7 +241,7 @@ public abstract class ApparatusHostBlockEntity extends BlockEntity
     }
 
     /** The side configuration, from the definition's default_sides plus the saved (or synchronized) deviations. */
-    private SideConfigMatrix sideConfig() {
+    public SideConfigMatrix sideConfig() {
         if (sideConfig == null) {
             sideConfig = matrixFor(definition(), pendingHost);
             pendingHost = null;
@@ -243,15 +268,18 @@ public abstract class ApparatusHostBlockEntity extends BlockEntity
         }
         Map<String, Map<RelativeFace, SideMode>> storageSides = new java.util.HashMap<>();
         Map<String, java.util.Set<SideMode>> storageModes = new java.util.HashMap<>();
+        Map<String, SideConfigMatrix.Auto> storageAuto = new java.util.HashMap<>();
         if (definition.isPresent()) {
             for (StorageSlotSpec spec : definition.get().storages()) {
                 storageSides.put(spec.id(), spec.automation().defaultSides());
                 storageModes.put(spec.id(), spec.automation().sideModes());
+                storageAuto.put(spec.id(), new SideConfigMatrix.Auto(spec.automation().autoEject(), spec.automation().autoPull()));
             }
         }
-        SideConfigMatrix matrix = new SideConfigMatrix(defaults, storages, editable, storageSides, storageModes);
+        SideConfigMatrix matrix = new SideConfigMatrix(defaults, storages, editable, storageSides, storageModes, storageAuto);
         if (host != null) {
             matrix.restore(readSideConfig(host.getCompound(SIDE_CONFIG)));
+            matrix.restoreAuto(readAuto(host.getCompound(AUTO_TRANSFER)));
         }
         return matrix;
     }
@@ -325,6 +353,26 @@ public abstract class ApparatusHostBlockEntity extends BlockEntity
         return out;
     }
 
+    private static Map<String, SideConfigMatrix.Auto> readAuto(CompoundTag tag) {
+        Map<String, SideConfigMatrix.Auto> out = new java.util.LinkedHashMap<>();
+        for (String storage : tag.getAllKeys()) {
+            CompoundTag e = tag.getCompound(storage);
+            out.put(storage, new SideConfigMatrix.Auto(e.getBoolean("eject"), e.getBoolean("pull")));
+        }
+        return out;
+    }
+
+    private static CompoundTag writeAuto(Map<String, SideConfigMatrix.Auto> deviations) {
+        CompoundTag tag = new CompoundTag();
+        deviations.forEach((storage, a) -> {
+            CompoundTag e = new CompoundTag();
+            e.putBoolean("eject", a.eject());
+            e.putBoolean("pull", a.pull());
+            tag.put(storage, e);
+        });
+        return tag;
+    }
+
     private static CompoundTag writeSideConfig(Map<String, Map<RelativeFace, SideMode>> deviations) {
         CompoundTag tag = new CompoundTag();
         deviations.forEach((storage, faces) -> {
@@ -342,8 +390,10 @@ public abstract class ApparatusHostBlockEntity extends BlockEntity
         CompoundTag host = new CompoundTag();
         if (sideConfig != null) {
             host.put(SIDE_CONFIG, writeSideConfig(sideConfig.deviations()));
+            host.put(AUTO_TRANSFER, writeAuto(sideConfig.autoDeviations()));
         } else if (pendingHost != null) {
             host.put(SIDE_CONFIG, pendingHost.getCompound(SIDE_CONFIG).copy());
+            host.put(AUTO_TRANSFER, pendingHost.getCompound(AUTO_TRANSFER).copy());
         } else {
             host.put(SIDE_CONFIG, new CompoundTag());
         }
@@ -504,10 +554,59 @@ public abstract class ApparatusHostBlockEntity extends BlockEntity
         if (instance.isPresent() && dev.affonso.foundryapparatus.mod.machine.MachineCore.dropPreservedUpgrades(instance.get(), level, pos.above())) {
             entity.setChanged();
         }
+        if (instance.isPresent() && level instanceof net.minecraft.server.level.ServerLevel server) {
+            entity.autoTransfer(server, pos, instance.get());
+        }
         if (instance.isEmpty() || instance.get().isDormant() || !entity.running()) {
             return; // no environment lookups for idle machines (or an unformed multiblock)
         }
         dev.affonso.foundryapparatus.mod.machine.MachineCore.tick(instance.get(), level, pos);
+    }
+
+    /** Game time each storage may next try its automatic eject or pull. */
+    private final Map<String, Long> nextAutoTransfer = new java.util.HashMap<>();
+
+    /**
+     * Automatic eject and pull (T042): each storage with either on moves to or from the blocks next to the faces its
+     * side configuration opens (output faces eject, input faces pull). A storage that moved something tries again next
+     * tick; one that did not waits its {@code auto_interval}. Nothing runs when no storage has either on.
+     */
+    private void autoTransfer(net.minecraft.server.level.ServerLevel level, BlockPos pos, ApparatusInstance machine) {
+        SideConfigMatrix matrix = sideConfig();
+        if (!matrix.anyAuto() || machine.isReadOnlyProtected() || !running()) {
+            return;
+        }
+        Optional<ApparatusDefinition> definition = definition();
+        if (definition.isEmpty()) {
+            return;
+        }
+        long now = level.getGameTime();
+        java.util.Set<String> hidden = hiddenFromFaces();
+        for (StorageSlotSpec spec : definition.get().storages()) {
+            SideConfigMatrix.Auto auto = matrix.auto(spec.id());
+            if (!auto.eject() && !auto.pull() || hidden.contains(spec.id()) || now < nextAutoTransfer.getOrDefault(spec.id(), 0L)) {
+                continue;
+            }
+            dev.affonso.foundryapparatus.core.runtime.storage.ResourceStorage storage = machine.storages().get(spec.id());
+            if (storage == null) {
+                continue;
+            }
+            TransferLimit limit = StorageBudgets.of(level, storage, spec.automation());
+            boolean canEject = auto.eject() && spec.direction() != StorageSlotSpec.Direction.IN;
+            boolean canPull = auto.pull() && spec.direction() != StorageSlotSpec.Direction.OUT;
+            boolean moved = false;
+            for (Direction side : Direction.values()) {
+                SideMode mode = matrix.mode(spec.id(), relative(side));
+                if (canEject && (mode == SideMode.OUT || mode == SideMode.BOTH)) {
+                    moved |= PlatformServices.get().autoTransfer(level, pos, side, definitionId(), new FaceAccess.Entry(storage, false, true, limit), true);
+                }
+                // a two-way face of a storage that both ejects and pulls only ejects, or it would hand the same things back and forth
+                if (canPull && (mode == SideMode.IN || mode == SideMode.BOTH && !canEject)) {
+                    moved |= PlatformServices.get().autoTransfer(level, pos, side, definitionId(), new FaceAccess.Entry(storage, true, false, limit), false);
+                }
+            }
+            nextAutoTransfer.put(spec.id(), now + (moved ? 1 : spec.automation().autoInterval()));
+        }
     }
 
     @Override
@@ -555,6 +654,10 @@ public abstract class ApparatusHostBlockEntity extends BlockEntity
             Map<String, Map<RelativeFace, SideMode>> deviations = sideConfig.deviations();
             if (!deviations.isEmpty()) {
                 host.put(SIDE_CONFIG, writeSideConfig(deviations));
+            }
+            Map<String, SideConfigMatrix.Auto> auto = sideConfig.autoDeviations();
+            if (!auto.isEmpty()) {
+                host.put(AUTO_TRANSFER, writeAuto(auto));
             }
         } else if (pendingHost != null) {
             host = pendingHost.copy();

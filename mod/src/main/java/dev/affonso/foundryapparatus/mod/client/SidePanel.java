@@ -49,8 +49,14 @@ final class SidePanel {
     /** Draws the group's name above the widget and its six faces, each in its colour with its direction glyph. */
     static void render(GuiGraphics graphics, Font font, BiFunction<String, String, ResourceLocation> sprites, int x, int y, int width,
             int height, String name, ThemeColors colors, List<Face> faces) {
+        render(graphics, font, sprites, x, y, width, height, y, name, colors, faces);
+    }
+
+    /** As above, with the name drawn above {@code headingY} instead of above the grid's area. */
+    static void render(GuiGraphics graphics, Font font, BiFunction<String, String, ResourceLocation> sprites, int x, int y, int width,
+            int height, int headingY, String name, ThemeColors colors, List<Face> faces) {
         String fitted = font.plainSubstrByWidth(name, Math.max(8, width));
-        graphics.drawString(font, fitted, x + (width - font.width(fitted)) / 2, y - HEADING, colors.title(), false);
+        graphics.drawString(font, fitted, x + (width - font.width(fitted)) / 2, headingY - HEADING, colors.title(), false);
         int gx = gridX(x, width);
         int gy = gridY(y, height);
         ResourceLocation face = sprites.apply("face", "");

@@ -127,5 +127,13 @@
   "message.foundry_apparatus.multiblock.missing_assembly_tool": "Use %s to assemble this structure",
   "message.foundry_apparatus.multiblock.chunk_not_loaded": "Part of the structure is in an unloaded area (%s)",
   "message.foundry_apparatus.multiblock.component_disabled": "This machine is disabled",
-  "message.foundry_apparatus.multiblock.paused": "Part of the structure is in an unloaded area; it resumes when that area loads"
+  "message.foundry_apparatus.multiblock.paused": "Part of the structure is in an unloaded area; it resumes when that area loads",
+  "gui.foundry_apparatus.side.eject": "Eject",
+  "gui.foundry_apparatus.side.pull": "Pull",
+  "gui.foundry_apparatus.side.on": "on",
+  "gui.foundry_apparatus.side.off": "off",
+  "gui.foundry_apparatus.side.auto_eject": "Auto-eject: %s",
+  "gui.foundry_apparatus.side.auto_eject.hint": "Pushes into the blocks next to its output sides by itself",
+  "gui.foundry_apparatus.side.auto_pull": "Auto-pull: %s",
+  "gui.foundry_apparatus.side.auto_pull.hint": "Pulls from the blocks next to its input sides by itself"
 }

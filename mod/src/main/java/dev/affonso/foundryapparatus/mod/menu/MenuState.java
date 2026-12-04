@@ -15,9 +15,14 @@ public record MenuState(List<Gauge> gauges, Optional<Progress> progress, Optiona
         List<Variable> variables) {
 
     /** One storage's mode on each relative face (front, back, left, right, top, bottom, in that order), as enum names. */
-    public record Side(String storage, List<String> modes) {
+    /** One storage's mode on each face, and whether it ejects or pulls by itself. */
+    public record Side(String storage, List<String> modes, boolean eject, boolean pull) {
         public Side {
             modes = List.copyOf(modes);
+        }
+
+        public Side(String storage, List<String> modes) {
+            this(storage, modes, false, false);
         }
     }
 
@@ -88,6 +93,7 @@ public record MenuState(List<Gauge> gauges, Optional<Progress> progress, Optiona
                 b.writeUtf(side.storage(), MAX_STRING);
                 b.writeVarInt(side.modes().size());
                 side.modes().forEach(mode -> b.writeUtf(mode, MAX_STRING));
+                b.writeByte((side.eject() ? 1 : 0) | (side.pull() ? 2 : 0));
             }
         });
         buf.writeVarInt(state.variables.size());
@@ -129,7 +135,8 @@ public record MenuState(List<Gauge> gauges, Optional<Progress> progress, Optiona
                 for (int j = 0; j < faces; j++) {
                     modes.add(b.readUtf(MAX_STRING));
                 }
-                list.add(new Side(storage, modes));
+                int auto = b.readByte();
+                list.add(new Side(storage, modes, (auto & 1) != 0, (auto & 2) != 0));
             }
             return list;
         });

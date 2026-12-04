@@ -50,6 +50,13 @@ public final class NeoForgePlatformServices implements PlatformServices {
     }
 
     @Override
+    public boolean autoTransfer(net.minecraft.server.level.ServerLevel level, net.minecraft.core.BlockPos pos, net.minecraft.core.Direction side,
+            dev.affonso.foundryapparatus.core.api.Identifier machineId, dev.affonso.foundryapparatus.mod.block.FaceAccess.Entry entry,
+            boolean eject) {
+        return dev.affonso.foundryapparatus.platform.neoforge.capability.AutoTransfer.move(level, pos, side, machineId, entry, eject);
+    }
+
+    @Override
     public java.util.SortedMap<String, String> loadedMods() {
         java.util.SortedMap<String, String> mods = new java.util.TreeMap<>();
         ModList.get().getMods().forEach(m -> mods.put(m.getModId(), m.getVersion().toString()));

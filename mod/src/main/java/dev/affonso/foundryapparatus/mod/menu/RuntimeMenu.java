@@ -590,6 +590,40 @@ public final class RuntimeMenu extends AbstractContainerMenu {
         return applied;
     }
 
+    /**
+     * Turns automatic eject or pull of the given shown storages on or off: the same checks as {@link #applySideConfig};
+     * eject only for storages that give out, pull only for storages that take in. All apply, or none.
+     */
+    public boolean applyAutoTransfer(ServerPlayer player, MenuPayloads.AutoTransferSet payload) {
+        if (!mayEditSides(player, payload.containerId()) || payload.storageIds().isEmpty() || entity == null) {
+            return false;
+        }
+        Map<String, dev.affonso.foundryapparatus.core.runtime.storage.SideConfigMatrix.Auto> values = new java.util.LinkedHashMap<>();
+        for (String id : payload.storageIds()) {
+            Optional<MenuLayout.StorageInfo> shown = layout.storages().stream().filter(s -> s.id().equals(id)).findFirst();
+            if (shown.isEmpty() || values.containsKey(id)) {
+                return false;
+            }
+            String direction = shown.get().member().direction();
+            if (payload.pull() ? direction.equals("OUT") : direction.equals("IN")) {
+                return false;
+            }
+            var now = entity.auto(id);
+            values.put(id, payload.pull() ? new dev.affonso.foundryapparatus.core.runtime.storage.SideConfigMatrix.Auto(now.eject(), payload.on())
+                    : new dev.affonso.foundryapparatus.core.runtime.storage.SideConfigMatrix.Auto(payload.on(), now.pull()));
+        }
+        boolean applied = entity.setAuto(values);
+        if (applied) {
+            broadcastSides();
+        }
+        return applied;
+    }
+
+    /** Routes an automatic eject or pull toggle to the player's open machine menu; false when refused. */
+    public static boolean handleAutoTransfer(ServerPlayer player, MenuPayloads.AutoTransferSet payload) {
+        return player.containerMenu instanceof RuntimeMenu menu && menu.containerId == payload.containerId() && menu.applyAutoTransfer(player, payload);
+    }
+
     /** Puts every storage's faces back on the defaults (same checks as {@link #applySideConfig}). */
     public boolean applySideReset(ServerPlayer player) {
         boolean applied = mayEditSides(player, containerId) && entity.resetSides();
@@ -638,7 +672,8 @@ public final class RuntimeMenu extends AbstractContainerMenu {
                     for (RelativeFace face : RelativeFace.values()) {
                         names.add(faces.get(face).name());
                     }
-                    list.add(new MenuState.Side(storage, names));
+                    var auto = entity.auto(storage);
+                    list.add(new MenuState.Side(storage, names, auto.eject(), auto.pull()));
                 }
             });
             return list;
