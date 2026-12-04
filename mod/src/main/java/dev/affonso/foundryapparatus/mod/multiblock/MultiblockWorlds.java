@@ -26,6 +26,8 @@ public final class MultiblockWorlds {
      * not be FULL yet, and reading it would deadlock chunk loading). A positive key is a load, the complement an unload.
      */
     private static final Map<ServerLevel, java.util.ArrayDeque<long[]>> CHUNK_QUEUE = new IdentityHashMap<>();
+    /** Hatch positions to refresh on the level's next tick (see {@link #drainHatchRefreshes}). */
+    private static final Map<ServerLevel, java.util.Set<Long>> HATCH_QUEUE = new IdentityHashMap<>();
 
     private MultiblockWorlds() {
     }
@@ -36,17 +38,41 @@ public final class MultiblockWorlds {
             MultiblockManager manager = new MultiblockManager(new LevelWorldView(l), id -> RuntimeSnapshotHolder.active()
                     .flatMap(active -> active.machine(id))
                     .flatMap(d -> d.carrier() instanceof MultiblockCarrier m ? Optional.of(m) : Optional.empty()));
-            manager.onExposureChanged(positions -> refreshHatches(l, positions));
+            manager.onExposureChanged(positions -> refreshHatchesLater(l, positions));
             return manager;
         });
     }
 
     /**
-     * What a structure exposes changed (formed, unformed, paused, resumed): pipes next to its hatches drop their cached
-     * handlers and check their connection again (pipes such as Pipez only look again when a neighbour tells them).
+     * What a structure exposes changed (formed, unformed, paused, resumed): its hatches are refreshed on the level's next
+     * tick, once the structure's owner (controller host or structure machine) has applied the change. Refreshing right
+     * away would let a pipe look again before the machine is reachable, and it may run while a chunk unloads.
      */
-    static void refreshHatches(ServerLevel level, long[] positions) {
+    public static synchronized void refreshHatchesLater(ServerLevel level, long[] positions) {
+        java.util.Set<Long> queue = HATCH_QUEUE.computeIfAbsent(level, l -> new java.util.LinkedHashSet<>());
         for (long p : positions) {
+            queue.add(p);
+        }
+    }
+
+    /**
+     * The machine of the structure at this anchor rebuilt its storages (built after loading, or {@code /reload}): pipes
+     * holding its hatches' handlers must drop them, since they point at the old storages.
+     */
+    public static void refreshStructureHatches(ServerLevel level, long anchor) {
+        existing(level).flatMap(manager -> manager.assembly(anchor)).ifPresent(a -> refreshHatchesLater(level, a.occupied()));
+    }
+
+    /** Refreshes the hatches queued since the last tick: pipes drop their cached handlers and check their connection. */
+    public static void drainHatchRefreshes(ServerLevel level) {
+        java.util.Set<Long> queue;
+        synchronized (MultiblockWorlds.class) {
+            queue = HATCH_QUEUE.remove(level);
+        }
+        if (queue == null) {
+            return;
+        }
+        for (long p : queue) {
             BlockPos pos = BlockPos.of(p);
             if (!level.isLoaded(pos)) {
                 continue;
@@ -127,10 +153,12 @@ public final class MultiblockWorlds {
     public static synchronized void onLevelUnloaded(ServerLevel level) {
         MANAGERS.remove(level);
         CHUNK_QUEUE.remove(level);
+        HATCH_QUEUE.remove(level);
     }
 
     public static synchronized void clear() {
         MANAGERS.clear();
         CHUNK_QUEUE.clear();
+        HATCH_QUEUE.clear();
     }
 }

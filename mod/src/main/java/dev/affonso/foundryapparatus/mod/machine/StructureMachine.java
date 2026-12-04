@@ -149,6 +149,8 @@ public final class StructureMachine implements MachineCore.Owner, MenuHost {
     @Override
     public void onBuilt(ApparatusInstance created) {
         created.setFormed(formed);
+        // built after loading or rebuilt by /reload: pipes holding its hatches' handlers point at the old storages
+        dev.affonso.foundryapparatus.mod.multiblock.MultiblockWorlds.refreshStructureHatches(store.level(), anchor);
     }
 
     @Override

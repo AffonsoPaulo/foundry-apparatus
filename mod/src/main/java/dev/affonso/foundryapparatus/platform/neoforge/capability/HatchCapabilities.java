@@ -111,7 +111,7 @@ public final class HatchCapabilities {
                 return Optional.empty(); // its saved data is written back untouched: nothing may move
             }
             ApparatusDefinition definition = instance.definition();
-            Optional<StorageSlotSpec> spec = storageFor(definition, hatch);
+            Optional<StorageSlotSpec> spec = hatch.boundStorage(definition);
             if (spec.isEmpty()) {
                 return Optional.empty();
             }
@@ -126,16 +126,6 @@ public final class HatchCapabilities {
             }
             return Optional.of(new Binding(definition.id(), new FaceAccess.Entry(storage, insert, extract), hatch.maxTransferPerTick()));
         });
-    }
-
-    /** The named storage, or the machine's only storage of the hatch's resource type. */
-    static Optional<StorageSlotSpec> storageFor(ApparatusDefinition definition, HatchSpec hatch) {
-        if (hatch.storage().isPresent()) {
-            return definition.storage(hatch.storage().get()).filter(s -> s.resourceType().equals(hatch.resourceType()));
-        }
-        List<StorageSlotSpec> compatible = definition.storages().stream()
-                .filter(s -> s.resourceType().equals(hatch.resourceType())).toList();
-        return compatible.size() == 1 ? Optional.of(compatible.get(0)) : Optional.empty();
     }
 
     /** The running machine of the formed structure that owns this block (controller host or structure machine). */

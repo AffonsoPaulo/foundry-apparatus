@@ -6,11 +6,18 @@ import dev.affonso.foundryapparatus.mod.block.MultiblockHostBlockEntity;
 import dev.affonso.foundryapparatus.mod.machine.StructureMachines;
 import dev.affonso.foundryapparatus.platform.neoforge.FoundryApparatusNeoForge;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.level.material.Fluids;
+import net.neoforged.neoforge.energy.IEnergyStorage;
+import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -51,9 +58,10 @@ public final class HatchGameTests {
         return total;
     }
 
-    /** "in hatch, controller, out hatch" along X, with the controller at {@code controller}. */
+    /** "in hatch, controller, out hatch" along X, with an energy hatch above the controller. */
     private static void buildPress(GameTestHelper helper, BlockPos controller) {
         helper.setBlock(controller.west(), block("fatest:in_hatch"));
+        helper.setBlock(controller.above(), block("fatest:energy_hatch"));
         helper.setBlock(controller, block("fatest:hatch_press"));
         helper.setBlock(controller.east(), block("fatest:out_hatch"));
     }
@@ -106,17 +114,26 @@ public final class HatchGameTests {
         helper.setBlock(controller.west(), block("fatest:in_hatch"));
         helper.assertTrue(items(helper, controller.west()) == null, "a lone hatch exposes nothing");
         AtomicInteger invalidated = new AtomicInteger();
-        BlockCapabilityCache<IItemHandler, Direction> cache = BlockCapabilityCache.create(Capabilities.ItemHandler.BLOCK,
-                helper.getLevel(), helper.absolutePos(controller.west()), Direction.UP, () -> true, invalidated::incrementAndGet);
+        // like a pipe, it looks again as soon as it is told: what it sees then must already be the machine
+        AtomicReference<BlockCapabilityCache<IItemHandler, Direction>> holder = new AtomicReference<>();
+        AtomicReference<IItemHandler> seen = new AtomicReference<>();
+        holder.set(BlockCapabilityCache.create(Capabilities.ItemHandler.BLOCK, helper.getLevel(),
+                helper.absolutePos(controller.west()), Direction.UP, () -> true, () -> {
+                    invalidated.incrementAndGet();
+                    seen.set(items(helper, controller.west())); // asks the level, as a pipe told by a neighbour update does
+                }));
+        BlockCapabilityCache<IItemHandler, Direction> cache = holder.get();
         helper.assertTrue(cache.getCapability() == null, "the pipe's cache starts empty");
+        helper.setBlock(controller.above(), block("fatest:energy_hatch"));
         helper.setBlock(controller, block("fatest:hatch_press"));
         helper.setBlock(controller.east(), block("fatest:out_hatch"));
         helper.runAfterDelay(2, () -> {
             helper.assertTrue(invalidated.get() > 0, "pipes next to the hatch heard that the structure formed");
-            helper.assertTrue(cache.getCapability() != null, "and now reach the machine");
+            helper.assertTrue(seen.get() != null, "and what they saw when told was already the machine");
+            helper.assertTrue(cache.getCapability() != null, "and the cache now reaches the machine");
             int before = invalidated.get();
             helper.setBlock(controller.east(), Blocks.AIR);
-            helper.runAfterDelay(1, () -> {
+            helper.runAfterDelay(2, () -> { // refreshed on the level's next tick
                 helper.assertTrue(invalidated.get() > before, "pipes heard that it came apart");
                 helper.assertTrue(items(helper, controller.west()) == null, "an unformed structure exposes nothing");
                 helper.succeed();
@@ -139,6 +156,79 @@ public final class HatchGameTests {
             helper.assertTrue(count(machine.get().instance().orElseThrow(), "input") == 2, "they reached the structure machine");
             helper.succeedWhen(() -> helper.assertTrue(items(helper, center.east()).extractItem(0, 64, false).is(Items.STONE),
                     "its output hatch hands out the result"));
+        });
+    }
+
+    /** An energy hatch with no storage named reaches the machine's only energy storage; an exclusive hatch hides its storage from the controller. */
+    @GameTest(template = "empty_3x3x3")
+    public static void anUnnamedHatchFindsTheOnlyStorageAndExclusiveHidesIt(GameTestHelper helper) {
+        BlockPos controller = new BlockPos(1, 1, 1);
+        buildPress(helper, controller);
+        helper.runAfterDelay(2, () -> {
+            IEnergyStorage energy = helper.getLevel().getCapability(Capabilities.EnergyStorage.BLOCK,
+                    helper.absolutePos(controller.above()), Direction.DOWN);
+            helper.assertTrue(energy != null && energy.receiveEnergy(500, false) == 500, "the energy hatch fills the only energy storage");
+            helper.assertTrue(energy.extractEnergy(100, false) == 0, "an input hatch gives nothing back, though its storage allows output");
+            IItemHandler faces = items(helper, controller);
+            helper.assertTrue(faces != null && faces.getSlots() == 1,
+                    "the controller exposes only the output: the exclusive input hatch owns the input, slots " + (faces == null ? -1 : faces.getSlots()));
+            helper.succeed();
+        });
+    }
+
+    /** A pipe that cached a hatch's handler still reaches the machine after its storages were rebuilt (loaded again). */
+    @GameTest(template = "empty_3x3x3")
+    public static void aCachedHatchHandlerFollowsRebuiltStorages(GameTestHelper helper) {
+        BlockPos controller = new BlockPos(1, 1, 1);
+        buildPress(helper, controller);
+        helper.runAfterDelay(2, () -> {
+            BlockCapabilityCache<IItemHandler, Direction> cache = BlockCapabilityCache.create(Capabilities.ItemHandler.BLOCK,
+                    helper.getLevel(), helper.absolutePos(controller.west()), Direction.UP);
+            helper.assertTrue(cache.getCapability() != null, "cached while formed");
+            CompoundTag saved = helper.getBlockEntity(controller).saveWithFullMetadata(helper.getLevel().registryAccess());
+            helper.getBlockEntity(controller).loadWithComponents(saved, helper.getLevel().registryAccess());
+            helper.runAfterDelay(3, () -> {
+                IItemHandler handler = cache.getCapability();
+                helper.assertTrue(handler != null, "still reachable after the rebuild");
+                handler.insertItem(0, new ItemStack(Items.COBBLESTONE, 2), false);
+                helper.assertTrue(count(press(helper, controller), "input") == 2, "the live storage received it: " + count(press(helper, controller), "input"));
+                helper.succeed();
+            });
+        });
+    }
+
+    /** The example Blast Furnace: its fluid hatch fills the fuel tank with lava, 1000 mB per tick, and gives nothing back. */
+    @GameTest(template = "empty_3x3x3")
+    public static void theBlastFurnaceFluidHatchFillsItsFuel(GameTestHelper helper) {
+        BlockPos controller = new BlockPos(1, 1, 0);
+        BlockPos hatch = controller.offset(0, -1, 1);
+        String[][] layers = {{"CCC", "CIC", "CCC"}, {"CKC", "C C", "CCC"}, {"CCC", "CCC", "CCC"}};
+        for (int y = 0; y < 3; y++) {
+            for (int z = 0; z < 3; z++) {
+                for (int x = 0; x < 3; x++) {
+                    BlockPos at = controller.offset(x - 1, y - 1, z);
+                    switch (layers[y][z].charAt(x)) {
+                        case 'C' -> helper.setBlock(at, block("example:steel_casing"));
+                        case 'I' -> helper.setBlock(at, block("example:fluid_input_hatch"));
+                        case 'K' -> helper.setBlock(at, block("example:blast_furnace"));
+                        default -> { }
+                    }
+                }
+            }
+        }
+        helper.runAfterDelay(2, () -> {
+            var player = helper.makeMockServerPlayerInLevel();
+            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.parse("example:assembly_wrench"))));
+            helper.useBlock(controller, player);
+            helper.assertTrue(((MultiblockHostBlockEntity) helper.getBlockEntity(controller)).isFormed(), "formed with the wrench");
+            helper.runAfterDelay(1, () -> {
+                IFluidHandler fluids = helper.getLevel().getCapability(Capabilities.FluidHandler.BLOCK, helper.absolutePos(hatch), Direction.DOWN);
+                helper.assertTrue(fluids != null, "the fluid hatch exposes a tank");
+                int filled = fluids.fill(new FluidStack(Fluids.LAVA, 3000), IFluidHandler.FluidAction.EXECUTE);
+                helper.assertTrue(filled == 1000, "1000 mB per tick, filled " + filled);
+                helper.assertTrue(fluids.drain(500, IFluidHandler.FluidAction.EXECUTE).isEmpty(), "the fuel tank gives nothing back");
+                helper.succeed();
+            });
         });
     }
 }

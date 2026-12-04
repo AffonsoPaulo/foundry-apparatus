@@ -60,6 +60,47 @@ public final class MultiblockHostBlockEntity extends ApparatusHostBlockEntity {
         return ((MachineBlock) getBlockState().getBlock()).front(getBlockState());
     }
 
+    /** Storages owned by exclusive hatches of the formed structure; {@code null} until asked again. */
+    private java.util.Set<String> exclusive;
+
+    /**
+     * Storages bound to an {@code exclusive} hatch of the formed structure: pipes reach them only through the hatch, never
+     * through the controller's faces.
+     */
+    @Override
+    protected java.util.Set<String> hiddenFromFaces() {
+        java.util.Set<String> cached = exclusive;
+        if (cached != null) {
+            return cached;
+        }
+        java.util.Set<String> found = new java.util.TreeSet<>();
+        if (level instanceof ServerLevel server && formed) {
+            Optional<dev.affonso.foundryapparatus.core.model.ApparatusDefinition> definition = definition();
+            MultiblockWorlds.of(server).assembly(worldPosition.asLong()).ifPresent(assembly -> {
+                for (long p : assembly.occupied()) {
+                    BlockPos pos = BlockPos.of(p);
+                    if (server.isLoaded(pos) && server.getBlockState(pos).getBlock() instanceof AuxiliaryBlock auxiliary) {
+                        auxiliary.hatch().filter(h -> h.exclusive()).flatMap(h -> definition.flatMap(h::boundStorage))
+                                .ifPresent(spec -> found.add(spec.id()));
+                    }
+                }
+            });
+        }
+        cached = java.util.Collections.unmodifiableSet(found);
+        exclusive = cached;
+        return cached;
+    }
+
+    /** Its hatches hand out the same storages: pipes holding their handlers drop them too. */
+    @Override
+    protected void invalidateOwnCapabilities() {
+        exclusive = null; // formed, unformed or rebuilt: asked again
+        super.invalidateOwnCapabilities();
+        if (level instanceof ServerLevel server) {
+            MultiblockWorlds.refreshStructureHatches(server, worldPosition.asLong());
+        }
+    }
+
     public boolean isFormed() {
         return formed;
     }

@@ -268,6 +268,7 @@ Then put it in the pattern like any other block, as the `I` of the furnace [abov
 | `storage` | Which [storage](/docs/the-basics/storages) of the machine it reaches. You may leave it out when the machine has exactly one storage of that resource type. |
 | `direction` | `in`, `out` or `both`. Resources go in only if the hatch **and** the storage allow input, and out only if both allow output. |
 | `max_transfer_per_tick` | Optional. The most that may cross the hatch in one game tick, both ways together: items, millibuckets, FE or millibuckets of experience. Leave it out for no limit. |
+| `exclusive` | Optional, `false` by default. When `true`, pipes reach that storage **only** through hatches: the controller's own faces stop exposing it. |
 
 How it behaves in the world:
 

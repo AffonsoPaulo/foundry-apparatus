@@ -26,6 +26,18 @@ public final class AuxiliaryDefinitions {
      */
     public record HatchSpec(Identifier resourceType, Optional<String> storage, HatchDirection direction,
             OptionalLong maxTransferPerTick, boolean exclusive, SourceSpan span) {
+
+        /**
+         * The machine storage this hatch reaches: the named one if it holds the hatch's resource type, or the machine's
+         * only storage of that type.
+         */
+        public Optional<StorageSlotSpec> boundStorage(ApparatusDefinition machine) {
+            if (storage.isPresent()) {
+                return machine.storage(storage.get()).filter(s -> s.resourceType().equals(resourceType));
+            }
+            List<StorageSlotSpec> compatible = machine.storages().stream().filter(s -> s.resourceType().equals(resourceType)).toList();
+            return compatible.size() == 1 ? Optional.of(compatible.get(0)) : Optional.empty();
+        }
     }
 
     public record AuxiliaryBlockDefinition(DefinitionHeader header, List<Identifier> previousIds, String displayName,

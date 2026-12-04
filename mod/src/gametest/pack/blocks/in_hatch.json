@@ -11,6 +11,7 @@
     "resource_type": "foundry_apparatus:item",
     "storage": "input",
     "direction": "both",
-    "max_transfer_per_tick": 4
+    "max_transfer_per_tick": 4,
+    "exclusive": true
   }
 }

@@ -55,6 +55,7 @@ public final class NeoForgeWorldEventHooks {
         NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.tick.LevelTickEvent.Pre.class, e -> {
             if (e.getLevel() instanceof ServerLevel level) {
                 MultiblockWorlds.drainChunkEvents(level); // chunk events are handled here, never while a chunk loads
+                MultiblockWorlds.drainHatchRefreshes(level); // after the owners applied forming and unforming
             }
         });
         NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.tick.LevelTickEvent.Post.class, e -> {
