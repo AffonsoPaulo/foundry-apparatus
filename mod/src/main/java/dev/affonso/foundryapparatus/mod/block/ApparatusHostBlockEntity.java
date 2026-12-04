@@ -5,11 +5,7 @@ import dev.affonso.foundryapparatus.core.model.ApparatusDefinition;
 import dev.affonso.foundryapparatus.core.runtime.ApparatusInstance;
 import dev.affonso.foundryapparatus.core.runtime.ApparatusOperationalState;
 import dev.affonso.foundryapparatus.core.runtime.RuntimeDiagnosticsCollector;
-import dev.affonso.foundryapparatus.core.validation.DiagnosticCatalog;
-import dev.affonso.foundryapparatus.core.validation.DiagnosticCodes;
-import dev.affonso.foundryapparatus.core.validation.DiagnosticCollector;
 import dev.affonso.foundryapparatus.core.runtime.port.CarrierHostCallbacks;
-import dev.affonso.foundryapparatus.core.runtime.port.EnvironmentSnapshot;
 import dev.affonso.foundryapparatus.core.model.CarrierDefinition.RelativeFace;
 import dev.affonso.foundryapparatus.core.model.CarrierDefinition.SideMode;
 import dev.affonso.foundryapparatus.core.model.CarrierDefinition.SingleBlockCarrier;
@@ -24,19 +20,13 @@ import net.minecraft.core.Direction;
 import dev.affonso.foundryapparatus.core.runtime.storage.ItemResourceStorage;
 import dev.affonso.foundryapparatus.core.runtime.storage.ItemStackValue;
 import dev.affonso.foundryapparatus.core.runtime.storage.ResourceStorage;
-import dev.affonso.foundryapparatus.mod.persistence.EnvelopeNbt;
-import dev.affonso.foundryapparatus.mod.persistence.MinecraftVariants;
 import dev.affonso.foundryapparatus.mod.registry.RuntimeSnapshotHolder;
 import java.util.Optional;
-import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.Containers;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -54,7 +44,8 @@ import org.slf4j.LoggerFactory;
  * disabled) the saved envelope is kept and written back verbatim, so contents are never wiped by a chunk saved before
  * its first tick or by a broken definition.
  */
-public abstract class ApparatusHostBlockEntity extends BlockEntity implements RuntimeSnapshotHolder.LiveApparatus {
+public abstract class ApparatusHostBlockEntity extends BlockEntity
+        implements dev.affonso.foundryapparatus.mod.machine.MachineCore.Owner, dev.affonso.foundryapparatus.mod.menu.MenuHost {
 
     private static final Logger LOGGER = LoggerFactory.getLogger("Foundry Apparatus");
     private static final String ENVELOPE = "envelope";
@@ -62,8 +53,7 @@ public abstract class ApparatusHostBlockEntity extends BlockEntity implements Ru
     private static final String HOST = "host";
     private static final String SIDE_CONFIG = "side_config";
 
-    private ApparatusInstance instance;
-    private CompoundTag pendingEnvelope;
+    private final dev.affonso.foundryapparatus.mod.machine.MachineCore core = new dev.affonso.foundryapparatus.mod.machine.MachineCore(this);
     private SideConfigMatrix sideConfig;
     /** The client's view of each world face (index = direction ordinal, 6 = unsided), rebuilt when sides change. */
     private final FaceAccess[] clientFaces = new FaceAccess[7];
@@ -101,39 +91,53 @@ public abstract class ApparatusHostBlockEntity extends BlockEntity implements Ru
     }
 
     /** The runtime instance, built on first access on the server; empty on the client or without an active snapshot. */
+    @Override
     public Optional<ApparatusInstance> instance() {
-        if (instance == null && level != null && !level.isClientSide()) {
-            materialize();
-        }
-        return Optional.ofNullable(instance);
+        return core.instance();
     }
 
-    private void materialize() {
-        Optional<RuntimeSnapshotHolder.Active> active = RuntimeSnapshotHolder.active();
-        if (active.isEmpty()) {
-            return;
-        }
-        Optional<ApparatusDefinition> definition = active.get().machine(definitionId());
-        if (definition.isEmpty()) {
-            return; // disabled definition: the envelope stays untouched
-        }
-        ApparatusInstance created = active.get().engine().createInstance(definition.get(), active.get().generation(), callbacks(),
-                Optional.empty());
-        if (pendingEnvelope != null) {
-            try {
-                created.loadTree(EnvelopeNbt.decode(pendingEnvelope, level.registryAccess()));
-            } catch (RuntimeException e) {
-                LOGGER.error("Foundry Apparatus could not read the saved state of {} at {}; it is kept unchanged", definitionId(),
-                        worldPosition, e);
-                return;
-            }
-            pendingEnvelope = null;
-        }
-        instance = created;
-        RuntimeSnapshotHolder.track(this);
+    @Override
+    public void onBuilt(ApparatusInstance created) {
         showStatus(created.state()); // a block saved while running shows idle again after a restart, and vice versa
         lastEmitted = emittedPower();
         PlatformServices.get().invalidateCapabilities(level, worldPosition); // storages now exist on every face
+    }
+
+    @Override
+    public Level coreLevel() {
+        return level;
+    }
+
+    @Override
+    public String where() {
+        return level == null ? worldPosition.toShortString() : level.dimension().location() + " " + worldPosition.toShortString();
+    }
+
+    // ------------------------------------------------------------------------------------------ menu host
+
+    @Override
+    public Level menuLevel() {
+        return level;
+    }
+
+    @Override
+    public BlockPos menuPos() {
+        return worldPosition;
+    }
+
+    @Override
+    public boolean present() {
+        return !isRemoved() && level != null && level.getBlockEntity(worldPosition) == this;
+    }
+
+    @Override
+    public void markChanged() {
+        setChanged();
+    }
+
+    @Override
+    public net.minecraft.network.chat.Component menuTitle() {
+        return getBlockState().getBlock().getName();
     }
 
     /** The definition this block runs: its instance's on the server, the startup copy on the client. */
@@ -332,32 +336,13 @@ public abstract class ApparatusHostBlockEntity extends BlockEntity implements Ru
     @Override
     public Optional<Identifier> rebind(RuntimeSnapshotHolder.Active active, Optional<RuntimeSnapshotHolder.Active> previous,
             RuntimeDiagnosticsCollector diagnostics) {
-        if (instance == null || active == null) {
-            return Optional.empty();
-        }
-        Optional<ApparatusDefinition> definition = active.machine(definitionId());
-        if (definition.isEmpty()) {
-            return Optional.empty();
-        }
-        Optional<Identifier> running = instance.activeRecipe().map(r -> r.recipeId());
-        boolean cancelled = active.engine().rebindSnapshot(instance, definition.get(), active.generation(), active.index(),
-                previous.map(RuntimeSnapshotHolder.Active::index)).recipeCancelled();
-        if (!cancelled || running.isEmpty()) {
-            return Optional.empty();
-        }
-        DiagnosticCollector out = new DiagnosticCollector(DiagnosticCatalog.bundled());
-        out.report(DiagnosticCodes.FA_RT_006, definition.get().header().source(), java.util.Map.of("recipe", running.get()));
-        String where = level == null ? "" : level.dimension().location() + " " + worldPosition.toShortString();
-        out.diagnostics().forEach(d -> diagnostics.report(d, Optional.of(where)));
-        LOGGER.info("Foundry Apparatus cancelled the active recipe {} of {} at {} (removed or changed by the reload); storages were kept", running.get(),
-                definitionId(), where);
-        return running;
+        return core.rebind(active, previous, diagnostics);
     }
 
     @Override
     public void setRemoved() {
         super.setRemoved();
-        RuntimeSnapshotHolder.untrack(this);
+        core.release();
     }
 
     /** Whether the received redstone signal was read since the machine was loaded or created. */
@@ -383,11 +368,12 @@ public abstract class ApparatusHostBlockEntity extends BlockEntity implements Ru
 
     /** The strongest signal of the machine's redstone output storages (0 to 15). */
     public int emittedPower() {
-        if (instance == null) {
+        Optional<ApparatusInstance> built = core.built();
+        if (built.isEmpty()) {
             return 0;
         }
         int power = 0;
-        for (ResourceStorage storage : instance.storages().values()) {
+        for (ResourceStorage storage : built.get().storages().values()) {
             if (storage instanceof dev.affonso.foundryapparatus.core.runtime.storage.RedstoneResourceStorage redstone
                     && redstone.direction() != StorageSlotSpec.Direction.IN) {
                 power = Math.max(power, redstone.emittedPower());
@@ -440,11 +426,7 @@ public abstract class ApparatusHostBlockEntity extends BlockEntity implements Ru
 
     /** The saved state as it would be written now: the instance's, or the envelope not built yet. */
     Optional<CompoundTag> savedEnvelope() {
-        if (instance != null && level != null) {
-            return Optional.of(EnvelopeNbt.encode(instance.saveTree(SharedConstants.getCurrentVersion().getDataVersion().getVersion()),
-                    level.registryAccess()));
-        }
-        return Optional.ofNullable(pendingEnvelope).map(CompoundTag::copy);
+        return level == null ? Optional.empty() : core.envelope(level.registryAccess());
     }
 
     /** The contents the machine's item carries when it is broken (see {@link ApparatusContentsHandler}). */
@@ -467,12 +449,7 @@ public abstract class ApparatusHostBlockEntity extends BlockEntity implements Ru
         if (state == null) {
             return;
         }
-        boolean hadInstance = instance != null;
-        if (hadInstance) {
-            RuntimeSnapshotHolder.untrack(this);
-        }
-        pendingEnvelope = state.copyTag();
-        instance = null; // rebuilt from the item's state on next access
+        boolean hadInstance = core.replace(state.copyTag()); // rebuilt from the item's state on next access
         if (hadInstance && level != null && !level.isClientSide()) {
             PlatformServices.get().invalidateCapabilities(level, worldPosition); // pipes may have cached the empty storages
         }
@@ -488,7 +465,7 @@ public abstract class ApparatusHostBlockEntity extends BlockEntity implements Ru
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, ApparatusHostBlockEntity entity) {
         entity.beforeServerTick(level, pos, state);
-        Optional<ApparatusInstance> instance = entity.instance();
+        Optional<ApparatusInstance> instance = entity.core.instance();
         if (instance.isPresent() && !entity.redstoneRead) {
             // The received signal is not saved and neighbours don't update when a chunk loads: read it once after loading
             // (here, not while the chunk loads, where reading neighbours could load other chunks).
@@ -498,38 +475,18 @@ public abstract class ApparatusHostBlockEntity extends BlockEntity implements Ru
                 level.updateNeighborsAt(pos, state.getBlock()); // a restored output signal reaches the neighbours
             }
         }
-        if (instance.isPresent() && instance.get().hasPreservedUpgrades()) {
-            // upgrades that no longer fit (fewer upgrade slots after a reload) drop next to the machine
-            for (var stack : instance.get().takePreservedUpgrades()) {
-                long left = stack.count();
-                while (left > 0) {
-                    int count = (int) Math.min(left, stack.variant().maxStackSize());
-                    net.minecraft.world.Containers.dropItemStack(level, pos.getX(), pos.getY() + 1, pos.getZ(),
-                            dev.affonso.foundryapparatus.mod.persistence.MinecraftVariants.toStack(stack.variant(), count, level.registryAccess()));
-                    left -= count;
-                }
-            }
+        // upgrades that no longer fit (fewer upgrade slots after a reload) drop next to the machine
+        if (instance.isPresent() && dev.affonso.foundryapparatus.mod.machine.MachineCore.dropPreservedUpgrades(instance.get(), level, pos.above())) {
             entity.setChanged();
         }
         if (instance.isEmpty() || instance.get().isDormant() || !entity.running()) {
             return; // no environment lookups for idle machines (or an unformed multiblock)
         }
-        RuntimeSnapshotHolder.active().ifPresent(active ->
-                active.engine().tick(instance.get(), active.index(), environment(level, pos), true));
+        dev.affonso.foundryapparatus.mod.machine.MachineCore.tick(instance.get(), level, pos);
     }
 
-    private static EnvironmentSnapshot environment(Level level, BlockPos pos) {
-        Identifier biome = level.getBiome(pos).unwrapKey().map(k -> id(k.location())).orElse(EnvironmentSnapshot.NONE.biome());
-        return new EnvironmentSnapshot(biome, id(level.dimension().location()), level.isRaining(), level.isThundering(),
-                level.getDayTime(), level.getBrightness(LightLayer.SKY, pos), level.getBrightness(LightLayer.BLOCK, pos),
-                level.getBestNeighborSignal(pos));
-    }
-
-    private static Identifier id(ResourceLocation location) {
-        return Identifier.of(location.getNamespace(), location.getPath());
-    }
-
-    private CarrierHostCallbacks callbacks() {
+    @Override
+    public CarrierHostCallbacks callbacks() {
         return new CarrierHostCallbacks() {
             @Override
             public void onVisualStateChanged(ApparatusOperationalState state, boolean formed) {
@@ -567,12 +524,7 @@ public abstract class ApparatusHostBlockEntity extends BlockEntity implements Ru
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
-        if (instance != null) {
-            int dataVersion = SharedConstants.getCurrentVersion().getDataVersion().getVersion();
-            tag.put(ENVELOPE, EnvelopeNbt.encode(instance.saveTree(dataVersion), registries));
-        } else if (pendingEnvelope != null) {
-            tag.put(ENVELOPE, pendingEnvelope.copy());
-        }
+        core.envelope(registries).ifPresent(envelope -> tag.put(ENVELOPE, envelope));
         CompoundTag host = new CompoundTag();
         if (sideConfig != null) {
             Map<String, Map<RelativeFace, SideMode>> deviations = sideConfig.deviations();
@@ -592,9 +544,7 @@ public abstract class ApparatusHostBlockEntity extends BlockEntity implements Ru
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
         if (tag.contains(ENVELOPE, Tag.TAG_COMPOUND)) {
-            boolean hadInstance = instance != null;
-            pendingEnvelope = tag.getCompound(ENVELOPE).copy();
-            instance = null; // rebuilt from the loaded envelope on next access
+            boolean hadInstance = core.replace(tag.getCompound(ENVELOPE)); // rebuilt from the loaded envelope on next access
             if (hadInstance && level != null && !level.isClientSide()) {
                 PlatformServices.get().invalidateCapabilities(level, worldPosition); // cached handlers point at the old storages
             }

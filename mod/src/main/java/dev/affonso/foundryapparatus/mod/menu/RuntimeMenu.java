@@ -12,7 +12,6 @@ import dev.affonso.foundryapparatus.core.runtime.storage.FluidResourceStorage;
 import dev.affonso.foundryapparatus.core.runtime.storage.ItemResourceStorage;
 import dev.affonso.foundryapparatus.core.runtime.storage.ItemStackValue;
 import dev.affonso.foundryapparatus.core.runtime.storage.ResourceStorage;
-import dev.affonso.foundryapparatus.mod.block.ApparatusHostBlockEntity;
 import dev.affonso.foundryapparatus.mod.persistence.MinecraftVariants;
 import dev.affonso.foundryapparatus.mod.registry.RuntimeSnapshotHolder;
 import dev.affonso.foundryapparatus.platform.PlatformServices;
@@ -62,7 +61,7 @@ public final class RuntimeMenu extends AbstractContainerMenu {
     private final int machineSlotCount;
 
     // Server side
-    @Nullable private final ApparatusHostBlockEntity entity;
+    @Nullable private final MenuHost entity;
     @Nullable private final ApparatusInstance openedInstance;
     @Nullable private final ServerPlayer viewer;
     private MenuState lastSent;
@@ -74,7 +73,7 @@ public final class RuntimeMenu extends AbstractContainerMenu {
     private MenuState.Status status = new MenuState.Status("IDLE", "NONE");
 
     private RuntimeMenu(int containerId, Inventory inventory, MenuLayout layout, BlockPos pos, Identifier machineId, long generation,
-            @Nullable ApparatusHostBlockEntity entity, @Nullable ApparatusInstance openedInstance) {
+            @Nullable MenuHost entity, @Nullable ApparatusInstance openedInstance) {
         super(type, containerId);
         this.layout = layout;
         this.pos = pos;
@@ -163,7 +162,7 @@ public final class RuntimeMenu extends AbstractContainerMenu {
     }
 
     /** The layout the machine shows now, if it declares a GUI. */
-    public static Optional<MenuLayout> layoutOf(ApparatusHostBlockEntity entity) {
+    public static Optional<MenuLayout> layoutOf(MenuHost entity) {
         Optional<RuntimeSnapshotHolder.Active> active = RuntimeSnapshotHolder.active();
         Optional<ApparatusInstance> instance = entity.instance();
         if (active.isEmpty() || instance.isEmpty()) {
@@ -174,15 +173,20 @@ public final class RuntimeMenu extends AbstractContainerMenu {
         return gui.map(g -> MenuLayout.of(g, definition));
     }
 
-    /** The server half for a machine that declares a GUI (empty otherwise). */
-    public static Optional<RuntimeMenu> server(int containerId, Inventory inventory, ApparatusHostBlockEntity entity) {
+    /** The server half for a machine that declares a GUI (empty otherwise), used from its own position. */
+    public static Optional<RuntimeMenu> server(int containerId, Inventory inventory, MenuHost entity) {
+        return server(containerId, inventory, entity, entity.menuPos());
+    }
+
+    /** The server half for a machine that declares a GUI (empty otherwise), used from {@code pos}. */
+    public static Optional<RuntimeMenu> server(int containerId, Inventory inventory, MenuHost entity, BlockPos pos) {
         Optional<MenuLayout> layout = layoutOf(entity);
         Optional<ApparatusInstance> instance = entity.instance();
         if (layout.isEmpty() || instance.isEmpty()) {
             return Optional.empty();
         }
         long generation = RuntimeSnapshotHolder.active().map(RuntimeSnapshotHolder.Active::generation).orElse(0L);
-        return Optional.of(new RuntimeMenu(containerId, inventory, layout.get(), entity.getBlockPos(), entity.definitionId(), generation,
+        return Optional.of(new RuntimeMenu(containerId, inventory, layout.get(), pos, entity.definitionId(), generation,
                 entity, instance.get()));
     }
 
@@ -194,8 +198,16 @@ public final class RuntimeMenu extends AbstractContainerMenu {
         MenuLayout.CODEC.encode(buf, layout);
     }
 
-    /** Opens the machine's menu for a player; returns false when the machine has no GUI or it cannot be sent. */
-    public static boolean open(ServerPlayer player, ApparatusHostBlockEntity entity) {
+    /** Opens the machine's menu, used from its own position (see {@link #open(ServerPlayer, MenuHost, BlockPos)}). */
+    public static boolean open(ServerPlayer player, MenuHost entity) {
+        return open(player, entity, entity.menuPos());
+    }
+
+    /**
+     * Opens the machine's menu for a player who used it at {@code pos} (the screen stays open while the player is near
+     * that block); returns false when the machine has no GUI or it cannot be sent.
+     */
+    public static boolean open(ServerPlayer player, MenuHost entity, BlockPos pos) {
         Optional<MenuLayout> layout = layoutOf(entity);
         Optional<ApparatusInstance> instance = entity.instance();
         if (layout.isEmpty() || instance.isEmpty()) {
@@ -213,11 +225,11 @@ public final class RuntimeMenu extends AbstractContainerMenu {
         } finally {
             probe.release();
         }
-        Component title = entity.getBlockState().getBlock().getName();
+        Component title = entity.menuTitle();
         ApparatusInstance opened = instance.get();
         RuntimeMenu[] created = new RuntimeMenu[1];
         PlatformServices.get().openMenu(player,
-                new SimpleMenuProvider((id, inventory, p) -> created[0] = new RuntimeMenu(id, inventory, layout.get(), entity.getBlockPos(),
+                new SimpleMenuProvider((id, inventory, p) -> created[0] = new RuntimeMenu(id, inventory, layout.get(), pos,
                         entity.definitionId(), generation, entity, opened), title),
                 buf -> created[0].writeOpenData(buf));
         if (player.containerMenu instanceof RuntimeMenu menu && menu.entity == entity) {
@@ -240,10 +252,11 @@ public final class RuntimeMenu extends AbstractContainerMenu {
                 menu.generation = RuntimeSnapshotHolder.active().map(RuntimeSnapshotHolder.Active::generation).orElse(menu.generation);
                 menu.sendFullSync();
             } else {
-                ApparatusHostBlockEntity entity = menu.entity;
+                MenuHost entity = menu.entity;
+                BlockPos at = menu.pos;
                 player.closeContainer();
-                if (now.isPresent() && !entity.isRemoved()) {
-                    open(player, entity);
+                if (now.isPresent() && entity.present()) {
+                    open(player, entity, at);
                 }
             }
         }
@@ -289,7 +302,7 @@ public final class RuntimeMenu extends AbstractContainerMenu {
     /** The slot's contents as a stack (its full count, which a slot_limit may take beyond the item's stack size). */
     ItemStack read(String storageId, int index) {
         return itemStorage(storageId).flatMap(s -> s.slot(index))
-                .map(v -> MinecraftVariants.toStack(v.variant(), (int) Math.min(Integer.MAX_VALUE, v.count()), entity.getLevel().registryAccess()))
+                .map(v -> MinecraftVariants.toStack(v.variant(), (int) Math.min(Integer.MAX_VALUE, v.count()), entity.menuLevel().registryAccess()))
                 .orElse(ItemStack.EMPTY);
     }
 
@@ -300,7 +313,7 @@ public final class RuntimeMenu extends AbstractContainerMenu {
             return false;
         }
         Optional<ItemStackValue> value = stack.isEmpty() ? Optional.empty()
-                : Optional.of(new ItemStackValue(MinecraftVariants.toVariant(stack, entity.getLevel().registryAccess()), stack.getCount()));
+                : Optional.of(new ItemStackValue(MinecraftVariants.toVariant(stack, entity.menuLevel().registryAccess()), stack.getCount()));
         boolean written = storage.get().setSlot(index, value, false);
         if (written) {
             storageChanged();
@@ -313,7 +326,7 @@ public final class RuntimeMenu extends AbstractContainerMenu {
             return ItemStack.EMPTY;
         }
         ItemStack taken = itemStorage(storageId).flatMap(s -> s.extractFromSlot(index, amount, false))
-                .map(v -> MinecraftVariants.toStack(v.variant(), (int) v.count(), entity.getLevel().registryAccess()))
+                .map(v -> MinecraftVariants.toStack(v.variant(), (int) v.count(), entity.menuLevel().registryAccess()))
                 .orElse(ItemStack.EMPTY);
         if (!taken.isEmpty()) {
             storageChanged();
@@ -327,7 +340,7 @@ public final class RuntimeMenu extends AbstractContainerMenu {
             return owner != null && ClientInputRules.accepts(owner.level(), machineId, storageId, stack);
         }
         return writable() && itemStorage(storageId).filter(s -> s.direction() != StorageSlotSpec.Direction.OUT).map(s -> {
-            var variant = MinecraftVariants.toVariant(stack, entity.getLevel().registryAccess());
+            var variant = MinecraftVariants.toVariant(stack, entity.menuLevel().registryAccess());
             return s.accepts(variant) && RuntimeSnapshotHolder.acceptsFromOutside(entity.definitionId(), s, variant);
         }).orElse(false);
     }
@@ -339,13 +352,13 @@ public final class RuntimeMenu extends AbstractContainerMenu {
     /** How many of {@code stack} one slot of the storage holds (the declared slot_limit, else the item's stack size). */
     int slotLimit(String storageId, ItemStack stack) {
         return itemStorage(storageId).map(s -> (int) Math.min(Integer.MAX_VALUE,
-                s.slotLimitFor(MinecraftVariants.toVariant(stack, entity.getLevel().registryAccess())))).orElse(stack.getMaxStackSize());
+                s.slotLimitFor(MinecraftVariants.toVariant(stack, entity.menuLevel().registryAccess())))).orElse(stack.getMaxStackSize());
     }
 
     void storageChanged() {
         if (entity != null) {
             instance().ifPresent(ApparatusInstance::wake);
-            entity.setChanged();
+            entity.markChanged();
         }
     }
 
@@ -591,7 +604,7 @@ public final class RuntimeMenu extends AbstractContainerMenu {
         if (entity == null) {
             return true;
         }
-        return !entity.isRemoved() && entity.getLevel() == player.level() && entity.getLevel().getBlockEntity(pos) == entity
+        return entity.present() && entity.menuLevel() == player.level()
                 && instance().isPresent() && entity.running() && player.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) <= MAX_DISTANCE_SQR;
     }
 
