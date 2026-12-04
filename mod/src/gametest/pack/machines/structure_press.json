@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "id": "fatest:structure_press",
+  "display_name": "Structure Press Test Machine",
+  "gui": "fatest:mini_press",
+  "carrier": {
+    "type": "multiblock",
+    "mode": "controllerless",
+    "pattern": {
+      "layers": [
+        [
+          "CLC"
+        ]
+      ]
+    },
+    "key": {
+      "C": {
+        "block": "minecraft:copper_block"
+      },
+      "L": {
+        "block": "minecraft:lodestone"
+      }
+    },
+    "allowed_rotations": [
+      "horizontal"
+    ]
+  },
+  "storages": [
+    {
+      "id": "input",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "in"
+    },
+    {
+      "id": "output",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "out"
+    }
+  ]
+}

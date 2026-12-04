@@ -6,8 +6,6 @@ public enum FormationFailureReason {
     PATTERN_MISMATCH,
     /** A block already belongs to another formed multiblock. */
     OVERLAPPING_MULTIBLOCK,
-    /** The key block of a controllerless multiblock holds data (a chest with items, for example) and cannot become the host. */
-    KEY_BLOCK_HAS_DATA,
     /** The multiblock needs an assembly tool the player is not holding. */
     MISSING_ASSEMBLY_TOOL,
     /** Part of the structure lies in a chunk that is not loaded. */

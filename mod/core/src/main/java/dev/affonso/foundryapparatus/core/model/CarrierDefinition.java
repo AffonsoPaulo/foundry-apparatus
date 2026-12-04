@@ -49,11 +49,12 @@ public sealed interface CarrierDefinition
      * @param block block id (external or auxiliary block)
      * @param tag block tag
      * @param controller whether the symbol is the controller (controller mode)
-     * @param keyBlock whether the symbol is the formation proxy (controllerless mode)
+     * @param interact whether using a block of this symbol opens the machine's screen (controllerless mode; when no
+     *     symbol sets it, every block of the structure does)
      * @param span location of the key entry
      */
     record PatternKeyEntry(Optional<Identifier> block, Optional<Identifier> tag, Map<String, String> properties,
-            boolean controller, boolean keyBlock, dev.affonso.foundryapparatus.core.json.SourceSpan span) {
+            boolean controller, boolean interact, dev.affonso.foundryapparatus.core.json.SourceSpan span) {
         public PatternKeyEntry {
             properties = Collections.unmodifiableMap(new TreeMap<>(properties));
         }
@@ -86,7 +87,7 @@ public sealed interface CarrierDefinition
         }
     }
 
-    /** One block of a transformed pattern, relative to the anchor (controller or key block). */
+    /** One block of a transformed pattern, relative to the anchor (the controller, or the center-most cell of a controllerless pattern). */
     record PatternOffset(int dx, int dy, int dz, char symbol) {
     }
 
@@ -216,7 +217,10 @@ public sealed interface CarrierDefinition
             return matrices;
         }
 
-        /** Position of the controller or key-block symbol, or the origin when there is none. */
+        /**
+         * The anchor cell offsets are measured from: the controller symbol, or (controllerless mode) the non-space cell
+         * closest to the pattern's center. The same pattern always picks the same cell.
+         */
         private static int[] anchorOf(StructurePattern pattern) {
             for (int y = 0; y < pattern.sizeY(); y++) {
                 List<String> layer = pattern.layers().get(y);
@@ -224,13 +228,36 @@ public sealed interface CarrierDefinition
                     String row = layer.get(z);
                     for (int x = 0; x < row.length(); x++) {
                         PatternKeyEntry entry = pattern.key().get(row.charAt(x));
-                        if (entry != null && (entry.controller() || entry.keyBlock())) {
+                        if (entry != null && entry.controller()) {
                             return new int[] {x, y, z};
                         }
                     }
                 }
             }
-            return new int[] {0, 0, 0};
+            // Controllerless: the non-space cell closest to the pattern's center (ties: first from the bottom layer up, row by
+            // row). On a symmetric pattern it sits on the symmetry axes, so orientations that look the same collapse into one.
+            int[] best = {0, 0, 0};
+            long bestDistance = Long.MAX_VALUE;
+            for (int y = 0; y < pattern.sizeY(); y++) {
+                List<String> layer = pattern.layers().get(y);
+                for (int z = 0; z < layer.size(); z++) {
+                    String row = layer.get(z);
+                    for (int x = 0; x < row.length(); x++) {
+                        if (row.charAt(x) == ' ') {
+                            continue;
+                        }
+                        long dx = 2L * x - (row.length() - 1);
+                        long dy = 2L * y - (pattern.sizeY() - 1);
+                        long dz = 2L * z - (layer.size() - 1);
+                        long distance = dx * dx + dy * dy + dz * dz;
+                        if (distance < bestDistance) {
+                            bestDistance = distance;
+                            best = new int[] {x, y, z};
+                        }
+                    }
+                }
+            }
+            return best;
         }
 
         private static final List<Integer> IDENTITY = List.of(1, 0, 0, 0, 1, 0, 0, 0, 1);

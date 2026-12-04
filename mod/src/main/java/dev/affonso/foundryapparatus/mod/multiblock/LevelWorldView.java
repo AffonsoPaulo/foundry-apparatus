@@ -33,7 +33,11 @@ public final class LevelWorldView implements WorldView {
 
     @Override
     public BlockMatchInfo getBlockAt(long packedPos) {
-        BlockPos pos = BlockPos.of(packedPos);
+        return info(level, BlockPos.of(packedPos));
+    }
+
+    /** What a pattern sees at {@code pos} (both sides; the caller makes sure the chunk is loaded). */
+    public static BlockMatchInfo info(net.minecraft.world.level.BlockGetter level, BlockPos pos) {
         BlockState state = level.getBlockState(pos);
         ResourceLocation key = BuiltInRegistries.BLOCK.getKey(state.getBlock());
         BlockEntity entity = state.hasBlockEntity() ? level.getBlockEntity(pos) : null;
