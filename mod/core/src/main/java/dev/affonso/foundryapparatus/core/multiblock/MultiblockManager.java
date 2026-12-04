@@ -1,0 +1,436 @@
+package dev.affonso.foundryapparatus.core.multiblock;
+
+import dev.affonso.foundryapparatus.core.api.Identifier;
+import dev.affonso.foundryapparatus.core.model.CarrierDefinition.MultiblockCarrier;
+import dev.affonso.foundryapparatus.core.model.CarrierDefinition.TransformedPatternVariant;
+import dev.affonso.foundryapparatus.core.multiblock.MultiblockEvent.Formed;
+import dev.affonso.foundryapparatus.core.multiblock.MultiblockEvent.Paused;
+import dev.affonso.foundryapparatus.core.multiblock.MultiblockEvent.Resumed;
+import dev.affonso.foundryapparatus.core.multiblock.MultiblockEvent.Unformed;
+import dev.affonso.foundryapparatus.core.runtime.port.WorldView;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.OptionalLong;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
+import java.util.function.Function;
+import java.util.function.Predicate;
+
+/**
+ * Every multiblock of one dimension: forming, revalidating and unforming them, entirely driven by events (a block changed,
+ * a chunk loaded or unloaded, a host loaded, a reload). Nothing here runs per tick and nothing scans the world: a block
+ * change looks up its owner in the {@link BlockOwnershipIndex}, and only that structure is checked again.
+ *
+ * <ul>
+ *   <li><b>Forming</b> tries every allowed orientation in a fixed order and keeps the first that matches; when none does,
+ *       it reports the failure of the orientation that got furthest, so the player is told the most useful block.</li>
+ *   <li><b>Revalidating</b> applies the orientation the structure formed with to the <em>current</em> pattern; a pattern
+ *       changed by a reload, or an orientation no longer allowed, unforms the structure (blocks and contents kept).</li>
+ *   <li><b>Chunks:</b> a structure with a block in an unloaded chunk is paused (still formed, not running) and checked
+ *       again once every chunk is back. A host loading next to unloaded chunks waits the same way.</li>
+ *   <li><b>Automatic forming:</b> unformed machines that need no assembly tool register as candidates; a block placed
+ *       inside a candidate's reach (looked up by chunk) tries to form it.</li>
+ * </ul>
+ */
+public final class MultiblockManager {
+
+    private final WorldView world;
+    private final Function<Identifier, Optional<MultiblockCarrier>> definitions;
+    private final BlockOwnershipIndex index;
+
+    /** Formed structures by anchor (sorted, so events come out in the same order everywhere). */
+    private final Map<Long, MultiblockAssembly> formed = new TreeMap<>();
+    /** Formed structures waiting for chunks, by anchor: the chunks still missing. */
+    private final Map<Long, Set<Long>> paused = new TreeMap<>();
+    /** Hosts loaded as formed whose structure could not be checked yet (chunks missing): machine and orientation. */
+    private final Map<Long, Pending> pending = new TreeMap<>();
+    /** Unformed machines that form by themselves, by anchor. */
+    private final Map<Long, Identifier> candidates = new TreeMap<>();
+    /** Chunk → anchors of formed, pending or candidate structures reaching into it. */
+    private final Map<Long, Set<Long>> byChunk = new HashMap<>();
+    /** Anchor → the chunks it is registered under in {@link #byChunk}. */
+    private final Map<Long, Set<Long>> chunksOf = new HashMap<>();
+    /** Candidate anchor → the union of its orientations' bounding boxes, absolute {minX, minY, minZ, maxX, maxY, maxZ}. */
+    private final Map<Long, int[]> candidateReach = new HashMap<>();
+
+    private record Pending(Identifier machineId, PatternTransform transform) {
+    }
+
+    public MultiblockManager(WorldView world, Function<Identifier, Optional<MultiblockCarrier>> definitions) {
+        this(world, definitions, new BlockOwnershipIndex());
+    }
+
+    public MultiblockManager(WorldView world, Function<Identifier, Optional<MultiblockCarrier>> definitions,
+            BlockOwnershipIndex index) {
+        this.world = world;
+        this.definitions = definitions;
+        this.index = index;
+    }
+
+    public BlockOwnershipIndex index() {
+        return index;
+    }
+
+    public Optional<MultiblockAssembly> assembly(long anchor) {
+        return Optional.ofNullable(formed.get(anchor));
+    }
+
+    /** Whether the structure is formed and every chunk it covers is loaded (the machine may run). */
+    public boolean isActive(long anchor) {
+        return formed.containsKey(anchor) && !paused.containsKey(anchor);
+    }
+
+    public boolean isPaused(long anchor) {
+        return paused.containsKey(anchor) || pending.containsKey(anchor);
+    }
+
+    // ------------------------------------------------------------------------------------------------- forming
+
+    /**
+     * Tries to form the machine whose controller or key block is at {@code anchor}.
+     *
+     * @param toolSatisfied whether the player holds a valid assembly tool (ignored when the machine needs none)
+     */
+    public FormationResult tryForm(long anchor, Identifier machineId, boolean toolSatisfied) {
+        MultiblockAssembly existing = formed.get(anchor);
+        if (existing != null) {
+            return FormationResult.formed(existing);
+        }
+        Optional<MultiblockCarrier> carrier = definitions.apply(machineId);
+        if (carrier.isEmpty()) {
+            return FormationResult.failed(new FormationFailure(FormationFailureReason.COMPONENT_DISABLED, anchor, machineId.toString(), ""));
+        }
+        MultiblockCarrier c = carrier.get();
+        if (c.assemblyTool().isPresent() && !toolSatisfied) {
+            var tool = c.assemblyTool().get();
+            String expected = tool.item().map(Identifier::toString).orElse(tool.tag().map(t -> "#" + t).orElse(""));
+            return FormationResult.failed(new FormationFailure(FormationFailureReason.MISSING_ASSEMBLY_TOOL, anchor, expected, ""));
+        }
+        MultiblockMatcher.Match best = null;
+        FormationFailure overlap = null;
+        for (TransformedPatternVariant variant : MultiblockCarrier.allTransforms(c.pattern(), c.allowedRotations(), c.allowMirror())) {
+            MultiblockMatcher.Match m = MultiblockMatcher.match(machineId, c, variant, world, anchor, false);
+            if (m.success()) {
+                OptionalLong conflict = index.conflict(anchor, m.positions());
+                if (conflict.isPresent()) {
+                    if (overlap == null) {
+                        overlap = overlapFailure(conflict.getAsLong());
+                    }
+                    continue;
+                }
+                MultiblockAssembly assembly = MultiblockAssembly.of(machineId, anchor, m.transform(), m.positions());
+                install(assembly);
+                return FormationResult.formed(assembly);
+            }
+            if (best == null || m.matched() > best.matched()) {
+                best = m;
+            }
+        }
+        if (overlap != null) {
+            return FormationResult.failed(overlap);
+        }
+        return FormationResult.failed(best == null
+                ? new FormationFailure(FormationFailureReason.PATTERN_MISMATCH, anchor, "", "")
+                : best.failure());
+    }
+
+    private FormationFailure overlapFailure(long pos) {
+        Set<Long> owners = index.ownersAt(pos);
+        String owner = owners.isEmpty() ? "" : formed.containsKey(owners.iterator().next())
+                ? formed.get(owners.iterator().next()).machineId().toString() : "";
+        return new FormationFailure(FormationFailureReason.OVERLAPPING_MULTIBLOCK, pos, "", owner);
+    }
+
+    private void install(MultiblockAssembly assembly) {
+        long anchor = assembly.anchor();
+        forgetCandidate(anchor);
+        unregisterChunks(anchor);
+        index.claim(anchor, assembly.occupied());
+        formed.put(anchor, assembly);
+        pending.remove(anchor);
+        paused.remove(anchor);
+        registerChunks(anchor, assembly.coveredChunks());
+    }
+
+    // ------------------------------------------------------------------------------------------------ restoring
+
+    /**
+     * A host that was saved as formed has loaded: check its structure with the orientation it formed with. If some of its
+     * chunks are not loaded yet, it waits (no event) and is checked when they are.
+     */
+    public Optional<MultiblockEvent> restore(long anchor, Identifier machineId, PatternTransform transform) {
+        pending.put(anchor, new Pending(machineId, transform));
+        return check(anchor);
+    }
+
+    /** Checks a formed or pending structure again, with the orientation it formed with, against the current pattern. */
+    public Optional<MultiblockEvent> revalidate(long anchor) {
+        MultiblockAssembly assembly = formed.get(anchor);
+        if (assembly != null) {
+            pending.put(anchor, new Pending(assembly.machineId(), assembly.transform()));
+        }
+        return check(anchor);
+    }
+
+    private Optional<MultiblockEvent> check(long anchor) {
+        Pending p = pending.get(anchor);
+        if (p == null) {
+            return Optional.empty();
+        }
+        boolean wasFormed = formed.containsKey(anchor);
+        boolean wasPaused = paused.containsKey(anchor);
+        Optional<MultiblockCarrier> carrier = definitions.apply(p.machineId());
+        if (carrier.isEmpty()) {
+            return Optional.of(unformInternal(anchor, p.machineId(),
+                    new FormationFailure(FormationFailureReason.COMPONENT_DISABLED, anchor, p.machineId().toString(), "")));
+        }
+        MultiblockCarrier c = carrier.get();
+        if (!MultiblockCarrier.allows(c.allowedRotations(), c.allowMirror(), p.transform().matrix(), p.transform().mirrored())) {
+            return Optional.of(unformInternal(anchor, p.machineId(),
+                    new FormationFailure(FormationFailureReason.PATTERN_MISMATCH, anchor, "", "")));
+        }
+        TransformedPatternVariant variant = MultiblockCarrier.transform(c.pattern(), p.transform().matrix(), p.transform().mirrored());
+        MultiblockMatcher.Match m = MultiblockMatcher.match(p.machineId(), c, variant, world, anchor, true);
+        if (!m.success() && m.failure().reason() == FormationFailureReason.CHUNK_NOT_LOADED) {
+            Set<Long> missing = missingChunks(m.positions());
+            unregisterChunks(anchor);
+            registerChunks(anchor, chunksOfPositions(m.positions()));
+            if (wasFormed) {
+                paused.put(anchor, missing);
+                return wasPaused ? Optional.empty() : Optional.of(new Paused(anchor));
+            }
+            paused.remove(anchor);
+            return Optional.empty(); // still pending: checked when the chunks load
+        }
+        if (!m.success()) {
+            return Optional.of(unformInternal(anchor, p.machineId(), m.failure()));
+        }
+        OptionalLong conflict = index.conflict(anchor, m.positions());
+        if (conflict.isPresent()) {
+            return Optional.of(unformInternal(anchor, p.machineId(), overlapFailure(conflict.getAsLong())));
+        }
+        MultiblockAssembly assembly = MultiblockAssembly.of(p.machineId(), anchor, p.transform(), m.positions());
+        install(assembly);
+        if (!wasFormed) {
+            return Optional.of(new Formed(assembly));
+        }
+        return wasPaused ? Optional.of(new Resumed(anchor)) : Optional.empty();
+    }
+
+    // ----------------------------------------------------------------------------------------------- unforming
+
+    /** Unforms a structure on purpose (its host was broken, for example): no failure to report. */
+    public Optional<MultiblockAssembly> unform(long anchor) {
+        MultiblockAssembly assembly = formed.get(anchor);
+        forget(anchor);
+        return Optional.ofNullable(assembly);
+    }
+
+    /** The host's chunk unloaded: forget the structure without unforming it (it is restored when the host loads). */
+    public void unload(long anchor) {
+        forget(anchor);
+        forgetCandidate(anchor);
+    }
+
+    private Unformed unformInternal(long anchor, Identifier machineId, FormationFailure failure) {
+        forget(anchor);
+        return new Unformed(anchor, machineId, failure);
+    }
+
+    private void forget(long anchor) {
+        index.release(anchor);
+        formed.remove(anchor);
+        paused.remove(anchor);
+        pending.remove(anchor);
+        if (!candidates.containsKey(anchor)) {
+            unregisterChunks(anchor);
+        }
+    }
+
+    // -------------------------------------------------------------------------------------------------- events
+
+    /**
+     * A block changed (placed, broken, replaced, moved by a piston, exploded): the structure owning it is checked again,
+     * and candidates whose reach includes it try to form.
+     */
+    public List<MultiblockEvent> onBlockMutated(long pos) {
+        List<MultiblockEvent> events = new ArrayList<>();
+        for (long owner : index.ownersAt(pos)) {
+            if (paused.containsKey(owner)) {
+                continue; // checked again when its chunks are back
+            }
+            revalidate(owner).ifPresent(events::add);
+        }
+        Set<Long> near = byChunk.get(BlockPosKey.chunkOf(pos));
+        if (near != null) {
+            int x = BlockPosKey.x(pos);
+            int y = BlockPosKey.y(pos);
+            int z = BlockPosKey.z(pos);
+            for (long anchor : new TreeSet<>(near)) {
+                int[] r = candidateReach.get(anchor);
+                Identifier machineId = candidates.get(anchor);
+                if (r == null || machineId == null || formed.containsKey(anchor)) {
+                    continue;
+                }
+                if (x >= r[0] && y >= r[1] && z >= r[2] && x <= r[3] && y <= r[4] && z <= r[5]) {
+                    FormationResult result = tryForm(anchor, machineId, true);
+                    result.assembly().ifPresent(a -> events.add(new Formed(a)));
+                }
+            }
+        }
+        return events;
+    }
+
+    /** A chunk unloaded: formed structures reaching into it pause. */
+    public List<MultiblockEvent> onChunkUnloaded(long chunk) {
+        List<MultiblockEvent> events = new ArrayList<>();
+        Set<Long> anchors = byChunk.get(chunk);
+        if (anchors == null) {
+            return events;
+        }
+        for (long anchor : new TreeSet<>(anchors)) {
+            if (!formed.containsKey(anchor)) {
+                continue;
+            }
+            boolean was = paused.containsKey(anchor);
+            paused.computeIfAbsent(anchor, k -> new TreeSet<>()).add(chunk);
+            if (!was) {
+                events.add(new Paused(anchor));
+            }
+        }
+        return events;
+    }
+
+    /** A chunk loaded: structures that were waiting only for it are checked again. */
+    public List<MultiblockEvent> onChunkLoaded(long chunk) {
+        List<MultiblockEvent> events = new ArrayList<>();
+        Set<Long> anchors = byChunk.get(chunk);
+        if (anchors == null) {
+            return events;
+        }
+        for (long anchor : new TreeSet<>(anchors)) {
+            Set<Long> missing = paused.get(anchor);
+            if (missing != null) {
+                missing.remove(chunk);
+                if (missing.isEmpty()) {
+                    revalidate(anchor).ifPresent(events::add);
+                }
+            } else if (pending.containsKey(anchor) && !formed.containsKey(anchor)) {
+                check(anchor).ifPresent(events::add);
+            }
+        }
+        return events;
+    }
+
+    /** After a reload: every formed structure of a machine whose definition changed is checked against its new pattern. */
+    public List<MultiblockEvent> revalidateMachines(Predicate<Identifier> changed) {
+        List<MultiblockEvent> events = new ArrayList<>();
+        for (MultiblockAssembly assembly : List.copyOf(formed.values())) {
+            if (changed.test(assembly.machineId()) && !paused.containsKey(assembly.anchor())) {
+                revalidate(assembly.anchor()).ifPresent(events::add);
+            }
+        }
+        return events;
+    }
+
+    // ------------------------------------------------------------------------------------------------ candidates
+
+    /** An unformed machine that forms by itself (no assembly tool) waits for the block that completes its structure. */
+    public void registerCandidate(long anchor, Identifier machineId) {
+        if (formed.containsKey(anchor)) {
+            return;
+        }
+        Optional<MultiblockCarrier> carrier = definitions.apply(machineId);
+        if (carrier.isEmpty() || carrier.get().assemblyTool().isPresent()) {
+            forgetCandidate(anchor);
+            return;
+        }
+        MultiblockCarrier c = carrier.get();
+        int[] reach = {Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE};
+        for (TransformedPatternVariant v : MultiblockCarrier.computeVariants(c.pattern(), c.allowedRotations(), c.allowMirror())) {
+            for (int k = 0; k < 3; k++) {
+                reach[k] = Math.min(reach[k], v.min().get(k));
+                reach[k + 3] = Math.max(reach[k + 3], v.max().get(k));
+            }
+        }
+        int ax = BlockPosKey.x(anchor);
+        int ay = BlockPosKey.y(anchor);
+        int az = BlockPosKey.z(anchor);
+        int[] abs = {ax + reach[0], ay + reach[1], az + reach[2], ax + reach[3], ay + reach[4], az + reach[5]};
+        candidates.put(anchor, machineId);
+        candidateReach.put(anchor, abs);
+        Set<Long> chunks = new TreeSet<>();
+        for (int cx = abs[0] >> 4; cx <= abs[3] >> 4; cx++) {
+            for (int cz = abs[2] >> 4; cz <= abs[5] >> 4; cz++) {
+                chunks.add(BlockPosKey.chunk(cx, cz));
+            }
+        }
+        unregisterChunks(anchor);
+        registerChunks(anchor, chunks);
+    }
+
+    public void forgetCandidate(long anchor) {
+        candidates.remove(anchor);
+        candidateReach.remove(anchor);
+        if (!formed.containsKey(anchor) && !pending.containsKey(anchor)) {
+            unregisterChunks(anchor);
+        }
+    }
+
+    public boolean isCandidate(long anchor) {
+        return candidates.containsKey(anchor);
+    }
+
+    // ------------------------------------------------------------------------------------------------- helpers
+
+    private void registerChunks(long anchor, Set<Long> chunks) {
+        Set<Long> mine = chunksOf.computeIfAbsent(anchor, k -> new TreeSet<>());
+        for (long chunk : chunks) {
+            mine.add(chunk);
+            byChunk.computeIfAbsent(chunk, k -> new TreeSet<>()).add(anchor);
+        }
+    }
+
+    private void unregisterChunks(long anchor) {
+        Set<Long> mine = chunksOf.remove(anchor);
+        if (mine == null) {
+            return;
+        }
+        for (long chunk : mine) {
+            Set<Long> anchors = byChunk.get(chunk);
+            if (anchors != null) {
+                anchors.remove(anchor);
+                if (anchors.isEmpty()) {
+                    byChunk.remove(chunk);
+                }
+            }
+        }
+    }
+
+    private static Set<Long> chunksOfPositions(long[] positions) {
+        Set<Long> chunks = new TreeSet<>();
+        for (long p : positions) {
+            chunks.add(BlockPosKey.chunkOf(p));
+        }
+        return chunks;
+    }
+
+    private Set<Long> missingChunks(long[] positions) {
+        Set<Long> missing = new TreeSet<>();
+        for (long p : positions) {
+            if (!world.isChunkLoaded(p)) {
+                missing.add(BlockPosKey.chunkOf(p));
+            }
+        }
+        return missing;
+    }
+
+    /** How many anchors the chunk lookup tracks (for leak tests). */
+    public int trackedAnchors() {
+        return chunksOf.size();
+    }
+}
