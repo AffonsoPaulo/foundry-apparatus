@@ -321,6 +321,9 @@ public final class SingleApparatusBlockEntity extends BlockEntity implements Run
         RuntimeSnapshotHolder.untrack(this);
     }
 
+    /** Whether the received redstone signal was read since the machine was loaded or created. */
+    private boolean redstoneRead;
+
     /** The redstone signal the machine emits last told its neighbours (they are told again only when it changes). */
     private int lastEmitted;
 
@@ -446,6 +449,15 @@ public final class SingleApparatusBlockEntity extends BlockEntity implements Run
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, SingleApparatusBlockEntity entity) {
         Optional<ApparatusInstance> instance = entity.instance();
+        if (instance.isPresent() && !entity.redstoneRead) {
+            // The received signal is not saved and neighbours don't update when a chunk loads: read it once after loading
+            // (here, not while the chunk loads, where reading neighbours could load other chunks).
+            entity.redstoneRead = true;
+            instance.get().setRedstonePower(level.getBestNeighborSignal(pos));
+            if (entity.emittedPower() > 0) {
+                level.updateNeighborsAt(pos, state.getBlock()); // a restored output signal reaches the neighbours
+            }
+        }
         if (instance.isPresent() && instance.get().hasPreservedUpgrades()) {
             // upgrades that no longer fit (fewer upgrade slots after a reload) drop next to the machine
             for (var stack : instance.get().takePreservedUpgrades()) {
@@ -548,6 +560,7 @@ public final class SingleApparatusBlockEntity extends BlockEntity implements Run
             pendingHost = tag.getCompound(HOST).copy();
             sideConfig = null;
             java.util.Arrays.fill(clientFaces, null);
+            redstoneRead = false;
             if (level != null && level.isClientSide()) {
                 level.invalidateCapabilities(worldPosition);
             }

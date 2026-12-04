@@ -118,8 +118,8 @@ When a machine has states, its block gets a `status` property (`idle`, `running`
 ## Redstone, comparators and owner
 
 - **Comparators** read how full the machine is, like a chest: `0` when everything is empty, and `1` to `15` with the average fill of its item, fluid, energy and experience [storages](/docs/the-basics/storages).
-- **Redstone output:** a machine with a `foundry_apparatus:redstone` storage set to `out` or `both` emits the signal its [recipes](/docs/the-basics/recipes) set.
-- **Redstone input** is heard as soon as a neighbour changes, even when the machine is resting.
+- **Redstone output:** a machine with a `foundry_apparatus:redstone` storage set to `out` or `both` emits the signal its [recipes](/docs/the-basics/recipes) set. The signal stays on after the world is saved and loaded, and after a `/reload`.
+- **Redstone input** is heard as soon as a neighbour changes, even when the machine is resting. A machine also reads the signal around it when its chunk loads, so one sitting next to a redstone block keeps working after a restart.
 - **Owner:** the player who places the machine owns it. A machine placed by automation has no owner.
 
 ## What happens to the contents when it breaks

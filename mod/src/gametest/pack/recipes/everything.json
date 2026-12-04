@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "id": "fatest:everything",
+  "type": "foundry_apparatus:machine_recipe",
+  "machines": [
+    "fatest:all_resources"
+  ],
+  "duration": 20,
+  "inputs": [
+    { "type": "foundry_apparatus:item", "id": "minecraft:iron_ingot", "amount": 1 },
+    { "type": "foundry_apparatus:fluid", "id": "minecraft:water", "amount": 500 },
+    { "type": "foundry_apparatus:energy", "amount": 10, "consumption": "per_tick" },
+    { "type": "foundry_apparatus:redstone", "amount": 5 }
+  ],
+  "outputs": [
+    { "type": "foundry_apparatus:item", "id": "minecraft:gold_ingot", "amount": 1 },
+    { "type": "foundry_apparatus:xp", "amount": 3 },
+    { "type": "foundry_apparatus:redstone", "amount": 12 }
+  ]
+}

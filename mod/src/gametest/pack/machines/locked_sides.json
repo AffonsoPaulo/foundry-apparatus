@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "id": "fatest:locked_sides",
+  "display_name": "Locked Sides Test Machine",
+  "carrier": {
+    "type": "single_block",
+    "default_sides": {
+      "top": "in",
+      "bottom": "out"
+    },
+    "allow_player_side_config": false
+  },
+  "gui": "fatest:locked_sides",
+  "storages": [
+    { "id": "stuff", "resource_type": "foundry_apparatus:item", "slots": 1, "direction": "both" }
+  ]
+}

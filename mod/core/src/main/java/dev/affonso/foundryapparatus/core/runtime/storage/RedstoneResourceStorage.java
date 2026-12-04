@@ -51,13 +51,23 @@ public final class RedstoneResourceStorage extends ResourceStorage {
         return true;
     }
 
+    /**
+     * The emitted signal is saved, so a machine keeps powering its neighbours after a save and load; the received signal is
+     * not (the world is read again when the machine first ticks after loading).
+     */
     @Override
     public Map<String, Object> toPayload() {
-        return null;
+        if (emittedPower == 0) {
+            return null;
+        }
+        Map<String, Object> payload = new java.util.LinkedHashMap<>();
+        payload.put("emitted", (long) emittedPower);
+        return payload;
     }
 
     @Override
     public Map<String, Object> loadPayload(Map<String, Object> payload) {
+        emittedPower = (int) Math.max(0, Math.min(15, asLong(payload.getOrDefault("emitted", 0L))));
         return null;
     }
 }
