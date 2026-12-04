@@ -29,7 +29,11 @@ final class ApparatusEnergyStorage implements IEnergyStorage {
                 break;
             }
             if (entry.insert()) {
-                remaining -= ((EnergyResourceStorage) entry.storage()).insert(remaining, simulate);
+                long moved = ((EnergyResourceStorage) entry.storage()).insert(entry.limit().allowIn(remaining), simulate);
+                if (!simulate) {
+                    entry.limit().spentIn(moved);
+                }
+                remaining -= moved;
             }
         }
         return clamp(maxReceive - remaining);
@@ -43,7 +47,11 @@ final class ApparatusEnergyStorage implements IEnergyStorage {
                 break;
             }
             if (entry.extract()) {
-                remaining -= ((EnergyResourceStorage) entry.storage()).extract(remaining, simulate);
+                long moved = ((EnergyResourceStorage) entry.storage()).extract(entry.limit().allowOut(remaining), simulate);
+                if (!simulate) {
+                    entry.limit().spentOut(moved);
+                }
+                remaining -= moved;
             }
         }
         return clamp(maxExtract - remaining);

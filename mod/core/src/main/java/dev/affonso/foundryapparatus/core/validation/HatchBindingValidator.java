@@ -71,6 +71,9 @@ public final class HatchBindingValidator {
                 return Optional.of("storage '" + hatch.storage().get() + "' holds " + storage.get().resourceType()
                         + ", not " + hatch.resourceType());
             }
+            if (!storage.get().automation().exposed()) {
+                return Optional.of("storage '" + hatch.storage().get() + "' is internal (\"exposed\": false): no hatch reaches it");
+            }
             return Optional.empty();
         }
         long compatible = machine.storages().stream().filter(s -> s.resourceType().equals(hatch.resourceType())).count();
@@ -80,6 +83,10 @@ public final class HatchBindingValidator {
         if (compatible > 1) {
             return Optional.of("'storage' is omitted but machine '" + machine.id() + "' has " + compatible
                     + " compatible storages");
+        }
+        StorageSlotSpec only = machine.storages().stream().filter(st -> st.resourceType().equals(hatch.resourceType())).findFirst().orElseThrow();
+        if (!only.automation().exposed()) {
+            return Optional.of("storage '" + only.id() + "' is internal (\"exposed\": false): no hatch reaches it");
         }
         return Optional.empty();
     }

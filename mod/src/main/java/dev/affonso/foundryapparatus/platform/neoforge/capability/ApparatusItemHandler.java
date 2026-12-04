@@ -75,7 +75,15 @@ final class ApparatusItemHandler implements IItemHandler {
         if (!gate(target.get(), variant)) {
             return stack;
         }
-        long inserted = target.get().storage().insertIntoSlot(target.get().index(), variant, stack.getCount(), simulate);
+        var limit = target.get().entry().limit();
+        long allowed = limit.allowIn(stack.getCount());
+        if (allowed <= 0) {
+            return stack;
+        }
+        long inserted = target.get().storage().insertIntoSlot(target.get().index(), variant, allowed, simulate);
+        if (!simulate) {
+            limit.spentIn(inserted);
+        }
         return inserted == 0 ? stack : stack.copyWithCount(stack.getCount() - (int) inserted);
     }
 
@@ -84,8 +92,17 @@ final class ApparatusItemHandler implements IItemHandler {
         if (amount <= 0) {
             return ItemStack.EMPTY;
         }
-        return slot(slot).filter(s -> s.entry().extract())
-                .flatMap(s -> s.storage().extractFromSlot(s.index(), amount, simulate))
+        return slot(slot).filter(s -> s.entry().extract()).flatMap(s -> {
+                    long allowed = s.entry().limit().allowOut(amount);
+                    if (allowed <= 0) {
+                        return Optional.<ItemStackValue>empty();
+                    }
+                    Optional<ItemStackValue> out = s.storage().extractFromSlot(s.index(), (int) allowed, simulate);
+                    if (!simulate) {
+                        out.ifPresent(v -> s.entry().limit().spentOut(v.count()));
+                    }
+                    return out;
+                })
                 .map((ItemStackValue v) -> MinecraftVariants.toStack(v.variant(), (int) v.count(), registries))
                 .orElse(ItemStack.EMPTY);
     }

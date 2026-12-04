@@ -1,0 +1,152 @@
+package dev.affonso.foundryapparatus.core.validation;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import dev.affonso.foundryapparatus.core.json.JsonValue.JsonObject;
+import dev.affonso.foundryapparatus.core.json.JsoncParser;
+import dev.affonso.foundryapparatus.core.loader.DefensiveLimits;
+import dev.affonso.foundryapparatus.core.loader.LoadEnvironment;
+import dev.affonso.foundryapparatus.core.model.ApparatusDefinition;
+import dev.affonso.foundryapparatus.core.model.AutomationSpec;
+import dev.affonso.foundryapparatus.core.model.AuxiliaryDefinitions.AuxiliaryBlockDefinition;
+import dev.affonso.foundryapparatus.core.model.CarrierDefinition.RelativeFace;
+import dev.affonso.foundryapparatus.core.model.CarrierDefinition.SideMode;
+import dev.affonso.foundryapparatus.core.runtime.gui.SideGrouping;
+import dev.affonso.foundryapparatus.core.runtime.gui.SideGrouping.Member;
+import dev.affonso.foundryapparatus.core.runtime.storage.SideConfigMatrix;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import org.junit.jupiter.api.Test;
+
+/** A storage's {@code automation}: parsing, no-effect diagnostics, hatches, per-storage sides and the modes players cycle. */
+class StorageAutomationTest {
+
+    private final ValidationContext ctx = ValidationContext.create(LoadEnvironment.defaults(), DefensiveLimits.defaults());
+    private final ApparatusValidator validator = new ApparatusValidator(ctx);
+
+    private static JsonObject json(String text) {
+        return (JsonObject) JsoncParser.parse("test.json", text, 64).value().orElseThrow();
+    }
+
+    private List<String> pointers(String code) {
+        return ctx.out().diagnostics().stream().filter(d -> d.code().equals(code)).map(d -> d.location().fieldPath()).toList();
+    }
+
+    private List<String> codes() {
+        return ctx.out().diagnostics().stream().map(ValidationDiagnostic::code).toList();
+    }
+
+    /** A single-block machine with one storage whose fields end with {@code extra}. */
+    private static String machine(String direction, String extra) {
+        return "{\"schema_version\":1,\"id\":\"mypack:x\",\"display_name\":\"X\",\"carrier\":{\"type\":\"single_block\"},"
+                + "\"storages\":[{\"id\":\"in\",\"resource_type\":\"foundry_apparatus:item\",\"slots\":1,\"direction\":\"" + direction + "\""
+                + extra + "}]}";
+    }
+
+    private AutomationSpec automation(String direction, String extra) {
+        return validator.machine(json(machine(direction, extra)), "machines/x.json").orElseThrow().definition()
+                .storage("in").orElseThrow().automation();
+    }
+
+    /** Validates a machine expected to be refused. */
+    private void check(String direction, String extra) {
+        validator.machine(json(machine(direction, extra)), "machines/x.json");
+    }
+
+    @Test
+    void withoutAutomationTheStorageIsExposedAndManual() {
+        AutomationSpec a = automation("in", "");
+        assertEquals(AutomationSpec.DEFAULT, a);
+        assertTrue(codes().isEmpty(), codes().toString());
+    }
+
+    @Test
+    void everyFieldIsRead() {
+        AutomationSpec a = automation("in", ",\"automation\":{\"manual\":false,\"max_input_per_tick\":4,"
+                + "\"default_sides\":{\"top\":\"in\",\"front\":\"none\"},\"side_modes\":[\"in\",\"none\"]}");
+        assertTrue(codes().isEmpty(), codes().toString());
+        assertTrue(a.exposed());
+        assertFalse(a.manual());
+        assertEquals(4, a.maxInputPerTick().getAsLong());
+        assertTrue(a.maxOutputPerTick().isEmpty());
+        assertEquals(Map.of(RelativeFace.TOP, SideMode.IN, RelativeFace.FRONT, SideMode.NONE), a.defaultSides());
+        assertEquals(EnumSet.of(SideMode.IN, SideMode.NONE), a.sideModes());
+    }
+
+    @Test
+    void anInternalStorageRefusesWhatCouldNeverApply() {
+        check("in", ",\"automation\":{\"exposed\":false,\"max_input_per_tick\":4,\"side_modes\":[\"in\"]}");
+        assertEquals(List.of("/storages/0/automation/max_input_per_tick", "/storages/0/automation/side_modes"), pointers("FA-SCH-004"));
+    }
+
+    @Test
+    void limitsAgainstTheDirectionHaveNoEffect() {
+        check("out", ",\"automation\":{\"max_input_per_tick\":4}");
+        check("in", ",\"automation\":{\"max_output_per_tick\":4}");
+        assertEquals(List.of("/storages/0/automation/max_input_per_tick", "/storages/0/automation/max_output_per_tick"),
+                pointers("FA-SCH-004"));
+    }
+
+    @Test
+    void aDefaultOutsideTheAllowedModesIsRefused() {
+        check("in", ",\"automation\":{\"default_sides\":{\"top\":\"out\"},\"side_modes\":[\"in\",\"none\"]}");
+        assertEquals(List.of("/storages/0/automation/default_sides"), pointers("FA-SCH-004"));
+    }
+
+    @Test
+    void anUnknownModeIsRefused() {
+        check("in", ",\"automation\":{\"side_modes\":[\"sideways\"]}");
+        assertEquals(List.of("/storages/0/automation/side_modes"), pointers("FA-SCH-004"));
+    }
+
+    @Test
+    void aHatchCannotReachAnInternalStorage() {
+        AuxiliaryBlockDefinition hatch = validator.block(json("{\"schema_version\":1,\"id\":\"mypack:h\",\"display_name\":\"H\","
+                + "\"kind\":\"hatch\",\"hatch\":{\"resource_type\":\"foundry_apparatus:item\",\"direction\":\"in\"}}"), "blocks/h.json")
+                .orElseThrow().definition();
+        String m = """
+                {"schema_version": 1, "id": "mypack:m", "display_name": "M",
+                 "carrier": {"type": "multiblock", "mode": "controller", "controller_properties": {},
+                   "pattern": {"layers": [["HK"]]}, "key": {"H": {"block": "mypack:h"}, "K": {"controller": true}}},
+                 "storages": [{"id": "in", "resource_type": "foundry_apparatus:item", "slots": 1, "automation": {"exposed": false}}]}
+                """;
+        ApparatusDefinition machine = validator.machine(json(m), "machines/m.json").orElseThrow().definition();
+        assertEquals(1, new HatchBindingValidator(ctx.out()).validate(List.of(machine), List.of(hatch)).size());
+        assertEquals(List.of("/carrier/key/H"), pointers("FA-REF-003"));
+    }
+
+    @Test
+    void eachStorageHasItsOwnDefaultsAndAllowedModes() {
+        SideConfigMatrix m = new SideConfigMatrix(Map.of(RelativeFace.TOP, SideMode.OUT), List.of("a", "b"), true,
+                Map.of("a", Map.of(RelativeFace.TOP, SideMode.IN)), Map.of("b", Set.of(SideMode.IN, SideMode.NONE)));
+        assertEquals(SideMode.IN, m.mode("a", RelativeFace.TOP), "its own default over the machine's");
+        assertEquals(SideMode.NONE, m.mode("b", RelativeFace.TOP), "the machine default 'out' is not allowed for b: none");
+        assertEquals(SideMode.IN, m.mode("b", RelativeFace.LEFT), "the implicit 'both' narrows to 'in'");
+        assertFalse(m.set("b", RelativeFace.LEFT, SideMode.OUT), "a mode outside side_modes is refused");
+        assertTrue(m.set("b", RelativeFace.LEFT, SideMode.NONE));
+        assertTrue(m.deviations().containsKey("b") && !m.deviations().containsKey("a"), "deviations count from each storage's defaults");
+        m.restore(Map.of("b", Map.of(RelativeFace.BACK, SideMode.BOTH)));
+        assertEquals(SideMode.IN, m.mode("b", RelativeFace.BACK), "a saved mode no longer allowed is dropped: back to the default");
+        m.set("a", RelativeFace.TOP, SideMode.NONE);
+        assertTrue(m.reset());
+        assertEquals(SideMode.IN, m.mode("a", RelativeFace.TOP), "reset goes back to the storage's own defaults");
+    }
+
+    @Test
+    void playersOnlyCycleThroughAllowedChoices() {
+        Member input = new Member("in", "item", "IN", List.of("IN", "NONE"));
+        Member output = new Member("out", "item", "OUT");
+        assertEquals(List.of("IN", "NONE"), SideGrouping.options(SideGrouping.Group.STORAGE, List.of(input)));
+        // per type: exposing only the output would set the input to none (allowed); exposing all needs IN for the input (allowed)
+        assertEquals(List.of("storage:in", "storage:out", "ALL", "NONE"), SideGrouping.options(SideGrouping.Group.TYPE, List.of(input, output)));
+        Member locked = new Member("in", "item", "IN", List.of("IN"));
+        assertEquals(List.of("storage:in", "ALL"), SideGrouping.options(SideGrouping.Group.TYPE, List.of(locked, output)),
+                "choices that would block the always-open input are left out");
+        assertEquals("IN", SideGrouping.step(SideGrouping.Group.STORAGE, List.of(input), Map.of("in", "BOTH"), 1),
+                "a shown mode no longer allowed starts again from the first choice");
+    }
+}

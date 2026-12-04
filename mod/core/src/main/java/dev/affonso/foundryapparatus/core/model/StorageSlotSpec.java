@@ -18,9 +18,10 @@ import java.util.OptionalLong;
  * @param filter allowed resources (ids or tags); empty means unrestricted
  * @param acceptAnyItem item input storages: take any item from outside ({@code accept: any}) instead of only recipe inputs
  * @param xpFluid experience storages: how pipes see them as a fluid ({@link XpFluidSpec#AUTO} unless declared)
+ * @param automation exposure, manual use, throughput and side rules ({@link AutomationSpec#DEFAULT} unless declared)
  */
 public record StorageSlotSpec(String id, Identifier resourceType, long capacity, int slots, OptionalLong slotLimit, Direction direction,
-        List<ResourceRef> filter, boolean acceptAnyItem, XpFluidSpec xpFluid, SourceSpan span) {
+        List<ResourceRef> filter, boolean acceptAnyItem, XpFluidSpec xpFluid, AutomationSpec automation, SourceSpan span) {
 
     /** Items one slot holds when the definition declares no limit, for estimates (the vanilla stack size). */
     public static final long DEFAULT_SLOT_LIMIT = 64;
@@ -28,19 +29,24 @@ public record StorageSlotSpec(String id, Identifier resourceType, long capacity,
     /** A non-item storage. */
     public static StorageSlotSpec of(String id, Identifier resourceType, long capacity, Direction direction, List<ResourceRef> filter,
             SourceSpan span) {
-        return new StorageSlotSpec(id, resourceType, capacity, 0, OptionalLong.empty(), direction, filter, false, XpFluidSpec.AUTO, span);
+        return new StorageSlotSpec(id, resourceType, capacity, 0, OptionalLong.empty(), direction, filter, false, XpFluidSpec.AUTO, AutomationSpec.DEFAULT, span);
     }
 
     /** An item storage. */
     public static StorageSlotSpec items(String id, int slots, OptionalLong slotLimit, Direction direction, List<ResourceRef> filter,
             boolean acceptAnyItem, SourceSpan span) {
         return new StorageSlotSpec(id, dev.affonso.foundryapparatus.core.api.ResourceTypeDescriptor.ITEM,
-                slots * slotLimit.orElse(DEFAULT_SLOT_LIMIT), slots, slotLimit, direction, filter, acceptAnyItem, XpFluidSpec.AUTO, span);
+                slots * slotLimit.orElse(DEFAULT_SLOT_LIMIT), slots, slotLimit, direction, filter, acceptAnyItem, XpFluidSpec.AUTO, AutomationSpec.DEFAULT, span);
     }
 
     /** The same storage with another experience-fluid setting. */
     public StorageSlotSpec withXpFluid(XpFluidSpec spec) {
-        return new StorageSlotSpec(id, resourceType, capacity, slots, slotLimit, direction, filter, acceptAnyItem, spec, span);
+        return new StorageSlotSpec(id, resourceType, capacity, slots, slotLimit, direction, filter, acceptAnyItem, spec, automation, span);
+    }
+
+    /** The same storage with other automation rules. */
+    public StorageSlotSpec withAutomation(AutomationSpec spec) {
+        return new StorageSlotSpec(id, resourceType, capacity, slots, slotLimit, direction, filter, acceptAnyItem, xpFluid, spec, span);
     }
 
     public enum Direction { IN, OUT, BOTH }

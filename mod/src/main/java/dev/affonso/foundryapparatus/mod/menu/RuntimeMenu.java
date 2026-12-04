@@ -355,7 +355,19 @@ public final class RuntimeMenu extends AbstractContainerMenu {
         return taken;
     }
 
+    /**
+     * Whether the player may move this storage's contents by hand ({@code automation.manual}, true by default and for the
+     * upgrade slots). Read from the startup definitions, the same on both sides.
+     */
+    public boolean manual(String storageId) {
+        return RuntimeSnapshotHolder.startup().map(s -> s.startupModels().machines().get(machineId))
+                .flatMap(d -> d.storage(storageId)).map(spec -> spec.automation().manual()).orElse(true);
+    }
+
     boolean canInsert(String storageId, ItemStack stack) {
+        if (!manual(storageId)) {
+            return false;
+        }
         if (entity == null) {
             // The client applies the same rules from the definition and the synchronized recipes (the server decides).
             return owner != null && ClientInputRules.accepts(owner.level(), machineId, storageId, stack);
@@ -367,6 +379,9 @@ public final class RuntimeMenu extends AbstractContainerMenu {
     }
 
     boolean canExtract(String storageId) {
+        if (!manual(storageId)) {
+            return false;
+        }
         return entity == null || writable() && itemStorage(storageId).isPresent();
     }
 
@@ -498,7 +513,8 @@ public final class RuntimeMenu extends AbstractContainerMenu {
      * player has or the storage holds or fits. An output storage only gives experience, an input one only takes it.
      */
     public boolean applyXpInteraction(ServerPlayer player, MenuPayloads.XpInteract payload) {
-        if (entity == null || player.containerMenu != this || payload.containerId() != containerId || !stillValid(player) || !writable()) {
+        if (entity == null || player.containerMenu != this || payload.containerId() != containerId || !stillValid(player) || !writable()
+                || !manual(payload.storageId())) {
             return false;
         }
         boolean shown = layout.widgets().stream()
@@ -558,7 +574,8 @@ public final class RuntimeMenu extends AbstractContainerMenu {
         try {
             face = RelativeFace.valueOf(payload.face());
             for (MenuPayloads.SideConfigSet.Change c : payload.changes()) {
-                boolean known = layout.storages().stream().anyMatch(s -> s.id().equals(c.storageId()));
+                // a shown storage, in a mode its side_modes allow (internal storages are never shown)
+                boolean known = layout.storages().stream().anyMatch(s -> s.id().equals(c.storageId()) && s.member().allows(c.mode()));
                 if (!known || modes.put(c.storageId(), SideMode.valueOf(c.mode())) != null) {
                     return false;
                 }
@@ -588,7 +605,7 @@ public final class RuntimeMenu extends AbstractContainerMenu {
      */
     public boolean applyTankInteraction(ServerPlayer player, MenuPayloads.TankInteract payload) {
         if (entity == null || player.containerMenu != this || payload.containerId() != containerId || !stillValid(player) || !writable()
-                || getCarried().isEmpty()) {
+                || getCarried().isEmpty() || !manual(payload.storageId())) {
             return false;
         }
         boolean shown = layout.widgets().stream()

@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "id": "fatest:automation_press",
+  "display_name": "Automation Press Test Machine",
+  "gui": "fatest:automation_press",
+  "carrier": {
+    "type": "single_block"
+  },
+  "storages": [
+    {
+      "id": "input",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "in",
+      "accept": "any",
+      "automation": {
+        "manual": false,
+        "max_input_per_tick": 4,
+        "default_sides": {
+          "front": "none"
+        },
+        "side_modes": ["in", "none"]
+      }
+    },
+    {
+      "id": "output",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "out"
+    },
+    {
+      "id": "buffer",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "automation": {
+        "exposed": false
+      }
+    }
+  ]
+}
