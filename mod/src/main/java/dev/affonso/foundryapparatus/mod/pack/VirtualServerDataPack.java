@@ -66,8 +66,8 @@ public final class VirtualServerDataPack {
         }
         Map<String, TreeSet<String>> mineable = new TreeMap<>();
         for (ApparatusDefinition machine : snapshot.startupModels().machines().values()) {
-            if (machine.carrier() instanceof SingleBlockCarrier single && registeredBlock.test(machine.id())) {
-                block(files, mineable, machine.id(), single.properties());
+            if (dev.affonso.foundryapparatus.mod.registry.DynamicContentRegistrar.isPlacedMachine(machine) && registeredBlock.test(machine.id())) {
+                block(files, mineable, machine.id(), dev.affonso.foundryapparatus.mod.block.SingleApparatusBlock.placedProperties(machine));
             }
         }
         for (AuxiliaryBlockDefinition block : snapshot.startupModels().blocks().values()) {

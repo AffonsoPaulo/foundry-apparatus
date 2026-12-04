@@ -51,7 +51,7 @@ public final class ClientAssetCheck {
         DiagnosticCollector out = new DiagnosticCollector(DiagnosticCatalog.bundled());
         BakedModel missing = models.getMissingModel();
         snapshot.startupModels().machines().values().forEach(machine -> {
-            if (machine.carrier() instanceof SingleBlockCarrier) {
+            if (dev.affonso.foundryapparatus.mod.registry.DynamicContentRegistrar.isPlacedMachine(machine)) {
                 checkBlock(machine.id(), machine.header().source(), baked, missing, out);
                 checkItem(machine.id(), machine.header().source(), baked, missing, out);
             }

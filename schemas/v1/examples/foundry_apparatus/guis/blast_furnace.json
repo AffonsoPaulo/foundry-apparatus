@@ -1,0 +1,85 @@
+{
+  "schema_version": 1,
+  "id": "example:blast_furnace",
+  "width": 176,
+  "height": 166,
+  "title": "center",
+  "storage_styles": {
+    "items_in": { "name": "Input" },
+    "fuel": { "name": "Lava" },
+    "items_out": { "name": "Output" }
+  },
+  "widgets": [
+    {
+      "id": "fuel",
+      "type": "foundry_apparatus:resource_gauge",
+      "x": 8,
+      "y": 18,
+      "width": 16,
+      "height": 52,
+      "target_binding": "fuel",
+      "params": {
+        "direction": "up"
+      }
+    },
+    {
+      "id": "input",
+      "type": "foundry_apparatus:item_slot",
+      "x": 50,
+      "y": 34,
+      "width": 18,
+      "height": 18,
+      "target_binding": "items_in"
+    },
+    {
+      "id": "progress",
+      "type": "foundry_apparatus:progress_bar",
+      "x": 76,
+      "y": 35,
+      "width": 24,
+      "height": 16,
+      "params": {
+        "direction": "right"
+      }
+    },
+    {
+      "id": "output",
+      "type": "foundry_apparatus:item_slot",
+      "x": 108,
+      "y": 34,
+      "width": 18,
+      "height": 18,
+      "target_binding": "items_out"
+    },
+    {
+      "id": "upgrade_1",
+      "type": "foundry_apparatus:upgrade_slot",
+      "x": 150,
+      "y": 25,
+      "width": 18,
+      "height": 18,
+      "params": {
+        "slot": 0
+      }
+    },
+    {
+      "id": "upgrade_2",
+      "type": "foundry_apparatus:upgrade_slot",
+      "x": 150,
+      "y": 45,
+      "width": 18,
+      "height": 18,
+      "params": {
+        "slot": 1
+      }
+    },
+    {
+      "id": "inventory",
+      "type": "foundry_apparatus:player_inventory",
+      "x": 7,
+      "y": 83,
+      "width": 162,
+      "height": 76
+    }
+  ]
+}

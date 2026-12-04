@@ -21,18 +21,24 @@ public final class CapabilityRegistrar {
     }
 
     public static void register(RegisterCapabilitiesEvent event) {
-        event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, ApparatusBlockEntities.single(), (entity, side) -> {
+        register(event, ApparatusBlockEntities.single());
+        register(event, ApparatusBlockEntities.multiblock());
+    }
+
+    private static <T extends ApparatusHostBlockEntity> void register(RegisterCapabilitiesEvent event,
+            net.minecraft.world.level.block.entity.BlockEntityType<T> type) {
+        event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, type, (entity, side) -> {
             FaceAccess access = entity.access(side);
             List<FaceAccess.Entry> items = access.of(ItemResourceStorage.class);
             return items.isEmpty() ? null : new ApparatusItemHandler(access.machineId(), items, registries(entity));
         });
-        event.registerBlockEntity(Capabilities.FluidHandler.BLOCK, ApparatusBlockEntities.single(), (entity, side) -> {
+        event.registerBlockEntity(Capabilities.FluidHandler.BLOCK, type, (entity, side) -> {
             FaceAccess access = entity.access(side);
             List<FaceAccess.Entry> tanks = access.of(FluidResourceStorage.class);
             List<FaceAccess.Entry> xp = access.of(dev.affonso.foundryapparatus.core.runtime.storage.XpResourceStorage.class);
             return tanks.isEmpty() && xp.isEmpty() ? null : new ApparatusFluidHandler(tanks, xp);
         });
-        event.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, ApparatusBlockEntities.single(), (entity, side) -> {
+        event.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, type, (entity, side) -> {
             List<FaceAccess.Entry> energy = entity.access(side).of(EnergyResourceStorage.class);
             return energy.isEmpty() ? null : new ApparatusEnergyStorage(energy);
         });

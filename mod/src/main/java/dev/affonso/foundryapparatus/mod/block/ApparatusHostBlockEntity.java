@@ -80,6 +80,26 @@ public abstract class ApparatusHostBlockEntity extends BlockEntity implements Ru
     /** The world direction the machine's front faces, for relative faces ({@code front}, {@code left}...). */
     protected abstract Direction front();
 
+    /**
+     * Whether the machine may run and expose its storages now. A single block always may; a multiblock host only while
+     * its structure is formed and every chunk it covers is loaded. Clients ask it too (from the synchronized host data).
+     */
+    public boolean running() {
+        return true;
+    }
+
+    /** Extra host data a subclass saves and synchronizes with the side configuration (the multiblock state, for example). */
+    protected void writeHostExtra(CompoundTag host) {
+    }
+
+    /** Reads what {@link #writeHostExtra} wrote, on load and when clients receive an update. */
+    protected void readHostExtra(CompoundTag host) {
+    }
+
+    /** Server work a subclass does every tick before the machine runs (cheap checks only). */
+    protected void beforeServerTick(Level level, BlockPos pos, BlockState state) {
+    }
+
     /** The runtime instance, built on first access on the server; empty on the client or without an active snapshot. */
     public Optional<ApparatusInstance> instance() {
         if (instance == null && level != null && !level.isClientSide()) {
@@ -170,9 +190,18 @@ public abstract class ApparatusHostBlockEntity extends BlockEntity implements Ru
         if (running.isEmpty() || running.get().isReadOnlyProtected() || !edit.test(sideConfig())) {
             return false;
         }
+        hostChanged();
+        return true;
+    }
+
+    /**
+     * What the machine exposes changed (its sides, or a multiblock formed or unformed): save, tell clients, refresh the
+     * capabilities and notify the neighbours, so pipes reconnect at once.
+     */
+    protected void hostChanged() {
         setChanged();
-        if (level != null) {
-            // Clients predict pipe connections from their own copy: send the new sides, then refresh the capabilities.
+        if (level != null && !level.isClientSide()) {
+            // Clients predict pipe connections from their own copy: send the new host data, then refresh the capabilities.
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), net.minecraft.world.level.block.Block.UPDATE_CLIENTS);
             PlatformServices.get().invalidateCapabilities(level, worldPosition);
             // Pipes decide whether to connect when a neighbor updates (Pipez re-checks its sides then), not when a
@@ -180,7 +209,6 @@ public abstract class ApparatusHostBlockEntity extends BlockEntity implements Ru
             level.updateNeighborsAt(worldPosition, getBlockState().getBlock());
             getBlockState().updateNeighbourShapes(level, worldPosition, net.minecraft.world.level.block.Block.UPDATE_ALL);
         }
-        return true;
     }
 
     /** The side configuration, from the definition's default_sides plus the saved (or synchronized) deviations. */
@@ -205,6 +233,8 @@ public abstract class ApparatusHostBlockEntity extends BlockEntity implements Ru
             if (definition.get().carrier() instanceof SingleBlockCarrier single) {
                 defaults = single.defaultSides();
                 editable = single.allowPlayerSideConfig();
+            } else if (definition.get().carrier() instanceof dev.affonso.foundryapparatus.core.model.CarrierDefinition.MultiblockCarrier multiblock) {
+                editable = multiblock.allowPlayerSideConfig();
             }
         }
         SideConfigMatrix matrix = new SideConfigMatrix(defaults, storages, editable);
@@ -225,6 +255,9 @@ public abstract class ApparatusHostBlockEntity extends BlockEntity implements Ru
      * client first (Jade, pipe placement) agree with the server.
      */
     public FaceAccess access(Direction side) {
+        if (!running()) {
+            return FaceAccess.NONE;
+        }
         if (level != null && level.isClientSide()) {
             int key = side == null ? 6 : side.ordinal();
             FaceAccess cached = clientFaces[key];
@@ -285,6 +318,7 @@ public abstract class ApparatusHostBlockEntity extends BlockEntity implements Ru
         } else {
             host.put(SIDE_CONFIG, new CompoundTag());
         }
+        writeHostExtra(host);
         tag.put(HOST, host);
         return tag;
     }
@@ -453,6 +487,7 @@ public abstract class ApparatusHostBlockEntity extends BlockEntity implements Ru
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, ApparatusHostBlockEntity entity) {
+        entity.beforeServerTick(level, pos, state);
         Optional<ApparatusInstance> instance = entity.instance();
         if (instance.isPresent() && !entity.redstoneRead) {
             // The received signal is not saved and neighbours don't update when a chunk loads: read it once after loading
@@ -476,8 +511,8 @@ public abstract class ApparatusHostBlockEntity extends BlockEntity implements Ru
             }
             entity.setChanged();
         }
-        if (instance.isEmpty() || instance.get().isDormant()) {
-            return; // no environment lookups for idle machines
+        if (instance.isEmpty() || instance.get().isDormant() || !entity.running()) {
+            return; // no environment lookups for idle machines (or an unformed multiblock)
         }
         RuntimeSnapshotHolder.active().ifPresent(active ->
                 active.engine().tick(instance.get(), active.index(), environment(level, pos), true));
@@ -538,15 +573,18 @@ public abstract class ApparatusHostBlockEntity extends BlockEntity implements Ru
         } else if (pendingEnvelope != null) {
             tag.put(ENVELOPE, pendingEnvelope.copy());
         }
+        CompoundTag host = new CompoundTag();
         if (sideConfig != null) {
             Map<String, Map<RelativeFace, SideMode>> deviations = sideConfig.deviations();
             if (!deviations.isEmpty()) {
-                CompoundTag host = new CompoundTag();
                 host.put(SIDE_CONFIG, writeSideConfig(deviations));
-                tag.put(HOST, host);
             }
         } else if (pendingHost != null) {
-            tag.put(HOST, pendingHost.copy());
+            host = pendingHost.copy();
+        }
+        writeHostExtra(host);
+        if (!host.isEmpty()) {
+            tag.put(HOST, host);
         }
     }
 
@@ -566,9 +604,12 @@ public abstract class ApparatusHostBlockEntity extends BlockEntity implements Ru
             sideConfig = null;
             java.util.Arrays.fill(clientFaces, null);
             redstoneRead = false;
+            readHostExtra(pendingHost);
             if (level != null && level.isClientSide()) {
                 level.invalidateCapabilities(worldPosition);
             }
+        } else {
+            readHostExtra(new CompoundTag());
         }
     }
 }

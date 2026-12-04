@@ -156,7 +156,9 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
             specs.put(spec.id(), spec);
         }
         boolean editable = definition.carrier() instanceof dev.affonso.foundryapparatus.core.model.CarrierDefinition.SingleBlockCarrier single
-                && single.allowPlayerSideConfig();
+                ? single.allowPlayerSideConfig()
+                : definition.carrier() instanceof dev.affonso.foundryapparatus.core.model.CarrierDefinition.MultiblockCarrier multiblock
+                        && multiblock.allowPlayerSideConfig();
         List<StorageInfo> storages = new ArrayList<>();
         for (StorageSlotSpec spec : definition.storages()) {
             String kind = ResourceTypeDescriptor.ITEM.equals(spec.resourceType()) ? "item"

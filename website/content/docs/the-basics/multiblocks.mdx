@@ -1,0 +1,148 @@
+---
+title: Multiblocks
+description: Build machines out of many blocks, with a controller that forms the structure, an optional assembly tool and safe rules for breaking, pistons and chunks.
+since: 0.1.0
+---
+
+A multiblock is a machine made of several blocks: walls of casing, a hatch, and one special block, the **controller**, that holds the machine. Players build the structure, the controller checks it, and once the structure is **formed** the machine works exactly like a [single-block machine](/docs/the-basics/machines): same [storages](/docs/the-basics/storages), same [recipes](/docs/the-basics/recipes), same [screen](/docs/the-basics/screens) and [side configuration](/docs/the-basics/sides-and-automation).
+
+## A first multiblock
+
+Here is the smallest useful one: a press made of an iron block, the controller and another iron block, side by side.
+
+```json title="foundry_apparatus/machines/mini_press.json"
+{
+  "schema_version": 1,
+  "id": "mypack:mini_press",
+  "display_name": "Mini Press",
+  "gui": "mypack:mini_press",
+  "carrier": {
+    "type": "multiblock",
+    "mode": "controller",
+    "controller_properties": {
+      "hardness": 3,
+      "blast_resistance": 6
+    },
+    "pattern": {
+      "layers": [
+        [
+          "CKC"
+        ]
+      ]
+    },
+    "key": {
+      "C": {
+        "block": "minecraft:iron_block"
+      },
+      "K": {
+        "controller": true
+      }
+    },
+    "allowed_rotations": [
+      "horizontal"
+    ]
+  },
+  "storages": [
+    {
+      "id": "input",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "in"
+    },
+    {
+      "id": "output",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "out"
+    }
+  ]
+}
+```
+
+- `"mode": "controller"` gives the machine a controller block. It shows up in the creative tab like any machine block.
+- `controller_properties` are the controller block's [physical properties](/docs/the-basics/machines#how-it-breaks-and-how-strong-it-is): how hard it is and which tool mines it. They are required in controller mode.
+- `pattern` and `key` describe the structure. They are explained [below](#drawing-the-pattern).
+- `allowed_rotations` says which ways the structure may face. `"horizontal"` lets players build it facing any of the four compass directions.
+
+Place two iron blocks with the controller between them, in either direction, and the press forms by itself.
+
+## Drawing the pattern
+
+The pattern is drawn in layers, from the **bottom layer up**. Each layer is a list of rows, and each row is a line of characters. Every character is one block, and the `key` says what each character means:
+
+```json
+"pattern": {
+  "layers": [
+    [
+      "CCC",
+      "CIC",
+      "CCC"
+    ],
+    [
+      "CKC",
+      "C C",
+      "CCC"
+    ],
+    [
+      "CCC",
+      "CCC",
+      "CCC"
+    ]
+  ]
+},
+"key": {
+  "C": {
+    "block": "mypack:steel_casing"
+  },
+  "I": {
+    "block": "mypack:fluid_input_hatch"
+  },
+  "K": {
+    "controller": true
+  }
+}
+```
+
+This is a 3×3×3 furnace: a floor with a hatch in the middle, a middle layer with the controller in front and a hollow center, and a full roof.
+
+- Exactly one character is the controller (`"controller": true`).
+- A key entry asks for one block (`"block"`) or any block of a tag (`"tag"`), optionally with block state `"properties"` such as `{"facing": "north"}`.
+- A **space** matches any block, including air.
+
+## Forming the structure
+
+A structure is checked only when something happens. Nothing scans the world every tick.
+
+- **Without an assembly tool,** the structure forms as soon as it is complete: when the last block is placed, or when the controller is placed into an already finished structure.
+- **Using the controller** while the structure is incomplete tells the player, on the action bar, exactly what is missing: which block was expected, where, and what was found instead.
+- **Once formed,** using the controller opens its screen.
+
+### Requiring an assembly tool
+
+To make players finish the structure on purpose, require a tool:
+
+```json
+"assembly_tool": {
+  "item": "mypack:assembly_wrench",
+  "consume_durability": true,
+  "damage_amount": 1
+}
+```
+
+Now the structure forms only when a player uses the controller **with that tool**. Each successful assembly costs the tool `damage_amount` durability (not in creative mode). Use `"tag"` instead of `"item"` to accept any tool of a tag. The player who assembles the structure becomes its owner.
+
+## Breaking, pistons and chunks
+
+A formed structure is protected, and nothing it holds is ever lost or duplicated:
+
+- **Breaking any block of the structure** unforms it at once. The machine stops, exposes nothing to pipes and closes its screen, but **keeps its contents**. Put the block back and it forms again (with a tool, use the tool again).
+- **Breaking the controller** works like breaking a [single-block machine](/docs/the-basics/machines#what-happens-to-the-contents-when-it-breaks): its contents follow the machine's `on_break` rules.
+- **Pistons** cannot push or pull a block that belongs to a formed structure.
+- **Two structures cannot share a block.** Trying to form one that overlaps another tells the player which block is taken.
+- **Chunks:** if part of a structure is in an unloaded chunk, the machine pauses. It is checked again, and resumes, when every chunk it covers is loaded.
+- **Saving and loading:** the structure remembers the orientation it formed in. When the world loads, it is checked again with that orientation.
+- **`/reload`:** if you change a machine's pattern, every formed structure of that machine is checked against the new pattern. The ones that no longer match unform (blocks and contents are kept) and the report lists them under `FA-RT-007`.
+
+## What comes next
+
+Controllerless multiblocks (a structure that keeps the look of its original blocks, like an altar) and hatches that expose specific storages are on their way. Until hatches arrive, the controller exposes its storages to pipes on its faces, following the [side configuration](/docs/the-basics/sides-and-automation).

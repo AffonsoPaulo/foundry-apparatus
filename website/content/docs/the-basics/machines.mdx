@@ -45,7 +45,7 @@ This machine has no screen, so right-clicking it does nothing; hoppers and pipes
 
 ## Carriers: the shape of the machine
 
-The `carrier` says what the machine physically is. Today a machine is a **single block** you place in the world:
+The `carrier` says what the machine physically is. The simplest is a **single block** you place in the world:
 
 ```json
 "carrier": {
@@ -53,7 +53,7 @@ The `carrier` says what the machine physically is. Today a machine is a **single
 }
 ```
 
-Multiblock structures and machines that live inside an item are already accepted by the validator, and they arrive in the game in a later release.
+A machine can also be a structure of many blocks with a controller: see [Multiblocks](/docs/the-basics/multiblocks). Machines that live inside an item are already accepted by the validator, and they arrive in the game in a later release.
 
 ## How it breaks and how strong it is
 
