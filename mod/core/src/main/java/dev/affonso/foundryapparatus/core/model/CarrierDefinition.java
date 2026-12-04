@@ -132,25 +132,78 @@ public sealed interface CarrierDefinition
             variants = List.copyOf(variants);
         }
 
-        /** Precomputes the distinct transformed variants of a valid pattern. */
+        /** Precomputes the distinct transformed variants of a valid pattern (symmetric orientations collapse into one). */
         public static List<TransformedPatternVariant> computeVariants(StructurePattern pattern, Set<RotationMode> rotations,
                 boolean allowMirror) {
+            Map<List<PatternOffset>, TransformedPatternVariant> distinct = new LinkedHashMap<>();
+            for (TransformedPatternVariant v : allTransforms(pattern, rotations, allowMirror)) {
+                distinct.putIfAbsent(v.offsets(), v);
+            }
+            return List.copyOf(distinct.values());
+        }
+
+        /**
+         * Every allowed orientation of the pattern, symmetric ones included, in a fixed order: unmirrored first, the identity
+         * first of all. Matching tries them in this order, so the same world always forms with the same orientation.
+         */
+        public static List<TransformedPatternVariant> allTransforms(StructurePattern pattern, Set<RotationMode> rotations,
+                boolean allowMirror) {
+            List<TransformedPatternVariant> all = new ArrayList<>();
+            for (boolean mirrored : allowMirror ? List.of(false, true) : List.of(false)) {
+                for (List<Integer> base : baseMatrices(rotations)) {
+                    all.add(transform(pattern, mirrored ? multiply(base, MIRROR_X) : base, mirrored));
+                }
+            }
+            return List.copyOf(all);
+        }
+
+        /**
+         * The pattern under one orientation. {@code matrix} already includes the mirror when {@code mirrored}; a stored
+         * orientation is applied to the current pattern this way, never looked up among the deduplicated variants.
+         */
+        public static TransformedPatternVariant transform(StructurePattern pattern, List<Integer> matrix, boolean mirrored) {
             int[] anchor = anchorOf(pattern);
-            List<int[]> cells = new ArrayList<>();
-            List<Character> symbols = new ArrayList<>();
+            List<PatternOffset> offsets = new ArrayList<>();
+            int[] lo = {Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE};
+            int[] hi = {Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE};
             for (int y = 0; y < pattern.sizeY(); y++) {
                 List<String> layer = pattern.layers().get(y);
                 for (int z = 0; z < layer.size(); z++) {
                     String row = layer.get(z);
                     for (int x = 0; x < row.length(); x++) {
                         char c = row.charAt(x);
-                        if (c != ' ') {
-                            cells.add(new int[] {x - anchor[0], y - anchor[1], z - anchor[2]});
-                            symbols.add(c);
+                        if (c == ' ') {
+                            continue;
+                        }
+                        int[] p = apply(matrix, new int[] {x - anchor[0], y - anchor[1], z - anchor[2]});
+                        offsets.add(new PatternOffset(p[0], p[1], p[2], c));
+                        for (int k = 0; k < 3; k++) {
+                            lo[k] = Math.min(lo[k], p[k]);
+                            hi[k] = Math.max(hi[k], p[k]);
                         }
                     }
                 }
             }
+            offsets.sort(Comparator.comparingInt(PatternOffset::dy).thenComparingInt(PatternOffset::dz)
+                    .thenComparingInt(PatternOffset::dx));
+            if (offsets.isEmpty()) {
+                lo = new int[3];
+                hi = new int[3];
+            }
+            return new TransformedPatternVariant(matrix, mirrored, offsets, List.of(lo[0], lo[1], lo[2]),
+                    List.of(hi[0], hi[1], hi[2]));
+        }
+
+        /** Whether an orientation (matrix with the mirror applied when {@code mirrored}) is allowed by these settings. */
+        public static boolean allows(Set<RotationMode> rotations, boolean allowMirror, List<Integer> matrix, boolean mirrored) {
+            if (mirrored && !allowMirror) {
+                return false;
+            }
+            List<Integer> base = mirrored ? multiply(matrix, MIRROR_X) : matrix; // MIRROR_X is its own inverse
+            return baseMatrices(rotations).contains(base);
+        }
+
+        private static Set<List<Integer>> baseMatrices(Set<RotationMode> rotations) {
             Set<RotationMode> modes = rotations.isEmpty() ? EnumSet.of(RotationMode.HORIZONTAL) : rotations;
             Set<List<Integer>> matrices = new LinkedHashSet<>();
             matrices.add(IDENTITY);
@@ -160,32 +213,7 @@ public sealed interface CarrierDefinition
             if (modes.contains(RotationMode.ALL_DIRECTIONS)) {
                 matrices.addAll(closure(List.of(ROT_Y, ROT_X)));
             }
-            Map<List<PatternOffset>, TransformedPatternVariant> distinct = new LinkedHashMap<>();
-            for (boolean mirrored : allowMirror ? List.of(false, true) : List.of(false)) {
-                for (List<Integer> base : matrices) {
-                    List<Integer> m = mirrored ? multiply(base, MIRROR_X) : base;
-                    List<PatternOffset> offsets = new ArrayList<>();
-                    int[] lo = {Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE};
-                    int[] hi = {Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE};
-                    for (int i = 0; i < cells.size(); i++) {
-                        int[] p = apply(m, cells.get(i));
-                        offsets.add(new PatternOffset(p[0], p[1], p[2], symbols.get(i)));
-                        for (int k = 0; k < 3; k++) {
-                            lo[k] = Math.min(lo[k], p[k]);
-                            hi[k] = Math.max(hi[k], p[k]);
-                        }
-                    }
-                    offsets.sort(Comparator.comparingInt(PatternOffset::dy).thenComparingInt(PatternOffset::dz)
-                            .thenComparingInt(PatternOffset::dx));
-                    if (offsets.isEmpty()) {
-                        lo = new int[3];
-                        hi = new int[3];
-                    }
-                    distinct.putIfAbsent(offsets, new TransformedPatternVariant(m, mirrored, offsets,
-                            List.of(lo[0], lo[1], lo[2]), List.of(hi[0], hi[1], hi[2])));
-                }
-            }
-            return List.copyOf(distinct.values());
+            return matrices;
         }
 
         /** Position of the controller or key-block symbol, or the origin when there is none. */
