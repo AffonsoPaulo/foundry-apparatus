@@ -38,6 +38,8 @@ public final class ItemMachine implements MachineCore.Owner {
     private boolean dirty;
     private long lastTick = Long.MIN_VALUE;
     long lastTouched;
+    /** Its state could not be built (no active snapshot, disabled definition, unreadable data): kept untouched. */
+    boolean broken;
     private boolean warnedTooLarge;
 
     ItemMachine(Identifier machineId, Level level, ItemStack stack, @Nullable CustomData key) {

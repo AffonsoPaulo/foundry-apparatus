@@ -110,6 +110,8 @@
   "gui.foundry_apparatus.upgrade_slot.hint": "Put upgrades here to change how the machine works",
   "item.foundry_apparatus.upgrade.speed": "%s%% speed",
   "item.foundry_apparatus.upgrade.efficiency": "%s%% energy use",
+  "message.foundry_apparatus.item_machine.nested": "An item machine with contents cannot go inside another item machine",
+  "message.foundry_apparatus.item_machine.too_large": "That would not fit: an item machine holds at most %s KiB of data",
   "message.foundry_apparatus.multiblock.formed": "Structure formed",
   "message.foundry_apparatus.multiblock.pattern_mismatch": "Structure incomplete: %s expected at %s (found %s)",
   "message.foundry_apparatus.multiblock.overlapping_multiblock": "The block at %s already belongs to another structure (%s)",

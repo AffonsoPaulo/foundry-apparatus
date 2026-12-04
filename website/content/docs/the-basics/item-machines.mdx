@@ -119,9 +119,10 @@ Item machines can move around a lot, so a few rules keep their contents from bei
   off-hand key, or collect it with a double-click until you close the screen. If something else takes it out of the
   slot, the screen closes.
 - **No machines inside machines.** An item machine with contents does not go into a shulker box, a bundle or another
-  container item, nor into the storages of another item machine. A brand new, never used one still fits.
+  container item, nor into the storages of another item machine (the player is told why). An empty one still fits.
 - **A size limit.** Everything an item machine holds must fit in 64 KiB (`maxItemStateBytes`). Putting something in that
-  would go over the limit is refused, and the report shows `FA-RT-008`.
+  would go over the limit is refused, and the player is told why. If a recipe would take it over the limit, the change is
+  undone and the server log names the machine (`FA-RT-008`).
 - **No redstone.** An item has no faces for redstone, so a redstone storage or a redstone ingredient on an item machine is
   ignored with `FA-RT-009`.
 - **One per stack.** An item machine that holds anything never stacks, so two machines never share their contents.

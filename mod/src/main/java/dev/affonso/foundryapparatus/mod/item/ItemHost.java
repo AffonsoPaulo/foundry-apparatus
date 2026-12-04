@@ -55,10 +55,15 @@ public final class ItemHost implements MenuHost {
         return player.blockPosition();
     }
 
+    /** Checked every tick while the screen is open; it also keeps the machine decoded (its mode may not be met meanwhile). */
     @Override
     public boolean present() {
-        return !player.isRemoved() && player.getInventory().getItem(slot) == stack
+        boolean present = !player.isRemoved() && player.getInventory().getItem(slot) == stack
                 && ItemMachines.peek(stack).orElse(null) == machine;
+        if (present) {
+            machine.lastTouched = player.level().getGameTime();
+        }
+        return present;
     }
 
     @Override
@@ -88,11 +93,22 @@ public final class ItemHost implements MenuHost {
         return viewer == player && present();
     }
 
-    /** Refuses a stack whose addition would take the item's state over the size limit (FA-RT-008). */
+    /**
+     * Refuses, and tells the player why, a machine with contents (no machine inside a machine) and a stack whose addition
+     * would take the item's state over the size limit (FA-RT-008).
+     */
     @Override
     public boolean accepts(ItemStack incoming) {
+        if (incoming.has(dev.affonso.foundryapparatus.mod.block.ApparatusContentsHandler.STATE)) {
+            player.displayClientMessage(Component.translatable("message.foundry_apparatus.item_machine.nested"), true);
+            return false;
+        }
         int limit = DefensiveLimits.defaults().runtimeDefaults().maxItemStateBytes();
         int added = incoming.isEmpty() ? 0 : incoming.save(player.registryAccess()).sizeInBytes();
-        return machine.stateBytes() + added <= limit;
+        if (machine.stateBytes() + added > limit) {
+            player.displayClientMessage(Component.translatable("message.foundry_apparatus.item_machine.too_large", limit / 1024), true);
+            return false;
+        }
+        return true;
     }
 }

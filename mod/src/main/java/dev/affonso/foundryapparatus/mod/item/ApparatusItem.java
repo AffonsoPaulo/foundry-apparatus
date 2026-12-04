@@ -83,14 +83,10 @@ public final class ApparatusItem extends Item {
             return;
         }
         boolean run = modeMet(player, stack);
-        if (!run && stack.has(ApparatusContentsHandler.STATE)) {
+        if (!run) {
             return; // paused: nothing is decoded or written while the mode is not met
         }
-        ItemMachines.resolve(server, stack, machineId).ifPresent(machine -> {
-            if (run) {
-                machine.tick(player.blockPosition());
-            }
-        });
+        ItemMachines.resolve(server, stack, machineId).ifPresent(machine -> machine.tick(player.blockPosition()));
     }
 
     // ------------------------------------------------------------------------------------------ use
@@ -136,10 +132,39 @@ public final class ApparatusItem extends Item {
 
     // ------------------------------------------------------------------------------------------ item behaviour
 
-    /** A machine with contents never goes inside a shulker box, a bundle or another container item. */
+    /** A machine with contents never goes inside a shulker box, a bundle or another container item; an empty one does. */
     @Override
     public boolean canFitInsideContainerItems(ItemStack stack) {
-        return !stack.has(ApparatusContentsHandler.STATE);
+        CustomData state = stack.get(ApparatusContentsHandler.STATE);
+        return state == null || holdsNothing(state);
+    }
+
+    private static final Map<CustomData, Boolean> EMPTY = new IdentityHashMap<>();
+
+    /** Whether a state holds nothing at all (no storage content, no recipe in progress), read once per state value. */
+    static boolean holdsNothing(CustomData state) {
+        synchronized (EMPTY) {
+            Boolean cached = EMPTY.get(state);
+            if (cached != null) {
+                return cached;
+            }
+            if (EMPTY.size() > 256) {
+                EMPTY.clear();
+            }
+            CompoundTag envelope = state.copyTag();
+            boolean empty = !envelope.contains("active_recipe") && !envelope.contains("preserved_storages")
+                    && !envelope.contains("scheduled_actions");
+            CompoundTag storages = envelope.getCompound("storages");
+            for (String id : storages.getAllKeys()) {
+                CompoundTag payload = storages.getCompound(id);
+                if (payload.getLong("fe") > 0 || payload.getLong("droplets") > 0 || payload.getLong("points") > 0
+                        || !payload.getList("slots", Tag.TAG_COMPOUND).isEmpty() || !payload.getList("items", Tag.TAG_COMPOUND).isEmpty()) {
+                    empty = false;
+                }
+            }
+            EMPTY.put(state, empty);
+            return empty;
+        }
     }
 
     /** Its state changes while it runs; that is not a new item in the hand. */

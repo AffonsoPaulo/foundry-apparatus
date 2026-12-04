@@ -35,14 +35,18 @@ public final class ItemMachines {
         ItemMachine machine = state == null ? null : BY_STATE.get(state);
         if (machine == null) {
             machine = new ItemMachine(machineId, level, stack, state);
-            if (machine.instance().isEmpty()) {
-                return Optional.empty();
-            }
+            boolean built = machine.instance().isPresent();
+            machine.broken = !built; // not retried (nor logged again) until it is dropped
             if (state != null) {
                 BY_STATE.put(state, machine);
+            } else if (!built) {
+                return Optional.empty();
             }
         }
         machine.touch(level, stack, level.getGameTime());
+        if (machine.broken) {
+            return Optional.empty();
+        }
         if (state == null) {
             machine.flush(); // the stack becomes stateful: it now has a state to key on
         }

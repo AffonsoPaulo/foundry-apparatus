@@ -203,7 +203,10 @@ public final class ItemApparatusGameTests {
         ItemStack full = machine("pocket_press");
         feed(helper, full, 1);
         helper.assertTrue(!full.canFitInsideContainerItems(), "no shulker box or bundle for a machine with contents");
-        helper.assertTrue(machine("pocket_press").canFitInsideContainerItems(), "an empty, never used one fits");
+        helper.assertTrue(machine("pocket_press").canFitInsideContainerItems(), "a never used one fits");
+        ItemStack emptied = machine("pocket_press");
+        live(helper, emptied); // gets a state, holding nothing
+        helper.assertTrue(emptied.has(ApparatusContentsHandler.STATE) && emptied.canFitInsideContainerItems(), "an empty one fits");
         ItemStack host = machine("hand_press");
         player.getInventory().setItem(0, host);
         ItemMachine machine = live(helper, host);
@@ -216,5 +219,31 @@ public final class ItemApparatusGameTests {
         helper.assertTrue(!menu.getSlot(0).mayPlace(huge), "a stack over the state size limit is refused (FA-RT-008)");
         helper.assertTrue(menu.getSlot(0).mayPlace(new ItemStack(Items.COBBLESTONE)), "an ordinary input is accepted");
         helper.succeed();
+    }
+
+    /** The screen stays open past the time an unused machine is dropped, even when its mode is not met (on_use, not used). */
+    @GameTest(template = "empty_3x3x3", timeoutTicks = 400)
+    public static void anOpenScreenKeepsItsMachine(GameTestHelper helper) {
+        ServerPlayer player = player(helper);
+        ItemStack stack = machine("use_press");
+        player.getInventory().setItem(0, stack);
+        player.getInventory().setItem(1, new ItemStack(Items.COBBLESTONE, 2));
+        ItemMachine machine = live(helper, stack);
+        RuntimeMenu menu = RuntimeMenu.server(73, player.getInventory(), new ItemHost(machine, player, 0, stack), BlockPos.ZERO).orElseThrow();
+        for (int t = 1; t <= 300; t++) {
+            int at = t;
+            helper.runAfterDelay(t, () -> {
+                player.getInventory().tick();
+                helper.assertTrue(menu.stillValid(player), "still valid " + at + " ticks in"); // the server checks every tick
+                ItemMachines.sweep(helper.getLevel().getGameTime()); // as the server does each tick (in case its tick runs first)
+            });
+        }
+        helper.runAfterDelay(302, () -> {
+            int hotbar1 = menu.machineSlotCount() + 28;
+            menu.clicked(hotbar1, 0, ClickType.PICKUP, player);
+            menu.clicked(0, 0, ClickType.PICKUP, player);
+            helper.assertTrue(saved(stack, "input") == 2, "a click still lands after 300 ticks (the server sweeps unused machines every second)");
+            helper.succeed();
+        });
     }
 }
