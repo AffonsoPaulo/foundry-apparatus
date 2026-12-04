@@ -102,6 +102,12 @@ public final class ApparatusRuntimeEngine {
             instance.setDormant(true);
             return;
         }
+        if (!instance.redstoneAllows()) {
+            // the redstone control holds it: a running recipe keeps its progress; a signal change wakes it
+            instance.setStatus(ApparatusOperationalState.PAUSED, StatusReasonCode.REDSTONE_DISABLED, Optional.empty());
+            instance.setDormant(true);
+            return;
+        }
         Optional<ActiveRecipeState> active = instance.activeRecipe();
         if (active.isEmpty()) {
             evaluate(instance, index);

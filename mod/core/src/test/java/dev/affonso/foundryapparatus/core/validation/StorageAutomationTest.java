@@ -192,4 +192,23 @@ class StorageAutomationTest {
         validator.machine(json(m.replace("\"decay\",", "\"reset\",")), "machines/p.json");
         assertEquals(List.of("/processing/decay_per_tick"), pointers("FA-SCH-004"));
     }
+
+    @Test
+    void redstoneControlIsReadAndChecked() {
+        String base = "{\"schema_version\":1,\"id\":\"mypack:r\",\"display_name\":\"R\",\"carrier\":{\"type\":\"single_block\"},"
+                + "\"processing\":{\"redstone\":%s}}";
+        var control = validator.machine(json(base.formatted("{\"default\":\"low\",\"modes\":[\"low\",\"high\"]}")), "machines/r.json")
+                .orElseThrow().definition().processing().redstone();
+        assertTrue(codes().isEmpty(), codes().toString());
+        assertEquals(dev.affonso.foundryapparatus.core.model.ProcessingRules.RedstoneMode.LOW, control.defaultMode());
+        assertEquals(2, control.modes().size());
+        assertTrue(control.choosable());
+        validator.machine(json(base.formatted("{\"default\":\"ignore\",\"modes\":[\"high\"]}")), "machines/r.json");
+        validator.machine(json(base.formatted("{\"modes\":[\"high\"],\"player_editable\":true}")), "machines/r.json");
+        validator.machine(json(base.formatted("{\"modes\":[\"sideways\"]}")), "machines/r.json");
+        validator.machine(json(base.formatted("{\"default\":\"high\"}").replace("\"single_block\"",
+                "\"item\",\"operation_modes\":[\"in_inventory\"]")), "machines/r.json");
+        assertEquals(List.of("/processing/redstone/default", "/processing/redstone/player_editable", "/processing/redstone/modes", "/processing"),
+                pointers("FA-SCH-004"));
+    }
 }

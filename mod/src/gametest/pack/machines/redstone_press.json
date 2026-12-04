@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "id": "fatest:redstone_press",
+  "display_name": "Redstone Press Test Machine",
+  "gui": "fatest:mini_press",
+  "carrier": {
+    "type": "single_block"
+  },
+  "processing": {
+    "redstone": {
+      "default": "high"
+    }
+  },
+  "storages": [
+    { "id": "input", "resource_type": "foundry_apparatus:item", "slots": 1, "direction": "in" },
+    { "id": "output", "resource_type": "foundry_apparatus:item", "slots": 1, "direction": "out" }
+  ]
+}

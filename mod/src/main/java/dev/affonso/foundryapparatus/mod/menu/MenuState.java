@@ -14,8 +14,10 @@ import net.minecraft.resources.ResourceLocation;
 public record MenuState(List<Gauge> gauges, Optional<Progress> progress, Optional<Status> status, Optional<List<Side>> sides,
         List<Variable> variables) {
 
-    /** One storage's mode on each relative face (front, back, left, right, top, bottom, in that order), as enum names. */
-    /** One storage's mode on each face, and whether it ejects or pulls by itself. */
+    /**
+     * One storage's mode on each relative face (front, back, left, right, top, bottom, in that order, as enum names), and
+     * whether it ejects or pulls by itself.
+     */
     public record Side(String storage, List<String> modes, boolean eject, boolean pull) {
         public Side {
             modes = List.copyOf(modes);
@@ -40,8 +42,14 @@ public record MenuState(List<Gauge> gauges, Optional<Progress> progress, Optiona
     public record Progress(int elapsed, int duration) {
     }
 
-    /** The operational state and its reason code, as their enum names. */
-    public record Status(String state, String reason) {
+    /**
+     * The operational state and its reason code, as their enum names, and the redstone control mode the player may change
+     * (its enum name; empty when the screen offers no choice).
+     */
+    public record Status(String state, String reason, String redstone) {
+        public Status(String state, String reason) {
+            this(state, reason, "");
+        }
     }
 
     /**
@@ -86,6 +94,7 @@ public record MenuState(List<Gauge> gauges, Optional<Progress> progress, Optiona
         buf.writeOptional(state.status, (b, s) -> {
             b.writeUtf(s.state(), MAX_STRING);
             b.writeUtf(s.reason(), MAX_STRING);
+            b.writeUtf(s.redstone(), MAX_STRING);
         });
         buf.writeOptional(state.sides, (b, sides) -> {
             b.writeVarInt(sides.size());
@@ -118,7 +127,7 @@ public record MenuState(List<Gauge> gauges, Optional<Progress> progress, Optiona
                     buf.readVarLong(), buf.readVarLong()));
         }
         Optional<Progress> progress = buf.readOptional(b -> new Progress(b.readVarInt(), b.readVarInt()));
-        Optional<Status> status = buf.readOptional(b -> new Status(b.readUtf(MAX_STRING), b.readUtf(MAX_STRING)));
+        Optional<Status> status = buf.readOptional(b -> new Status(b.readUtf(MAX_STRING), b.readUtf(MAX_STRING), b.readUtf(MAX_STRING)));
         Optional<List<Side>> sides = buf.readOptional(b -> {
             int storages = b.readVarInt();
             if (storages < 0 || storages > MAX_GAUGES) {

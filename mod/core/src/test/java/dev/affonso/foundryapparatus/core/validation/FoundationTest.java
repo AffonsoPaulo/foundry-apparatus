@@ -188,7 +188,7 @@ class FoundationTest {
     @Test
     void builtinVocabularyBaseline() {
         var registry = BuiltinVocabulary.registry();
-        assertEquals(12, registry.widgetIds().size());
+        assertEquals(13, registry.widgetIds().size());
         assertEquals(3, registry.triggerIds().size());
         assertEquals(1, registry.conditionIds().size());
         assertEquals(2, registry.actionIds().size());

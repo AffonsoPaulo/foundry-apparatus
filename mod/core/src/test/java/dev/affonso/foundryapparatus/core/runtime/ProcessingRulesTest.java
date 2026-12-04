@@ -121,4 +121,27 @@ class ProcessingRulesTest {
         assertEquals(0, items(voiding, "input").totalCount(), "the raw iron was used");
         assertEquals(64, items(voiding, "output").totalCount(), "the ingot did not fit and was thrown away");
     }
+
+    @Test
+    void theRedstoneControlHoldsAndReleasesTheMachine() {
+        ApparatusInstance furnace = furnace(new ProcessingRules(ProcessingRules.OutputFull.PAUSE, ProcessingRules.Interrupted.PAUSE, 1,
+                new ProcessingRules.RedstoneControl(ProcessingRules.RedstoneMode.HIGH, java.util.List.of(ProcessingRules.RedstoneMode.HIGH,
+                        ProcessingRules.RedstoneMode.LOW), true)));
+        energy(furnace).insert(10_000, false);
+        run(furnace, 5);
+        assertEquals(StatusReasonCode.REDSTONE_DISABLED, furnace.reasonCode(), "'high' without a signal holds it");
+        assertTrue(furnace.isDormant());
+        furnace.setRedstonePower(7);
+        assertFalse(furnace.isDormant(), "the signal wakes it");
+        run(furnace, 30);
+        assertEquals(29, elapsed(furnace));
+        furnace.setRedstonePower(0);
+        run(furnace, 3);
+        assertEquals(StatusReasonCode.REDSTONE_DISABLED, furnace.reasonCode());
+        assertEquals(29, elapsed(furnace), "held, it keeps its progress");
+        furnace.setRedstoneMode(ProcessingRules.RedstoneMode.LOW);
+        assertFalse(furnace.isDormant(), "switching to 'low' with no signal lets it run again");
+        run(furnace, 71);
+        assertEquals(1, items(furnace, "output").totalCount());
+    }
 }

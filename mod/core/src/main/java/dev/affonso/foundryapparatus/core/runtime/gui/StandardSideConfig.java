@@ -35,6 +35,7 @@ public final class StandardSideConfig {
     static final int PANEL_HEIGHT = 90;
     private static final Identifier SIDE_CONFIG_PANEL = Identifier.of("foundry_apparatus", "side_config_panel");
     private static final Identifier SIDE_CONFIG_BUTTON = Identifier.of("foundry_apparatus", "side_config_button");
+    private static final Identifier REDSTONE_BUTTON = Identifier.of("foundry_apparatus", "redstone_button");
     private static final SourceSpan GENERATED = SourceSpan.of("<generated>", "");
     private static final WidgetStyle TAB = new WidgetStyle(Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
             Optional.empty(), Optional.of(WidgetStyle.Variant.TAB), Optional.empty(), java.util.OptionalInt.empty(), Optional.empty());
@@ -52,7 +53,7 @@ public final class StandardSideConfig {
      * @param storages ids of the storages pipes and cables can reach, in definition order (each its own tab)
      */
     public static GuiLayoutDefinition apply(GuiLayoutDefinition gui, List<String> storages) {
-        return applyTabs(gui, storages);
+        return applyTabs(gui, storages, false);
     }
 
     /**
@@ -60,22 +61,37 @@ public final class StandardSideConfig {
      * storage, or one tab for the whole machine. Each tab points at the first storage of its group.
      */
     public static GuiLayoutDefinition applyGrouped(GuiLayoutDefinition gui, List<SideGrouping.Member> storages) {
-        List<SideGrouping.Member> tabs = SideGrouping.tabs(SideGrouping.parse(gui.sideConfigGroup()), storages);
-        return applyTabs(gui, tabs.stream().map(SideGrouping.Member::id).toList());
+        return applyGrouped(gui, storages, false);
     }
 
-    private static GuiLayoutDefinition applyTabs(GuiLayoutDefinition gui, List<String> storages) {
-        boolean declared = gui.allWidgets().stream().anyMatch(w -> SIDE_CONFIG_PANEL.equals(w.type()));
-        if (!gui.autoSideConfig() || declared || storages.isEmpty()) {
+    /**
+     * As {@link #applyGrouped(GuiLayoutDefinition, List)}, plus a redstone control tab at the end of the column when
+     * {@code redstone} (players may choose the mode) and the layout places no {@code redstone_button} itself.
+     */
+    public static GuiLayoutDefinition applyGrouped(GuiLayoutDefinition gui, List<SideGrouping.Member> storages, boolean redstone) {
+        List<SideGrouping.Member> tabs = SideGrouping.tabs(SideGrouping.parse(gui.sideConfigGroup()), storages);
+        return applyTabs(gui, tabs.stream().map(SideGrouping.Member::id).toList(), redstone);
+    }
+
+    private static GuiLayoutDefinition applyTabs(GuiLayoutDefinition gui, List<String> storages, boolean redstone) {
+        boolean sides = !storages.isEmpty() && gui.allWidgets().stream().noneMatch(w -> SIDE_CONFIG_PANEL.equals(w.type()));
+        boolean redstoneTab = redstone && gui.allWidgets().stream().noneMatch(w -> REDSTONE_BUTTON.equals(w.type()));
+        if (!gui.autoSideConfig() || !sides && !redstoneTab) {
             return gui;
         }
-        List<GuiWidgetDefinition> tabs = new ArrayList<>(storages.size());
-        for (int i = 0; i < storages.size(); i++) {
-            String storage = storages.get(i);
-            tabs.add(new GuiWidgetDefinition("$side_" + storage, SIDE_CONFIG_BUTTON, 0, i * PITCH, TAB_WIDTH, TAB_HEIGHT,
-                    Optional.of(storage), params(Map.of("panel", PANEL_ID)), Optional.of(TAB), GENERATED));
+        List<GuiWidgetDefinition> tabs = new ArrayList<>(storages.size() + 1);
+        if (sides) {
+            for (int i = 0; i < storages.size(); i++) {
+                String storage = storages.get(i);
+                tabs.add(new GuiWidgetDefinition("$side_" + storage, SIDE_CONFIG_BUTTON, 0, i * PITCH, TAB_WIDTH, TAB_HEIGHT,
+                        Optional.of(storage), params(Map.of("panel", PANEL_ID)), Optional.of(TAB), GENERATED));
+            }
         }
-        int stripHeight = storages.size() * PITCH - (PITCH - TAB_HEIGHT);
+        if (redstoneTab) {
+            tabs.add(new GuiWidgetDefinition("$redstone", REDSTONE_BUTTON, 0, tabs.size() * PITCH, TAB_WIDTH, TAB_HEIGHT,
+                    Optional.empty(), params(Map.of()), Optional.of(TAB), GENERATED));
+        }
+        int stripHeight = tabs.size() * PITCH - (PITCH - TAB_HEIGHT);
         GuiPanelDefinition strip = new GuiPanelDefinition(STRIP_ID, GuiPanelDefinition.Show.ALWAYS, Optional.empty(),
                 Optional.of(new Anchor(Anchor.MAIN, Anchor.Side.RIGHT, -OVERLAP, 4, Anchor.Align.START)), OptionalInt.of(TAB_WIDTH),
                 OptionalInt.of(stripHeight), Optional.empty(), Optional.of(NO_FRAME), tabs, GENERATED);
@@ -84,7 +100,7 @@ public final class StandardSideConfig {
         GuiPanelDefinition panel = new GuiPanelDefinition(PANEL_ID, GuiPanelDefinition.Show.TOGGLE, Optional.empty(),
                 Optional.of(new Anchor(STRIP_ID, Anchor.Side.RIGHT, 2, 0, Anchor.Align.START)), OptionalInt.of(PANEL_WIDTH),
                 OptionalInt.of(PANEL_HEIGHT), Optional.empty(), List.of(faces), GENERATED);
-        return gui.withPanels(List.of(strip, panel));
+        return gui.withPanels(sides ? List.of(strip, panel) : List.of(strip));
     }
 
     private static JsonObject params(Map<String, String> values) {

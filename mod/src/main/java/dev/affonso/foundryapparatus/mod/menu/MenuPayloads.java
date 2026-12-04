@@ -82,6 +82,28 @@ public final class MenuPayloads {
         }
     }
 
+    /**
+     * The player's choice of redstone control mode: a mode's enum name, or {@link #NEXT} / {@link #PREVIOUS} to step
+     * through the modes the machine offers. Re-checked on the server.
+     */
+    public record RedstoneModeSet(int containerId, String mode) implements CustomPacketPayload {
+        public static final String NEXT = "NEXT";
+        public static final String PREVIOUS = "PREVIOUS";
+
+        public static final Type<RedstoneModeSet> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath("foundry_apparatus", "redstone_mode_set"));
+        public static final StreamCodec<FriendlyByteBuf, RedstoneModeSet> CODEC = StreamCodec.of(
+                (buf, p) -> {
+                    buf.writeVarInt(p.containerId());
+                    buf.writeUtf(p.mode(), 16);
+                },
+                buf -> new RedstoneModeSet(buf.readVarInt(), buf.readUtf(16)));
+
+        @Override
+        public Type<RedstoneModeSet> type() {
+            return TYPE;
+        }
+    }
+
     /** Turns automatic eject ({@code pull} false) or pull of some storages on or off (the side panel's buttons). */
     public record AutoTransferSet(int containerId, List<String> storageIds, boolean pull, boolean on) implements CustomPacketPayload {
 

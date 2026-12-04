@@ -148,6 +148,39 @@
           "minimum": 1,
           "default": 1,
           "description": "Ticks of progress lost per tick with 'interrupted': 'decay'."
+        },
+        "redstone": {
+          "description": "How a received redstone signal lets the machine run. Placed machines only (single blocks and multiblock controllers).",
+          "type": "object",
+          "properties": {
+            "default": {
+              "enum": [
+                "ignore",
+                "high",
+                "low"
+              ],
+              "description": "The mode a placed machine starts with. Default: the first of 'modes' ('ignore' when 'modes' is left out)."
+            },
+            "modes": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "ignore",
+                  "high",
+                  "low"
+                ]
+              },
+              "uniqueItems": true,
+              "minItems": 1,
+              "description": "The modes players may cycle through, in order. Default: all three."
+            },
+            "player_editable": {
+              "type": "boolean",
+              "default": true,
+              "description": "Whether players may change the mode from the screen (a button with the mode's icon)."
+            }
+          },
+          "additionalProperties": false
         }
       },
       "additionalProperties": false

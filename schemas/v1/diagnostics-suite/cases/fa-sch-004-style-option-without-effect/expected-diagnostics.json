@@ -3,6 +3,6 @@
   "description": "A widget style sets an option its widget type does not use (only buttons have 'variant').",
   "applicability": ["fs", "zip", "browser"],
   "diagnostics": [
-    {"code": "FA-SCH-004", "file": "guis/main.json", "fieldPath": "/widgets/0/style/variant", "suggestion": "Change 'variant' to only panel_button and side_config_button have 'variant'."}
+    {"code": "FA-SCH-004", "file": "guis/main.json", "fieldPath": "/widgets/0/style/variant", "suggestion": "Change 'variant' to only buttons (panel_button, side_config_button, redstone_button) have 'variant'."}
   ]
 }

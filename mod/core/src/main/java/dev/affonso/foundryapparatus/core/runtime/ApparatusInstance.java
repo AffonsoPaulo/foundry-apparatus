@@ -186,13 +186,50 @@ public final class ApparatusInstance {
         }
     }
 
+    private int receivedPower;
+    private dev.affonso.foundryapparatus.core.model.ProcessingRules.RedstoneMode redstoneMode;
+
     /** Received redstone power changed (event-driven, never polled per tick). */
     public void setRedstonePower(int power) {
+        if (power != receivedPower) {
+            boolean before = redstoneAllows();
+            receivedPower = power;
+            if (before != redstoneAllows()) {
+                wake(); // the redstone control just let it run, or must stop it
+            }
+        }
         for (ResourceStorage s : storages.values()) {
             if (s instanceof RedstoneResourceStorage r) {
                 r.setReceivedPower(power);
             }
         }
+    }
+
+    /** The strongest redstone signal the machine receives now. */
+    public int receivedPower() {
+        return receivedPower;
+    }
+
+    /** The redstone control mode in effect (the definition's default until the host sets the player's choice). */
+    public dev.affonso.foundryapparatus.core.model.ProcessingRules.RedstoneMode redstoneMode() {
+        return redstoneMode == null ? definition().processing().redstone().defaultMode() : redstoneMode;
+    }
+
+    /** Sets the redstone control mode; wakes the machine when that changes whether it may run. */
+    public void setRedstoneMode(dev.affonso.foundryapparatus.core.model.ProcessingRules.RedstoneMode mode) {
+        if (mode == redstoneMode()) {
+            return;
+        }
+        boolean before = redstoneAllows();
+        redstoneMode = mode;
+        if (before != redstoneAllows()) {
+            wake();
+        }
+    }
+
+    /** Whether the redstone control lets the machine run with the signal it receives now. */
+    public boolean redstoneAllows() {
+        return redstoneMode().allows(receivedPower);
     }
 
     /** Whether some upgrades no longer fit the upgrade slots and wait to be dropped next to the machine. */

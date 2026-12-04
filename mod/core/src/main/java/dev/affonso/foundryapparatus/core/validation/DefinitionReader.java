@@ -551,7 +551,8 @@ public final class DefinitionReader {
     }
 
     private static final Set<String> HIGHLIGHTED = Set.of("foundry_apparatus:item_slot", "foundry_apparatus:resource_gauge");
-    private static final Set<String> BUTTONS = Set.of("foundry_apparatus:panel_button", "foundry_apparatus:side_config_button");
+    private static final Set<String> BUTTONS = Set.of("foundry_apparatus:panel_button", "foundry_apparatus:side_config_button",
+            "foundry_apparatus:redstone_button");
     private static final Set<String> FILLED = Set.of("foundry_apparatus:resource_gauge", "foundry_apparatus:progress_bar");
 
     /**
@@ -577,9 +578,9 @@ public final class DefinitionReader {
                 .map(v -> WidgetStyle.Depth.valueOf(v.toUpperCase(Locale.ROOT)));
         boolean panel = kind.equals("panel");
         noEffect(s, "highlight", !HIGHLIGHTED.contains(kind), "only item_slot and resource_gauge widgets have 'highlight'");
-        noEffect(s, "hover_sprite", !BUTTONS.contains(kind), "only panel_button and side_config_button have 'hover_sprite'");
-        noEffect(s, "selected_sprite", !BUTTONS.contains(kind), "only panel_button and side_config_button have 'selected_sprite'");
-        noEffect(s, "variant", !BUTTONS.contains(kind), "only panel_button and side_config_button have 'variant'");
+        noEffect(s, "hover_sprite", !BUTTONS.contains(kind), "only buttons (panel_button, side_config_button, redstone_button) have 'hover_sprite'");
+        noEffect(s, "selected_sprite", !BUTTONS.contains(kind), "only buttons (panel_button, side_config_button, redstone_button) have 'selected_sprite'");
+        noEffect(s, "variant", !BUTTONS.contains(kind), "only buttons (panel_button, side_config_button, redstone_button) have 'variant'");
         noEffect(s, "fill_sprite", !FILLED.contains(kind), "only resource_gauge and progress_bar have 'fill_sprite'");
         noEffect(s, "frame", !panel, "only panels have 'frame'");
         noEffect(s, "depth", !panel, "only panels have 'depth'");
