@@ -60,6 +60,11 @@ import java.util.Set;
  */
 public final class ApparatusValidator {
 
+    /** Range of an item machine's {@code max_state_bytes}: the mod's hard cap keeps every item small enough to send to clients. */
+    public static final int MIN_ITEM_STATE_BYTES = 4096;
+    public static final int MAX_ITEM_STATE_BYTES = 1 << 20;
+
+
     private final ValidationContext ctx;
     private final DefinitionReader reader;
     private final IdentityValidator identity;
@@ -137,7 +142,8 @@ public final class ApparatusValidator {
         UpgradeConfig upgrades = upgrades(r);
         if (carrier.isPresent() && carrier.get() instanceof ItemCarrier item
                 && (!storages.isEmpty() || !variables.isEmpty()) && item.declaredMaxStackSize() > 1) {
-            carrier = Optional.of(new ItemCarrier(item.operationModes(), 1, item.declaredMaxStackSize(), item.barBinding(), item.openScreen()));
+            carrier = Optional.of(new ItemCarrier(item.operationModes(), 1, item.declaredMaxStackSize(), item.barBinding(), item.openScreen(),
+                    item.maxStateBytes()));
         }
         Optional<DefinitionHeader> header = parts.map(p -> reader.finishHeader(p, r));
         if (header.isEmpty()) {
@@ -629,7 +635,7 @@ public final class ApparatusValidator {
     }
 
     private ItemCarrier item(ObjectReader r) {
-        r.allow("operation_modes", "max_stack_size", "bar_binding", "open_screen");
+        r.allow("operation_modes", "max_stack_size", "bar_binding", "open_screen", "max_state_bytes");
         Set<ItemOperationMode> modes = EnumSet.noneOf(ItemOperationMode.class);
         Optional<JsonArray> array = r.array("operation_modes", true);
         array.ifPresent(a -> {
@@ -655,7 +661,9 @@ public final class ApparatusValidator {
         CarrierDefinition.ScreenOpening opening = r.enumValue("open_screen", false, List.of("use", "sneak_use", "never"))
                 .map(v -> CarrierDefinition.ScreenOpening.valueOf(v.toUpperCase(Locale.ROOT)))
                 .orElse(ItemCarrier.defaultOpening(modes));
-        return new ItemCarrier(modes, stack, stack, bar, opening);
+        java.util.OptionalLong maxState = r.integer("max_state_bytes", false, MIN_ITEM_STATE_BYTES, MAX_ITEM_STATE_BYTES);
+        return new ItemCarrier(modes, stack, stack, bar, opening,
+                maxState.isPresent() ? java.util.OptionalInt.of((int) maxState.getAsLong()) : java.util.OptionalInt.empty());
     }
 
     private Optional<RotationMode> rotation(ObjectReader r, String name) {

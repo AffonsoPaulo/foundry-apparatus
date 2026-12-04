@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "id": "fatest:tiny_press",
+  "type": "foundry_apparatus:machine_recipe",
+  "machines": [
+    "fatest:tiny_press"
+  ],
+  "duration": 10,
+  "inputs": [
+    {
+      "type": "foundry_apparatus:item",
+      "id": "minecraft:cobblestone",
+      "amount": 1
+    }
+  ],
+  "outputs": [
+    {
+      "type": "foundry_apparatus:item",
+      "id": "minecraft:stone",
+      "amount": 1
+    }
+  ]
+}

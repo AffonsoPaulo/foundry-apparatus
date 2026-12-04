@@ -103,7 +103,7 @@ public final class ItemHost implements MenuHost {
             player.displayClientMessage(Component.translatable("message.foundry_apparatus.item_machine.nested"), true);
             return false;
         }
-        int limit = DefensiveLimits.defaults().runtimeDefaults().maxItemStateBytes();
+        int limit = machine.stateLimit();
         int added = incoming.isEmpty() ? 0 : incoming.save(player.registryAccess()).sizeInBytes();
         if (machine.stateBytes() + added > limit) {
             player.displayClientMessage(Component.translatable("message.foundry_apparatus.item_machine.too_large", limit / 1024), true);

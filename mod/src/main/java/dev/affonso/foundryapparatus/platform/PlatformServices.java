@@ -46,6 +46,12 @@ public interface PlatformServices {
      */
     com.google.gson.JsonObject componentIngredient(String items, com.google.gson.JsonObject components, boolean strict);
 
+    /** Effective configuration values (published defaults until the loader's configuration is loaded). */
+    RuntimeSettings settings();
+
+    /** Whether the running server is a dedicated server (false on the client and in single player). */
+    boolean isDedicatedServer();
+
     /** The implementation installed by the running loader. */
     static PlatformServices get() {
         PlatformServices services = Holder.instance;

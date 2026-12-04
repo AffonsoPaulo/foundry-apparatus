@@ -66,4 +66,14 @@ public final class NeoForgePlatformServices implements PlatformServices {
         json.addProperty("strict", strict);
         return json;
     }
+
+    @Override
+    public dev.affonso.foundryapparatus.platform.RuntimeSettings settings() {
+        return dev.affonso.foundryapparatus.platform.neoforge.config.FoundryConfig.settings();
+    }
+
+    @Override
+    public boolean isDedicatedServer() {
+        return net.neoforged.fml.loading.FMLEnvironment.dist.isDedicatedServer();
+    }
 }

@@ -24,7 +24,12 @@ public final class SafePackFileWriter {
     private static final Set<String> DESTINATIONS = Set.of("exports", "machines");
 
     /** Who asked for the write. */
-    public record Requester(String name, boolean player, boolean dedicatedServer) {
+    public record Requester(String name, boolean player, boolean dedicatedServer, boolean serverWriteEnabled) {
+        /** A requester on a server where {@code commands.server_write_enabled} is off (the default). */
+        public Requester(String name, boolean player, boolean dedicatedServer) {
+            this(name, player, dedicatedServer, false);
+        }
+
         public static Requester console(boolean dedicatedServer) {
             return new Requester("console", false, dedicatedServer);
         }
@@ -69,8 +74,8 @@ public final class SafePackFileWriter {
     }
 
     private Result attempt(String relative, String content, boolean overwrite, Requester requester) {
-        if (requester.player() && requester.dedicatedServer()) {
-            return new Result(Outcome.REJECTED_DEDICATED_SERVER_DISABLED, null, "players cannot write files on a dedicated server; run it from the console");
+        if (requester.player() && requester.dedicatedServer() && !requester.serverWriteEnabled()) {
+            return new Result(Outcome.REJECTED_DEDICATED_SERVER_DISABLED, null, "players cannot write files on a dedicated server; run it from the console, or set commands.server_write_enabled = true in the server config");
         }
         String normalized = relative.replace('\\', '/');
         int slash = normalized.indexOf('/');

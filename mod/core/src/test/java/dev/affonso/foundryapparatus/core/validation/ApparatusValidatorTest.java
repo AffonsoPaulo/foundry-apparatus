@@ -425,4 +425,12 @@ class ApparatusValidatorTest {
         assertEquals(dev.affonso.foundryapparatus.core.model.CarrierDefinition.ScreenOpening.NEVER,
                 carrier.apply(base.formatted("[\"on_use\"]", ",\"open_screen\":\"never\"")).openScreen());
     }
+
+    @Test
+    void anItemMachineMayLowerOrRaiseItsStateLimitWithinTheModCap() {
+        String m = "{\"schema_version\":1,\"id\":\"mypack:x\",\"display_name\":\"X\",\"carrier\":{\"type\":\"item\",\"operation_modes\":[\"in_hand\"],\"max_state_bytes\":%d}}";
+        ItemCarrier ok = (ItemCarrier) validator.machine(json(m.formatted(8192)), "machines/x.json").orElseThrow().definition().carrier();
+        assertEquals(8192, ok.maxStateBytes().getAsInt());
+        assertTrue(validator.machine(json(m.formatted(2 << 20)), "machines/x.json").isEmpty() || !codes().isEmpty(), "over the cap is reported");
+    }
 }
