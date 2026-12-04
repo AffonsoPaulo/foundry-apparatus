@@ -292,7 +292,9 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
                     MenuPayloads.sendToServer(new MenuPayloads.TankInteract(menu.containerId, w.storage(), button == 1));
                     return true;
                 }
-                if (menu.getCarried().isEmpty() && menu.gauge(w.storage()).filter(g -> g.kind() == MenuState.GaugeKind.XP).isPresent()) {
+                int action = button == 0 ? MenuLayout.XP_DEPOSIT : MenuLayout.XP_WITHDRAW;
+                if (menu.getCarried().isEmpty() && w.target() > 0 && (w.target() & action) != 0
+                        && menu.gauge(w.storage()).filter(g -> g.kind() == MenuState.GaugeKind.XP).isPresent()) {
                     int levels = Screen.hasShiftDown() ? w.limit() : w.slot();
                     MenuPayloads.sendToServer(new MenuPayloads.XpInteract(menu.containerId, w.storage(), button == 0, levels));
                     sound();
@@ -880,8 +882,11 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
         if (menu.getCarried().isEmpty()) {
             MenuLayout.Widget w = menu.layout().widgets().stream()
                     .filter(x -> x.kind() == MenuLayout.Kind.RESOURCE_GAUGE && x.storage().equals(g.storage())).findFirst().orElse(null);
-            if (w != null) {
-                lines.add(Component.translatable("gui.foundry_apparatus.gauge.xp_hint", w.slot(), w.limit()));
+            if (w != null && w.target() > 0) {
+                boolean in = (w.target() & MenuLayout.XP_DEPOSIT) != 0;
+                boolean out = (w.target() & MenuLayout.XP_WITHDRAW) != 0;
+                String key = in && out ? "xp_hint" : in ? "xp_hint_in" : "xp_hint_out";
+                lines.add(Component.translatable("gui.foundry_apparatus.gauge." + key, w.slot(), w.limit()));
             }
         }
         return lines;

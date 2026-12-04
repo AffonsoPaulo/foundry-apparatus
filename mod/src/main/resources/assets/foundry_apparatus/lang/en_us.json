@@ -75,6 +75,8 @@
   "gui.foundry_apparatus.gauge.fluid_hint": "Left-click: pour in · Right-click: fill the container",
   "gui.foundry_apparatus.gauge.xp": "Experience: %s / %s points",
   "gui.foundry_apparatus.gauge.xp_hint": "Left-click: put in %1$s level(s) · Right-click: take out · Shift: %2$s",
+  "gui.foundry_apparatus.gauge.xp_hint_in": "Left-click: put in %1$s level(s) · Shift: %2$s",
+  "gui.foundry_apparatus.gauge.xp_hint_out": "Right-click: take out %1$s level(s) · Shift: %2$s",
   "gui.foundry_apparatus.side.title": "Side configuration",
   "gui.foundry_apparatus.side.mode.in": "Input",
   "gui.foundry_apparatus.side.mode.out": "Output",

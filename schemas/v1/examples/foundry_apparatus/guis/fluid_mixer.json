@@ -100,9 +100,9 @@
     {
       "id": "heat",
       "type": "foundry_apparatus:variable_bar",
-      "x": 50,
-      "y": 70,
-      "width": 76,
+      "x": 72,
+      "y": 58,
+      "width": 62,
       "height": 6,
       "target_binding": "heat",
       "params": {
