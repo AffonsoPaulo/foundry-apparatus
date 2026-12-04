@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "id": "fatest:locked_press",
+  "type": "foundry_apparatus:machine_recipe",
+  "machines": [
+    "fatest:locked_sides"
+  ],
+  "duration": 20,
+  "inputs": [
+    { "type": "foundry_apparatus:item", "id": "minecraft:cobblestone", "amount": 1 }
+  ],
+  "outputs": [
+    { "type": "foundry_apparatus:item", "id": "minecraft:stone", "amount": 1 }
+  ]
+}

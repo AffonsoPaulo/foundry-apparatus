@@ -116,9 +116,11 @@ tasks.register("generateVanillaCatalog") {
 }
 
 // The GameTest server loads the official example pack as its pack folder (<game dir>/foundry_apparatus), so the tests
-// exercise exactly the documents published with the schema.
+// exercise exactly the documents published with the schema. A few test-only machines (namespace `fatest`, under
+// src/gametest/pack) are added beside it, for cases the examples don't cover, such as every resource type at once.
 val syncGameTestPack = tasks.register<Sync>("syncGameTestPack") {
     from(rootProject.file("../schemas/v1/examples/foundry_apparatus"))
+    from(rootProject.file("src/gametest/pack"))
     into(file("../../run/gametest/foundry_apparatus"))
 }
 // Datapack fixtures (machine recipes from a datapack, some broken on purpose) go to the GameTest world only, so they

@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "id": "fatest:locked_sides",
+  "width": 176,
+  "height": 166,
+  "widgets": [
+    { "id": "stuff", "type": "foundry_apparatus:item_slot", "x": 79, "y": 34, "width": 18, "height": 18, "target_binding": "stuff" },
+    { "id": "inventory", "type": "foundry_apparatus:player_inventory", "x": 7, "y": 83, "width": 162, "height": 76 }
+  ]
+}
