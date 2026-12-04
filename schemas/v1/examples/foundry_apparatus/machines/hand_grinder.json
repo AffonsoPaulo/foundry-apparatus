@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "id": "example:hand_grinder",
+  "display_name": "Hand Grinder",
+  "carrier": {
+    "type": "item",
+    "operation_modes": [
+      "on_use"
+    ]
+  },
+  "storages": [
+    {
+      "id": "input",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "in"
+    },
+    {
+      "id": "output",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "out"
+    }
+  ],
+  "gui": "example:hand_grinder",
+  "visual": {
+    "model": "minecraft:block/grindstone"
+  }
+}

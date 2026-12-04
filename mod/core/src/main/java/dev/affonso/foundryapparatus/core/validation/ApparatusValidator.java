@@ -137,7 +137,7 @@ public final class ApparatusValidator {
         UpgradeConfig upgrades = upgrades(r);
         if (carrier.isPresent() && carrier.get() instanceof ItemCarrier item
                 && (!storages.isEmpty() || !variables.isEmpty()) && item.declaredMaxStackSize() > 1) {
-            carrier = Optional.of(new ItemCarrier(item.operationModes(), 1, item.declaredMaxStackSize(), item.barBinding()));
+            carrier = Optional.of(new ItemCarrier(item.operationModes(), 1, item.declaredMaxStackSize(), item.barBinding(), item.openScreen()));
         }
         Optional<DefinitionHeader> header = parts.map(p -> reader.finishHeader(p, r));
         if (header.isEmpty()) {
@@ -629,7 +629,7 @@ public final class ApparatusValidator {
     }
 
     private ItemCarrier item(ObjectReader r) {
-        r.allow("operation_modes", "max_stack_size", "bar_binding");
+        r.allow("operation_modes", "max_stack_size", "bar_binding", "open_screen");
         Set<ItemOperationMode> modes = EnumSet.noneOf(ItemOperationMode.class);
         Optional<JsonArray> array = r.array("operation_modes", true);
         array.ifPresent(a -> {
@@ -652,7 +652,10 @@ public final class ApparatusValidator {
         });
         int stack = r.integer("max_stack_size", 1, 99, 1);
         Optional<String> bar = r.localName("bar_binding", false);
-        return new ItemCarrier(modes, stack, stack, bar);
+        CarrierDefinition.ScreenOpening opening = r.enumValue("open_screen", false, List.of("use", "sneak_use", "never"))
+                .map(v -> CarrierDefinition.ScreenOpening.valueOf(v.toUpperCase(Locale.ROOT)))
+                .orElse(ItemCarrier.defaultOpening(modes));
+        return new ItemCarrier(modes, stack, stack, bar, opening);
     }
 
     private Optional<RotationMode> rotation(ObjectReader r, String name) {

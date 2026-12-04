@@ -1,0 +1,134 @@
+---
+title: Item Machines
+description: Machines that live inside an item - a pocket furnace that smelts in your inventory, a hand grinder that works while you hold the button.
+since: 0.1.0
+---
+
+An item machine is a machine players carry around. It has the same [storages](/docs/the-basics/storages), the same
+[recipes](/docs/the-basics/recipes) and the same [screen](/docs/the-basics/screens) as a machine block, but everything
+it holds lives **inside the item itself**. Drop it, put it in a chest, log out: the contents travel with it.
+
+## A first item machine
+
+Here is a pocket furnace that smelts while it sits anywhere in your inventory:
+
+```json title="foundry_apparatus/machines/pocket_furnace.json"
+{
+  "schema_version": 1,
+  "id": "mypack:pocket_furnace",
+  "display_name": "Pocket Furnace",
+  "gui": "mypack:pocket_furnace",
+  "carrier": {
+    "type": "item",
+    "operation_modes": [
+      "in_inventory"
+    ]
+  },
+  "storages": [
+    {
+      "id": "input",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "in"
+    },
+    {
+      "id": "output",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "out"
+    }
+  ],
+  "visual": {
+    "model": "minecraft:block/furnace"
+  }
+}
+```
+
+- `"type": "item"` makes the machine an item instead of a block. It shows up in the creative tab like any item.
+- `operation_modes` says **when** the machine works. It is explained [below](#when-it-works).
+- `gui` is an ordinary [screen](/docs/the-basics/screens). Right-click with the item to open it.
+- `visual.model` is the model the item shows. Any item or block model works.
+
+Give it a [recipe](/docs/the-basics/recipes) like any machine, with `"machines": ["mypack:pocket_furnace"]`, and it
+smelts while you walk around.
+
+## When it works
+
+| Mode | The machine works while... |
+|---|---|
+| `in_inventory` | the item is anywhere in the player's inventory, hands and armor included. |
+| `in_hand` | the item is in the main hand or the off hand. Put it away and it pauses, keeping its progress. |
+| `on_use` | the player holds the use button with the item, like drawing a bow. |
+
+You can list more than one mode: the machine works whenever **any** of them is met.
+
+```json
+"operation_modes": [
+  "in_hand",
+  "on_use"
+]
+```
+
+An item machine only works for players. It does not work inside chests, item frames or dropped on the ground: there it
+simply keeps what it holds until a player picks it up.
+
+## Opening its screen
+
+`open_screen` says how a player opens the machine's screen:
+
+| Value | Opens the screen |
+|---|---|
+| `use` | right-click with the item. |
+| `sneak_use` | sneak and right-click. |
+| `never` | never, even if the machine has a `gui`. |
+
+You usually do not need it. By default an `on_use` machine opens its screen with **sneak + right-click** (plain
+right-click runs it), and every other machine opens it with a plain right-click.
+
+```json
+"carrier": {
+  "type": "item",
+  "operation_modes": [
+    "on_use"
+  ],
+  "open_screen": "sneak_use"
+}
+```
+
+## Showing how full it is
+
+`bar_binding` names a storage whose fill is drawn as a bar on the item, like the durability bar of a tool:
+
+```json
+"carrier": {
+  "type": "item",
+  "operation_modes": [
+    "in_inventory"
+  ],
+  "bar_binding": "energy"
+}
+```
+
+The tooltip of an item machine with contents lists what it holds ("Energy: 10,000 FE", "Input: 4 items").
+
+## Safety rules
+
+Item machines can move around a lot, so a few rules keep their contents from being lost or copied:
+
+- **Its slot is locked while its screen is open.** You cannot pick it up, throw it, swap it with a number key or the
+  off-hand key, or collect it with a double-click until you close the screen. If something else takes it out of the
+  slot, the screen closes.
+- **No machines inside machines.** An item machine with contents does not go into a shulker box, a bundle or another
+  container item, nor into the storages of another item machine. A brand new, never used one still fits.
+- **A size limit.** Everything an item machine holds must fit in 64 KiB (`maxItemStateBytes`). Putting something in that
+  would go over the limit is refused, and the report shows `FA-RT-008`.
+- **No redstone.** An item has no faces for redstone, so a redstone storage or a redstone ingredient on an item machine is
+  ignored with `FA-RT-009`.
+- **One per stack.** An item machine that holds anything never stacks, so two machines never share their contents.
+
+## What it does not do (yet)
+
+- Other mods cannot charge, fill or empty an item machine from their own slots yet (a charger charging it, a tank
+  filling it).
+- The colour of the bar is fixed per resource type (energy yellow, fluid blue, experience green, items grey).
+- `curio_trinket` (working from a Curios or Trinkets slot) arrives with those integrations.

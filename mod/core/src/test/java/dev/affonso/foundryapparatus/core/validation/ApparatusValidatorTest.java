@@ -85,7 +85,7 @@ class ApparatusValidatorTest {
         List<ValidationDiagnostic> notInfo = ctx.out().diagnostics().stream()
                 .filter(d -> d.severity() != DiagnosticSeverity.INFO).toList();
         assertTrue(notInfo.isEmpty(), () -> "unexpected: " + notInfo);
-        assertEquals(5, machines.size());
+        assertEquals(7, machines.size());
         assertEquals(2, blocks.size());
         // Only phase-gate infos are allowed.
         ctx.out().diagnostics().forEach(d -> assertEquals("FA-COMPAT-006", d.code()));
@@ -410,5 +410,19 @@ class ApparatusValidatorTest {
     void durableItemsStackToOne() {
         validator.item(json("{\"schema_version\":1,\"id\":\"mypack:w\",\"display_name\":\"W\",\"kind\":\"assembly_tool\",\"max_durability\":10,\"max_stack_size\":16}"), "items/w.json");
         assertEquals(List.of("/max_stack_size"), pointers("FA-SCH-004"));
+    }
+
+    @Test
+    void anItemMachineOpensItsScreenBySneakingWhenPlainUseRunsIt() {
+        java.util.function.Function<String, ItemCarrier> carrier = json -> {
+            return (ItemCarrier) validator.machine(json(json), "machines/x.json").orElseThrow().definition().carrier();
+        };
+        String base = "{\"schema_version\":1,\"id\":\"mypack:x\",\"display_name\":\"X\",\"carrier\":{\"type\":\"item\",\"operation_modes\":%s%s}}";
+        assertEquals(dev.affonso.foundryapparatus.core.model.CarrierDefinition.ScreenOpening.SNEAK_USE,
+                carrier.apply(base.formatted("[\"on_use\"]", "")).openScreen());
+        assertEquals(dev.affonso.foundryapparatus.core.model.CarrierDefinition.ScreenOpening.USE,
+                carrier.apply(base.formatted("[\"in_inventory\"]", "")).openScreen());
+        assertEquals(dev.affonso.foundryapparatus.core.model.CarrierDefinition.ScreenOpening.NEVER,
+                carrier.apply(base.formatted("[\"on_use\"]", ",\"open_screen\":\"never\"")).openScreen());
     }
 }

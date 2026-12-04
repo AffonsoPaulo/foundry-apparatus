@@ -55,4 +55,19 @@ public interface MenuHost {
     default boolean resetSides() {
         return false;
     }
+
+    /** The viewer's inventory slot the screen locks (an item machine's own slot), or -1. */
+    default int lockedSlot() {
+        return -1;
+    }
+
+    /** Whether {@code player}, who used the machine at {@code pos}, can still use its screen. */
+    default boolean reachable(net.minecraft.world.entity.player.Player player, net.minecraft.core.BlockPos pos) {
+        return player.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) <= 64.0;
+    }
+
+    /** Whether the screen may put {@code incoming} into the machine (beyond the storages' own rules). */
+    default boolean accepts(net.minecraft.world.item.ItemStack incoming) {
+        return true;
+    }
 }

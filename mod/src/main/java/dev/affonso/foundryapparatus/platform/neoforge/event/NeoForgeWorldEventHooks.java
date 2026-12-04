@@ -84,5 +84,8 @@ public final class NeoForgeWorldEventHooks {
             }
         });
         NeoForge.EVENT_BUS.addListener(ServerStoppedEvent.class, e -> MultiblockWorlds.clear());
+        NeoForge.EVENT_BUS.addListener(ServerStoppedEvent.class, e -> dev.affonso.foundryapparatus.mod.item.ItemMachines.clear());
+        NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.tick.ServerTickEvent.Post.class,
+                e -> dev.affonso.foundryapparatus.mod.item.ItemMachines.sweep(e.getServer().overworld().getGameTime()));
     }
 }

@@ -41,15 +41,17 @@ final class ClientInputRules {
         if (dev.affonso.foundryapparatus.core.runtime.ApparatusInstance.UPGRADES.equals(storageId)) {
             return acceptsUpgrade(machineId, stack);
         }
-        Optional<StorageSlotSpec> spec = RuntimeSnapshotHolder.startup()
-                .map(s -> s.startupModels().machines().get(machineId))
+        Optional<ApparatusDefinition> machine = RuntimeSnapshotHolder.startup().map(s -> s.startupModels().machines().get(machineId));
+        Optional<StorageSlotSpec> spec = machine
                 .flatMap((ApparatusDefinition d) -> d.storages().stream().filter(s -> s.id().equals(storageId)).findFirst());
+        boolean itemMachine = machine.map(d -> d.carrier() instanceof dev.affonso.foundryapparatus.core.model.CarrierDefinition.ItemCarrier)
+                .orElse(false);
         if (spec.isEmpty() || spec.get().direction() == StorageSlotSpec.Direction.OUT) {
             return false;
         }
         StorageFactory factory = new StorageFactory(MinecraftTagLookup.INSTANCE, new MinecraftComponents(level.registryAccess()));
         ItemVariant variant = MinecraftVariants.toVariant(stack, level.registryAccess());
-        boolean allowed = factory.create(spec.get(), false).filter(ItemResourceStorage.class::isInstance)
+        boolean allowed = factory.create(spec.get(), itemMachine).filter(ItemResourceStorage.class::isInstance)
                 .map(s -> ((ItemResourceStorage) s).accepts(variant)).orElse(false);
         if (!allowed || spec.get().direction() != StorageSlotSpec.Direction.IN || spec.get().acceptAnyItem()) {
             return allowed;

@@ -37,6 +37,8 @@ class RegistryManifestTest {
                 entry("example:electric_furnace", Kind.SINGLE_BLOCK_MACHINE),
                 entry("example:fluid_input_hatch", Kind.HATCH),
                 entry("example:fluid_mixer", Kind.SINGLE_BLOCK_MACHINE),
+                entry("example:hand_grinder", Kind.ITEM_MACHINE),
+                entry("example:pocket_furnace", Kind.ITEM_MACHINE),
                 entry("example:portable_charger", Kind.ITEM_MACHINE),
                 entry("example:speed_upgrade", Kind.UPGRADE),
                 entry("example:steel_casing", Kind.CASING)), manifest.entries()); // the controllerless altar registers no block

@@ -393,6 +393,14 @@
         },
         "bar_binding": {
           "$ref": "common.schema.json#/$defs/local_name"
+        },
+        "open_screen": {
+          "description": "How a player opens the item's screen: 'use' (right-click), 'sneak_use' (sneak + right-click) or 'never'. Defaults to 'sneak_use' when the item runs 'on_use' (plain use then runs it), otherwise 'use'.",
+          "enum": [
+            "use",
+            "sneak_use",
+            "never"
+          ]
         }
       },
       "additionalProperties": false

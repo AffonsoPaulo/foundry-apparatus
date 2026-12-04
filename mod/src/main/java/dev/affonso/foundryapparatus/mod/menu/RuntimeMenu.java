@@ -46,7 +46,6 @@ import org.slf4j.LoggerFactory;
 public final class RuntimeMenu extends AbstractContainerMenu {
 
     private static final Logger LOGGER = LoggerFactory.getLogger("Foundry Apparatus");
-    private static final double MAX_DISTANCE_SQR = 8.0 * 8.0;
     private static final int DELTA_INTERVAL_TICKS = 2;
     /** Keeps the encoded layout well inside NeoForge's 32600-byte limit for menu opening data. */
     private static final int MAX_OPEN_BYTES = 30_000;
@@ -59,6 +58,8 @@ public final class RuntimeMenu extends AbstractContainerMenu {
     @Nullable private final Player owner;
     private long generation;
     private final int machineSlotCount;
+    /** The viewer's inventory slot this screen locks (an item machine's own slot), or -1. */
+    private final int lockedSlot;
 
     // Server side
     @Nullable private final MenuHost entity;
@@ -73,8 +74,9 @@ public final class RuntimeMenu extends AbstractContainerMenu {
     private MenuState.Status status = new MenuState.Status("IDLE", "NONE");
 
     private RuntimeMenu(int containerId, Inventory inventory, MenuLayout layout, BlockPos pos, Identifier machineId, long generation,
-            @Nullable MenuHost entity, @Nullable ApparatusInstance openedInstance) {
+            @Nullable MenuHost entity, @Nullable ApparatusInstance openedInstance, int lockedSlot) {
         super(type, containerId);
+        this.lockedSlot = lockedSlot;
         this.layout = layout;
         this.pos = pos;
         this.machineId = machineId;
@@ -95,11 +97,12 @@ public final class RuntimeMenu extends AbstractContainerMenu {
             if (w.kind() == MenuLayout.Kind.PLAYER_INVENTORY) {
                 for (int row = 0; row < 3; row++) {
                     for (int col = 0; col < 9; col++) {
-                        addSlot(new PanelSlot(this, inventory, col + row * 9 + 9, w.x() + 1 + col * 18, w.y() + 1 + row * 18, w.layer()));
+                        addSlot(new PanelSlot(this, inventory, col + row * 9 + 9, w.x() + 1 + col * 18, w.y() + 1 + row * 18, w.layer(),
+                                col + row * 9 + 9 == lockedSlot));
                     }
                 }
                 for (int col = 0; col < 9; col++) {
-                    addSlot(new PanelSlot(this, inventory, col, w.x() + 1 + col * 18, w.y() + 59, w.layer()));
+                    addSlot(new PanelSlot(this, inventory, col, w.x() + 1 + col * 18, w.y() + 59, w.layer(), col == lockedSlot));
                 }
             }
         }
@@ -128,11 +131,28 @@ public final class RuntimeMenu extends AbstractContainerMenu {
     static final class PanelSlot extends Slot {
         private final RuntimeMenu menu;
         private final int layer;
+        private final boolean locked;
 
-        PanelSlot(RuntimeMenu menu, Inventory inventory, int index, int x, int y, int layer) {
+        PanelSlot(RuntimeMenu menu, Inventory inventory, int index, int x, int y, int layer, boolean locked) {
             super(inventory, index, x, y);
             this.menu = menu;
             this.layer = layer;
+            this.locked = locked;
+        }
+
+        /** The item machine whose screen this is: it cannot be taken, swapped or replaced while the screen is open. */
+        boolean locked() {
+            return locked;
+        }
+
+        @Override
+        public boolean mayPickup(Player player) {
+            return !locked && super.mayPickup(player);
+        }
+
+        @Override
+        public boolean mayPlace(ItemStack stack) {
+            return !locked && super.mayPlace(stack);
         }
 
         @Override
@@ -155,10 +175,11 @@ public final class RuntimeMenu extends AbstractContainerMenu {
     /** The client half, built from the opening data the server wrote in {@link #open}. */
     public static RuntimeMenu client(int containerId, Inventory inventory, RegistryFriendlyByteBuf buf) {
         BlockPos pos = buf.readBlockPos();
+        int lockedSlot = buf.readVarInt() - 1;
         Identifier machineId = MinecraftVariants.id(buf.readResourceLocation());
         long generation = buf.readVarLong();
         MenuLayout layout = MenuLayout.CODEC.decode(buf);
-        return new RuntimeMenu(containerId, inventory, layout, pos, machineId, generation, null, null);
+        return new RuntimeMenu(containerId, inventory, layout, pos, machineId, generation, null, null, lockedSlot);
     }
 
     /** The layout the machine shows now, if it declares a GUI. */
@@ -187,12 +208,13 @@ public final class RuntimeMenu extends AbstractContainerMenu {
         }
         long generation = RuntimeSnapshotHolder.active().map(RuntimeSnapshotHolder.Active::generation).orElse(0L);
         return Optional.of(new RuntimeMenu(containerId, inventory, layout.get(), pos, entity.definitionId(), generation,
-                entity, instance.get()));
+                entity, instance.get(), entity.lockedSlot()));
     }
 
     /** Writes the opening data the client half is built from. */
     public void writeOpenData(RegistryFriendlyByteBuf buf) {
         buf.writeBlockPos(pos);
+        buf.writeVarInt(lockedSlot + 1);
         buf.writeResourceLocation(MinecraftVariants.location(machineId));
         buf.writeVarLong(generation);
         MenuLayout.CODEC.encode(buf, layout);
@@ -230,7 +252,7 @@ public final class RuntimeMenu extends AbstractContainerMenu {
         RuntimeMenu[] created = new RuntimeMenu[1];
         PlatformServices.get().openMenu(player,
                 new SimpleMenuProvider((id, inventory, p) -> created[0] = new RuntimeMenu(id, inventory, layout.get(), pos,
-                        entity.definitionId(), generation, entity, opened), title),
+                        entity.definitionId(), generation, entity, opened, entity.lockedSlot()), title),
                 buf -> created[0].writeOpenData(buf));
         if (player.containerMenu instanceof RuntimeMenu menu && menu.entity == entity) {
             menu.sendFullSync();
@@ -339,7 +361,7 @@ public final class RuntimeMenu extends AbstractContainerMenu {
             // The client applies the same rules from the definition and the synchronized recipes (the server decides).
             return owner != null && ClientInputRules.accepts(owner.level(), machineId, storageId, stack);
         }
-        return writable() && itemStorage(storageId).filter(s -> s.direction() != StorageSlotSpec.Direction.OUT).map(s -> {
+        return writable() && entity.accepts(stack) && itemStorage(storageId).filter(s -> s.direction() != StorageSlotSpec.Direction.OUT).map(s -> {
             var variant = MinecraftVariants.toVariant(stack, entity.menuLevel().registryAccess());
             return s.accepts(variant) && RuntimeSnapshotHolder.acceptsFromOutside(entity.definitionId(), s, variant);
         }).orElse(false);
@@ -377,6 +399,9 @@ public final class RuntimeMenu extends AbstractContainerMenu {
      */
     @Override
     public void clicked(int slotId, int button, ClickType clickType, Player player) {
+        if (touchesLockedSlot(slotId, button, clickType)) {
+            return; // the item machine's own slot: no pickup, swap, throw, clone or collect
+        }
         if (entity == null) {
             super.clicked(slotId, button, clickType, player);
             return;
@@ -392,7 +417,24 @@ public final class RuntimeMenu extends AbstractContainerMenu {
             for (Slot slot : slots.subList(0, machineSlotCount)) {
                 ((StorageSlot) slot).flush();
             }
+            entity.markChanged();
         }
+    }
+
+    /** Whether a click would move the locked slot's stack: on the slot itself, or a number key or off-hand swap into it. */
+    boolean touchesLockedSlot(int slotId, int button, ClickType clickType) {
+        if (lockedSlot < 0) {
+            return false;
+        }
+        if (slotId >= 0 && slotId < slots.size() && slots.get(slotId) instanceof PanelSlot panel && panel.locked()) {
+            return true;
+        }
+        return clickType == ClickType.SWAP && button == lockedSlot;
+    }
+
+    @Override
+    public boolean canTakeItemForPickAll(ItemStack stack, Slot slot) {
+        return !(slot instanceof PanelSlot panel && panel.locked()) && super.canTakeItemForPickAll(stack, slot);
     }
 
     /** Shift-click, the usual way: machine slots to the player inventory, player stacks into the machine slots. */
@@ -605,7 +647,7 @@ public final class RuntimeMenu extends AbstractContainerMenu {
             return true;
         }
         return entity.present() && entity.menuLevel() == player.level()
-                && instance().isPresent() && entity.running() && player.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) <= MAX_DISTANCE_SQR;
+                && instance().isPresent() && entity.running() && entity.reachable(player, pos);
     }
 
     // ---------------------------------------------------------------------------------------------- gauges

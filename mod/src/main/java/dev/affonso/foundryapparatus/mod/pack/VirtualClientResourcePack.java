@@ -67,6 +67,14 @@ public final class VirtualClientResourcePack {
                 machine(files, names, snapshot, machine);
             }
         }
+        for (ApparatusDefinition machine : snapshot.startupModels().machines().values()) {
+            Identifier id = machine.id();
+            if (machine.carrier() instanceof dev.affonso.foundryapparatus.core.model.CarrierDefinition.ItemCarrier && registeredItem.test(id)) {
+                String model = model(snapshot, machine.visual(), FALLBACK_ITEM_MODEL);
+                putIfAbsent(files, "assets/" + id.namespace() + "/models/item/" + id.path() + ".json", "{\"parent\":\"" + model + "\"}");
+                names.computeIfAbsent(id.namespace(), k -> new TreeMap<>()).put("item." + id.namespace() + "." + id.path(), machine.displayName());
+            }
+        }
         for (AuxiliaryBlockDefinition block : snapshot.startupModels().blocks().values()) {
             if (registeredBlock.test(block.header().id())) {
                 block(files, names, block.header().id(), block.displayName(), model(snapshot, block.visual(), FALLBACK_BLOCK_MODEL),

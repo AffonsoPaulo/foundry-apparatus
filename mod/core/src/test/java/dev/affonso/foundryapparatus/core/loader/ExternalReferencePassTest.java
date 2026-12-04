@@ -33,7 +33,7 @@ class ExternalReferencePassTest {
             Kind.ITEM, ids("minecraft:raw_iron", "minecraft:iron_ingot", "minecraft:obsidian", "minecraft:crying_obsidian",
                     "minecraft:iron_block", "minecraft:golden_apple", "minecraft:enchanted_golden_apple", "minecraft:stick",
                     "minecraft:redstone", "minecraft:sugar", "minecraft:iron_sword", "minecraft:water_bucket", "minecraft:shears",
-                    "minecraft:heavy_core"),
+                    "minecraft:heavy_core", "minecraft:cobblestone", "minecraft:stone", "minecraft:gravel", "minecraft:sand"),
             Kind.COMPONENT_TYPE, ids("minecraft:damage", "minecraft:enchantments", "minecraft:repair_cost"),
             Kind.FLUID, ids("minecraft:water", "minecraft:lava"),
             Kind.BLOCK, ids("minecraft:stone_bricks", "minecraft:lodestone"),
