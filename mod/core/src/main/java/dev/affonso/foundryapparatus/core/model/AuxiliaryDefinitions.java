@@ -41,7 +41,13 @@ public final class AuxiliaryDefinitions {
     }
 
     public record AuxiliaryBlockDefinition(DefinitionHeader header, List<Identifier> previousIds, String displayName,
-            AuxiliaryBlockKind kind, BlockPhysicalProperties properties, Optional<HatchSpec> hatch, VisualDefinition visual) {
+            AuxiliaryBlockKind kind, BlockPhysicalProperties properties, Optional<HatchSpec> hatch, VisualDefinition visual,
+            ItemPresentation presentation) {
+        public AuxiliaryBlockDefinition(DefinitionHeader header, List<Identifier> previousIds, String displayName,
+                AuxiliaryBlockKind kind, BlockPhysicalProperties properties, Optional<HatchSpec> hatch, VisualDefinition visual) {
+            this(header, previousIds, displayName, kind, properties, hatch, visual, ItemPresentation.DEFAULT);
+        }
+
         public AuxiliaryBlockDefinition {
             previousIds = List.copyOf(previousIds);
         }
@@ -57,7 +63,12 @@ public final class AuxiliaryDefinitions {
 
     public record AuxiliaryItemDefinition(DefinitionHeader header, List<Identifier> previousIds, String displayName,
             AuxiliaryItemKind kind, int maxStackSize, int maxDurability, Optional<UpgradeModifierSpec> upgrade,
-            VisualDefinition visual) {
+            VisualDefinition visual, ItemPresentation presentation) {
+        public AuxiliaryItemDefinition(DefinitionHeader header, List<Identifier> previousIds, String displayName,
+                AuxiliaryItemKind kind, int maxStackSize, int maxDurability, Optional<UpgradeModifierSpec> upgrade, VisualDefinition visual) {
+            this(header, previousIds, displayName, kind, maxStackSize, maxDurability, upgrade, visual, ItemPresentation.DEFAULT);
+        }
+
         public AuxiliaryItemDefinition {
             previousIds = List.copyOf(previousIds);
         }

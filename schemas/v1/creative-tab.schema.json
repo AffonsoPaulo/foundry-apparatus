@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://foundryapparatus.affonso.dev/schemas/v1/creative-tab.schema.json",
+  "title": "Foundry Apparatus creative tab",
+  "description": "A creative inventory tab of the pack (creative_tabs/<path>.json). Pack content a tab lists leaves the default 'Foundry Apparatus' tab.",
+  "type": "object",
+  "allOf": [
+    {
+      "$ref": "common.schema.json#/$defs/definition_header"
+    }
+  ],
+  "required": [
+    "schema_version",
+    "id",
+    "display_name",
+    "contents"
+  ],
+  "properties": {
+    "display_name": {
+      "description": "The tab's title. Also the translation key itemGroup.<namespace>.<path>, so a language file can translate it.",
+      "type": "string",
+      "minLength": 1
+    },
+    "icon": {
+      "description": "The item drawn on the tab. Default: the first content the game has, else a furnace.",
+      "$ref": "common.schema.json#/$defs/identifier"
+    },
+    "order": {
+      "description": "Tabs of the pack are sorted by order, then by id, after the game's own tabs.",
+      "type": "integer",
+      "minimum": -10000,
+      "maximum": 10000,
+      "default": 0
+    },
+    "contents": {
+      "description": "Item ids, in the order shown: the pack's machines, blocks and items, or items of any mod. Ids the game does not have are left out.",
+      "type": "array",
+      "items": {
+        "$ref": "common.schema.json#/$defs/identifier"
+      },
+      "maxItems": 1024,
+      "uniqueItems": true
+    }
+  },
+  "unevaluatedProperties": false
+}

@@ -2,6 +2,11 @@
   "schema_version": 1,
   "id": "example:speed_upgrade",
   "display_name": "Speed Upgrade",
+  "tooltip": [
+    "Makes recipes 25% faster.",
+    "Stack up to 16 in a machine."
+  ],
+  "rarity": "uncommon",
   "kind": "upgrade",
   "max_stack_size": 16,
   "upgrade": {

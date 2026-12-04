@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "id": "example:tools",
+  "display_name": "Example Tools",
+  "icon": "example:assembly_wrench",
+  "order": 1,
+  "contents": [
+    "example:assembly_wrench",
+    "example:speed_upgrade",
+    "example:pocket_furnace",
+    "example:hand_grinder",
+    "minecraft:redstone"
+  ]
+}

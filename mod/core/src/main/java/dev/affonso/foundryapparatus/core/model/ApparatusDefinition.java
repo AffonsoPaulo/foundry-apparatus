@@ -30,7 +30,17 @@ public record ApparatusDefinition(
         VisualDefinition visual,
         UpgradeConfig upgrades,
         ProcessingRules processing,
+        ItemPresentation presentation,
         String startupFieldsDigest) {
+
+    /** Without an item presentation: the defaults. */
+    public ApparatusDefinition(DefinitionHeader header, List<Identifier> previousIds, String displayName, CarrierDefinition carrier,
+            List<StorageSlotSpec> storages, BreakRules onBreak, List<VariableDefinition> variables, Optional<Identifier> guiRef,
+            Optional<GuiLayoutDefinition> inlineGui, Optional<LogicDefinition> logic, List<Identifier> logicRefs, VisualDefinition visual,
+            UpgradeConfig upgrades, ProcessingRules processing, String startupFieldsDigest) {
+        this(header, previousIds, displayName, carrier, storages, onBreak, variables, guiRef, inlineGui, logic, logicRefs, visual,
+                upgrades, processing, ItemPresentation.DEFAULT, startupFieldsDigest);
+    }
 
     /** Without processing rules: the defaults. */
     public ApparatusDefinition(DefinitionHeader header, List<Identifier> previousIds, String displayName, CarrierDefinition carrier,

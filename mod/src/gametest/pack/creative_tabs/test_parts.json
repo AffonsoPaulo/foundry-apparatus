@@ -1,0 +1,8 @@
+{
+  "schema_version": 1,
+  "id": "fatest:test_parts",
+  "display_name": "Test Parts",
+  "icon": "fatest:shiny_gear",
+  "order": 5,
+  "contents": ["fatest:shiny_gear", "minecraft:iron_ingot", "fatest:mini_press"]
+}

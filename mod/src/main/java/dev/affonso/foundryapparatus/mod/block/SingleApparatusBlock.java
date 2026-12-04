@@ -54,6 +54,7 @@ public class SingleApparatusBlock extends BaseEntityBlock implements MachineBloc
 
     private final Identifier definitionId;
     private final String displayName;
+    private final dev.affonso.foundryapparatus.core.model.ItemPresentation presentation;
     private final RotationMode rotation;
     protected final boolean hasGui;
     /** The block shows its operational state ({@code status} property): the visual declares per-state looks. */
@@ -65,6 +66,7 @@ public class SingleApparatusBlock extends BaseEntityBlock implements MachineBloc
         super(constructing(definition));
         CONSTRUCTING.remove();
         this.definitionId = definition.id();
+        this.presentation = definition.presentation();
         this.displayName = definition.displayName();
         this.rotation = rotationOf(definition);
         this.hasGui = definition.guiRef().isPresent() || definition.inlineGui().isPresent();
@@ -201,6 +203,11 @@ public class SingleApparatusBlock extends BaseEntityBlock implements MachineBloc
 
     public Identifier definitionId() {
         return definitionId;
+    }
+
+    /** How this machine's item looks in inventories. */
+    public dev.affonso.foundryapparatus.core.model.ItemPresentation presentation() {
+        return presentation;
     }
 
     /** True when the block carries the {@code status} property (its visual changes with the operational state). */

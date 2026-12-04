@@ -134,6 +134,42 @@ public final class DefinitionReader {
         return new BlockPhysicalProperties(hardness, blast, light, tool, correct);
     }
 
+    /**
+     * How the item looks in inventories: {@code tooltip} (description lines), {@code rarity} and {@code name_color}
+     * (#RRGGBB). A name colour wins over the rarity's, so both together report the rarity as having no effect.
+     */
+    public dev.affonso.foundryapparatus.core.model.ItemPresentation presentation(ObjectReader r) {
+        List<String> tooltip = new ArrayList<>();
+        if (r.raw("tooltip").orElse(null) instanceof JsonString single) {
+            tooltip.add(single.value());
+        } else if (r.has("tooltip")) {
+            tooltip.addAll(r.strings("tooltip", false));
+        }
+        if (tooltip.size() > dev.affonso.foundryapparatus.core.model.ItemPresentation.MAX_TOOLTIP_LINES) {
+            r.domain("tooltip", tooltip.size() + " lines", "at most " + dev.affonso.foundryapparatus.core.model.ItemPresentation.MAX_TOOLTIP_LINES
+                    + " description lines");
+            tooltip = tooltip.subList(0, dev.affonso.foundryapparatus.core.model.ItemPresentation.MAX_TOOLTIP_LINES);
+        }
+        Optional<dev.affonso.foundryapparatus.core.model.ItemPresentation.Rarity> rarity = r
+                .enumValue("rarity", false, List.of("common", "uncommon", "rare", "epic"))
+                .map(v -> dev.affonso.foundryapparatus.core.model.ItemPresentation.Rarity.valueOf(v.toUpperCase(java.util.Locale.ROOT)));
+        OptionalInt nameColor = OptionalInt.empty();
+        Optional<String> hex = r.string("name_color", false);
+        if (hex.isPresent()) {
+            if (hex.get().matches("#[0-9a-fA-F]{6}")) {
+                nameColor = OptionalInt.of(Integer.parseInt(hex.get().substring(1), 16));
+            } else {
+                r.domain("name_color", "'" + hex.get() + "'", "a colour written as #RRGGBB");
+            }
+        }
+        if (rarity.isPresent() && nameColor.isPresent()) {
+            r.domain("rarity", "'" + rarity.get().name().toLowerCase(java.util.Locale.ROOT) + "'",
+                    "'name_color' already sets the name's colour: 'rarity' has no effect");
+            rarity = Optional.empty();
+        }
+        return new dev.affonso.foundryapparatus.core.model.ItemPresentation(tooltip, rarity, nameColor);
+    }
+
     public VisualDefinition visual(ObjectReader parent) {
         Optional<JsonObject> o = parent.object("visual", false);
         if (o.isEmpty()) {

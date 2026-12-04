@@ -47,9 +47,13 @@ public final class ApparatusItem extends Item {
     private final String displayName;
     private final ItemCarrier carrier;
 
+    private final dev.affonso.foundryapparatus.core.model.ItemPresentation presentation;
+
     public ApparatusItem(ApparatusDefinition definition, ItemCarrier carrier) {
-        super(new Item.Properties().stacksTo(Math.max(1, Math.min(99, carrier.maxStackSize()))));
+        super(ItemLook.apply(new Item.Properties().stacksTo(Math.max(1, Math.min(99, carrier.maxStackSize()))), definition.presentation(),
+                ItemLook.descriptionId("item", definition.id())));
         this.machineId = definition.id();
+        this.presentation = definition.presentation();
         this.displayName = definition.displayName();
         this.carrier = carrier;
     }
@@ -64,7 +68,7 @@ public final class ApparatusItem extends Item {
 
     @Override
     public Component getName(ItemStack stack) {
-        return Component.translatableWithFallback(getDescriptionId(stack), displayName);
+        return ItemLook.name(Component.translatableWithFallback(getDescriptionId(stack), displayName), presentation);
     }
 
     // ------------------------------------------------------------------------------------------ running

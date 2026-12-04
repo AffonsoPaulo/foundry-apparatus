@@ -28,7 +28,8 @@ public final class ApparatusBlockItem extends BlockItem {
 
     @Override
     public Component getName(ItemStack stack) {
-        return getBlock().getName();
+        return dev.affonso.foundryapparatus.mod.item.ItemLook.name(getBlock().getName(),
+                ((SingleApparatusBlock) getBlock()).presentation());
     }
 
     @Override

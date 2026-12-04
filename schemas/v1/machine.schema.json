@@ -22,6 +22,15 @@
       "type": "string",
       "minLength": 1
     },
+    "tooltip": {
+      "$ref": "common.schema.json#/$defs/item_tooltip"
+    },
+    "rarity": {
+      "$ref": "common.schema.json#/$defs/item_rarity"
+    },
+    "name_color": {
+      "$ref": "common.schema.json#/$defs/name_color"
+    },
     "carrier": {
       "oneOf": [
         {
