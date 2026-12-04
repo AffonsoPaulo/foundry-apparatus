@@ -39,6 +39,11 @@ public final class NeoForgeWorldEventHooks {
                 MultiblockWorlds.onChunkUnloaded(level, e.getChunk().getPos());
             }
         });
+        NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.tick.LevelTickEvent.Pre.class, e -> {
+            if (e.getLevel() instanceof ServerLevel level) {
+                MultiblockWorlds.drainChunkEvents(level); // chunk events are handled here, never while a chunk loads
+            }
+        });
         NeoForge.EVENT_BUS.addListener(PistonEvent.Pre.class, e -> {
             if (!(e.getLevel() instanceof ServerLevel level)) {
                 return;

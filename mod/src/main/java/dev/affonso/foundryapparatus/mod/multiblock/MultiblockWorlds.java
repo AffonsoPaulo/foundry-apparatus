@@ -21,6 +21,11 @@ import net.minecraft.world.level.ChunkPos;
 public final class MultiblockWorlds {
 
     private static final Map<ServerLevel, MultiblockManager> MANAGERS = new IdentityHashMap<>();
+    /**
+     * Chunk loads and unloads waiting for the level's next tick: the world must not be touched while a chunk loads (it may
+     * not be FULL yet, and reading it would deadlock chunk loading). A positive key is a load, the complement an unload.
+     */
+    private static final Map<ServerLevel, java.util.ArrayDeque<long[]>> CHUNK_QUEUE = new IdentityHashMap<>();
 
     private MultiblockWorlds() {
     }
@@ -40,7 +45,7 @@ public final class MultiblockWorlds {
     public static void dispatch(ServerLevel level, List<MultiblockEvent> events) {
         for (MultiblockEvent event : events) {
             BlockPos pos = BlockPos.of(event.anchor());
-            if (level.hasChunkAt(pos) && level.getBlockEntity(pos) instanceof MultiblockHostBlockEntity host) {
+            if (LevelWorldView.isFullyLoaded(level, pos) && level.getBlockEntity(pos) instanceof MultiblockHostBlockEntity host) {
                 host.apply(event);
             }
         }
@@ -51,12 +56,33 @@ public final class MultiblockWorlds {
         existing(level).ifPresent(manager -> dispatch(level, manager.onBlockMutated(pos.asLong())));
     }
 
-    public static void onChunkLoaded(ServerLevel level, ChunkPos chunk) {
-        existing(level).ifPresent(manager -> dispatch(level, manager.onChunkLoaded(chunk.toLong())));
+    /** Queued: handled on the level's next tick (see {@link #drainChunkEvents}). */
+    public static synchronized void onChunkLoaded(ServerLevel level, ChunkPos chunk) {
+        if (MANAGERS.containsKey(level)) {
+            CHUNK_QUEUE.computeIfAbsent(level, l -> new java.util.ArrayDeque<>()).add(new long[] {1, chunk.toLong()});
+        }
     }
 
-    public static void onChunkUnloaded(ServerLevel level, ChunkPos chunk) {
-        existing(level).ifPresent(manager -> dispatch(level, manager.onChunkUnloaded(chunk.toLong())));
+    /** Queued: handled on the level's next tick (see {@link #drainChunkEvents}). */
+    public static synchronized void onChunkUnloaded(ServerLevel level, ChunkPos chunk) {
+        if (MANAGERS.containsKey(level)) {
+            CHUNK_QUEUE.computeIfAbsent(level, l -> new java.util.ArrayDeque<>()).add(new long[] {0, chunk.toLong()});
+        }
+    }
+
+    /** Applies the chunk loads and unloads queued since the last tick, in the order they happened. */
+    public static void drainChunkEvents(ServerLevel level) {
+        java.util.ArrayDeque<long[]> queue;
+        synchronized (MultiblockWorlds.class) {
+            queue = CHUNK_QUEUE.remove(level);
+        }
+        if (queue == null) {
+            return;
+        }
+        MultiblockManager manager = of(level);
+        for (long[] e : queue) {
+            dispatch(level, e[0] == 1 ? manager.onChunkLoaded(e[1]) : manager.onChunkUnloaded(e[1]));
+        }
     }
 
     /** Whether any of these positions belongs to a formed multiblock (pistons may not move such blocks). */
@@ -67,9 +93,11 @@ public final class MultiblockWorlds {
 
     public static synchronized void onLevelUnloaded(ServerLevel level) {
         MANAGERS.remove(level);
+        CHUNK_QUEUE.remove(level);
     }
 
     public static synchronized void clear() {
         MANAGERS.clear();
+        CHUNK_QUEUE.clear();
     }
 }

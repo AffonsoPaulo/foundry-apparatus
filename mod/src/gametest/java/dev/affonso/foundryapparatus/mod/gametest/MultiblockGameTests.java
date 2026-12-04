@@ -197,6 +197,47 @@ public final class MultiblockGameTests {
         });
     }
 
+    /** Part of the structure in an unloaded chunk pauses it (formed, not running, nothing exposed); it resumes when the chunk is back. */
+    @GameTest(template = "empty_3x3x3")
+    public static void anUnloadedChunkPausesTheStructure(GameTestHelper helper) {
+        BlockPos controller = new BlockPos(1, 1, 1);
+        buildPress(helper, controller, false);
+        helper.runAfterDelay(2, () -> {
+            helper.assertTrue(host(helper, controller).running(), "running");
+            net.minecraft.world.level.ChunkPos chunk = new net.minecraft.world.level.ChunkPos(helper.absolutePos(controller.east()));
+            MultiblockWorlds.onChunkUnloaded(helper.getLevel(), chunk);
+            MultiblockWorlds.drainChunkEvents(helper.getLevel());
+            MultiblockHostBlockEntity host = host(helper, controller);
+            helper.assertTrue(host.isFormed() && !host.running(), "paused: still formed, not running");
+            helper.assertTrue(helper.getLevel().getCapability(Capabilities.ItemHandler.BLOCK, helper.absolutePos(controller), Direction.UP) == null,
+                    "a paused structure exposes nothing");
+            MultiblockWorlds.onChunkLoaded(helper.getLevel(), chunk);
+            MultiblockWorlds.drainChunkEvents(helper.getLevel());
+            helper.assertTrue(host.isFormed() && host.running(), "resumed once the chunk is back");
+            helper.succeed();
+        });
+    }
+
+    /** After a reload the structure is checked again: a block that changed without notifying unforms it with FA-RT-007. */
+    @GameTest(template = "empty_3x3x3")
+    public static void aReloadUnformsAStructureThatNoLongerMatches(GameTestHelper helper) {
+        BlockPos controller = new BlockPos(1, 1, 1);
+        buildPress(helper, controller, false);
+        helper.runAfterDelay(2, () -> {
+            helper.assertTrue(host(helper, controller).isFormed(), "formed");
+            // flag 2: clients only, no neighbour notification, so only the reload notices the change
+            helper.getLevel().setBlock(helper.absolutePos(controller.east()), Blocks.GOLD_BLOCK.defaultBlockState(), 2);
+            helper.assertTrue(host(helper, controller).isFormed(), "nothing noticed yet");
+            var diagnostics = dev.affonso.foundryapparatus.mod.registry.RuntimeSnapshotHolder.runtimeDiagnostics();
+            host(helper, controller).rebind(dev.affonso.foundryapparatus.mod.registry.RuntimeSnapshotHolder.active().orElseThrow(),
+                    Optional.empty(), diagnostics);
+            helper.assertTrue(!host(helper, controller).isFormed(), "unformed by the reload check");
+            helper.assertTrue(diagnostics.entries().stream().anyMatch(e -> e.diagnostic().code().equals("FA-RT-007")
+                    && e.diagnostic().message().contains("fatest:mini_press")), "FA-RT-007 names the machine");
+            helper.succeed();
+        });
+    }
+
     /** The blast furnace needs its wrench: without it the player is told; with it the structure forms and the wrench wears. */
     @GameTest(template = "empty_3x3x3")
     public static void anAssemblyToolIsRequiredAndLosesDurability(GameTestHelper helper) {

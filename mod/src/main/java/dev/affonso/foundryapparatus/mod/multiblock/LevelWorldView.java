@@ -44,12 +44,18 @@ public final class LevelWorldView implements WorldView {
 
     @Override
     public boolean isChunkLoaded(long packedPos) {
-        return level.hasChunkAt(BlockPos.of(packedPos));
+        // Only a chunk that is fully loaded counts; never a chunk still loading (reading it would block or deadlock).
+        return isFullyLoaded(level, BlockPos.of(packedPos));
     }
 
     @Override
     public EnvironmentSnapshot getEnvironmentAt(long packedPos) {
         return EnvironmentSnapshot.NONE;
+    }
+
+    /** Whether the chunk holding {@code pos} is loaded and FULL, checked without loading or waiting for it. */
+    public static boolean isFullyLoaded(ServerLevel level, BlockPos pos) {
+        return level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4) != null;
     }
 
     private static Map<String, String> properties(BlockState state) {

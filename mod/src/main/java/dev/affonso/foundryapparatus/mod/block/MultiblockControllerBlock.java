@@ -79,6 +79,14 @@ public final class MultiblockControllerBlock extends SingleApparatusBlock {
             }
             return InteractionResult.sidedSuccess(level.isClientSide());
         }
+        if (level.getBlockEntity(pos) instanceof MultiblockHostBlockEntity host && !host.running()) {
+            // formed, but part of it is in an unloaded area: the screen would close at once, so say why instead
+            if (player instanceof ServerPlayer server) {
+                server.displayClientMessage(Component.translatableWithFallback("message.foundry_apparatus.multiblock.paused",
+                        "Part of the structure is in an unloaded area; it resumes when that area loads"), true);
+            }
+            return InteractionResult.sidedSuccess(level.isClientSide());
+        }
         return super.useWithoutItem(state, level, pos, player, hit);
     }
 

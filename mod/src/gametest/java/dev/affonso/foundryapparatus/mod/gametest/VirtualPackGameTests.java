@@ -133,6 +133,11 @@ public final class VirtualPackGameTests {
                 "mining_tool pickaxe must add the block to minecraft:mineable/pickaxe");
         helper.assertTrue(BuiltInRegistries.BLOCK.get(rl("example:steel_casing")).defaultBlockState().is(BlockTags.MINEABLE_WITH_PICKAXE),
                 "auxiliary blocks get mining tags too");
+        helper.assertTrue(BuiltInRegistries.BLOCK.get(rl("example:blast_furnace")).defaultBlockState().is(BlockTags.MINEABLE_WITH_PICKAXE),
+                "a multiblock controller gets its mining tag from controller_properties");
+        helper.assertTrue(BuiltInRegistries.BLOCK.get(rl("example:blast_furnace")).getLootTable().location().getPath().equals("blocks/blast_furnace")
+                && helper.getLevel().getServer().reloadableRegistries().getLootTable(BuiltInRegistries.BLOCK.get(rl("example:blast_furnace")).getLootTable())
+                        != net.minecraft.world.level.storage.loot.LootTable.EMPTY, "a multiblock controller has a loot table");
         helper.succeed();
     }
 
@@ -146,6 +151,9 @@ public final class VirtualPackGameTests {
                     "visual.model is used for the blockstate");
             helper.assertTrue(files.containsKey("assets/example/models/block/fluid_mixer.json"), "author assets are served verbatim");
             helper.assertTrue(files.containsKey("assets/example/models/item/speed_upgrade.json"), "auxiliary items get an item model");
+            helper.assertTrue(files.containsKey("assets/example/blockstates/blast_furnace.json"), "a multiblock controller gets a blockstate");
+            helper.assertTrue(text(files, "assets/example/lang/en_us.json").contains("\"block.example.blast_furnace\":\"Blast Furnace\""),
+                    "a multiblock controller gets its English name");
             String lang = text(files, "assets/example/lang/en_us.json");
             helper.assertTrue(lang.contains("\"block.example.electric_furnace\":\"Electric Furnace\""), "display_name becomes the English name: " + lang);
             helper.assertTrue(lang.contains("\"jade.modName.example\":\"Foundry Apparatus\""),

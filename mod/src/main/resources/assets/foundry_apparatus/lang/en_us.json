@@ -116,5 +116,6 @@
   "message.foundry_apparatus.multiblock.key_block_has_data": "Empty the block at %s first",
   "message.foundry_apparatus.multiblock.missing_assembly_tool": "Use %s to assemble this structure",
   "message.foundry_apparatus.multiblock.chunk_not_loaded": "Part of the structure is in an unloaded area (%s)",
-  "message.foundry_apparatus.multiblock.component_disabled": "This machine is disabled"
+  "message.foundry_apparatus.multiblock.component_disabled": "This machine is disabled",
+  "message.foundry_apparatus.multiblock.paused": "Part of the structure is in an unloaded area; it resumes when that area loads"
 }

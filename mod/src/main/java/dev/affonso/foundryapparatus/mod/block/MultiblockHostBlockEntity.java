@@ -41,6 +41,8 @@ public final class MultiblockHostBlockEntity extends ApparatusHostBlockEntity {
 
     private boolean formed;
     private PatternTransform transform = PatternTransform.IDENTITY;
+    /** Client side only: the server said the structure is paused (part of it in an unloaded chunk). */
+    private boolean clientPaused;
     /** Whether this host told the level's manager about itself since it was loaded. */
     private boolean registered;
 
@@ -74,7 +76,7 @@ public final class MultiblockHostBlockEntity extends ApparatusHostBlockEntity {
         if (level instanceof ServerLevel server) {
             return MultiblockWorlds.of(server).isActive(worldPosition.asLong());
         }
-        return true;
+        return !clientPaused; // the client answers pipes the same way the server does
     }
 
     private Optional<MultiblockManager> manager() {
@@ -177,6 +179,9 @@ public final class MultiblockHostBlockEntity extends ApparatusHostBlockEntity {
                 }
                 apply(e);
             });
+        } else if (level instanceof ServerLevel server) {
+            // the pattern, its reach or its assembly tool may have changed: register again with the new definition
+            MultiblockWorlds.of(server).registerCandidate(worldPosition.asLong(), definitionId());
         }
         return cancelled;
     }
@@ -218,6 +223,9 @@ public final class MultiblockHostBlockEntity extends ApparatusHostBlockEntity {
             tag.putBoolean("formed", true);
             tag.put("rotation", new IntArrayTag(transform.matrix().stream().mapToInt(Integer::intValue).toArray()));
             tag.putBoolean("mirrored", transform.mirrored());
+            if (level instanceof ServerLevel server && MultiblockWorlds.of(server).isPaused(worldPosition.asLong())) {
+                tag.putBoolean("paused", true); // for clients only: the server works it out again on load
+            }
             host.put(MULTIBLOCK, tag);
         }
     }
@@ -227,6 +235,7 @@ public final class MultiblockHostBlockEntity extends ApparatusHostBlockEntity {
         boolean wasFormed = formed;
         PatternTransform wasTransform = transform;
         formed = false;
+        clientPaused = false;
         transform = PatternTransform.IDENTITY;
         if (host.contains(MULTIBLOCK, Tag.TAG_COMPOUND)) {
             CompoundTag tag = host.getCompound(MULTIBLOCK);
@@ -234,6 +243,7 @@ public final class MultiblockHostBlockEntity extends ApparatusHostBlockEntity {
             for (int v : tag.getIntArray("rotation")) {
                 matrix.add(v);
             }
+            clientPaused = tag.getBoolean("paused");
             if (tag.getBoolean("formed") && PatternTransform.isOrientation(matrix)) {
                 formed = true;
                 transform = new PatternTransform(matrix, tag.getBoolean("mirrored"));
