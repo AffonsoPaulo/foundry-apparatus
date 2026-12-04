@@ -145,6 +145,18 @@ class UpgradeSlotsTest {
     }
 
     @Test
+    void breakingDropsUpgradesThatNoLongerFitEvenWhenKeeping() {
+        ApparatusRuntimeEngine engine = engine();
+        ApparatusDefinition two = withUpgradeSlots(machine("example:fluid_mixer"), 2);
+        ApparatusInstance copy = engine.createInstance(two, 1, CarrierHostCallbacks.NONE, Optional.empty());
+        copy.upgrades().orElseThrow().insert(SPEED, 96, false);
+        engine.rebindSnapshot(copy, withUpgradeSlots(two, 1), 2, exampleIndex()); // 32 no longer fit
+        BreakPlanner.Result result = BreakPlanner.apply(copy, BreakRules.preset(BreakRules.Rule.KEEP), 64, false);
+        assertEquals(32, result.drops().stream().filter(st -> st.variant().equals(SPEED)).mapToLong(st -> st.count()).sum());
+        assertEquals(64, upgrades(copy).totalCount(), "the installed ones stay in the item under keep");
+    }
+
+    @Test
     void aReloadThatShrinksTheSlotsPreservesTheRestAndClosesMenus() {
         ApparatusRuntimeEngine engine = engine();
         ApparatusDefinition two = withUpgradeSlots(machine("example:fluid_mixer"), 2);
@@ -166,6 +178,10 @@ class UpgradeSlotsTest {
             kept += ((Number) ((Map<?, ?>) o).get("count")).longValue();
         }
         assertEquals(32, kept, "all 32 extra upgrades are still preserved");
+        assertTrue(reloaded.hasPreservedUpgrades());
+        assertEquals(32, reloaded.takePreservedUpgrades().stream().mapToLong(st -> st.count()).sum(), "the host drops all 32");
+        assertFalse(reloaded.hasPreservedUpgrades(), "nothing stays hidden in the save");
+        assertTrue(reloaded.takePreservedUpgrades().isEmpty(), "they are handed out once");
 
         ApparatusRuntimeEngine.RebindResult gone = engine.rebindSnapshot(mixer, withUpgradeSlots(two, 0), 3, exampleIndex());
         assertTrue(gone.guiChanged());

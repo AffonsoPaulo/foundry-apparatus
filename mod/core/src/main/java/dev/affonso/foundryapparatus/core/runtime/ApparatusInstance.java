@@ -195,6 +195,48 @@ public final class ApparatusInstance {
         }
     }
 
+    /** Whether some upgrades no longer fit the upgrade slots and wait to be dropped next to the machine. */
+    public boolean hasPreservedUpgrades() {
+        if (preservedStorages.isEmpty()) {
+            return false;
+        }
+        return preservedStorages.keySet().stream().anyMatch(ApparatusInstance::isUpgradeKey);
+    }
+
+    /**
+     * Takes the upgrades that no longer fit the upgrade slots (after a reload with fewer slots, or a save from a machine
+     * that had more), for the host to drop next to the machine: excess upgrades never stay hidden in the save.
+     */
+    public List<dev.affonso.foundryapparatus.core.runtime.storage.ItemStackValue> takePreservedUpgrades() {
+        List<dev.affonso.foundryapparatus.core.runtime.storage.ItemStackValue> taken = new ArrayList<>();
+        var it = preservedStorages.entrySet().iterator();
+        while (it.hasNext()) {
+            var entry = it.next();
+            if (!isUpgradeKey(entry.getKey())) {
+                continue;
+            }
+            for (String list : List.of("slots", "items")) {
+                if (entry.getValue().payload().get(list) instanceof List<?> stacks) {
+                    for (Object o : stacks) {
+                        if (o instanceof Map<?, ?> m && m.get("variant") instanceof dev.affonso.foundryapparatus.core.runtime.storage.ItemVariant v
+                                && m.get("count") instanceof Number n && n.longValue() > 0) {
+                            taken.add(new dev.affonso.foundryapparatus.core.runtime.storage.ItemStackValue(v, n.longValue()));
+                        }
+                    }
+                }
+            }
+            it.remove();
+        }
+        if (!taken.isEmpty()) {
+            callbacks.onPersistDirty();
+        }
+        return taken;
+    }
+
+    private static boolean isUpgradeKey(String key) {
+        return key.equals(UPGRADES) || key.startsWith(UPGRADES + "#");
+    }
+
     /** Recomputes the upgrade modifiers from what the upgrade slots hold (each item of a stack counts). */
     void recomputeModifiers() {
         if (upgrades == null) {

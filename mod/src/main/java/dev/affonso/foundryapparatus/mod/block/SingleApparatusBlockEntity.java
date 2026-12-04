@@ -442,6 +442,19 @@ public final class SingleApparatusBlockEntity extends BlockEntity implements Run
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, SingleApparatusBlockEntity entity) {
         Optional<ApparatusInstance> instance = entity.instance();
+        if (instance.isPresent() && instance.get().hasPreservedUpgrades()) {
+            // upgrades that no longer fit (fewer upgrade slots after a reload) drop next to the machine
+            for (var stack : instance.get().takePreservedUpgrades()) {
+                long left = stack.count();
+                while (left > 0) {
+                    int count = (int) Math.min(left, stack.variant().maxStackSize());
+                    net.minecraft.world.Containers.dropItemStack(level, pos.getX(), pos.getY() + 1, pos.getZ(),
+                            dev.affonso.foundryapparatus.mod.persistence.MinecraftVariants.toStack(stack.variant(), count, level.registryAccess()));
+                    left -= count;
+                }
+            }
+            entity.setChanged();
+        }
         if (instance.isEmpty() || instance.get().isDormant()) {
             return; // no environment lookups for idle machines
         }

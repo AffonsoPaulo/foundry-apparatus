@@ -63,6 +63,7 @@ public final class BreakPlanner {
                 }
             }
         }
+        drops.addAll(copy.takePreservedUpgrades()); // upgrades that no longer fit always drop
         // upgrade slots follow the machine's rule for items (drop unless on_break keeps items)
         copy.upgrades().filter(u -> !u.isEmpty())
                 .ifPresent(u -> spill(u, upgradeRule(rules), maxDropStacks, spillKeptItems, drops));

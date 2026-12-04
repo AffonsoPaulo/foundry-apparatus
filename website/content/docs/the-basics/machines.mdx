@@ -271,7 +271,13 @@ Upgrade slots are separate from the machine's [storages](/docs/the-basics/storag
 
 Because of that, `upgrades` is a reserved name: no storage can have the id `upgrades`.
 
-`upgrades` can change with `/reload`. If a reload gives a machine fewer slots, the upgrades that no longer fit are kept in the machine's save instead of being lost. They come back the next time the machine loads with all of its upgrade slots empty, for example after you give it more slots again and restart. Anyone with the machine's screen open sees it close.
+`upgrades` can change with `/reload`. If a reload gives a machine fewer slots, the upgrades that no longer fit **drop next to the machine**, like items popping out of a full container:
+
+- A machine that's loaded drops them right away.
+- A machine in a chunk nobody is near drops them when its chunk loads again.
+- A broken machine drops them along with its other drops, even with `"on_break": "keep"`.
+
+Anyone with the machine's screen open sees it close.
 
 To show the slots, add [upgrade slots](/docs/the-basics/screens#upgrade-slot) to the screen.
 

@@ -146,6 +146,27 @@ public final class UpgradeGameTests {
         helper.succeed();
     }
 
+    /** A save with more upgrades than the slots hold (as after a reload with fewer slots): the excess drops at the machine. */
+    @GameTest(template = "empty_3x3x3")
+    public static void upgradesThatNoLongerFitDropNextToTheMachine(GameTestHelper helper) {
+        SingleApparatusBlockEntity entity = mixer(helper);
+        ApparatusInstance instance = entity.instance().orElseThrow();
+        var variant = MinecraftVariants.toVariant(new ItemStack(speedUpgrade()), helper.getLevel().registryAccess());
+        java.util.Map<String, Object> tree = new java.util.LinkedHashMap<>(instance.saveTree(3955));
+        tree.put("storages", java.util.Map.of(ApparatusInstance.UPGRADES, java.util.Map.of("slots", List.of(
+                java.util.Map.of("slot", 0L, "variant", variant, "count", 16L),
+                java.util.Map.of("slot", 1L, "variant", variant, "count", 5L)))));
+        instance.loadTree(tree); // the mixer has 1 slot: slot 1 does not exist any more
+        helper.assertTrue(instance.hasPreservedUpgrades(), "the 5 extra upgrades wait to be dropped");
+        helper.succeedWhen(() -> {
+            List<ItemEntity> drops = helper.getLevel().getEntitiesOfClass(ItemEntity.class, new AABB(helper.absolutePos(POS)).inflate(3));
+            int dropped = drops.stream().filter(e -> e.getItem().is(speedUpgrade())).mapToInt(e -> e.getItem().getCount()).sum();
+            helper.assertTrue(dropped == 5, "the 5 extra upgrades drop next to the mixer, got " + dropped);
+            helper.assertTrue(instance.upgrades().orElseThrow().totalCount() == 16, "the 16 installed ones stay");
+            helper.assertTrue(!instance.hasPreservedUpgrades(), "nothing stays hidden in the save");
+        });
+    }
+
     @GameTest(template = "empty_3x3x3")
     public static void automationAndTheComparatorNeverSeeUpgrades(GameTestHelper helper) {
         SingleApparatusBlockEntity entity = mixer(helper);
