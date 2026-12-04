@@ -40,6 +40,8 @@ public final class DynamicContentRegistrar {
     private static final Logger LOGGER = LoggerFactory.getLogger("Foundry Apparatus");
     public static final ResourceLocation SINGLE_BLOCK_ENTITY = ResourceLocation.fromNamespaceAndPath("foundry_apparatus", "single_block");
     public static final ResourceLocation MULTIBLOCK_ENTITY = ResourceLocation.fromNamespaceAndPath("foundry_apparatus", "multiblock_host");
+    public static final ResourceLocation PROXY_BLOCK = ResourceLocation.fromNamespaceAndPath("foundry_apparatus", "multiblock_proxy");
+    private static dev.affonso.foundryapparatus.mod.block.MultiblockProxyBlock proxy;
     public static final ResourceLocation CREATIVE_TAB = ResourceLocation.fromNamespaceAndPath("foundry_apparatus", "main");
 
     private static final List<SingleApparatusBlock> BLOCKS = new ArrayList<>();
@@ -51,7 +53,7 @@ public final class DynamicContentRegistrar {
     }
 
     public static void registerBlocks(LoadSnapshot startup, BiConsumer<ResourceLocation, Block> register) {
-        if (!BLOCKS.isEmpty() || !AUXILIARY_BLOCKS.isEmpty()) {
+        if (!BLOCKS.isEmpty() || !AUXILIARY_BLOCKS.isEmpty() || proxy != null) {
             return;
         }
         Map<String, List<String>> skipped = new TreeMap<>();
@@ -72,6 +74,8 @@ public final class DynamicContentRegistrar {
             AUXILIARY_BLOCKS.put(id, block);
         }
         AUXILIARY_ITEMS.addAll(startup.startupModels().items().values());
+        proxy = new dev.affonso.foundryapparatus.mod.block.MultiblockProxyBlock();
+        register.accept(PROXY_BLOCK, proxy); // always there: worlds may hold key blocks of machines whose pack changed
         LOGGER.info("Foundry Apparatus registered {} machine block(s) and {} auxiliary block(s)", BLOCKS.size(),
                 AUXILIARY_BLOCKS.size());
         skipped.forEach((carrier, ids) ->
@@ -106,13 +110,20 @@ public final class DynamicContentRegistrar {
         register.accept(SINGLE_BLOCK_ENTITY, type);
         BlockEntityType<dev.affonso.foundryapparatus.mod.block.MultiblockHostBlockEntity> multiblock = BlockEntityType.Builder
                 .of(dev.affonso.foundryapparatus.mod.block.MultiblockHostBlockEntity::new,
-                        BLOCKS.stream().filter(b -> b instanceof dev.affonso.foundryapparatus.mod.block.MultiblockControllerBlock).toArray(Block[]::new))
+                        java.util.stream.Stream.concat(
+                                BLOCKS.stream().filter(b -> b instanceof dev.affonso.foundryapparatus.mod.block.MultiblockControllerBlock),
+                                java.util.stream.Stream.of(proxyBlock())).toArray(Block[]::new))
                 .build(null);
         ApparatusBlockEntities.setMultiblock(multiblock);
         register.accept(MULTIBLOCK_ENTITY, multiblock);
     }
 
-    /** A {@code controller} multiblock gets a controller block; controllerless ones arrive with the key-block proxy. */
+    /** {@code foundry_apparatus:multiblock_proxy}, the key block of every formed controllerless multiblock. */
+    public static dev.affonso.foundryapparatus.mod.block.MultiblockProxyBlock proxyBlock() {
+        return java.util.Objects.requireNonNull(proxy, "foundry_apparatus:multiblock_proxy is not registered yet");
+    }
+
+    /** A {@code controller} multiblock gets a controller block; controllerless ones use the shared key-block proxy. */
     public static boolean isControllerMultiblock(ApparatusDefinition definition) {
         return definition.carrier() instanceof dev.affonso.foundryapparatus.core.model.CarrierDefinition.MultiblockCarrier m
                 && m.mode() == dev.affonso.foundryapparatus.core.model.CarrierDefinition.FormationMode.CONTROLLER;

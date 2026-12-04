@@ -1,6 +1,6 @@
 ---
 title: Multiblocks
-description: Build machines out of many blocks, with a controller that forms the structure, an optional assembly tool and safe rules for breaking, pistons and chunks.
+description: Build machines out of many blocks, with a controller or an ordinary key block, an optional assembly tool and safe rules for breaking, pistons and chunks.
 since: 0.1.0
 ---
 
@@ -143,6 +143,81 @@ A formed structure is protected, and nothing it holds is ever lost or duplicated
 - **Saving and loading:** the structure remembers the orientation it formed in. When the world loads, it is checked again with that orientation.
 - **`/reload`:** if you change a machine's pattern, every formed structure of that machine is checked against the new pattern. The ones that no longer match unform (blocks and contents are kept) and the report lists them under `FA-RT-007`.
 
+## Multiblocks without a controller
+
+Sometimes a dedicated controller block looks wrong: an altar should look like an altar. A **controllerless** multiblock has no machine block at all. Instead, one ordinary block of the pattern is the **key block**, and the machine lives there once the structure forms.
+
+```json title="foundry_apparatus/machines/ritual_altar.json"
+{
+  "schema_version": 1,
+  "id": "mypack:ritual_altar",
+  "display_name": "Ritual Altar",
+  "gui": "mypack:ritual_altar",
+  "carrier": {
+    "type": "multiblock",
+    "mode": "controllerless",
+    "pattern": {
+      "layers": [
+        [
+          "SSS",
+          "SAS",
+          "SSS"
+        ]
+      ]
+    },
+    "key": {
+      "S": {
+        "block": "minecraft:stone_bricks"
+      },
+      "A": {
+        "block": "minecraft:lodestone",
+        "key_block": true
+      }
+    }
+  },
+  "storages": [
+    {
+      "id": "offering",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "in"
+    },
+    {
+      "id": "reward",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "out"
+    }
+  ]
+}
+```
+
+Two things changed compared with a controller multiblock:
+
+- `"mode": "controllerless"`, and no `controller_properties`: there is no controller block, so it has no hardness or item of its own.
+- Exactly one key entry has `"key_block": true`. Here it is the lodestone in the middle.
+
+There is nothing to craft. Players place stone bricks around a lodestone, and the structure forms:
+
+- **Without an assembly tool,** it forms as soon as the last block is placed, in any order.
+- **With an [assembly tool](#requiring-an-assembly-tool),** it forms when a player uses the **key block** with the tool.
+
+### What happens to the key block
+
+When the structure forms, the key block quietly becomes the machine. It still **looks and behaves like the original block**: same model and colors, same shape, same hardness and correct tool, same sound and light. Using it opens the machine's screen, pipes connect to it following the [side configuration](/docs/the-basics/sides-and-automation), and a comparator reads it like any machine.
+
+One thing it does lose: the original block's own behaviour. A lodestone that became a key block, for example, no longer works as a compass target. Pick a key block whose behaviour you don't need.
+
+When the structure comes apart:
+
+| What happens | The key block |
+|---|---|
+| A block of the structure breaks and the machine holds **nothing** | Turns back into the original block right away |
+| A block of the structure breaks and the machine **holds something** | Stays as the machine, still looking like the original, keeping everything. Rebuild the structure and it forms again with its contents |
+| The **key block itself** is broken | Drops the original block (with the same tool rules as the original) plus every item and experience the machine held |
+
+A controllerless multiblock has no machine item, so there is nowhere to keep contents when its key block breaks: items and experience drop on the ground, and fluids and energy are lost. That's why `on_break` can't say `keep` on these machines; the validator reports `FA-SCH-004` if it does. Use `drop` or `discard`.
+
 ## What comes next
 
-Controllerless multiblocks (a structure that keeps the look of its original blocks, like an altar) and hatches that expose specific storages are on their way. Until hatches arrive, the controller exposes its storages to pipes on its faces, following the [side configuration](/docs/the-basics/sides-and-automation).
+Hatches that expose specific storages are on their way, and so are formed looks for casing blocks (blocks that change their texture once the structure is complete). Until hatches arrive, the controller or key block exposes its storages to pipes on its faces, following the [side configuration](/docs/the-basics/sides-and-automation).

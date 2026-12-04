@@ -29,6 +29,13 @@ public final class NeoForgeWorldEventHooks {
                 MultiblockWorlds.onBlockChanged(level, e.getPos());
             }
         });
+        NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock.class, e -> {
+            // decided the same way on both sides, so the client never predicts what the server then undoes
+            if (dev.affonso.foundryapparatus.mod.multiblock.ControllerlessFormation.onUse(e.getLevel(), e.getPos(), e.getEntity(), e.getHand())) {
+                e.setCanceled(true);
+                e.setCancellationResult(net.minecraft.world.InteractionResult.sidedSuccess(e.getLevel().isClientSide()));
+            }
+        });
         NeoForge.EVENT_BUS.addListener(ChunkEvent.Load.class, e -> {
             if (e.getLevel() instanceof ServerLevel level) {
                 MultiblockWorlds.onChunkLoaded(level, e.getChunk().getPos());

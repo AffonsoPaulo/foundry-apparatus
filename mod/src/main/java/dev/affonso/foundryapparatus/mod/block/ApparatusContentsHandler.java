@@ -103,6 +103,44 @@ public final class ApparatusContentsHandler {
         }
     }
 
+    /**
+     * Spills everything that can drop (items, experience), as if every rule said {@code drop}: for a machine with no item
+     * to keep anything in (a controllerless key block). Fluids and energy cannot exist on the ground and are lost.
+     */
+    public static void spillEverything(ApparatusHostBlockEntity entity) {
+        if (!(entity.getLevel() instanceof ServerLevel level)) {
+            return;
+        }
+        Optional<ApparatusInstance> running = entity.instance();
+        if (running.isEmpty() || running.get().isReadOnlyProtected()) {
+            return;
+        }
+        // keep has nowhere to keep: it becomes drop (items, experience); discard still discards
+        dev.affonso.foundryapparatus.core.model.BreakRules rules = running.get().definition().onBreak();
+        java.util.function.UnaryOperator<java.util.Map<String, dev.affonso.foundryapparatus.core.model.BreakRules.Rule>> noKeep = m -> {
+            java.util.Map<String, dev.affonso.foundryapparatus.core.model.BreakRules.Rule> out = new java.util.HashMap<>();
+            m.forEach((k, v) -> out.put(k, v == dev.affonso.foundryapparatus.core.model.BreakRules.Rule.KEEP
+                    ? dev.affonso.foundryapparatus.core.model.BreakRules.Rule.DROP : v));
+            return out;
+        };
+        BreakPlanner.Result result = BreakPlanner.apply(running.get(),
+                new dev.affonso.foundryapparatus.core.model.BreakRules(noKeep.apply(rules.byType()), noKeep.apply(rules.byStorage())),
+                MAX_DROP_STACKS, true);
+        BlockPos pos = entity.getBlockPos();
+        for (ItemStackValue stack : result.drops()) {
+            long left = stack.count();
+            while (left > 0) {
+                int count = (int) Math.min(left, stack.variant().maxStackSize());
+                Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(),
+                        MinecraftVariants.toStack(stack.variant(), count, level.registryAccess()));
+                left -= count;
+            }
+        }
+        if (result.xp() > 0) {
+            ExperienceOrb.award(level, Vec3.atCenterOf(pos), (int) Math.min(Integer.MAX_VALUE, result.xp()));
+        }
+    }
+
     /** How the break splits the contents: the kept state, and whether kept items must spill because it is too large. */
     private record Plan(Optional<CompoundTag> kept, boolean spillKept) {
     }

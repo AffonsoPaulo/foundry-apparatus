@@ -45,19 +45,70 @@ public final class MultiblockHostBlockEntity extends ApparatusHostBlockEntity {
     private boolean clientPaused;
     /** Whether this host told the level's manager about itself since it was loaded. */
     private boolean registered;
+    /** Controllerless only: the machine this key-block proxy runs (the proxy block is shared by every machine). */
+    private Identifier proxyMachine;
+    /** Controllerless only: the original key block, shown in its place and put back when the machine disassembles. */
+    private BlockState mimic;
+    /** Controllerless only: the structure unformed with nothing inside; the original block comes back on the next tick. */
+    private boolean revertPending;
 
     public MultiblockHostBlockEntity(BlockPos pos, BlockState state) {
         super(ApparatusBlockEntities.multiblock(), pos, state);
     }
 
-    @Override
-    public Identifier definitionId() {
-        return ((SingleApparatusBlock) getBlockState().getBlock()).definitionId();
-    }
+    private static final Identifier NO_MACHINE = Identifier.of("foundry_apparatus", "missing");
 
     @Override
+    public Identifier definitionId() {
+        if (getBlockState().getBlock() instanceof SingleApparatusBlock block) {
+            return block.definitionId();
+        }
+        return proxyMachine != null ? proxyMachine : NO_MACHINE;
+    }
+
+    /** A controller faces where it was placed; a key-block proxy faces where its structure's pattern faces (its north). */
+    @Override
     protected Direction front() {
-        return ((SingleApparatusBlock) getBlockState().getBlock()).front(getBlockState());
+        if (getBlockState().getBlock() instanceof SingleApparatusBlock block) {
+            return block.front(getBlockState());
+        }
+        List<Integer> m = transform.matrix();
+        return Direction.getNearest(-m.get(2), -m.get(5), -m.get(8));
+    }
+
+    /** Whether this host is a controllerless key-block proxy. */
+    public boolean isProxy() {
+        return getBlockState().getBlock() instanceof MultiblockProxyBlock;
+    }
+
+    /** Controllerless only: the original key block shown in the proxy's place. */
+    public Optional<BlockState> mimic() {
+        return Optional.ofNullable(mimic);
+    }
+
+    /**
+     * Fills a key-block proxy that just replaced the original block of a structure that formed (the manager already holds
+     * the assembly). Called once, right after the swap and before anything else reads the block entity.
+     */
+    public void initProxy(Identifier machine, BlockState original, dev.affonso.foundryapparatus.core.multiblock.MultiblockAssembly assembly,
+            Optional<UUID> owner) {
+        proxyMachine = machine;
+        mimic = original;
+        registered = true;
+        apply(new MultiblockEvent.Formed(assembly));
+        owner.ifPresent(uuid -> instance().ifPresent(m -> m.setOwnerUuid(Optional.of(uuid))));
+        if (level != null) {
+            level.getLightEngine().checkBlock(worldPosition); // the proxy gives off the original block's light
+            // the swap itself told nobody: now that the proxy is filled, clients get block and data, neighbours an update
+            level.sendBlockUpdated(worldPosition, original, getBlockState(), net.minecraft.world.level.block.Block.UPDATE_CLIENTS);
+            level.updateNeighborsAt(worldPosition, getBlockState().getBlock());
+        }
+    }
+
+    /** Nothing is left inside: no storage holds anything, no recipe runs and no upgrade is installed. */
+    private boolean empty() {
+        return instance().map(m -> m.storages().values().stream().allMatch(st -> st.isEmpty()) && m.activeRecipe().isEmpty()
+                && m.upgrades().map(u -> u.isEmpty()).orElse(true)).orElse(false);
     }
 
     public boolean isFormed() {
@@ -86,6 +137,14 @@ public final class MultiblockHostBlockEntity extends ApparatusHostBlockEntity {
     /** Tells the manager about this host on its first tick after loading (not while the chunk loads). */
     @Override
     protected void beforeServerTick(Level level, BlockPos pos, BlockState state) {
+        if (revertPending) {
+            revertPending = false;
+            if (!formed && mimic != null && empty()) {
+                level.setBlock(pos, mimic, net.minecraft.world.level.block.Block.UPDATE_ALL);
+                return;
+            }
+            MultiblockWorlds.of((ServerLevel) level).registerCandidate(pos.asLong(), definitionId());
+        }
         if (registered) {
             return;
         }
@@ -153,7 +212,13 @@ public final class MultiblockHostBlockEntity extends ApparatusHostBlockEntity {
                         definitionId(), worldPosition.toShortString(), u.failure().reason(),
                         BlockPos.of(u.failure().pos()).toShortString(), u.failure().expected(), u.failure().found());
                 if (level instanceof ServerLevel server) {
-                    MultiblockWorlds.of(server).registerCandidate(worldPosition.asLong(), definitionId());
+                    if (isProxy() && mimic != null && empty()) {
+                        // nothing to keep: the original block comes back next tick (never inside the manager's dispatch);
+                        // a proxy holding contents stays, looking like the original, and can form again
+                        revertPending = true;
+                    } else {
+                        MultiblockWorlds.of(server).registerCandidate(worldPosition.asLong(), definitionId());
+                    }
                 }
             }
             case MultiblockEvent.Paused p -> hostChanged(); // exposes nothing while paused
@@ -218,14 +283,22 @@ public final class MultiblockHostBlockEntity extends ApparatusHostBlockEntity {
     @Override
     protected void writeHostExtra(CompoundTag host) {
         host.remove(MULTIBLOCK);
+        CompoundTag tag = new CompoundTag();
         if (formed) {
-            CompoundTag tag = new CompoundTag();
             tag.putBoolean("formed", true);
             tag.put("rotation", new IntArrayTag(transform.matrix().stream().mapToInt(Integer::intValue).toArray()));
             tag.putBoolean("mirrored", transform.mirrored());
             if (level instanceof ServerLevel server && MultiblockWorlds.of(server).isPaused(worldPosition.asLong())) {
                 tag.putBoolean("paused", true); // for clients only: the server works it out again on load
             }
+        }
+        if (proxyMachine != null) {
+            tag.putString("machine", proxyMachine.toString());
+        }
+        if (mimic != null) {
+            tag.put("mimic_state", net.minecraft.nbt.NbtUtils.writeBlockState(mimic));
+        }
+        if (!tag.isEmpty()) {
             host.put(MULTIBLOCK, tag);
         }
     }
@@ -244,6 +317,23 @@ public final class MultiblockHostBlockEntity extends ApparatusHostBlockEntity {
                 matrix.add(v);
             }
             clientPaused = tag.getBoolean("paused");
+            if (tag.contains("machine", Tag.TAG_STRING)) {
+                try {
+                    proxyMachine = Identifier.parse(tag.getString("machine"));
+                } catch (RuntimeException e) {
+                    LOGGER.warn("Foundry Apparatus could not read the machine of the key block at {}", worldPosition);
+                }
+            }
+            if (tag.contains("mimic_state", Tag.TAG_COMPOUND)) {
+                BlockState read = net.minecraft.nbt.NbtUtils.readBlockState(
+                        net.minecraft.core.registries.BuiltInRegistries.BLOCK.asLookup(), tag.getCompound("mimic_state"));
+                boolean changedLook = !read.equals(mimic);
+                mimic = read;
+                if (changedLook && level != null && level.isClientSide()) {
+                    // the model reads the original block from here: draw the section again with it
+                    level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), net.minecraft.world.level.block.Block.UPDATE_IMMEDIATE);
+                }
+            }
             if (tag.getBoolean("formed") && PatternTransform.isOrientation(matrix)) {
                 formed = true;
                 transform = new PatternTransform(matrix, tag.getBoolean("mirrored"));

@@ -24,6 +24,15 @@ public final class FoundryApparatusNeoForgeClient {
         ClientAssets.install(ClientAssetLister::list);
         modEventBus.addListener(ModelEvent.BakingCompleted.class,
                 event -> ClientAssetCheck.check(event.getModelManager(), event.getModels()));
+        modEventBus.addListener(ModelEvent.ModifyBakingResult.class, event -> event.getModels().replaceAll((location, model) ->
+                location.id().equals(dev.affonso.foundryapparatus.mod.registry.DynamicContentRegistrar.PROXY_BLOCK)
+                        && !"inventory".equals(location.variant()) ? new ProxyBlockModel(model) : model));
+        modEventBus.addListener(net.neoforged.neoforge.client.event.RegisterColorHandlersEvent.Block.class, event -> event.register(
+                (state, level, pos, tint) -> level != null && pos != null
+                        && level.getBlockEntity(pos) instanceof dev.affonso.foundryapparatus.mod.block.MultiblockHostBlockEntity host
+                        && host.mimic().isPresent()
+                                ? event.getBlockColors().getColor(host.mimic().get(), level, pos, tint) : -1,
+                dev.affonso.foundryapparatus.mod.registry.DynamicContentRegistrar.proxyBlock()));
         modEventBus.addListener(RegisterMenuScreensEvent.class, event -> event.register(RuntimeMenu.type(), RuntimeScreen::new));
         ClientPayloadBridge.install(ClientMenuSync::fullSync, ClientMenuSync::delta);
         dev.affonso.foundryapparatus.mod.menu.MenuPayloads.installClientSender(net.neoforged.neoforge.network.PacketDistributor::sendToServer);

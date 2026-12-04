@@ -2,6 +2,7 @@
   "schema_version": 1,
   "id": "example:ritual_altar",
   "display_name": "Ritual Altar",
+  "gui": "example:ritual_altar",
   "carrier": {
     "type": "multiblock",
     "mode": "controllerless",

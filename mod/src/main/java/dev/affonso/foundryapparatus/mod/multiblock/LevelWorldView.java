@@ -33,12 +33,26 @@ public final class LevelWorldView implements WorldView {
 
     @Override
     public BlockMatchInfo getBlockAt(long packedPos) {
-        BlockPos pos = BlockPos.of(packedPos);
+        return info(level, BlockPos.of(packedPos));
+    }
+
+    /**
+     * What matching sees at {@code pos}, on either side. A controllerless key-block proxy is seen as the original block it
+     * shows (with no data): the structure it belongs to still matches its pattern.
+     */
+    public static BlockMatchInfo info(net.minecraft.world.level.BlockGetter level, BlockPos pos) {
         BlockState state = level.getBlockState(pos);
-        ResourceLocation key = BuiltInRegistries.BLOCK.getKey(state.getBlock());
         BlockEntity entity = state.hasBlockEntity() ? level.getBlockEntity(pos) : null;
+        if (entity instanceof dev.affonso.foundryapparatus.mod.block.MultiblockHostBlockEntity host && host.isProxy() && host.mimic().isPresent()) {
+            return of(host.mimic().get(), false);
+        }
         // A container holding items, or any other block entity (a sign's text, a spawner...), counts as data.
         boolean data = entity instanceof Container container ? !container.isEmpty() : entity != null;
+        return of(state, data);
+    }
+
+    private static BlockMatchInfo of(BlockState state, boolean data) {
+        ResourceLocation key = BuiltInRegistries.BLOCK.getKey(state.getBlock());
         return new BlockMatchInfo(Identifier.of(key.getNamespace(), key.getPath()), new Tags(state), properties(state), state.isAir(), data);
     }
 

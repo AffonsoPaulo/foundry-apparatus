@@ -54,6 +54,7 @@ public final class MultiblockWorlds {
     /** A block changed and told its neighbours: the structure owning it is checked again, candidates may form. */
     public static void onBlockChanged(ServerLevel level, BlockPos pos) {
         existing(level).ifPresent(manager -> dispatch(level, manager.onBlockMutated(pos.asLong())));
+        ControllerlessFormation.onBlockChanged(level, pos);
     }
 
     /** Queued: handled on the level's next tick (see {@link #drainChunkEvents}). */

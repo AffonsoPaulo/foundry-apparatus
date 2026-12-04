@@ -100,6 +100,11 @@ public final class ApparatusValidator {
         if (carrier.isPresent() && carrier.get() instanceof ItemCarrier && (r.has("on_break") || !storageRules.isEmpty())) {
             r.domain("on_break", "'on_break'", "item machines are never broken as blocks: 'on_break' has no effect on them");
         }
+        if (carrier.isPresent() && carrier.get() instanceof CarrierDefinition.MultiblockCarrier m
+                && m.mode() == CarrierDefinition.FormationMode.CONTROLLERLESS && explicitKeep(r, storageRules)) {
+            r.domain("on_break", "'keep'", "a controllerless multiblock has no machine item to keep contents in: "
+                    + "breaking its key block drops items and experience and loses fluids and energy; use 'drop' or 'discard'");
+        }
 
         Optional<Identifier> guiRef = Optional.empty();
         Optional<GuiLayoutDefinition> inlineGui = Optional.empty();
@@ -185,6 +190,19 @@ public final class ApparatusValidator {
                     Map.of("field", "on_break", "expected", "'keep', 'drop', 'discard' or an object with one rule per resource type"));
         }
         return new BreakRules(base.byType(), storageRules);
+    }
+
+    /** Whether the author wrote {@code keep} somewhere: as the preset, for a resource type or for a storage. */
+    private static boolean explicitKeep(ObjectReader r, Map<String, BreakRules.Rule> storageRules) {
+        if (storageRules.containsValue(BreakRules.Rule.KEEP)) {
+            return true;
+        }
+        Optional<JsonValue> raw = r.raw("on_break");
+        if (raw.isPresent() && raw.get() instanceof JsonString str) {
+            return "keep".equals(str.value());
+        }
+        return raw.isPresent() && raw.get() instanceof JsonObject o && o.members().values().stream()
+                .anyMatch(m -> m.value() instanceof JsonString str && "keep".equals(str.value()));
     }
 
     private List<StorageSlotSpec> storages(ObjectReader r, Map<String, BreakRules.Rule> storageRules) {

@@ -318,6 +318,38 @@ class ApparatusValidatorTest {
         assertEquals(List.of("FA-SCH-004"), codes());
     }
 
+    private static String controllerless(String storageExtra, String machineExtra) {
+        return "{\"schema_version\":1,\"id\":\"mypack:x\",\"display_name\":\"X\",\"carrier\":{\"type\":\"multiblock\","
+                + "\"mode\":\"controllerless\",\"pattern\":{\"layers\":[[\"SK\"]]},\"key\":{\"S\":{\"block\":\"minecraft:stone\"},"
+                + "\"K\":{\"block\":\"minecraft:lodestone\",\"key_block\":true}}},"
+                + "\"storages\":[{\"id\":\"in\",\"resource_type\":\"foundry_apparatus:item\",\"slots\":1" + storageExtra + "}]" + machineExtra + "}";
+    }
+
+    @Test
+    void aControllerlessMultiblockAcceptsDropAndTheDefaults() {
+        assertTrue(validator.machine(json(controllerless("", "")), "machines/x.json").isPresent());
+        validator.machine(json(controllerless("", ",\"on_break\":\"drop\"")), "machines/x.json");
+        assertTrue(codes().isEmpty(), codes().toString());
+    }
+
+    @Test
+    void keepHasNowhereToGoOnAControllerlessMultiblock() {
+        validator.machine(json(controllerless("", ",\"on_break\":\"keep\"")), "machines/x.json");
+        assertEquals(List.of("FA-SCH-004"), codes());
+    }
+
+    @Test
+    void keepForATypeHasNowhereToGoOnAControllerlessMultiblock() {
+        validator.machine(json(controllerless("", ",\"on_break\":{\"fluids\":\"keep\"}")), "machines/x.json");
+        assertEquals(List.of("FA-SCH-004"), codes());
+    }
+
+    @Test
+    void keepForAStorageHasNowhereToGoOnAControllerlessMultiblock() {
+        validator.machine(json(controllerless(",\"on_break\":\"keep\"", "")), "machines/x.json");
+        assertEquals(List.of("FA-SCH-004"), codes());
+    }
+
     // ------------------------------------------------------------------ auxiliary blocks, items and hatches
 
     @Test
