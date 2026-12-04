@@ -577,6 +577,23 @@
               },
               "uniqueItems": true,
               "minItems": 1
+            },
+            "auto_eject": {
+              "type": "boolean",
+              "default": false,
+              "description": "Whether the machine starts pushing this storage's contents into the blocks next to its output sides by itself (players may turn it off in the side panel). Items, fluids and energy only. Not on input storages."
+            },
+            "auto_pull": {
+              "type": "boolean",
+              "default": false,
+              "description": "Whether the machine starts pulling into this storage from the blocks next to its input sides by itself. Items, fluids and energy only. Not on output storages."
+            },
+            "auto_interval": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1200,
+              "default": 20,
+              "description": "Ticks between tries while nothing can move (a full neighbour, an empty source). While things move, it tries every tick."
             }
           },
           "additionalProperties": false

@@ -248,12 +248,16 @@ public final class ApparatusValidator {
             return AutomationSpec.DEFAULT;
         }
         ObjectReader a = s.child(raw.get());
-        a.allow("exposed", "manual", "max_input_per_tick", "max_output_per_tick", "default_sides", "side_modes");
+        a.allow("exposed", "manual", "max_input_per_tick", "max_output_per_tick", "default_sides", "side_modes", "auto_eject",
+                "auto_pull", "auto_interval");
         boolean exposed = a.bool("exposed", pipeable);
         boolean manual = a.bool("manual", true);
         OptionalLong maxIn = a.integer("max_input_per_tick", false, 1, Long.MAX_VALUE);
         OptionalLong maxOut = a.integer("max_output_per_tick", false, 1, Long.MAX_VALUE);
         Map<RelativeFace, SideMode> sides = sideMap(a, "default_sides");
+        boolean autoEject = a.bool("auto_eject", false);
+        boolean autoPull = a.bool("auto_pull", false);
+        int autoInterval = a.integer("auto_interval", 1, 1200, AutomationSpec.DEFAULT_AUTO_INTERVAL);
         java.util.EnumSet<SideMode> modes = java.util.EnumSet.noneOf(SideMode.class);
         for (String name : a.strings("side_modes", false)) {
             Optional<SideMode> mode = enumOf(SideMode.class, name);
@@ -268,7 +272,8 @@ public final class ApparatusValidator {
             exposed = false;
         }
         if (!exposed) {
-            for (String field : List.of("max_input_per_tick", "max_output_per_tick", "default_sides", "side_modes")) {
+            for (String field : List.of("max_input_per_tick", "max_output_per_tick", "default_sides", "side_modes", "auto_eject",
+                    "auto_pull", "auto_interval")) {
                 if (a.has(field)) {
                     a.domain(field, lexeme(a.raw(field)), "an internal storage (\"exposed\": false) never meets automation: '" + field + "' has no effect");
                 }
@@ -280,6 +285,12 @@ public final class ApparatusValidator {
         if (maxOut.isPresent() && direction == StorageSlotSpec.Direction.IN) {
             a.domain("max_output_per_tick", lexeme(a.raw("max_output_per_tick")), "an input storage gives nothing out to automation");
         }
+        if (a.has("auto_eject") && direction == StorageSlotSpec.Direction.IN) {
+            a.domain("auto_eject", lexeme(a.raw("auto_eject")), "an input storage gives nothing out: 'auto_eject' has no effect");
+        }
+        if (a.has("auto_pull") && direction == StorageSlotSpec.Direction.OUT) {
+            a.domain("auto_pull", lexeme(a.raw("auto_pull")), "an output storage takes nothing in: 'auto_pull' has no effect");
+        }
         if (!modes.isEmpty()) {
             for (Map.Entry<RelativeFace, SideMode> e : sides.entrySet()) {
                 if (!modes.contains(e.getValue())) {
@@ -289,7 +300,7 @@ public final class ApparatusValidator {
             }
         }
         a.finish();
-        return new AutomationSpec(exposed, manual, maxIn, maxOut, sides, modes);
+        return new AutomationSpec(exposed, manual, maxIn, maxOut, sides, modes, autoEject, autoPull, autoInterval);
     }
 
     private List<StorageSlotSpec> storages(ObjectReader r, Map<String, BreakRules.Rule> storageRules) {

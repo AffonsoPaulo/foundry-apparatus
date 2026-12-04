@@ -82,6 +82,41 @@ public final class MenuPayloads {
         }
     }
 
+    /** Turns automatic eject ({@code pull} false) or pull of some storages on or off (the side panel's buttons). */
+    public record AutoTransferSet(int containerId, List<String> storageIds, boolean pull, boolean on) implements CustomPacketPayload {
+
+        public AutoTransferSet {
+            storageIds = List.copyOf(storageIds);
+        }
+
+        public static final Type<AutoTransferSet> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath("foundry_apparatus", "auto_transfer_set"));
+        public static final StreamCodec<FriendlyByteBuf, AutoTransferSet> CODEC = StreamCodec.of(
+                (buf, p) -> {
+                    buf.writeVarInt(p.containerId());
+                    buf.writeVarInt(p.storageIds().size());
+                    p.storageIds().forEach(id -> buf.writeUtf(id, 128));
+                    buf.writeBoolean(p.pull());
+                    buf.writeBoolean(p.on());
+                },
+                buf -> {
+                    int id = buf.readVarInt();
+                    int count = buf.readVarInt();
+                    if (count < 0 || count > SideConfigSet.MAX_CHANGES) {
+                        throw new IllegalArgumentException("Too many storages in one Foundry Apparatus auto transfer packet: " + count);
+                    }
+                    List<String> ids = new java.util.ArrayList<>(count);
+                    for (int i = 0; i < count; i++) {
+                        ids.add(buf.readUtf(128));
+                    }
+                    return new AutoTransferSet(id, ids, buf.readBoolean(), buf.readBoolean());
+                });
+
+        @Override
+        public Type<AutoTransferSet> type() {
+            return TYPE;
+        }
+    }
+
     /** Puts every storage's faces back on the definition's defaults (shift-click in the side panel). */
     public record SideConfigReset(int containerId) implements CustomPacketPayload {
         public static final Type<SideConfigReset> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath("foundry_apparatus", "side_config_reset"));

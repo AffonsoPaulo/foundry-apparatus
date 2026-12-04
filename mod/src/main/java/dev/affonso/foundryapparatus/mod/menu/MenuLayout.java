@@ -314,7 +314,13 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
                     case "status_indicator" -> widgets.add(new Widget(Kind.STATUS_INDICATOR, x, y, w.width(), w.height(), "", "", 0, 0, layer, -1, "", ""));
                     case "side_config_panel" -> {
                         if (editable) {
-                            widgets.add(new Widget(Kind.SIDE_CONFIG_PANEL, x, y, w.width(), w.height(), "", "", 0, 0, layer, -1, "", ""));
+                            // slot: where the automatic eject/pull buttons go (0 bottom, 1 top, 2 none)
+                            int auto = switch (string(w.params(), "auto_buttons").orElse("bottom")) {
+                                case "top" -> 1;
+                                case "none" -> 2;
+                                default -> 0;
+                            };
+                            widgets.add(new Widget(Kind.SIDE_CONFIG_PANEL, x, y, w.width(), w.height(), "", "", auto, 0, layer, -1, "", ""));
                         }
                     }
                     case "panel_button" -> target.ifPresent(t -> widgets.add(new Widget(Kind.PANEL_BUTTON, x, y, w.width(), w.height(), "", "",

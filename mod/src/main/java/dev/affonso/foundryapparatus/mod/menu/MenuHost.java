@@ -51,6 +51,16 @@ public interface MenuHost {
         return false;
     }
 
+    /** Whether a storage ejects or pulls by itself now. */
+    default dev.affonso.foundryapparatus.core.runtime.storage.SideConfigMatrix.Auto auto(String storageId) {
+        return dev.affonso.foundryapparatus.core.runtime.storage.SideConfigMatrix.Auto.OFF;
+    }
+
+    /** Turns automatic eject and pull of several storages on or off, all or nothing. */
+    default boolean setAuto(Map<String, dev.affonso.foundryapparatus.core.runtime.storage.SideConfigMatrix.Auto> values) {
+        return false;
+    }
+
     /** Puts every side back to the machine's defaults. */
     default boolean resetSides() {
         return false;

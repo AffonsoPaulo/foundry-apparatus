@@ -23,7 +23,15 @@ public final class SideConfigMatrix {
     private final Map<String, EnumMap<RelativeFace, SideMode>> storageDefaults = new LinkedHashMap<>();
     private final Map<String, Set<SideMode>> allowed = new LinkedHashMap<>();
     private final Map<String, EnumMap<RelativeFace, SideMode>> current = new LinkedHashMap<>();
+    /** Automatic eject and pull per storage: the definition's starting state and the current one. */
+    private final Map<String, Auto> autoDefaults = new LinkedHashMap<>();
+    private final Map<String, Auto> auto = new LinkedHashMap<>();
     private final boolean editable;
+
+    /** Whether a storage pushes its contents out ({@code eject}) or pulls from neighbours ({@code pull}) by itself. */
+    public record Auto(boolean eject, boolean pull) {
+        public static final Auto OFF = new Auto(false, false);
+    }
 
     public SideConfigMatrix(Map<RelativeFace, SideMode> defaultSides, List<String> storageIds, boolean editable) {
         this(defaultSides, storageIds, editable, Map.of(), Map.of());
@@ -35,6 +43,13 @@ public final class SideConfigMatrix {
      */
     public SideConfigMatrix(Map<RelativeFace, SideMode> defaultSides, List<String> storageIds, boolean editable,
             Map<String, Map<RelativeFace, SideMode>> storageSides, Map<String, Set<SideMode>> storageModes) {
+        this(defaultSides, storageIds, editable, storageSides, storageModes, Map.of());
+    }
+
+    /** @param storageAuto per storage, whether it starts with automatic eject and pull on */
+    public SideConfigMatrix(Map<RelativeFace, SideMode> defaultSides, List<String> storageIds, boolean editable,
+            Map<String, Map<RelativeFace, SideMode>> storageSides, Map<String, Set<SideMode>> storageModes,
+            Map<String, Auto> storageAuto) {
         for (RelativeFace face : RelativeFace.values()) {
             defaults.put(face, defaultSides.getOrDefault(face, SideMode.BOTH));
         }
@@ -49,6 +64,9 @@ public final class SideConfigMatrix {
             }
             storageDefaults.put(id, own);
             current.put(id, new EnumMap<>(own));
+            Auto start = storageAuto.getOrDefault(id, Auto.OFF);
+            autoDefaults.put(id, start);
+            auto.put(id, start);
         }
         this.editable = editable;
     }
@@ -69,6 +87,49 @@ public final class SideConfigMatrix {
             }
         }
         return modes.contains(SideMode.NONE) ? SideMode.NONE : modes.iterator().next();
+    }
+
+    /** Whether this storage ejects or pulls by itself now ({@link Auto#OFF} for a storage the matrix does not know). */
+    public Auto auto(String storageId) {
+        return auto.getOrDefault(storageId, Auto.OFF);
+    }
+
+    /** Whether any storage ejects or pulls by itself. */
+    public boolean anyAuto() {
+        return auto.values().stream().anyMatch(a -> a.eject() || a.pull());
+    }
+
+    /** Turns automatic eject and pull of a storage on or off; false when edits are not allowed or the storage is unknown. */
+    public boolean setAuto(String storageId, Auto value) {
+        if (!editable || !auto.containsKey(storageId)) {
+            return false;
+        }
+        auto.put(storageId, value);
+        return true;
+    }
+
+    /** Storages whose automatic eject or pull differs from the definition's starting state. */
+    public Map<String, Auto> autoDeviations() {
+        Map<String, Auto> out = new LinkedHashMap<>();
+        auto.forEach((id, a) -> {
+            if (!a.equals(autoDefaults.get(id))) {
+                out.put(id, a);
+            }
+        });
+        return Collections.unmodifiableMap(out);
+    }
+
+    /** Applies saved eject and pull states over the defaults (ignored when edits are not allowed; unknown storages dropped). */
+    public void restoreAuto(Map<String, Auto> deviations) {
+        auto.replaceAll((id, a) -> autoDefaults.get(id));
+        if (!editable) {
+            return;
+        }
+        deviations.forEach((id, a) -> {
+            if (auto.containsKey(id)) {
+                auto.put(id, a);
+            }
+        });
     }
 
     /** The modes a face may take for this storage (all four for a storage the matrix does not know). */
@@ -114,6 +175,7 @@ public final class SideConfigMatrix {
             return false;
         }
         current.replaceAll((id, faces) -> new EnumMap<>(storageDefaults.get(id)));
+        auto.replaceAll((id, a) -> autoDefaults.get(id));
         return true;
     }
 

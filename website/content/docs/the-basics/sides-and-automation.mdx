@@ -134,6 +134,7 @@ described above:
 | `max_output_per_tick` | The same for taking out. |
 | `default_sides` | This storage's own starting modes, written like the machine's [`default_sides`](#default-sides). They win over the machine's. |
 | `side_modes` | The modes a side may take for this storage. Players only cycle through these, and the server refuses any other. |
+| `auto_eject`, `auto_pull`, `auto_interval` | Move things to and from the neighbours without pipes. See [Automatic eject and pull](#automatic-eject-and-pull). |
 
 A few rules keep these honest, and the validator reports [`FA-SCH-004`](/docs/errors/fa-sch-004) when one is broken:
 
@@ -143,6 +144,48 @@ A few rules keep these honest, and the validator reports [`FA-SCH-004`](/docs/er
 
 When a machine-wide default is not allowed for a storage, that storage starts with the closest allowed mode: `both`
 becomes `in`, then `out`; anything else becomes `none`.
+
+## Automatic eject and pull
+
+Pipes are not the only way things move. A storage can also **push its contents into the blocks next to it** (eject),
+or **pull from them** (pull), with no pipe at all, the way Mekanism and Thermal machines do:
+
+```json
+{
+  "id": "output",
+  "resource_type": "foundry_apparatus:item",
+  "slots": 1,
+  "direction": "out",
+  "automation": {
+    "auto_eject": true
+  }
+}
+```
+
+- **Eject** pushes into the neighbours on the sides that are open as output (`out` or `both`) for that storage.
+- **Pull** takes from the neighbours on the sides open as input (`in` or `both`).
+- A storage that does both only ejects on its two-way sides, so it never hands the same items back and forth.
+- Items, fluids and energy move this way. Experience and redstone do not.
+- Every move counts against the storage's [`max_output_per_tick` and `max_input_per_tick`](#fine-tuning-each-storage).
+  Without them, at most 64 items or 1,000 mB move per storage and side each tick, and energy moves as fast as the
+  neighbour takes it.
+
+`auto_eject` and `auto_pull` only set how the machine **starts**. When players may
+[configure the sides](#letting-players-choose), the side panel shows an **Eject** and a **Pull** button for the
+storages that can use them, and their choice is saved with the machine.
+
+The machine does not look at its neighbours every tick. While things move, it tries again on the next tick. When
+nothing could move (the neighbour is full, or there is nothing to take), it waits `auto_interval` ticks, 20 by default:
+
+```json
+"automation": {
+  "auto_eject": true,
+  "auto_interval": 40
+}
+```
+
+The validator reports [`FA-SCH-004`](/docs/errors/fa-sch-004) for `auto_eject` on an input storage, `auto_pull` on an
+output storage, and either on an internal storage.
 
 ## Experience in pipes
 

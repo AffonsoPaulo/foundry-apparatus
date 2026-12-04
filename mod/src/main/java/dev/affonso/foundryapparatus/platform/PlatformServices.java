@@ -37,6 +37,14 @@ public interface PlatformServices {
     /** Tells pipes and cables that what a block exposes changed (storages appeared, side configuration changed). */
     void invalidateCapabilities(net.minecraft.world.level.Level level, net.minecraft.core.BlockPos pos);
 
+    /**
+     * Moves one storage's contents out to ({@code eject}) or in from the block next to {@code side}, through the
+     * storage's automation entry (directions, gates and budget apply). Returns whether anything moved.
+     */
+    boolean autoTransfer(net.minecraft.server.level.ServerLevel level, net.minecraft.core.BlockPos pos, net.minecraft.core.Direction side,
+            dev.affonso.foundryapparatus.core.api.Identifier machineId, dev.affonso.foundryapparatus.mod.block.FaceAccess.Entry entry,
+            boolean eject);
+
     /** Every loaded mod, id to version, in id order. */
     java.util.SortedMap<String, String> loadedMods();
 

@@ -133,10 +133,10 @@ public final class HatchGameTests {
             helper.assertTrue(cache.getCapability() != null, "and the cache now reaches the machine");
             int before = invalidated.get();
             helper.setBlock(controller.east(), Blocks.AIR);
-            helper.runAfterDelay(2, () -> { // refreshed on the level's next tick
+            // refreshed on a following level tick; waits for it instead of guessing which tick parallel tests land on
+            helper.succeedWhen(() -> {
                 helper.assertTrue(invalidated.get() > before, "pipes heard that it came apart");
                 helper.assertTrue(items(helper, controller.west()) == null, "an unformed structure exposes nothing");
-                helper.succeed();
             });
         });
     }
