@@ -595,6 +595,14 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
                     }
                     highlight(graphics, w.storage(), style, wx, wy, 18, 18);
                 }
+                case UPGRADE_SLOT -> {
+                    if (!textured || !style.sprite().isEmpty()) {
+                        graphics.blitSprite(sprite("slot", style.sprite()), wx, wy, 18, 18);
+                    }
+                    if (upgradeSlotEmpty(w)) {
+                        graphics.blitSprite(sprite("upgrade_slot", ""), wx + 1, wy + 1, 16, 16);
+                    }
+                }
                 case PLAYER_INVENTORY -> {
                     if (!textured) {
                         ResourceLocation slot = sprite("slot", style.sprite());
@@ -794,6 +802,16 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
     }
 
 
+    /** Whether the menu slot behind an upgrade slot widget holds nothing (its ghost icon and hint show then). */
+    private boolean upgradeSlotEmpty(MenuLayout.Widget w) {
+        for (net.minecraft.world.inventory.Slot slot : menu.slots) {
+            if (slot instanceof dev.affonso.foundryapparatus.mod.menu.StorageSlot s && s.storageId().equals(w.storage()) && s.index() == w.slot()) {
+                return !slot.hasItem();
+            }
+        }
+        return true;
+    }
+
     /** The tooltip of the topmost widget under the mouse (the vanilla slot tooltip is drawn separately). */
     private List<Component> widgetTooltip(int mouseX, int mouseY) {
         for (MenuLayout.Widget w : widgetsAt(mouseX, mouseY)) {
@@ -803,6 +821,8 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
                 case VARIABLE_BAR -> menu.variable(w.storage()).<List<Component>>map(v -> List.of(Component.literal(variableName(v.name())),
                         Component.literal(variableText("{value} / {max} {unit}", v)).withStyle(ChatFormatting.GRAY))).orElse(List.of());
                 case STATUS_INDICATOR -> statusTooltip();
+                case UPGRADE_SLOT -> upgradeSlotEmpty(w) ? List.of(Component.translatable("gui.foundry_apparatus.upgrade_slot"),
+                        Component.translatable("gui.foundry_apparatus.upgrade_slot.hint").withStyle(ChatFormatting.GRAY)) : List.of();
                 case PANEL_BUTTON -> w.tooltip().isEmpty() ? List.of() : List.of(Component.translatableWithFallback(w.tooltip(), w.tooltip()));
                 case SIDE_CONFIG_BUTTON -> List.of(groupName(w.storage()),
                         (w.tooltip().isEmpty() ? Component.translatable("gui.foundry_apparatus.side.title")

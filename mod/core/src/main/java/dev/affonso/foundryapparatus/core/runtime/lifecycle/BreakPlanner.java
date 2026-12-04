@@ -48,21 +48,7 @@ public final class BreakPlanner {
             }
             Rule rule = rules.rule(spec);
             if (storage instanceof ItemResourceStorage items) {
-                if (rule == Rule.KEEP && !spillKeptItems) {
-                    continue;
-                }
-                if (rule == Rule.DISCARD) {
-                    items.extract(v -> true, Long.MAX_VALUE, false);
-                    continue;
-                }
-                long needed = 0;
-                for (ItemStackValue stack : items.extract(v -> true, Long.MAX_VALUE, true)) {
-                    needed += (stack.count() + stack.variant().maxStackSize() - 1) / stack.variant().maxStackSize();
-                }
-                if (!spillKeptItems && needed > maxDropStacks) {
-                    continue; // too much to spill: it stays in the item
-                }
-                drops.addAll(items.extract(v -> true, Long.MAX_VALUE, false));
+                spill(items, rule, maxDropStacks, spillKeptItems, drops);
             } else if (storage instanceof XpResourceStorage points) {
                 if (rule == Rule.DROP) {
                     xp += points.extract(Long.MAX_VALUE, false);
@@ -77,13 +63,42 @@ public final class BreakPlanner {
                 }
             }
         }
+        drops.addAll(copy.takePreservedUpgrades()); // upgrades that no longer fit always drop
+        // upgrade slots follow the machine's rule for items (drop unless on_break keeps items)
+        copy.upgrades().filter(u -> !u.isEmpty())
+                .ifPresent(u -> spill(u, upgradeRule(rules), maxDropStacks, spillKeptItems, drops));
         return new Result(drops, xp, keepsContents(copy, rules, spillKeptItems));
+    }
+
+    /** The rule the upgrade slots follow: the machine's rule for items. */
+    public static Rule upgradeRule(BreakRules rules) {
+        return rules.byType().getOrDefault("items", BreakRules.DEFAULT.byType().get("items"));
+    }
+
+    private static void spill(ItemResourceStorage items, Rule rule, int maxDropStacks, boolean spillKeptItems,
+            List<ItemStackValue> drops) {
+        if (rule == Rule.KEEP && !spillKeptItems) {
+            return;
+        }
+        if (rule == Rule.DISCARD) {
+            items.extract(v -> true, Long.MAX_VALUE, false);
+            return;
+        }
+        long needed = 0;
+        for (ItemStackValue stack : items.extract(v -> true, Long.MAX_VALUE, true)) {
+            needed += (stack.count() + stack.variant().maxStackSize() - 1) / stack.variant().maxStackSize();
+        }
+        if (!spillKeptItems && needed > maxDropStacks) {
+            return; // too much to spill: it stays in the item
+        }
+        drops.addAll(items.extract(v -> true, Long.MAX_VALUE, false));
     }
 
     /** Whether the copy, after {@link #apply}, still holds something worth keeping in the machine item. */
     public static boolean keepsContents(ApparatusInstance copy, BreakRules rules, boolean spillKeptItems) {
         boolean rulesKeep = spillKeptItems || copy.definition().storages().stream().anyMatch(s -> rules.rule(s) == Rule.KEEP);
         return !copy.preservedStorages().isEmpty() || copy.activeRecipe().isPresent() && rulesKeep
-                || copy.storages().values().stream().anyMatch(s -> !s.isEmpty() && !(s instanceof dev.affonso.foundryapparatus.core.runtime.storage.RedstoneResourceStorage));
+                || copy.storages().values().stream().anyMatch(s -> !s.isEmpty() && !(s instanceof dev.affonso.foundryapparatus.core.runtime.storage.RedstoneResourceStorage))
+                || copy.upgrades().filter(u -> !u.isEmpty()).isPresent();
     }
 }

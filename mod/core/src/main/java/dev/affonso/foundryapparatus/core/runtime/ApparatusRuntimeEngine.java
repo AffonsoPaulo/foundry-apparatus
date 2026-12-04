@@ -41,10 +41,33 @@ public final class ApparatusRuntimeEngine {
 
     private final StorageFactory storageFactory;
     private final RecipeExecutor executor;
+    private final dev.affonso.foundryapparatus.core.runtime.recipe.UpgradeCatalog upgrades;
 
     public ApparatusRuntimeEngine(StorageFactory storageFactory, RecipeExecutor executor) {
+        this(storageFactory, executor, dev.affonso.foundryapparatus.core.runtime.recipe.UpgradeCatalog.EMPTY);
+    }
+
+    /** @param upgrades the pack's upgrade items: only they fit upgrade slots, and they give the slots' modifiers */
+    public ApparatusRuntimeEngine(StorageFactory storageFactory, RecipeExecutor executor,
+            dev.affonso.foundryapparatus.core.runtime.recipe.UpgradeCatalog upgrades) {
         this.storageFactory = storageFactory;
         this.executor = executor;
+        this.upgrades = upgrades;
+    }
+
+    public dev.affonso.foundryapparatus.core.runtime.recipe.UpgradeCatalog upgradeCatalog() {
+        return upgrades;
+    }
+
+    /** Upgrade slots for a definition: one stack of an upgrade item per slot ({@code null} without slots). */
+    private dev.affonso.foundryapparatus.core.runtime.storage.ItemResourceStorage upgradeSlots(ApparatusDefinition definition) {
+        int slots = definition.upgrades().slots();
+        if (slots <= 0) {
+            return null;
+        }
+        return new dev.affonso.foundryapparatus.core.runtime.storage.ItemResourceStorage(ApparatusInstance.UPGRADES,
+                dev.affonso.foundryapparatus.core.model.StorageSlotSpec.Direction.BOTH, slots, java.util.OptionalLong.empty(),
+                v -> upgrades.isUpgrade(v.id()), definition.carrier() instanceof ItemCarrier);
     }
 
     /** Creates an instance with one storage per declared storage of a natively supported type. */
@@ -56,6 +79,7 @@ public final class ApparatusRuntimeEngine {
             storageFactory.create(spec, itemApparatus).ifPresent(s -> storages.put(spec.id(), s));
         }
         ApparatusInstance instance = new ApparatusInstance(definition, snapshotGeneration, callbacks, ownerUuid, storages);
+        instance.attachUpgrades(upgradeSlots(definition), upgrades);
         if (definition.carrier() instanceof MultiblockCarrier) {
             instance.setFormed(false);
             instance.setStatus(ApparatusOperationalState.ERRORED, StatusReasonCode.STRUCTURE_INCOMPLETE, Optional.empty());
@@ -100,8 +124,9 @@ public final class ApparatusRuntimeEngine {
             pause(instance, perTick);
             return;
         }
+        // The duration follows the upgrades installed now (like Mekanism): progress made is kept, the rest speeds up or slows down.
         ActiveRecipeState progressed = new ActiveRecipeState(active.get().recipeId(), active.get().elapsed() + 1,
-                active.get().duration(), active.get().batchCount(), active.get().overclockTier());
+                instance.modifiers().duration(recipe.get().recipe().durationTicks()), active.get().batchCount(), active.get().overclockTier());
         instance.setActiveRecipe(Optional.of(progressed));
         instance.setStatus(ApparatusOperationalState.RUNNING, StatusReasonCode.NONE, Optional.empty());
         if (progressed.elapsed() < progressed.duration()) {
@@ -213,6 +238,13 @@ public final class ApparatusRuntimeEngine {
         boolean patternChanged = old.carrier() instanceof MultiblockCarrier a && newDefinition.carrier() instanceof MultiblockCarrier b
                 && !a.pattern().layers().equals(b.pattern().layers());
         instance.rebind(newDefinition, generation);
+        // upgrade slots are reloadable: a new count resizes them (overflow is preserved) and closes open menus
+        boolean resized = instance.upgrades().map(u -> u.slotCount()).orElse(0) != Math.max(0, newDefinition.upgrades().slots())
+                && instance.attachUpgrades(upgradeSlots(newDefinition), upgrades);
+        if (!resized) {
+            instance.attachUpgrades(instance.upgrades().orElse(null), upgrades);
+        }
+        guiChanged |= resized;
         List<RuntimeEvent> events = new ArrayList<>();
         boolean cancelled = false;
         Optional<ActiveRecipeState> active = instance.activeRecipe();

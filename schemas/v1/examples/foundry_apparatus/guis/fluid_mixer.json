@@ -101,8 +101,8 @@
       "id": "heat",
       "type": "foundry_apparatus:variable_bar",
       "x": 72,
-      "y": 58,
-      "width": 62,
+      "y": 61,
+      "width": 52,
       "height": 6,
       "target_binding": "heat",
       "params": {
@@ -112,8 +112,8 @@
     {
       "id": "upgrade",
       "type": "foundry_apparatus:upgrade_slot",
-      "x": 134,
-      "y": 34,
+      "x": 130,
+      "y": 55,
       "width": 18,
       "height": 18
     },

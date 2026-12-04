@@ -7,7 +7,10 @@ import dev.affonso.foundryapparatus.core.runtime.persistence.VersionedSaveEnvelo
 import dev.affonso.foundryapparatus.core.runtime.persistence.VersionedSaveEnvelope.ActiveRecipeState;
 import dev.affonso.foundryapparatus.core.runtime.persistence.VersionedSaveEnvelope.PreservedStorage;
 import dev.affonso.foundryapparatus.core.runtime.port.CarrierHostCallbacks;
+import dev.affonso.foundryapparatus.core.runtime.recipe.UpgradeCatalog;
+import dev.affonso.foundryapparatus.core.runtime.recipe.UpgradeModifierAggregator;
 import dev.affonso.foundryapparatus.core.runtime.recipe.UpgradeModifierAggregator.UpgradeModifiers;
+import dev.affonso.foundryapparatus.core.runtime.storage.ItemResourceStorage;
 import dev.affonso.foundryapparatus.core.runtime.storage.RedstoneResourceStorage;
 import dev.affonso.foundryapparatus.core.runtime.storage.ResourceStorage;
 import dev.affonso.foundryapparatus.core.runtime.sync.DeltaSyncTracker;
@@ -42,6 +45,9 @@ public final class ApparatusInstance {
     private boolean readOnlyProtected;
     private Map<String, Object> rawProtectedTree = Map.of();
     private UpgradeModifiers modifiers = UpgradeModifiers.NONE;
+    /** The machine's upgrade slots ({@code null} without {@code upgrades.slots}); kept apart from {@link #storages()}. */
+    private ItemResourceStorage upgrades;
+    private UpgradeCatalog catalog = UpgradeCatalog.EMPTY;
     private Optional<ActiveRecipeState> activeRecipe = Optional.empty();
     private Optional<Identifier> lastMatchedRecipeId = Optional.empty();
     private Map<String, Object> variables = new LinkedHashMap<>();
@@ -61,6 +67,9 @@ public final class ApparatusInstance {
     }
 
     // ------------------------------------------------------------------------------------------ accessors
+
+    /** Reserved storage id of the upgrade slots (a pack cannot declare a storage with it). */
+    public static final String UPGRADES = "upgrades";
 
     public Identifier definitionId() {
         return definition.id();
@@ -88,8 +97,20 @@ public final class ApparatusInstance {
         return storages;
     }
 
+    /** A declared storage, or the upgrade slots under the reserved id {@value #UPGRADES}. */
     public Optional<ResourceStorage> storage(String id) {
+        if (UPGRADES.equals(id) && upgrades != null) {
+            return Optional.of(upgrades);
+        }
         return Optional.ofNullable(storages.get(id));
+    }
+
+    /**
+     * The upgrade slots. They are not part of {@link #storages()}: recipes never use them, automation and the side
+     * configuration never see them and the comparator does not count them.
+     */
+    public Optional<ItemResourceStorage> upgrades() {
+        return Optional.ofNullable(upgrades);
     }
 
     public Map<String, PreservedStorage> preservedStorages() {
@@ -174,6 +195,95 @@ public final class ApparatusInstance {
         }
     }
 
+    /** Whether some upgrades no longer fit the upgrade slots and wait to be dropped next to the machine. */
+    public boolean hasPreservedUpgrades() {
+        if (preservedStorages.isEmpty()) {
+            return false;
+        }
+        return preservedStorages.keySet().stream().anyMatch(ApparatusInstance::isUpgradeKey);
+    }
+
+    /**
+     * Takes the upgrades that no longer fit the upgrade slots (after a reload with fewer slots, or a save from a machine
+     * that had more), for the host to drop next to the machine: excess upgrades never stay hidden in the save.
+     */
+    public List<dev.affonso.foundryapparatus.core.runtime.storage.ItemStackValue> takePreservedUpgrades() {
+        List<dev.affonso.foundryapparatus.core.runtime.storage.ItemStackValue> taken = new ArrayList<>();
+        var it = preservedStorages.entrySet().iterator();
+        while (it.hasNext()) {
+            var entry = it.next();
+            if (!isUpgradeKey(entry.getKey())) {
+                continue;
+            }
+            for (String list : List.of("slots", "items")) {
+                if (entry.getValue().payload().get(list) instanceof List<?> stacks) {
+                    for (Object o : stacks) {
+                        if (o instanceof Map<?, ?> m && m.get("variant") instanceof dev.affonso.foundryapparatus.core.runtime.storage.ItemVariant v
+                                && m.get("count") instanceof Number n && n.longValue() > 0) {
+                            taken.add(new dev.affonso.foundryapparatus.core.runtime.storage.ItemStackValue(v, n.longValue()));
+                        }
+                    }
+                }
+            }
+            it.remove();
+        }
+        if (!taken.isEmpty()) {
+            callbacks.onPersistDirty();
+        }
+        return taken;
+    }
+
+    private static boolean isUpgradeKey(String key) {
+        return key.equals(UPGRADES) || key.startsWith(UPGRADES + "#");
+    }
+
+    /** Recomputes the upgrade modifiers from what the upgrade slots hold (each item of a stack counts). */
+    void recomputeModifiers() {
+        if (upgrades == null) {
+            setModifiers(UpgradeModifiers.NONE);
+            return;
+        }
+        List<Map.Entry<dev.affonso.foundryapparatus.core.model.AuxiliaryDefinitions.UpgradeModifierSpec, Long>> installed = new ArrayList<>();
+        for (int i = 0; i < upgrades.slotCount(); i++) {
+            upgrades.slot(i).ifPresent(stack -> catalog.spec(stack.variant().id())
+                    .ifPresent(spec -> installed.add(Map.entry(spec, stack.count()))));
+        }
+        setModifiers(UpgradeModifierAggregator.aggregateCounted(installed));
+    }
+
+    /**
+     * Gives the instance its upgrade slots (or none). Contents of the previous slots move over; what no longer fits goes
+     * to {@code preserved_storages}, never discarded.
+     *
+     * @return whether the number of upgrade slots changed
+     */
+    boolean attachUpgrades(ItemResourceStorage storage, UpgradeCatalog newCatalog) {
+        catalog = newCatalog;
+        ItemResourceStorage old = upgrades;
+        int before = old == null ? 0 : old.slotCount();
+        int after = storage == null ? 0 : storage.slotCount();
+        if (old != null && storage != old) {
+            Map<String, Object> payload = old.toPayload();
+            if (payload != null) {
+                Map<String, Object> overflow = storage == null ? payload : storage.loadPayload(payload);
+                if (overflow != null) {
+                    preserve(UPGRADES, dev.affonso.foundryapparatus.core.api.ResourceTypeDescriptor.ITEM,
+                            storage == null ? "removed" : "over_capacity", overflow);
+                }
+            }
+            old.setMutationListener(() -> { });
+        }
+        upgrades = storage;
+        if (storage != null && storage != old) {
+            storage.setMutationListener(() -> {
+                onStorageChanged(UPGRADES);
+                recomputeModifiers();
+            });
+        }
+        recomputeModifiers();
+        return before != after;
+    }
+
     private void onStorageChanged(String storageId) {
         dormant = false;
         syncTracker.markDirty("storage:" + storageId);
@@ -238,6 +348,12 @@ public final class ApparatusInstance {
                 payloads.put(id, p);
             }
         });
+        if (upgrades != null) {
+            Map<String, Object> p = upgrades.toPayload();
+            if (p != null) {
+                payloads.put(UPGRADES, p);
+            }
+        }
         VersionedSaveEnvelope envelope = new VersionedSaveEnvelope(VersionedSaveEnvelope.SUPPORTED_VERSION, dataVersion,
                 definition.id(), ownerUuid, payloads, variables, activeRecipe, scheduledActions, preservedStorages, unknownEnvelopeKeys);
         return EnvelopeCodec.encode(envelope);
@@ -282,10 +398,12 @@ public final class ApparatusInstance {
         unknownEnvelopeKeys = new LinkedHashMap<>(e.unknownKeys());
         activeRecipe = e.activeRecipe();
         preservedStorages.clear();
-        // Previously preserved contents come back when a compatible storage with the same id reappears.
+        // Previously preserved contents come back when a compatible storage with the same id reappears empty. A storage
+        // that also has saved contents keeps its preserved entry: loading those contents below would replace it.
         for (Map.Entry<String, PreservedStorage> p : e.preservedStorages().entrySet()) {
-            ResourceStorage target = storages.get(p.getKey());
-            if (target != null && target.resourceTypeId().equals(p.getValue().type()) && target.isEmpty()) {
+            ResourceStorage target = storage(p.getKey()).orElse(null);
+            if (target != null && target.resourceTypeId().equals(p.getValue().type()) && target.isEmpty()
+                    && !e.storages().containsKey(p.getKey())) {
                 Map<String, Object> overflow = target.loadPayload(p.getValue().payload());
                 if (overflow != null) {
                     preserve(p.getKey(), p.getValue().type(), "over_capacity", overflow);
@@ -296,7 +414,13 @@ public final class ApparatusInstance {
         }
         for (Map.Entry<String, Map<String, Object>> saved : e.storages().entrySet()) {
             String id = saved.getKey();
-            ResourceStorage target = storages.get(id);
+            ResourceStorage target = storage(id).orElse(null);
+            if (target == null && UPGRADES.equals(id)) {
+                // the machine no longer has upgrade slots: keep the upgrades for when they come back
+                preserve(id, dev.affonso.foundryapparatus.core.api.ResourceTypeDescriptor.ITEM, "removed", saved.getValue());
+                events.add(RuntimeEvent.forStorage(DiagnosticCodes.FA_RT_003, id, "removed"));
+                continue;
+            }
             if (target == null) {
                 Identifier type = definition.storage(id).map(s -> s.resourceType()).orElse(inferType(saved.getValue()));
                 String reason = definition.storage(id).isPresent() ? "type_unavailable" : "removed";
@@ -310,6 +434,7 @@ public final class ApparatusInstance {
                 events.add(RuntimeEvent.forStorage(DiagnosticCodes.FA_RT_004, id, "contents exceed the declared capacity"));
             }
         }
+        recomputeModifiers(); // loading a payload does not notify the slots' listener
         dormant = false;
     }
 

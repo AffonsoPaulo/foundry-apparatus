@@ -88,7 +88,7 @@ public final class CrossReferenceValidator {
         });
 
         for (ApparatusDefinition machine : machinesById.values()) {
-            MachineScope scope = new MachineScope(machine.id(), machine.variables(), machine.storages());
+            MachineScope scope = new MachineScope(machine.id(), machine.variables(), machine.storages(), machine.upgrades().slots());
             SourceSpan root = machine.header().source();
             for (StorageSlotSpec storage : machine.storages()) {
                 if (!resolveResourceType(storage.resourceType(), child(storage.span(), "resource_type"))) {
@@ -207,7 +207,7 @@ public final class CrossReferenceValidator {
                 }
                 for (ApparatusDefinition machine : targets) {
                     vocabulary.check(condition, Kind.CONDITION,
-                            Optional.of(new MachineScope(machine.id(), machine.variables(), machine.storages())));
+                            Optional.of(new MachineScope(machine.id(), machine.variables(), machine.storages(), machine.upgrades().slots())));
                 }
             }
             if (ctx.out().hasErrorsSince(mark)) {

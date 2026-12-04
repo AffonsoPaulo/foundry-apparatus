@@ -39,6 +39,8 @@ public final class AuxiliaryDefinitions {
 
     public record UpgradeModifierSpec(OptionalDouble speed, OptionalDouble efficiency, OptionalDouble bonusChance,
             OptionalDouble capacity, OptionalInt parallelism) {
+        public static final UpgradeModifierSpec NONE = new UpgradeModifierSpec(OptionalDouble.empty(), OptionalDouble.empty(),
+                OptionalDouble.empty(), OptionalDouble.empty(), OptionalInt.empty());
     }
 
     public record AuxiliaryItemDefinition(DefinitionHeader header, List<Identifier> previousIds, String displayName,

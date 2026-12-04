@@ -33,11 +33,18 @@ public final class UpgradeModifierAggregator {
      * {@code [0.1, 10]}.
      */
     public static UpgradeModifiers aggregate(Collection<UpgradeModifierSpec> installed) {
+        return aggregateCounted(installed.stream().map(s -> java.util.Map.entry(s, 1L)).toList());
+    }
+
+    /** Same as {@link #aggregate}, each spec counted as many times as the upgrade items installed (a stack of 3 counts 3). */
+    public static UpgradeModifiers aggregateCounted(Collection<java.util.Map.Entry<UpgradeModifierSpec, Long>> installed) {
         double speed = 1.0;
         double efficiency = 0.0;
-        for (UpgradeModifierSpec spec : installed) {
-            speed += spec.speed().orElse(0);
-            efficiency += spec.efficiency().orElse(0);
+        for (java.util.Map.Entry<UpgradeModifierSpec, Long> entry : installed) {
+            UpgradeModifierSpec spec = entry.getKey();
+            long count = Math.max(0, entry.getValue());
+            speed += spec.speed().orElse(0) * count;
+            efficiency += spec.efficiency().orElse(0) * count;
         }
         return new UpgradeModifiers(Math.max(0.1, speed), Math.min(10.0, Math.max(0.1, 1.0 - efficiency)));
     }

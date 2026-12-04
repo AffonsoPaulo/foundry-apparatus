@@ -351,7 +351,8 @@ public final class RuntimeSnapshotHolder {
         RecipeExecutor executor = new RecipeExecutor(storages, components, new MinecraftItemBehavior(server::overworld),
                 () -> ThreadLocalRandom.current().nextDouble());
         MachineRecipeIndex index = MachineRecipeIndex.build(indexed);
-        active = new Active(pass2, ++generations, index, new ApparatusRuntimeEngine(storages, executor), components,
+        active = new Active(pass2, ++generations, index, new ApparatusRuntimeEngine(storages, executor,
+                dev.affonso.foundryapparatus.core.runtime.recipe.UpgradeCatalog.of(pass2.startupModels().items().values())), components,
                 new dev.affonso.foundryapparatus.core.runtime.recipe.RecipeInputGate(index, storages));
         List<ValidationDiagnostic> added = pass2.diagnostics().stream().filter(d -> !pass1.diagnostics().contains(d)).toList();
         if (!added.isEmpty()) {

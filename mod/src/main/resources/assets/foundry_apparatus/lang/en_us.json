@@ -104,5 +104,9 @@
   "tooltip.foundry_apparatus.break.type.items": "items",
   "tooltip.foundry_apparatus.break.type.fluids": "fluids",
   "tooltip.foundry_apparatus.break.type.energy": "energy",
-  "tooltip.foundry_apparatus.break.type.xp": "experience"
+  "tooltip.foundry_apparatus.break.type.xp": "experience",
+  "gui.foundry_apparatus.upgrade_slot": "Upgrade slot",
+  "gui.foundry_apparatus.upgrade_slot.hint": "Put upgrades here to change how the machine works",
+  "item.foundry_apparatus.upgrade.speed": "%s%% speed",
+  "item.foundry_apparatus.upgrade.efficiency": "%s%% energy use"
 }

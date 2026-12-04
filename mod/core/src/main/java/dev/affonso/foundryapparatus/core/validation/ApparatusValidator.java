@@ -234,6 +234,10 @@ public final class ApparatusValidator {
                 f.finish();
             }
             s.finish();
+            if (id.isPresent() && id.get().equals("upgrades")) {
+                s.domain("id", "'upgrades'", "a storage id other than 'upgrades', which names the machine's upgrade slots");
+                continue;
+            }
             if (id.isPresent() && !ids.add(id.get())) {
                 s.domain("id", "'" + id.get() + "'", "a storage id unique within the machine");
                 continue;
@@ -257,7 +261,7 @@ public final class ApparatusValidator {
             return UpgradeConfig.NONE;
         }
         ObjectReader r = parent.child(o.get()).allow("slots", "max_parallelism", "overclock");
-        int slots = r.integer("slots", 0, Integer.MAX_VALUE, 0);
+        int slots = r.integer("slots", 0, (int) MAX_ITEM_SLOTS, 0);
         int parallelism = r.integer("max_parallelism", 1, Integer.MAX_VALUE, 1);
         if (r.has("max_parallelism")) {
             ctx.gate().use(FeatureGate.Construct.SCALING, r.spanOf("max_parallelism")).ifPresent(ctx.out()::add);
@@ -682,6 +686,11 @@ public final class ApparatusValidator {
                         Map.of("field", "upgrade", "expected", "nothing ('upgrade' is only allowed when kind is 'upgrade')"));
             } else {
                 ObjectReader u = r.child(upgradeObject.get()).allow("speed", "efficiency", "bonus_chance", "capacity", "parallelism");
+                for (String scaling : List.of("bonus_chance", "capacity", "parallelism")) {
+                    if (u.has(scaling)) { // accepted, applied once scaling ships
+                        ctx.gate().use(FeatureGate.Construct.SCALING, u.spanOf(scaling)).ifPresent(ctx.out()::add);
+                    }
+                }
                 OptionalLong p = u.integer("parallelism", false, 0, Integer.MAX_VALUE);
                 upgrade = Optional.of(new UpgradeModifierSpec(u.number("speed", false), u.number("efficiency", false),
                         u.number("bonus_chance", false), u.number("capacity", false),

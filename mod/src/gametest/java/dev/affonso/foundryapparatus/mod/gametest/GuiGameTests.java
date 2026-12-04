@@ -69,8 +69,8 @@ public final class GuiGameTests {
         server.writeOpenData(buf);
         RuntimeMenu client = RuntimeMenu.client(7, player.getInventory(), buf);
         helper.assertTrue(client.layout().equals(server.layout()), "the layout must survive the trip");
-        helper.assertTrue(client.slots.size() == server.slots.size() && client.slots.size() == 1 + 36,
-                "same slots on both sides (1 machine + 36 player), got " + client.slots.size() + " / " + server.slots.size());
+        helper.assertTrue(client.slots.size() == server.slots.size() && client.slots.size() == 2 + 36,
+                "same slots on both sides (1 output + 1 upgrade + 36 player), got " + client.slots.size() + " / " + server.slots.size());
         for (int i = 0; i < client.slots.size(); i++) {
             var a = client.slots.get(i);
             var b = server.slots.get(i);

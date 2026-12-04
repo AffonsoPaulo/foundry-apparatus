@@ -223,6 +223,66 @@ Variables are values a machine keeps, like its heat or a mode. Declare them in `
 
 Variables are saved with the machine. You can show them on its screen with a [variable bar or text](/docs/the-basics/screens#variable-bar-and-text).
 
+## Upgrades
+
+Upgrades are items players put into a machine to make it faster or cheaper to run. A machine needs **upgrade slots** for them:
+
+```json
+"upgrades": {
+  "slots": 2
+}
+```
+
+An upgrade is an item of kind `upgrade`, declared in your pack's `items` folder. Its `upgrade` block says what it does:
+
+```json title="foundry_apparatus/items/speed_upgrade.json"
+{
+  "schema_version": 1,
+  "id": "mypack:speed_upgrade",
+  "display_name": "Speed Upgrade",
+  "kind": "upgrade",
+  "max_stack_size": 16,
+  "upgrade": {
+    "speed": 0.25,
+    "efficiency": 0.1
+  }
+}
+```
+
+- `speed: 0.25` makes recipes 25% faster. The recipe time is divided by `1 + speed`.
+- `efficiency: 0.1` makes the machine use 10% less energy. Energy is multiplied by `1 - efficiency`.
+- Negative values work too: a speed upgrade can cost more energy if you give it a negative `efficiency`.
+
+How upgrades add up:
+
+- Each slot holds one stack of one upgrade, and **every item of the stack counts**. Four speed upgrades of `0.25` double the speed. Use `max_stack_size` to limit how many fit in a slot.
+- Different upgrades add together.
+- The speed never goes below 10% of normal, and the energy multiplier stays between 10% and 10 times.
+- Changes apply right away, even in the middle of a recipe. The time already spent counts, and the rest goes faster or slower. Taking speed upgrades out can't undo a finished recipe.
+
+Players see the effects in the upgrade's tooltip, like "+25% speed".
+
+Upgrade slots are separate from the machine's [storages](/docs/the-basics/storages):
+
+- Recipes never take from them or put results in them.
+- Pipes and hoppers can't reach them, and the [side configuration](/docs/the-basics/sides-and-automation) doesn't list them.
+- Comparators don't count them.
+- When the machine breaks, they follow your [rule for items](#what-happens-to-the-contents-when-it-breaks): with the default they drop, and with `"on_break": "keep"` they stay in the machine item.
+
+Because of that, `upgrades` is a reserved name: no storage can have the id `upgrades`.
+
+`upgrades` can change with `/reload`. If a reload gives a machine fewer slots, the upgrades that no longer fit **drop next to the machine**, like items popping out of a full container:
+
+- A machine that's loaded drops them right away.
+- A machine in a chunk nobody is near drops them when its chunk loads again.
+- A broken machine drops them along with its other drops, even with `"on_break": "keep"`.
+
+Anyone with the machine's screen open sees it close.
+
+To show the slots, add [upgrade slots](/docs/the-basics/screens#upgrade-slot) to the screen.
+
+`bonus_chance`, `capacity` and `parallelism` are accepted in the `upgrade` block, but they don't do anything yet. The validator tells you so.
+
 ## Rotation
 
 By default a machine faces the player who places it, like a furnace. `rotation` changes that:
