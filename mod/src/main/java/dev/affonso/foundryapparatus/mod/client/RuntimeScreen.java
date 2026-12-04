@@ -8,6 +8,7 @@ import dev.affonso.foundryapparatus.mod.menu.MenuLayout;
 import dev.affonso.foundryapparatus.mod.menu.MenuPayloads;
 import dev.affonso.foundryapparatus.mod.menu.MenuState;
 import dev.affonso.foundryapparatus.mod.menu.RuntimeMenu;
+import dev.affonso.foundryapparatus.mod.menu.RuntimeMenuNumbers;
 import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.List;
@@ -289,6 +290,14 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
             case RESOURCE_GAUGE -> {
                 if (!menu.getCarried().isEmpty() && storage(w.storage()).filter(s -> s.kind().equals("fluid")).isPresent()) {
                     MenuPayloads.sendToServer(new MenuPayloads.TankInteract(menu.containerId, w.storage(), button == 1));
+                    return true;
+                }
+                int action = button == 0 ? MenuLayout.XP_DEPOSIT : MenuLayout.XP_WITHDRAW;
+                if (menu.getCarried().isEmpty() && w.target() > 0 && (w.target() & action) != 0
+                        && menu.gauge(w.storage()).filter(g -> g.kind() == MenuState.GaugeKind.XP).isPresent()) {
+                    int levels = Screen.hasShiftDown() ? w.limit() : w.slot();
+                    MenuPayloads.sendToServer(new MenuPayloads.XpInteract(menu.containerId, w.storage(), button == 0, levels));
+                    sound();
                     return true;
                 }
                 return false;
@@ -601,6 +610,9 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
                 }
                 case RESOURCE_GAUGE -> gauge(graphics, w, style, wx, wy);
                 case PROGRESS_BAR -> progress(graphics, w, style, wx, wy);
+                case VARIABLE_BAR -> variableBar(graphics, w, style, wx, wy);
+                case VARIABLE_TEXT -> menu.variable(w.storage()).ifPresent(v -> graphics.drawString(font, variableText(w.tooltip(), v),
+                        wx, wy + Math.max(0, (w.height() - font.lineHeight) / 2), colors.title(), false));
                 case STATUS_INDICATOR -> tinted(graphics, sprite("status", style.sprite()), wx, wy, w.width(), w.height(),
                         colors.status(menu.status().state()) & 0xFFFFFF);
                 case SIDE_CONFIG_PANEL -> {
@@ -729,6 +741,7 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
                 // tiled from the gauge's corner, so the pattern stays still while the level moves
                 case ENERGY -> graphics.blitSprite(sprite("energy", style.fillSprite()), x + 1, y + 1, w.width() - 2, w.height() - 2);
                 case ITEM -> graphics.blitSprite(sprite("item_bar", style.fillSprite()), x + 1, y + 1, w.width() - 2, w.height() - 2);
+                case XP -> graphics.blitSprite(sprite("xp_bar", style.fillSprite()), x + 1, y + 1, w.width() - 2, w.height() - 2);
             }
             graphics.disableScissor();
         }
@@ -787,6 +800,8 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
             List<Component> lines = switch (w.kind()) {
                 case RESOURCE_GAUGE -> gaugeTooltip(w.storage());
                 case PROGRESS_BAR -> progressTooltip();
+                case VARIABLE_BAR -> menu.variable(w.storage()).<List<Component>>map(v -> List.of(Component.literal(variableName(v.name())),
+                        Component.literal(variableText("{value} / {max} {unit}", v)).withStyle(ChatFormatting.GRAY))).orElse(List.of());
                 case STATUS_INDICATOR -> statusTooltip();
                 case PANEL_BUTTON -> w.tooltip().isEmpty() ? List.of() : List.of(Component.translatableWithFallback(w.tooltip(), w.tooltip()));
                 case SIDE_CONFIG_BUTTON -> List.of(groupName(w.storage()),
@@ -809,6 +824,41 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
         return List.of();
     }
 
+    /** A variable bar: the gauge frame, filled with the value's place between min and max (rightward by default). */
+    private void variableBar(GuiGraphics graphics, MenuLayout.Widget w, MenuLayout.Style style, int x, int y) {
+        graphics.blitSprite(sprite("gauge", style.sprite()), x, y, w.width(), w.height());
+        Optional<MenuState.Variable> variable = menu.variable(w.storage());
+        if (variable.isPresent() && variable.get().max() > variable.get().min()) {
+            MenuState.Variable v = variable.get();
+            double fraction = Math.max(0, Math.min(1, (v.value() - v.min()) / (v.max() - v.min())));
+            if (fraction > 0) {
+                int[] box = fillBox(x + 1, y + 1, w.width() - 2, w.height() - 2, fraction, w.direction(),
+                        w.width() >= w.height() ? "right" : "up");
+                graphics.enableScissor(box[0], box[1], box[2], box[3]);
+                graphics.blitSprite(sprite("variable_bar", style.fillSprite()), x + 1, y + 1, w.width() - 2, w.height() - 2);
+                graphics.disableScissor();
+            }
+        }
+    }
+
+    /**
+     * A variable written with a format: {@code {value}}, {@code {min}}, {@code {max}}, {@code {unit}} and {@code {name}} are
+     * replaced; the default is the value and its unit.
+     */
+    static String variableText(String format, MenuState.Variable v) {
+        String pattern = format == null || format.isEmpty() ? "{value} {unit}" : format;
+        String min = v.max() > v.min() ? RuntimeMenuNumbers.plain(v.min()) : "";
+        String max = v.max() > v.min() ? RuntimeMenuNumbers.plain(v.max()) : "";
+        return pattern.replace("{value}", v.text()).replace("{min}", min).replace("{max}", max).replace("{unit}", v.unit())
+                .replace("{name}", variableName(v.name())).trim();
+    }
+
+    /** A variable's name as players read it: {@code heat_level} becomes "Heat level". */
+    static String variableName(String name) {
+        String spaced = name.replace('_', ' ');
+        return spaced.isEmpty() ? spaced : Character.toUpperCase(spaced.charAt(0)) + spaced.substring(1);
+    }
+
     private static String number(long value) {
         return NumberFormat.getIntegerInstance(Locale.ROOT).format(value);
     }
@@ -822,6 +872,23 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
         List<Component> lines = new ArrayList<>();
         lines.add(Component.literal(storageName(storage)));
         contents.forEach(line -> lines.add(line.copy().withStyle(ChatFormatting.GRAY)));
+        return lines;
+    }
+
+    /** Points stored, then what a click does: levels per click and per shift-click, as the layout sets them. */
+    private List<Component> xpLines(MenuState.Gauge g) {
+        List<Component> lines = new ArrayList<>();
+        lines.add(Component.translatable("gui.foundry_apparatus.gauge.xp", number(g.amount()), number(g.capacity())));
+        if (menu.getCarried().isEmpty()) {
+            MenuLayout.Widget w = menu.layout().widgets().stream()
+                    .filter(x -> x.kind() == MenuLayout.Kind.RESOURCE_GAUGE && x.storage().equals(g.storage())).findFirst().orElse(null);
+            if (w != null && w.target() > 0) {
+                boolean in = (w.target() & MenuLayout.XP_DEPOSIT) != 0;
+                boolean out = (w.target() & MenuLayout.XP_WITHDRAW) != 0;
+                String key = in && out ? "xp_hint" : in ? "xp_hint_in" : "xp_hint_out";
+                lines.add(Component.translatable("gui.foundry_apparatus.gauge." + key, w.slot(), w.limit()));
+            }
+        }
         return lines;
     }
 
@@ -845,6 +912,7 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
             }
             case ENERGY -> List.of(Component.translatable("gui.foundry_apparatus.gauge.energy", number(g.amount()), number(g.capacity())));
             case ITEM -> List.of(Component.translatable("gui.foundry_apparatus.gauge.items", number(g.amount()), number(g.capacity())));
+            case XP -> xpLines(g);
         };
     }
 

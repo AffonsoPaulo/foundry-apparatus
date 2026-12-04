@@ -91,7 +91,7 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
     private static final int MAX_POSITION = 1 << 16;
 
     public enum Kind { ITEM_SLOT, PLAYER_INVENTORY, RESOURCE_GAUGE, PROGRESS_BAR, STATUS_INDICATOR, SIDE_CONFIG_PANEL, PANEL_BUTTON,
-        SIDE_CONFIG_BUTTON }
+        SIDE_CONFIG_BUTTON, VARIABLE_BAR, VARIABLE_TEXT }
 
     /**
      * A rendered widget, at {@code x}/{@code y} in main-panel coordinates, on {@code layer} (the panel it belongs to,
@@ -248,11 +248,33 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
                     }
                     case "resource_gauge" -> {
                         if (ResourceTypeDescriptor.FLUID.equals(type) || ResourceTypeDescriptor.ENERGY.equals(type)
-                                || ResourceTypeDescriptor.ITEM.equals(type)) {
-                            widgets.add(new Widget(Kind.RESOURCE_GAUGE, x, y, w.width(), w.height(), binding, direction, 0, 0, layer, -1, "", ""));
+                                || ResourceTypeDescriptor.ITEM.equals(type) || ResourceTypeDescriptor.XP.equals(type)) {
+                            // an experience gauge keeps its levels per click in the slot field, per shift-click in the limit
+                            // field and what players may do in the target field (1 = put in, 2 = take out)
+                            int levels = clampLevels(integer(w.params(), "xp_levels").orElse(1));
+                            int shiftLevels = clampLevels(integer(w.params(), "xp_shift_levels").orElse(10));
+                            int actions = -1;
+                            if (ResourceTypeDescriptor.XP.equals(type)) {
+                                StorageSlotSpec.Direction way = specs.get(binding).direction();
+                                actions = (way != StorageSlotSpec.Direction.OUT ? XP_DEPOSIT : 0) | (way != StorageSlotSpec.Direction.IN ? XP_WITHDRAW : 0);
+                            }
+                            widgets.add(new Widget(Kind.RESOURCE_GAUGE, x, y, w.width(), w.height(), binding, direction, levels, shiftLevels,
+                                    layer, actions, "", ""));
                         }
                     }
                     case "progress_bar" -> widgets.add(new Widget(Kind.PROGRESS_BAR, x, y, w.width(), w.height(), "", direction, 0, 0, layer, -1, "", ""));
+                    // a variable widget keeps the variable's name in the storage field (the validator checks it exists)
+                    case "variable_bar" -> {
+                        if (definition.variable(binding).isPresent()) {
+                            widgets.add(new Widget(Kind.VARIABLE_BAR, x, y, w.width(), w.height(), binding, direction, 0, 0, layer, -1, "", ""));
+                        }
+                    }
+                    case "variable_text" -> {
+                        if (definition.variable(binding).isPresent()) {
+                            String format = truncate(string(w.params(), "format").orElse(""), MAX_STRING);
+                            widgets.add(new Widget(Kind.VARIABLE_TEXT, x, y, w.width(), w.height(), binding, "", 0, 0, layer, -1, "", format));
+                        }
+                    }
                     case "status_indicator" -> widgets.add(new Widget(Kind.STATUS_INDICATOR, x, y, w.width(), w.height(), "", "", 0, 0, layer, -1, "", ""));
                     case "side_config_panel" -> {
                         if (editable) {
@@ -482,7 +504,7 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
             String tooltip = buf.readUtf(MAX_TOOLTIP);
             int style = buf.readVarInt();
             widgets.add(new Widget(kind, x, y, w, h, storage, direction, slot, limit, layer >= 0 && layer < panelCount ? layer : -1,
-                    target >= 0 && target < panelCount ? target : -1, icon, tooltip, style >= 0 && style < styleCount ? style : -1));
+                    validTarget(kind, target, panelCount), icon, tooltip, style >= 0 && style < styleCount ? style : -1));
         }
         Title title = new Title(buf.readUtf(16), buf.readOptional(FriendlyByteBuf::readVarInt), buf.readOptional(FriendlyByteBuf::readVarInt));
         boolean editable = buf.readBoolean();
@@ -498,5 +520,21 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
         String sideConfigGroup = buf.readUtf(16);
         return new MenuLayout(width, height, background, widgets, editable, storages, title, panels, theme, styles, colors,
                 sideConfigGroup);
+    }
+
+    /** What players may do on an experience gauge (bits of the widget's target field). */
+    public static final int XP_DEPOSIT = 1;
+    public static final int XP_WITHDRAW = 2;
+
+    /** A button's target is a panel index; a gauge's is its experience actions (bits 1 and 2); anything else is cleared. */
+    private static int validTarget(Kind kind, int target, int panelCount) {
+        if (kind == Kind.RESOURCE_GAUGE) {
+            return target >= 0 && target <= (XP_DEPOSIT | XP_WITHDRAW) ? target : -1;
+        }
+        return target >= 0 && target < panelCount ? target : -1;
+    }
+
+    private static int clampLevels(int levels) {
+        return Math.max(1, Math.min(RuntimeMenu.MAX_XP_LEVELS_PER_CLICK, levels));
     }
 }

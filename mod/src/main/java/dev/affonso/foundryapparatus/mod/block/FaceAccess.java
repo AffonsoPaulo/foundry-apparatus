@@ -38,6 +38,9 @@ public record FaceAccess(Identifier machineId, List<Entry> entries) {
     public static FaceAccess of(Identifier machineId, RelativeFace face, SideConfigMatrix sides, Collection<ResourceStorage> storages) {
         List<Entry> entries = new ArrayList<>();
         for (ResourceStorage storage : storages) {
+            if (!(storage instanceof ItemResourceStorage || storage instanceof FluidResourceStorage || storage instanceof EnergyResourceStorage)) {
+                continue; // only what pipes and cables can reach (experience joins with the fluid view, T015)
+            }
             SideMode mode = face == null ? SideMode.BOTH : sides.mode(storage.storageId(), face);
             boolean insert = SideConfigMatrix.allowsInsertion(mode) && storage.direction() != StorageSlotSpec.Direction.OUT;
             boolean extract = SideConfigMatrix.allowsExtraction(mode) && storage.direction() != StorageSlotSpec.Direction.IN;

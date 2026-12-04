@@ -6,6 +6,15 @@
   "background_texture": "example:gui/fluid_mixer",
   "widgets": [
     {
+      "id": "xp",
+      "type": "foundry_apparatus:resource_gauge",
+      "x": 52,
+      "y": 8,
+      "width": 8,
+      "height": 46,
+      "target_binding": "xp"
+    },
+    {
       "id": "water",
       "type": "foundry_apparatus:resource_gauge",
       "x": 8,

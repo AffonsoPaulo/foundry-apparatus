@@ -10,7 +10,8 @@
     "water_in": { "name": "Water", "color": "#3bc9db" },
     "lava_in": { "name": "Lava", "color": "#f06595" },
     "output": { "name": "Output", "color": "#9775fa" },
-    "energy": { "name": "Energy", "color": "#e03131" }
+    "energy": { "name": "Energy", "color": "#e03131" },
+    "xp": { "name": "Experience", "color": "#7ec83e" }
   },
   "widgets": [
     {
@@ -45,6 +46,15 @@
       "width": 16,
       "height": 52,
       "target_binding": "energy"
+    },
+    {
+      "id": "xp",
+      "type": "foundry_apparatus:resource_gauge",
+      "x": 52,
+      "y": 18,
+      "width": 8,
+      "height": 46,
+      "target_binding": "xp"
     },
     {
       "id": "progress",
@@ -90,9 +100,9 @@
     {
       "id": "heat",
       "type": "foundry_apparatus:variable_bar",
-      "x": 50,
-      "y": 70,
-      "width": 76,
+      "x": 72,
+      "y": 58,
+      "width": 62,
       "height": 6,
       "target_binding": "heat",
       "params": {

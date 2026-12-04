@@ -34,5 +34,10 @@ public final class NeoForgeNetworkRegistrar {
                 dev.affonso.foundryapparatus.mod.menu.RuntimeMenu.handleTankInteraction(player, payload);
             }
         });
+        registrar.playToServer(MenuPayloads.XpInteract.TYPE, MenuPayloads.XpInteract.CODEC, (payload, context) -> {
+            if (context.player() instanceof net.minecraft.server.level.ServerPlayer player) {
+                dev.affonso.foundryapparatus.mod.menu.RuntimeMenu.handleXpInteraction(player, payload);
+            }
+        });
     }
 }

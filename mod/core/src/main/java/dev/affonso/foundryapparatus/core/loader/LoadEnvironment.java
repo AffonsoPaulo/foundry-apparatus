@@ -44,9 +44,9 @@ public record LoadEnvironment(
      */
     /**
      * Phase-gate keys this build runs (see {@code FeatureGate.Construct}): constructs of other keys are accepted and
-     * validated but reported as not active yet (FA-COMPAT-006). GUI panels, buttons and storage styles: spec 002 T045; widget and panel styles and themes: T046.
+     * validated but reported as not active yet (FA-COMPAT-006). GUI panels, buttons and storage styles: spec 002 T045; widget and panel styles and themes: T046; variable bars and texts: T014.
      */
-    public static final Set<String> BUILD_FEATURES = Set.of("gui_panels", "widget_style");
+    public static final Set<String> BUILD_FEATURES = Set.of("gui_panels", "widget_style", "variable_widgets");
 
     public static LoadEnvironment defaults() {
         return new LoadEnvironment(SemanticVersion.parse("1.21.1"), Platform.NEOFORGE, Set.of(), BUILD_FEATURES,

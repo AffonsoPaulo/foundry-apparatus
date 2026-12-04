@@ -147,6 +147,76 @@ When a storage has several slots, each `item_slot` shows the next one, in order.
 
 Players can click a fluid gauge holding a bucket: a full bucket pours into the tank, an empty bucket fills from it. Only whole buckets move, exactly like vanilla buckets.
 
+#### Experience gauges
+
+A gauge bound to an experience [storage](/docs/the-basics/storages) is drawn as a green bar. With nothing on the cursor, players click it to move their own levels:
+
+- **Left-click** puts levels in. If the player is part-way through a level, that part goes first.
+- **Right-click** takes levels out.
+- **Shift** moves more at once.
+
+How many levels one click moves is up to you, from 1 to 30:
+
+```json
+{
+  "id": "xp",
+  "type": "foundry_apparatus:resource_gauge",
+  "x": 52,
+  "y": 18,
+  "width": 8,
+  "height": 46,
+  "target_binding": "xp",
+  "params": {
+    "xp_levels": 1,
+    "xp_shift_levels": 10
+  }
+}
+```
+
+The storage's `direction` decides what players can do: an `out` storage only gives experience, an `in` storage only takes it, `both` does both. The tooltip only shows the clicks that work. Points are never created or lost: the player gets exactly what the storage gives.
+
+### Variable bar and text
+
+A machine's [variables](/docs/the-basics/machines#variables) can be shown on the screen. `foundry_apparatus:variable_bar` fills between the variable's `min` and `max`; hovering it shows the value and the unit:
+
+```json
+{
+  "id": "heat",
+  "type": "foundry_apparatus:variable_bar",
+  "x": 72,
+  "y": 58,
+  "width": 62,
+  "height": 6,
+  "target_binding": "heat",
+  "params": {
+    "direction": "right"
+  }
+}
+```
+
+A bar wider than it is tall fills to the `right`, otherwise `up`. Set `direction` to change it.
+
+`foundry_apparatus:variable_text` writes the value as text. `format` decides the wording, with `{value}`, `{min}`, `{max}`, `{unit}` and `{name}` replaced:
+
+```json
+{
+  "id": "heat_label",
+  "type": "foundry_apparatus:variable_text",
+  "x": 50,
+  "y": 60,
+  "width": 76,
+  "height": 9,
+  "target_binding": "heat",
+  "params": {
+    "format": "{value} / {max} {unit}"
+  }
+}
+```
+
+Without `format` it shows the value and its unit, like `412.5 °C`. Numbers show at most two decimals. A `boolean` variable shows `true` or `false`, a `string` variable its text.
+
+For now nothing changes a variable while the game runs, so it keeps its `default`. Machine logic, which will set variables, comes in a later version.
+
 ### Progress arrow
 
 `foundry_apparatus:progress_bar` is the arrow that fills while a recipe runs. It needs no binding:
