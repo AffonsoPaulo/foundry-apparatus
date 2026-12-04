@@ -240,7 +240,7 @@ You can change both with `processing` in the [machine file](/docs/the-basics/mac
 Inputs the recipe already used stay used: `reset` and `decay` only take progress away. Taking out an input that the
 recipe uses [at the end](#fluids-and-energy) still cancels it, like a vanilla furnace.
 
-The screen and Jade show why the machine stopped. The validator reports [`FA-SCH-004`](/docs/errors/fa-sch-004) when
+The status light on the screen shows why the machine stopped. The validator reports [`FA-SCH-004`](/docs/errors/fa-sch-004) when
 `decay_per_tick` is set without `"interrupted": "decay"`.
 
 To make a machine wait for a redstone signal, see [Redstone control](/docs/the-basics/machines#redstone-control).

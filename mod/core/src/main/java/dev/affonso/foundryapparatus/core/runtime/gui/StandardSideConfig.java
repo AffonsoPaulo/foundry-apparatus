@@ -74,8 +74,10 @@ public final class StandardSideConfig {
     }
 
     private static GuiLayoutDefinition applyTabs(GuiLayoutDefinition gui, List<String> storages, boolean redstone) {
-        boolean sides = !storages.isEmpty() && gui.allWidgets().stream().noneMatch(w -> SIDE_CONFIG_PANEL.equals(w.type()));
-        boolean redstoneTab = redstone && gui.allWidgets().stream().noneMatch(w -> REDSTONE_BUTTON.equals(w.type()));
+        boolean ownSides = gui.allWidgets().stream().anyMatch(w -> SIDE_CONFIG_PANEL.equals(w.type()));
+        boolean sides = !storages.isEmpty() && !ownSides;
+        // A layout with its own side configuration places its own redstone button: an extra column would cover its tabs.
+        boolean redstoneTab = redstone && !ownSides && gui.allWidgets().stream().noneMatch(w -> REDSTONE_BUTTON.equals(w.type()));
         if (!gui.autoSideConfig() || !sides && !redstoneTab) {
             return gui;
         }
