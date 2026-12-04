@@ -10,6 +10,7 @@ import dev.affonso.foundryapparatus.core.json.JsonValue.JsonString;
 import dev.affonso.foundryapparatus.core.json.SourceSpan;
 import dev.affonso.foundryapparatus.core.model.ApparatusDefinition;
 import dev.affonso.foundryapparatus.core.model.BreakRules;
+import dev.affonso.foundryapparatus.core.model.ProcessingRules;
 import dev.affonso.foundryapparatus.core.model.XpFluidSpec;
 import dev.affonso.foundryapparatus.core.model.ApparatusDefinition.UpgradeConfig;
 import dev.affonso.foundryapparatus.core.model.AuxiliaryDefinitions.AuxiliaryBlockDefinition;
@@ -90,7 +91,7 @@ public final class ApparatusValidator {
         }
         Optional<DefinitionReader.HeaderParts> parts = reader.header(r);
         r.allow("previous_ids", "display_name", "carrier", "storages", "on_break", "variables", "gui", "logic",
-                "logic_refs", "visual", "upgrades");
+                "logic_refs", "visual", "upgrades", "processing");
         List<IdentityValidator.PreviousId> previous = List.of();
         if (parts.isPresent()) {
             identity.checkDeclaration(parts.get().id(), root, relativePath);
@@ -141,6 +142,12 @@ public final class ApparatusValidator {
         }
         VisualDefinition visual = reader.visual(r);
         UpgradeConfig upgrades = upgrades(r);
+        ProcessingRules processing = processing(r);
+        if (carrier.isPresent() && !processing.redstone().equals(ProcessingRules.RedstoneControl.DEFAULT)
+                && (carrier.get() instanceof ItemCarrier || carrier.get() instanceof CarrierDefinition.MultiblockCarrier mb
+                        && mb.mode() == CarrierDefinition.FormationMode.CONTROLLERLESS)) {
+            r.domain("processing", "'redstone'", "item machines and controllerless multiblocks receive no redstone signal: 'redstone' has no effect");
+        }
         if (carrier.isPresent() && carrier.get() instanceof ItemCarrier item
                 && (!storages.isEmpty() || !variables.isEmpty()) && item.declaredMaxStackSize() > 1) {
             carrier = Optional.of(new ItemCarrier(item.operationModes(), 1, item.declaredMaxStackSize(), item.barBinding(), item.openScreen(),
@@ -156,8 +163,62 @@ public final class ApparatusValidator {
         String digest = StartupDigest.machine(header.get().id(), previousIds, displayName.get(), carrier.get(), storages,
                 onBreak, visual);
         ApparatusDefinition definition = new ApparatusDefinition(header.get(), previousIds, displayName.get(), carrier.get(),
-                storages, onBreak, variables, guiRef, inlineGui, logic, logicRefs, visual, upgrades, digest);
+                storages, onBreak, variables, guiRef, inlineGui, logic, logicRefs, visual, upgrades, processing, digest);
         return Optional.of(new Parsed<>(definition, new IdentityValidator.IdentityEntry(header.get().id(), previous)));
+    }
+
+    /**
+     * {@code processing}: {@code output_full} ({@code pause} default, {@code void}), {@code interrupted} ({@code pause}
+     * default, {@code reset}, {@code decay}) and {@code decay_per_tick} (only with {@code decay}).
+     */
+    private ProcessingRules processing(ObjectReader r) {
+        Optional<JsonObject> raw = r.object("processing", false);
+        if (raw.isEmpty()) {
+            return ProcessingRules.DEFAULT;
+        }
+        ObjectReader p = r.child(raw.get());
+        p.allow("output_full", "interrupted", "decay_per_tick", "redstone");
+        ProcessingRules.OutputFull outputFull = p.enumValue("output_full", false, List.of("pause", "void"))
+                .map(v -> ProcessingRules.OutputFull.valueOf(v.toUpperCase(java.util.Locale.ROOT))).orElse(ProcessingRules.OutputFull.PAUSE);
+        ProcessingRules.Interrupted interrupted = p.enumValue("interrupted", false, List.of("pause", "reset", "decay"))
+                .map(v -> ProcessingRules.Interrupted.valueOf(v.toUpperCase(java.util.Locale.ROOT))).orElse(ProcessingRules.Interrupted.PAUSE);
+        int decay = p.integer("decay_per_tick", 1, 1_000_000, 1);
+        if (p.has("decay_per_tick") && interrupted != ProcessingRules.Interrupted.DECAY) {
+            p.domain("decay_per_tick", lexeme(p.raw("decay_per_tick")), "progress only decays with 'interrupted': 'decay'");
+        }
+        ProcessingRules.RedstoneControl redstone = ProcessingRules.RedstoneControl.DEFAULT;
+        Optional<JsonObject> rawRedstone = p.object("redstone", false);
+        if (rawRedstone.isPresent()) {
+            ObjectReader rs = p.child(rawRedstone.get());
+            rs.allow("default", "modes", "player_editable");
+            List<String> names = List.of("ignore", "high", "low");
+            Optional<String> defaultName = rs.enumValue("default", false, names);
+            List<ProcessingRules.RedstoneMode> modes = new ArrayList<>();
+            for (String m : rs.strings("modes", false)) {
+                if (!names.contains(m)) {
+                    rs.domain("modes", "'" + m + "'", "the redstone modes are 'ignore', 'high' and 'low'");
+                } else if (!modes.contains(ProcessingRules.RedstoneMode.valueOf(m.toUpperCase(java.util.Locale.ROOT)))) {
+                    modes.add(ProcessingRules.RedstoneMode.valueOf(m.toUpperCase(java.util.Locale.ROOT)));
+                }
+            }
+            if (modes.isEmpty()) {
+                modes.addAll(ProcessingRules.RedstoneControl.DEFAULT.modes());
+            }
+            ProcessingRules.RedstoneMode defaultMode = defaultName.map(n -> ProcessingRules.RedstoneMode.valueOf(n.toUpperCase(java.util.Locale.ROOT)))
+                    .orElse(modes.get(0));
+            if (!modes.contains(defaultMode)) {
+                rs.domain("default", "'" + defaultName.orElse("") + "'", "the default redstone mode must be one of 'modes'");
+                defaultMode = modes.get(0);
+            }
+            boolean editable = rs.bool("player_editable", true);
+            if (rs.has("player_editable") && editable && modes.size() == 1) {
+                rs.domain("player_editable", "true", "with a single redstone mode there is nothing for players to choose");
+            }
+            rs.finish();
+            redstone = new ProcessingRules.RedstoneControl(defaultMode, modes, editable);
+        }
+        p.finish();
+        return new ProcessingRules(outputFull, interrupted, decay, redstone);
     }
 
     /** Upper bounds for item storages (generous, defensive against pathological definitions). */

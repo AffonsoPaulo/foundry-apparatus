@@ -135,5 +135,9 @@
   "gui.foundry_apparatus.side.auto_eject": "Auto-eject: %s",
   "gui.foundry_apparatus.side.auto_eject.hint": "Pushes into the blocks next to its output sides by itself",
   "gui.foundry_apparatus.side.auto_pull": "Auto-pull: %s",
-  "gui.foundry_apparatus.side.auto_pull.hint": "Pulls from the blocks next to its input sides by itself"
+  "gui.foundry_apparatus.side.auto_pull.hint": "Pulls from the blocks next to its input sides by itself",
+  "gui.foundry_apparatus.redstone.ignore": "Redstone: ignored",
+  "gui.foundry_apparatus.redstone.high": "Redstone: runs with a signal",
+  "gui.foundry_apparatus.redstone.low": "Redstone: runs without a signal",
+  "gui.foundry_apparatus.redstone.hint": "Left-click: next mode · Right-click: previous"
 }

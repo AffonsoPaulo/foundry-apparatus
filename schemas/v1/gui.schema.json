@@ -195,7 +195,8 @@
               "type": {
                 "enum": [
                   "foundry_apparatus:panel_button",
-                  "foundry_apparatus:side_config_button"
+                  "foundry_apparatus:side_config_button",
+                  "foundry_apparatus:redstone_button"
                 ]
               }
             }
@@ -456,11 +457,11 @@
           "$ref": "common.schema.json#/$defs/identifier"
         },
         "hover_sprite": {
-          "description": "panel_button and side_config_button: sprite while the mouse is over the button.",
+          "description": "panel_button, side_config_button and redstone_button: sprite while the mouse is over the button.",
           "$ref": "common.schema.json#/$defs/identifier"
         },
         "selected_sprite": {
-          "description": "panel_button and side_config_button: sprite while the button's panel is open.",
+          "description": "panel_button, side_config_button and redstone_button: sprite while the button's panel is open.",
           "$ref": "common.schema.json#/$defs/identifier"
         },
         "fill_sprite": {
@@ -468,7 +469,7 @@
           "$ref": "common.schema.json#/$defs/identifier"
         },
         "variant": {
-          "description": "panel_button and side_config_button: a plain button (default) or a tab attached to the edge of the panel it sits on.",
+          "description": "panel_button, side_config_button and redstone_button: a plain button (default) or a tab attached to the edge of the panel it sits on.",
           "enum": [
             "button",
             "tab"

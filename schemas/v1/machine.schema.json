@@ -121,6 +121,69 @@
     },
     "upgrades": {
       "$ref": "#/$defs/upgrades"
+    },
+    "processing": {
+      "description": "What the machine does when a recipe cannot go on. Every field is optional; the defaults behave like the vanilla furnace, Mekanism and Thermal.",
+      "type": "object",
+      "properties": {
+        "output_full": {
+          "enum": [
+            "pause",
+            "void"
+          ],
+          "default": "pause",
+          "description": "'pause' waits until every output fits; 'void' runs anyway and throws away what does not fit."
+        },
+        "interrupted": {
+          "enum": [
+            "pause",
+            "reset",
+            "decay"
+          ],
+          "default": "pause",
+          "description": "When a running recipe's per-tick inputs run out: 'pause' keeps the progress, 'reset' loses it all, 'decay' loses decay_per_tick ticks of progress every tick until it can continue."
+        },
+        "decay_per_tick": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 1,
+          "description": "Ticks of progress lost per tick with 'interrupted': 'decay'."
+        },
+        "redstone": {
+          "description": "How a received redstone signal lets the machine run. Placed machines only (single blocks and multiblock controllers).",
+          "type": "object",
+          "properties": {
+            "default": {
+              "enum": [
+                "ignore",
+                "high",
+                "low"
+              ],
+              "description": "The mode a placed machine starts with. Default: the first of 'modes' ('ignore' when 'modes' is left out)."
+            },
+            "modes": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "ignore",
+                  "high",
+                  "low"
+                ]
+              },
+              "uniqueItems": true,
+              "minItems": 1,
+              "description": "The modes players may cycle through, in order. Default: all three."
+            },
+            "player_editable": {
+              "type": "boolean",
+              "default": true,
+              "description": "Whether players may change the mode from the screen (a button with the mode's icon)."
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
     }
   },
   "unevaluatedProperties": false,

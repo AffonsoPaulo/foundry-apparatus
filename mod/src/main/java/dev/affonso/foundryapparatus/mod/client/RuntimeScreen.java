@@ -254,6 +254,15 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
 
     private boolean click(MenuLayout.Widget w, double x, double y, int button) {
         switch (w.kind()) {
+            case REDSTONE_BUTTON -> {
+                if (menu.status().redstone().isEmpty()) {
+                    return false;
+                }
+                MenuPayloads.sendToServer(new MenuPayloads.RedstoneModeSet(menu.containerId,
+                        button == 1 ? MenuPayloads.RedstoneModeSet.PREVIOUS : MenuPayloads.RedstoneModeSet.NEXT));
+                sound();
+                return true;
+            }
             case PANEL_BUTTON -> {
                 panels.toggle(w.target());
                 sound();
@@ -317,6 +326,15 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
                 return false;
             }
         }
+    }
+
+    /** The item drawn on the redstone button for a mode, like Mekanism: gunpowder ignores, redstone needs a signal, a torch needs none. */
+    private static net.minecraft.world.item.ItemStack redstoneIcon(String mode) {
+        return new net.minecraft.world.item.ItemStack(switch (mode) {
+            case "HIGH" -> net.minecraft.world.item.Items.REDSTONE;
+            case "LOW" -> net.minecraft.world.item.Items.REDSTONE_TORCH;
+            default -> net.minecraft.world.item.Items.GUNPOWDER;
+        });
     }
 
     // ---------------------------------------------------------------------------------------------- automatic transfer
@@ -724,6 +742,13 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
                         autoButtons(graphics, w, mouseX - leftPos, mouseY - topPos);
                     }
                 }
+                case REDSTONE_BUTTON -> {
+                    String mode = menu.status().redstone();
+                    if (!mode.isEmpty()) {
+                        button(graphics, w, style, wx, wy, hovered, false, -1);
+                        graphics.renderItem(redstoneIcon(mode), wx + (w.width() - 16) / 2, wy + (w.height() - 16) / 2);
+                    }
+                }
                 case PANEL_BUTTON -> {
                     button(graphics, w, style, wx, wy, hovered, panels.visible(w.target()), -1);
                     ResourceLocation icon = w.icon().isEmpty() ? null : ResourceLocation.tryParse(w.icon());
@@ -919,6 +944,9 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
                 case UPGRADE_SLOT -> upgradeSlotEmpty(w) ? List.of(Component.translatable("gui.foundry_apparatus.upgrade_slot"),
                         Component.translatable("gui.foundry_apparatus.upgrade_slot.hint").withStyle(ChatFormatting.GRAY)) : List.of();
                 case PANEL_BUTTON -> w.tooltip().isEmpty() ? List.of() : List.of(Component.translatableWithFallback(w.tooltip(), w.tooltip()));
+                case REDSTONE_BUTTON -> menu.status().redstone().isEmpty() ? List.of() : List.of(
+                        Component.translatable("gui.foundry_apparatus.redstone." + menu.status().redstone().toLowerCase(Locale.ROOT)),
+                        Component.translatable("gui.foundry_apparatus.redstone.hint").withStyle(ChatFormatting.GRAY));
                 case SIDE_CONFIG_BUTTON -> List.of(groupName(w.storage()),
                         (w.tooltip().isEmpty() ? Component.translatable("gui.foundry_apparatus.side.title")
                                 : Component.translatableWithFallback(w.tooltip(), w.tooltip())).withStyle(ChatFormatting.GRAY));

@@ -132,7 +132,7 @@
       "show": "always",
       "placement": "right",
       "width": 26,
-      "height": 126,
+      "height": 149,
       "widgets": [
         {
           "id": "side_water_in",
@@ -193,6 +193,14 @@
           "params": {
             "panel": "sides"
           }
+        },
+        {
+          "id": "redstone",
+          "type": "foundry_apparatus:redstone_button",
+          "x": 4,
+          "y": 123,
+          "width": 18,
+          "height": 18
         }
       ]
     },

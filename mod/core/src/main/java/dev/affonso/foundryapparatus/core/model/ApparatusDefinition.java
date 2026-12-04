@@ -29,7 +29,17 @@ public record ApparatusDefinition(
         List<Identifier> logicRefs,
         VisualDefinition visual,
         UpgradeConfig upgrades,
+        ProcessingRules processing,
         String startupFieldsDigest) {
+
+    /** Without processing rules: the defaults. */
+    public ApparatusDefinition(DefinitionHeader header, List<Identifier> previousIds, String displayName, CarrierDefinition carrier,
+            List<StorageSlotSpec> storages, BreakRules onBreak, List<VariableDefinition> variables, Optional<Identifier> guiRef,
+            Optional<GuiLayoutDefinition> inlineGui, Optional<LogicDefinition> logic, List<Identifier> logicRefs, VisualDefinition visual,
+            UpgradeConfig upgrades, String startupFieldsDigest) {
+        this(header, previousIds, displayName, carrier, storages, onBreak, variables, guiRef, inlineGui, logic, logicRefs, visual,
+                upgrades, ProcessingRules.DEFAULT, startupFieldsDigest);
+    }
 
     /** Upgrade slots, parallelism and overclock (parallelism/overclock are phase-gated {@code scaling}). */
     public record UpgradeConfig(int slots, int maxParallelism, Optional<String> overclockPreset,

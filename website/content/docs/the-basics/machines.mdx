@@ -122,6 +122,36 @@ When a machine has states, its block gets a `status` property (`idle`, `running`
 - **Redstone input** is heard as soon as a neighbour changes, even when the machine is resting. A machine also reads the signal around it when its chunk loads, so one sitting next to a redstone block keeps working after a restart.
 - **Owner:** the player who places the machine owns it. A machine placed by automation has no owner.
 
+### Redstone control
+
+Like Mekanism and Thermal machines, a placed machine can be told to run only **with** a redstone signal, only
+**without** one, or to **ignore** redstone. By default it ignores redstone, and players can change the mode with a
+button on the screen: left-click goes to the next mode, right-click to the previous one. The button shows gunpowder
+(ignored), redstone dust (runs with a signal) or a redstone torch (runs without a signal), and the choice is saved with
+the machine.
+
+Choose the starting mode, which modes players may pick, and whether they may pick at all, under `processing`:
+
+```json
+"processing": {
+  "redstone": {
+    "default": "high",
+    "modes": ["high", "low"],
+    "player_editable": true
+  }
+}
+```
+
+While redstone holds a machine, a running recipe keeps its progress, and the status light on the screen says why it stopped.
+
+The button is added to the [automatic tabs](/docs/digging-deeper/panels-and-buttons#the-automatic-side-buttons) at the
+right edge of the screen. If your screen has its own side configuration, the automatic tab is left out so it never covers your buttons: place the button yourself. To place it yourself, add a `foundry_apparatus:redstone_button` widget anywhere in your
+screen; it takes the same [button styles](/docs/digging-deeper/styles-and-themes#buttons-and-tabs) as the other buttons.
+
+Item machines and machines without a controller never receive a signal, so the validator reports
+[`FA-SCH-004`](/docs/errors/fa-sch-004) for `redstone` on them. It also does when `default` is not one of `modes`, and
+when `player_editable` is `true` with a single mode.
+
 ## What happens to the contents when it breaks
 
 When a player breaks a machine, its contents have three possible fates:

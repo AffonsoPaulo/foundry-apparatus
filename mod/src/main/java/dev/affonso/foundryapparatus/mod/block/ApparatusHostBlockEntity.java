@@ -54,6 +54,8 @@ public abstract class ApparatusHostBlockEntity extends BlockEntity
     private static final String SIDE_CONFIG = "side_config";
     /** {@code {storage: {eject: bool, pull: bool}}}: automatic transfers that differ from the definition. */
     private static final String AUTO_TRANSFER = "auto_transfer";
+    /** The player's redstone control choice, when it differs from the definition's default. */
+    private static final String REDSTONE_MODE = "redstone_mode";
 
     private final dev.affonso.foundryapparatus.mod.machine.MachineCore core = new dev.affonso.foundryapparatus.mod.machine.MachineCore(this);
     private SideConfigMatrix sideConfig;
@@ -554,6 +556,9 @@ public abstract class ApparatusHostBlockEntity extends BlockEntity
         if (instance.isPresent() && dev.affonso.foundryapparatus.mod.machine.MachineCore.dropPreservedUpgrades(instance.get(), level, pos.above())) {
             entity.setChanged();
         }
+        if (instance.isPresent()) {
+            instance.get().setRedstoneMode(entity.redstoneMode()); // no-op unless the choice or the definition changed
+        }
         if (instance.isPresent() && level instanceof net.minecraft.server.level.ServerLevel server) {
             entity.autoTransfer(server, pos, instance.get());
         }
@@ -561,6 +566,46 @@ public abstract class ApparatusHostBlockEntity extends BlockEntity
             return; // no environment lookups for idle machines (or an unformed multiblock)
         }
         dev.affonso.foundryapparatus.mod.machine.MachineCore.tick(instance.get(), level, pos);
+    }
+
+    @Override
+    public boolean hearsRedstone() {
+        return true;
+    }
+
+    /** The player's redstone control choice (enum name), or null for the definition's default. */
+    @org.jetbrains.annotations.Nullable private String redstoneChoice;
+
+    /** The redstone control mode in effect: the player's choice when the definition lets players choose it, else the default. */
+    @Override
+    public dev.affonso.foundryapparatus.core.model.ProcessingRules.RedstoneMode redstoneMode() {
+        var control = definition().map(d -> d.processing().redstone())
+                .orElse(dev.affonso.foundryapparatus.core.model.ProcessingRules.RedstoneControl.DEFAULT);
+        if (redstoneChoice != null && control.choosable()) {
+            for (var mode : control.modes()) {
+                if (mode.name().equals(redstoneChoice)) {
+                    return mode;
+                }
+            }
+        }
+        return control.defaultMode();
+    }
+
+    /** Changes the redstone control mode; refused when players may not choose it or the mode is not offered. */
+    @Override
+    public boolean setRedstoneMode(dev.affonso.foundryapparatus.core.model.ProcessingRules.RedstoneMode mode) {
+        Optional<ApparatusInstance> running = instance();
+        if (running.isEmpty() || running.get().isReadOnlyProtected()) {
+            return false;
+        }
+        var control = running.get().definition().processing().redstone();
+        if (!control.choosable() || !control.modes().contains(mode) || mode == redstoneMode()) {
+            return false;
+        }
+        redstoneChoice = mode == control.defaultMode() ? null : mode.name();
+        running.get().setRedstoneMode(mode);
+        setChanged();
+        return true;
     }
 
     /** Game time each storage may next try its automatic eject or pull. */
@@ -662,6 +707,11 @@ public abstract class ApparatusHostBlockEntity extends BlockEntity
         } else if (pendingHost != null) {
             host = pendingHost.copy();
         }
+        if (redstoneChoice != null) {
+            host.putString(REDSTONE_MODE, redstoneChoice);
+        } else {
+            host.remove(REDSTONE_MODE);
+        }
         writeHostExtra(host);
         if (!host.isEmpty()) {
             tag.put(HOST, host);
@@ -682,11 +732,13 @@ public abstract class ApparatusHostBlockEntity extends BlockEntity
             sideConfig = null;
             java.util.Arrays.fill(clientFaces, null);
             redstoneRead = false;
+            redstoneChoice = pendingHost.contains(REDSTONE_MODE, Tag.TAG_STRING) ? pendingHost.getString(REDSTONE_MODE) : null;
             readHostExtra(pendingHost);
             if (level != null && level.isClientSide()) {
                 level.invalidateCapabilities(worldPosition);
             }
         } else {
+            redstoneChoice = null;
             readHostExtra(new CompoundTag());
         }
     }

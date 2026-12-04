@@ -716,8 +716,51 @@ public final class RuntimeMenu extends AbstractContainerMenu {
         Optional<MenuState.Progress> progress = running.map(i -> i.activeRecipe()
                 .map(a -> new MenuState.Progress(a.elapsed(), a.duration())).orElse(new MenuState.Progress(0, 0)));
         Optional<MenuState.Status> status = running.map(i -> new MenuState.Status(
-                i.isReadOnlyProtected() ? "PROTECTED" : i.state().name(), i.reasonCode().name()));
+                i.isReadOnlyProtected() ? "PROTECTED" : i.state().name(), i.reasonCode().name(), redstoneShown(i)));
         return new MenuState(list, progress, status, sides(), running.map(this::variables).orElse(List.of()));
+    }
+
+    /** The redstone mode the player may change here, or empty when the machine offers no choice. */
+    private String redstoneShown(ApparatusInstance running) {
+        return entity != null && entity.hearsRedstone() && running.definition().processing().redstone().choosable()
+                ? entity.redstoneMode().name() : "";
+    }
+
+    /**
+     * Changes the redstone control mode: the player's menu, still valid and writable; the machine must offer that mode.
+     */
+    public boolean applyRedstoneMode(ServerPlayer player, MenuPayloads.RedstoneModeSet payload) {
+        if (entity == null || player.containerMenu != this || payload.containerId() != containerId || !stillValid(player) || !writable()
+                || !entity.hearsRedstone()) {
+            return false;
+        }
+        dev.affonso.foundryapparatus.core.model.ProcessingRules.RedstoneMode mode;
+        List<dev.affonso.foundryapparatus.core.model.ProcessingRules.RedstoneMode> offered = instance()
+                .map(i -> i.definition().processing().redstone().modes()).orElse(List.of());
+        if (offered.isEmpty()) {
+            return false;
+        }
+        if (payload.mode().equals(MenuPayloads.RedstoneModeSet.NEXT) || payload.mode().equals(MenuPayloads.RedstoneModeSet.PREVIOUS)) {
+            int at = Math.max(0, offered.indexOf(entity.redstoneMode()));
+            int step = payload.mode().equals(MenuPayloads.RedstoneModeSet.NEXT) ? 1 : -1;
+            mode = offered.get(Math.floorMod(at + step, offered.size()));
+        } else {
+            try {
+                mode = dev.affonso.foundryapparatus.core.model.ProcessingRules.RedstoneMode.valueOf(payload.mode());
+            } catch (IllegalArgumentException e) {
+                return false;
+            }
+        }
+        boolean applied = entity.setRedstoneMode(mode);
+        if (applied) {
+            broadcastChanges();
+        }
+        return applied;
+    }
+
+    /** Routes a redstone control change to the player's open machine menu; false when refused. */
+    public static boolean handleRedstoneMode(ServerPlayer player, MenuPayloads.RedstoneModeSet payload) {
+        return player.containerMenu instanceof RuntimeMenu menu && menu.containerId == payload.containerId() && menu.applyRedstoneMode(player, payload);
     }
 
     /** The variables the layout's widgets show: the saved value, or the declared default until something sets one. */

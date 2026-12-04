@@ -51,6 +51,21 @@ public interface MenuHost {
         return false;
     }
 
+    /** Whether the machine hears redstone at all (placed blocks do; item machines and structures do not). */
+    default boolean hearsRedstone() {
+        return false;
+    }
+
+    /** The redstone control mode in effect. */
+    default dev.affonso.foundryapparatus.core.model.ProcessingRules.RedstoneMode redstoneMode() {
+        return dev.affonso.foundryapparatus.core.model.ProcessingRules.RedstoneMode.IGNORE;
+    }
+
+    /** Changes the redstone control mode; false when refused. */
+    default boolean setRedstoneMode(dev.affonso.foundryapparatus.core.model.ProcessingRules.RedstoneMode mode) {
+        return false;
+    }
+
     /** Whether a storage ejects or pulls by itself now. */
     default dev.affonso.foundryapparatus.core.runtime.storage.SideConfigMatrix.Auto auto(String storageId) {
         return dev.affonso.foundryapparatus.core.runtime.storage.SideConfigMatrix.Auto.OFF;

@@ -55,6 +55,7 @@ public final class BuiltinVocabulary {
                 widget("panel_button", true, null, required("panel", ValueType.STRING),
                         optional("icon", ValueType.IDENTIFIER), optional("tooltip", ValueType.STRING)),
                 widget("side_config_button", true, ReferenceKind.STORAGE, required("panel", ValueType.STRING)),
+                widget("redstone_button", true, null),
                 // Triggers
                 new TriggerDescriptor(id("recipe_started"), List.of(optional("recipe", ValueType.IDENTIFIER))),
                 new TriggerDescriptor(id("recipe_completed"), List.of(optional("recipe", ValueType.IDENTIFIER))),
