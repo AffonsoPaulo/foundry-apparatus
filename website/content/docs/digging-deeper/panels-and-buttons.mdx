@@ -149,7 +149,7 @@ The panel it opens contains a `foundry_apparatus:side_config_panel` widget:
       "x": 50,
       "y": 6,
       "width": 76,
-      "height": 64
+      "height": 66
     }
   ]
 }
@@ -157,7 +157,8 @@ The panel it opens contains a `foundry_apparatus:side_config_panel` widget:
 
 Below the faces, the widget shows an **Eject** and a **Pull** button when the open group has storages that can
 [move things by themselves](/docs/the-basics/sides-and-automation#automatic-eject-and-pull). They take 12 pixels of the
-widget's height. Choose where they go with `auto_buttons` in `params`: `"bottom"` (the default), `"top"` or `"none"`:
+widget's height, so the widget must be at least 66 pixels tall; the validator reports
+[`FA-SCH-004`](/docs/errors/fa-sch-004) when it is shorter, unless you turn the buttons off with `"none"`. Choose where they go with `auto_buttons` in `params`: `"bottom"` (the default), `"top"` or `"none"`:
 
 ```json
 {

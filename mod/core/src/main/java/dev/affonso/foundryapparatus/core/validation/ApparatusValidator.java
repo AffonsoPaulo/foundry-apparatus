@@ -148,6 +148,15 @@ public final class ApparatusValidator {
                         && mb.mode() == CarrierDefinition.FormationMode.CONTROLLERLESS)) {
             r.domain("processing", "'redstone'", "item machines and controllerless multiblocks receive no redstone signal: 'redstone' has no effect");
         }
+        if (carrier.isPresent() && (carrier.get() instanceof ItemCarrier || carrier.get() instanceof CarrierDefinition.MultiblockCarrier mb
+                && mb.mode() == CarrierDefinition.FormationMode.CONTROLLERLESS)) {
+            for (StorageSlotSpec spec : storages) {
+                if (spec.automation().autoEject() || spec.automation().autoPull()) {
+                    r.domain("storages", "'" + spec.id() + "'", "item machines and controllerless multiblocks have no faces to eject or pull"
+                            + " through: 'auto_eject' and 'auto_pull' have no effect");
+                }
+            }
+        }
         if (carrier.isPresent() && carrier.get() instanceof ItemCarrier item
                 && (!storages.isEmpty() || !variables.isEmpty()) && item.declaredMaxStackSize() > 1) {
             carrier = Optional.of(new ItemCarrier(item.operationModes(), 1, item.declaredMaxStackSize(), item.barBinding(), item.openScreen(),
@@ -303,7 +312,7 @@ public final class ApparatusValidator {
      * {@code max_output_per_tick}, {@code default_sides} and {@code side_modes}. Options that could never have an effect on
      * this storage are reported.
      */
-    private static AutomationSpec automation(ObjectReader s, StorageSlotSpec.Direction direction, boolean pipeable) {
+    private static AutomationSpec automation(ObjectReader s, StorageSlotSpec.Direction direction, boolean pipeable, boolean xp) {
         Optional<JsonObject> raw = s.object("automation", false);
         if (raw.isEmpty()) {
             return AutomationSpec.DEFAULT;
@@ -345,6 +354,13 @@ public final class ApparatusValidator {
         }
         if (maxOut.isPresent() && direction == StorageSlotSpec.Direction.IN) {
             a.domain("max_output_per_tick", lexeme(a.raw("max_output_per_tick")), "an input storage gives nothing out to automation");
+        }
+        if (xp) {
+            for (String field : List.of("auto_eject", "auto_pull")) {
+                if (a.has(field)) {
+                    a.domain(field, lexeme(a.raw(field)), "experience is never moved by automatic eject or pull: '" + field + "' has no effect");
+                }
+            }
         }
         if (a.has("auto_eject") && direction == StorageSlotSpec.Direction.IN) {
             a.domain("auto_eject", lexeme(a.raw("auto_eject")), "an input storage gives nothing out: 'auto_eject' has no effect");
@@ -408,7 +424,7 @@ public final class ApparatusValidator {
             XpFluidSpec xpFluid = xpFluid(s, type.filter(ResourceTypeDescriptor.XP::equals).isPresent());
             boolean pipeable = type.filter(t -> t.equals(ResourceTypeDescriptor.ITEM) || t.equals(ResourceTypeDescriptor.FLUID)
                     || t.equals(ResourceTypeDescriptor.ENERGY) || t.equals(ResourceTypeDescriptor.XP)).isPresent();
-            AutomationSpec automation = automation(s, direction, pipeable || type.isEmpty());
+            AutomationSpec automation = automation(s, direction, pipeable || type.isEmpty(), type.filter(ResourceTypeDescriptor.XP::equals).isPresent());
             List<StorageSlotSpec.ResourceRef> filter = new ArrayList<>();
             for (ObjectReader f : s.objects("filter", false)) {
                 f.allow("id", "tag");

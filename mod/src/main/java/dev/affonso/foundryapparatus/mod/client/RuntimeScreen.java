@@ -360,7 +360,7 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
 
     /** Whether the panel shows the buttons at all (the author may hide them) and they fit. */
     private boolean autoShown(MenuLayout.Widget w) {
-        return w.slot() != 2 && w.height() >= 54 + AUTO_HEIGHT;
+        return w.slot() != 2 && w.height() >= 54 + AUTO_HEIGHT + 1; // the validator asks for the same 66 px
     }
 
     /** Top of the face grid's area, relative to the screen. */

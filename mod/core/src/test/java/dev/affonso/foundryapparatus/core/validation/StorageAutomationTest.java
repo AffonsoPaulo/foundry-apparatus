@@ -211,4 +211,17 @@ class StorageAutomationTest {
         assertEquals(List.of("/processing/redstone/default", "/processing/redstone/player_editable", "/processing/redstone/modes", "/processing"),
                 pointers("FA-SCH-004"));
     }
+
+    @Test
+    void automaticTransfersWhereNothingCanMoveAreReported() {
+        validator.machine(json("""
+                {"schema_version":1,"id":"mypack:x","display_name":"X","carrier":{"type":"single_block"},
+                 "storages":[{"id":"xp","resource_type":"foundry_apparatus:xp","capacity":100,"direction":"out",
+                              "automation":{"auto_eject":true}}]}"""), "machines/x.json");
+        validator.machine(json("""
+                {"schema_version":1,"id":"mypack:y","display_name":"Y","carrier":{"type":"item","operation_modes":["in_inventory"]},
+                 "storages":[{"id":"out","resource_type":"foundry_apparatus:item","slots":1,"direction":"out",
+                              "automation":{"auto_eject":true}}]}"""), "machines/y.json");
+        assertEquals(List.of("/storages/0/automation/auto_eject", "/storages"), pointers("FA-SCH-004"));
+    }
 }

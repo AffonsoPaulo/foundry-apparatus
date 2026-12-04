@@ -184,8 +184,12 @@ nothing could move (the neighbour is full, or there is nothing to take), it wait
 }
 ```
 
+Automatic eject and pull move items, fluids and energy. Experience never moves by itself: use pipes for it (see the next
+section). Item machines and machines without a controller have no faces to move through.
+
 The validator reports [`FA-SCH-004`](/docs/errors/fa-sch-004) for `auto_eject` on an input storage, `auto_pull` on an
-output storage, and either on an internal storage.
+output storage, either on an internal storage or an experience storage, and either on an item machine or a machine
+without a controller.
 
 ## Experience in pipes
 
