@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "id": "fatest:energy_hatch",
+  "display_name": "Test Energy Hatch",
+  "kind": "hatch",
+  "properties": {
+    "hardness": 2,
+    "blast_resistance": 6
+  },
+  "hatch": {
+    "resource_type": "foundry_apparatus:energy",
+    "direction": "in"
+  }
+}

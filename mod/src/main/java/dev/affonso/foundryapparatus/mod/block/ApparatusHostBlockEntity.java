@@ -100,7 +100,7 @@ public abstract class ApparatusHostBlockEntity extends BlockEntity
     public void onBuilt(ApparatusInstance created) {
         showStatus(created.state()); // a block saved while running shows idle again after a restart, and vice versa
         lastEmitted = emittedPower();
-        PlatformServices.get().invalidateCapabilities(level, worldPosition); // storages now exist on every face
+        invalidateOwnCapabilities(); // storages now exist on every face
     }
 
     @Override
@@ -141,7 +141,7 @@ public abstract class ApparatusHostBlockEntity extends BlockEntity
     }
 
     /** The definition this block runs: its instance's on the server, the startup copy on the client. */
-    private Optional<ApparatusDefinition> definition() {
+    protected Optional<ApparatusDefinition> definition() {
         if (level != null && level.isClientSide()) {
             return RuntimeSnapshotHolder.startup().map(snapshot -> snapshot.startupModels().machines().get(definitionId()));
         }
@@ -207,7 +207,7 @@ public abstract class ApparatusHostBlockEntity extends BlockEntity
         if (level != null && !level.isClientSide()) {
             // Clients predict pipe connections from their own copy: send the new host data, then refresh the capabilities.
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), net.minecraft.world.level.block.Block.UPDATE_CLIENTS);
-            PlatformServices.get().invalidateCapabilities(level, worldPosition);
+            invalidateOwnCapabilities();
             // Pipes decide whether to connect when a neighbor updates (Pipez re-checks its sides then), not when a
             // capability is invalidated: tell the neighbors, as a block change would.
             level.updateNeighborsAt(worldPosition, getBlockState().getBlock());
@@ -258,6 +258,16 @@ public abstract class ApparatusHostBlockEntity extends BlockEntity
      * and read-only, on the same faces as the server (the side configuration is synchronized), so tools that ask the
      * client first (Jade, pipe placement) agree with the server.
      */
+    /** Storages the machine's own faces never expose (a multiblock's exclusive hatches own them). */
+    protected java.util.Set<String> hiddenFromFaces() {
+        return java.util.Set.of();
+    }
+
+    /** Pipes drop the handlers they cached for this machine (its storages or faces changed). */
+    protected void invalidateOwnCapabilities() {
+        PlatformServices.get().invalidateCapabilities(level, worldPosition);
+    }
+
     public FaceAccess access(Direction side) {
         if (!running()) {
             return FaceAccess.NONE;
@@ -279,7 +289,11 @@ public abstract class ApparatusHostBlockEntity extends BlockEntity
         if (running.isEmpty() || running.get().isReadOnlyProtected()) {
             return FaceAccess.NONE;
         }
-        return FaceAccess.of(definitionId(), side == null ? null : relative(side), sideConfig(), running.get().storages().values());
+        java.util.Set<String> hidden = hiddenFromFaces();
+        java.util.Collection<dev.affonso.foundryapparatus.core.runtime.storage.ResourceStorage> storages = hidden.isEmpty()
+                ? running.get().storages().values()
+                : running.get().storages().values().stream().filter(s -> !hidden.contains(s.storageId())).toList();
+        return FaceAccess.of(definitionId(), side == null ? null : relative(side), sideConfig(), storages);
     }
 
     /** {@code {storage: {face: mode}}}; unreadable entries are skipped. */
@@ -451,7 +465,7 @@ public abstract class ApparatusHostBlockEntity extends BlockEntity
         }
         boolean hadInstance = core.replace(state.copyTag()); // rebuilt from the item's state on next access
         if (hadInstance && level != null && !level.isClientSide()) {
-            PlatformServices.get().invalidateCapabilities(level, worldPosition); // pipes may have cached the empty storages
+            invalidateOwnCapabilities(); // pipes may have cached the empty storages
         }
         setChanged();
     }
@@ -503,7 +517,7 @@ public abstract class ApparatusHostBlockEntity extends BlockEntity
             @Override
             public void onCapabilitiesChanged() {
                 if (level != null) {
-                    PlatformServices.get().invalidateCapabilities(level, worldPosition);
+                    invalidateOwnCapabilities();
                 }
             }
 
@@ -546,7 +560,7 @@ public abstract class ApparatusHostBlockEntity extends BlockEntity
         if (tag.contains(ENVELOPE, Tag.TAG_COMPOUND)) {
             boolean hadInstance = core.replace(tag.getCompound(ENVELOPE)); // rebuilt from the loaded envelope on next access
             if (hadInstance && level != null && !level.isClientSide()) {
-                PlatformServices.get().invalidateCapabilities(level, worldPosition); // cached handlers point at the old storages
+                invalidateOwnCapabilities(); // cached handlers point at the old storages
             }
         }
         if (tag.contains(HOST, Tag.TAG_COMPOUND)) {
