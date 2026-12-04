@@ -121,7 +121,7 @@ public final class ApparatusRuntimeEngine {
         }
         Attempt perTick = executor.perTick(instance.storages(), recipe.get().recipe(), instance.modifiers());
         if (!perTick.success()) {
-            pause(instance, perTick);
+            interrupted(instance, active.get(), perTick);
             return;
         }
         // The duration follows the upgrades installed now (like Mekanism): progress made is kept, the rest speeds up or slows down.
@@ -132,7 +132,7 @@ public final class ApparatusRuntimeEngine {
         if (progressed.elapsed() < progressed.duration()) {
             return;
         }
-        Attempt done = executor.complete(instance.storages(), recipe.get().recipe(), instance.modifiers());
+        Attempt done = executor.complete(instance.storages(), recipe.get().recipe(), instance.modifiers(), voids(instance));
         if (!done.success()) {
             pause(instance, done);
             return;
@@ -169,7 +169,7 @@ public final class ApparatusRuntimeEngine {
         });
         Attempt best = null;
         for (SourcedMachineRecipe candidate : ordered) {
-            Attempt check = executor.canStart(instance.storages(), candidate.recipe(), instance.modifiers());
+            Attempt check = executor.canStart(instance.storages(), candidate.recipe(), instance.modifiers(), voids(instance));
             if (check.success()) {
                 Attempt started = executor.start(instance.storages(), candidate.recipe(), instance.modifiers());
                 if (!started.success()) {
@@ -201,6 +201,31 @@ public final class ApparatusRuntimeEngine {
             case INSUFFICIENT_INPUT, REDSTONE_DISABLED -> 2;
             default -> 1;
         };
+    }
+
+    private static boolean voids(ApparatusInstance instance) {
+        return instance.definition().processing().outputFull() == dev.affonso.foundryapparatus.core.model.ProcessingRules.OutputFull.VOID;
+    }
+
+    /**
+     * A running recipe whose per-tick inputs ran out: keeps its progress ({@code pause}), loses it ({@code reset}) or
+     * loses some every tick ({@code decay}; the machine keeps ticking to decay and retry until the progress is gone).
+     */
+    private static void interrupted(ApparatusInstance instance, ActiveRecipeState active, Attempt failure) {
+        dev.affonso.foundryapparatus.core.model.ProcessingRules rules = instance.definition().processing();
+        int elapsed = switch (rules.interrupted()) {
+            case PAUSE -> active.elapsed();
+            case RESET -> 0;
+            case DECAY -> Math.max(0, active.elapsed() - rules.decayPerTick());
+        };
+        if (elapsed != active.elapsed()) {
+            instance.setActiveRecipe(Optional.of(new ActiveRecipeState(active.recipeId(), elapsed, active.duration(), active.batchCount(),
+                    active.overclockTier())));
+        }
+        instance.setStatus(ApparatusOperationalState.PAUSED, failure.reason(), failure.storageId());
+        if (rules.interrupted() != dev.affonso.foundryapparatus.core.model.ProcessingRules.Interrupted.DECAY || elapsed == 0) {
+            instance.setDormant(true);
+        }
     }
 
     private static void pause(ApparatusInstance instance, Attempt failure) {

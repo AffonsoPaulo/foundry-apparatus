@@ -180,4 +180,16 @@ class StorageAutomationTest {
         SideConfigMatrix locked = new SideConfigMatrix(Map.of(), List.of("a"), false, Map.of(), Map.of(), Map.of());
         assertFalse(locked.setAuto("a", new SideConfigMatrix.Auto(true, true)), "a locked machine refuses");
     }
+
+    @Test
+    void processingRulesAreReadAndADecayWithoutDecayingIsReported() {
+        String m = "{\"schema_version\":1,\"id\":\"mypack:p\",\"display_name\":\"P\",\"carrier\":{\"type\":\"single_block\"},"
+                + "\"processing\":{\"output_full\":\"void\",\"interrupted\":\"decay\",\"decay_per_tick\":3}}";
+        var rules = validator.machine(json(m), "machines/p.json").orElseThrow().definition().processing();
+        assertTrue(codes().isEmpty(), codes().toString());
+        assertEquals(new dev.affonso.foundryapparatus.core.model.ProcessingRules(dev.affonso.foundryapparatus.core.model.ProcessingRules.OutputFull.VOID,
+                dev.affonso.foundryapparatus.core.model.ProcessingRules.Interrupted.DECAY, 3), rules);
+        validator.machine(json(m.replace("\"decay\",", "\"reset\",")), "machines/p.json");
+        assertEquals(List.of("/processing/decay_per_tick"), pointers("FA-SCH-004"));
+    }
 }

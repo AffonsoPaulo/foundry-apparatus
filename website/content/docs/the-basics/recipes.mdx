@@ -204,6 +204,48 @@ If more than one recipe could run with what is inside the machine, the one with 
 
 To switch a recipe off without deleting its file, add `"enabled": false`.
 
+## When a recipe cannot go on
+
+Two things can stop a recipe: there is no room for what it makes, or it runs out of something it uses
+[every tick](#fluids-and-energy), such as energy. By default the machine behaves like the vanilla furnace, Mekanism and
+Thermal: it **waits**. It does not start while the outputs would not fit, and a recipe that runs out of energy keeps its
+progress and continues when the energy comes back.
+
+You can change both with `processing` in the [machine file](/docs/the-basics/machines):
+
+```json
+{
+  "schema_version": 1,
+  "id": "mypack:crusher",
+  "display_name": "Crusher",
+  "carrier": {
+    "type": "single_block"
+  },
+  "processing": {
+    "output_full": "void",
+    "interrupted": "decay",
+    "decay_per_tick": 2
+  }
+}
+```
+
+| Field | Values | What happens |
+|---|---|---|
+| `output_full` | `pause` (default) | Waits until every output fits. |
+| | `void` | Runs anyway. What does not fit is thrown away. |
+| `interrupted` | `pause` (default) | Keeps the progress and continues where it stopped. |
+| | `reset` | Loses all the progress at once. |
+| | `decay` | Loses `decay_per_tick` ticks of progress every tick until it can continue or reaches zero. |
+
+Inputs the recipe already used stay used: `reset` and `decay` only take progress away. Taking out an input that the
+recipe uses [at the end](#fluids-and-energy) still cancels it, like a vanilla furnace.
+
+The screen and Jade show why the machine stopped. The validator reports [`FA-SCH-004`](/docs/errors/fa-sch-004) when
+`decay_per_tick` is set without `"interrupted": "decay"`.
+
+If you would rather move the results out than wait or throw them away, let the output storage
+[eject them by itself](/docs/the-basics/sides-and-automation#automatic-eject-and-pull).
+
 ## Crafting table recipes
 
 Your pack can also add normal crafting table recipes, for example to craft the machine itself. A shaped recipe draws the grid with letters:

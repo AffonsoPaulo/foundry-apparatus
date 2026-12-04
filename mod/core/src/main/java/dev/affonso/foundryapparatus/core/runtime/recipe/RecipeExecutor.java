@@ -69,9 +69,21 @@ public final class RecipeExecutor {
 
     /** Checks that the whole recipe can run once; never changes anything. */
     public Attempt canStart(Map<String, ResourceStorage> storages, MachineRecipe recipe, UpgradeModifiers modifiers) {
+        return canStart(storages, recipe, modifiers, false);
+    }
+
+    /** @param voidExcess outputs need not fit: what does not fit is thrown away at completion */
+    public Attempt canStart(Map<String, ResourceStorage> storages, MachineRecipe recipe, UpgradeModifiers modifiers, boolean voidExcess) {
         List<Op> ops = new ArrayList<>();
         for (ResourceEntry e : recipe.inputs()) {
             ops.add(new Op(e, true, 1.0));
+        }
+        if (voidExcess) {
+            Attempt result = transaction(storages, ops, modifiers, false);
+            if (!result.success() && !primaryInputPresent(storages, recipe, modifiers)) {
+                return Attempt.fail(StatusReasonCode.NO_MATCHING_RECIPE, null);
+            }
+            return result;
         }
         for (ResourceEntry e : recipe.outputs()) {
             ops.add(new Op(e, false, 1.0));
@@ -116,6 +128,11 @@ public final class RecipeExecutor {
 
     /** Consumes {@code END} inputs and produces the outputs (each output rolls its chance once). */
     public Attempt complete(Map<String, ResourceStorage> storages, MachineRecipe recipe, UpgradeModifiers modifiers) {
+        return complete(storages, recipe, modifiers, false);
+    }
+
+    /** @param voidExcess outputs that do not fit are thrown away instead of stopping the recipe */
+    public Attempt complete(Map<String, ResourceStorage> storages, MachineRecipe recipe, UpgradeModifiers modifiers, boolean voidExcess) {
         List<Op> ops = inputs(recipe, ConsumptionTiming.END);
         List<ResourceEntry> redstoneOutputs = new ArrayList<>();
         for (ResourceEntry out : recipe.outputs()) {
@@ -125,7 +142,7 @@ public final class RecipeExecutor {
             }
             boolean produced = out.chance().isEmpty() || random.getAsDouble() * 100.0 < out.chance().getAsDouble();
             if (produced) {
-                ops.add(new Op(out, false, 1.0));
+                ops.add(new Op(out, false, 1.0, voidExcess));
             }
         }
         for (OutputGroup group : recipe.outputGroups()) {
@@ -133,7 +150,7 @@ public final class RecipeExecutor {
                 if (chosen.type().equals(ResourceTypeDescriptor.REDSTONE)) {
                     redstoneOutputs.add(chosen);
                 } else {
-                    ops.add(new Op(chosen, false, 1.0));
+                    ops.add(new Op(chosen, false, 1.0, voidExcess));
                 }
             });
         }
@@ -184,7 +201,11 @@ public final class RecipeExecutor {
         return transaction(storages, List.of(new Op(recipe.inputs().get(0), true, 1.0)), modifiers, false).success();
     }
 
-    private record Op(ResourceEntry entry, boolean input, double scale) {
+    /** @param partial an output that may fall short: what does not fit is thrown away */
+    private record Op(ResourceEntry entry, boolean input, double scale, boolean partial) {
+        Op(ResourceEntry entry, boolean input, double scale) {
+            this(entry, input, scale, false);
+        }
     }
 
     // ------------------------------------------------------------------------------------------ transaction
@@ -225,7 +246,7 @@ public final class RecipeExecutor {
         List<ResourceStorage> targets = candidates(storages, e, op.input());
         String firstId = targets.isEmpty() ? e.storage().orElse(null) : targets.get(0).storageId();
         if (targets.isEmpty()) {
-            return Attempt.fail(op.input() ? StatusReasonCode.INSUFFICIENT_INPUT : StatusReasonCode.OUTPUT_FULL, firstId);
+            return op.partial() ? Attempt.OK : Attempt.fail(op.input() ? StatusReasonCode.INSUFFICIENT_INPUT : StatusReasonCode.OUTPUT_FULL, firstId);
         }
         long amount = e.amount();
         if (e.type().equals(ResourceTypeDescriptor.ENERGY)) {
@@ -275,7 +296,7 @@ public final class RecipeExecutor {
                 return Attempt.OK;
             }
         }
-        return Attempt.fail(StatusReasonCode.OUTPUT_FULL, firstId);
+        return op.partial() ? Attempt.OK : Attempt.fail(StatusReasonCode.OUTPUT_FULL, firstId);
     }
 
     /**

@@ -121,6 +121,36 @@
     },
     "upgrades": {
       "$ref": "#/$defs/upgrades"
+    },
+    "processing": {
+      "description": "What the machine does when a recipe cannot go on. Every field is optional; the defaults behave like the vanilla furnace, Mekanism and Thermal.",
+      "type": "object",
+      "properties": {
+        "output_full": {
+          "enum": [
+            "pause",
+            "void"
+          ],
+          "default": "pause",
+          "description": "'pause' waits until every output fits; 'void' runs anyway and throws away what does not fit."
+        },
+        "interrupted": {
+          "enum": [
+            "pause",
+            "reset",
+            "decay"
+          ],
+          "default": "pause",
+          "description": "When a running recipe's per-tick inputs run out: 'pause' keeps the progress, 'reset' loses it all, 'decay' loses decay_per_tick ticks of progress every tick until it can continue."
+        },
+        "decay_per_tick": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 1,
+          "description": "Ticks of progress lost per tick with 'interrupted': 'decay'."
+        }
+      },
+      "additionalProperties": false
     }
   },
   "unevaluatedProperties": false,

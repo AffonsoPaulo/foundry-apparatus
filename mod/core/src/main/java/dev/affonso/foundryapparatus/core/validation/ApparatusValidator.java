@@ -10,6 +10,7 @@ import dev.affonso.foundryapparatus.core.json.JsonValue.JsonString;
 import dev.affonso.foundryapparatus.core.json.SourceSpan;
 import dev.affonso.foundryapparatus.core.model.ApparatusDefinition;
 import dev.affonso.foundryapparatus.core.model.BreakRules;
+import dev.affonso.foundryapparatus.core.model.ProcessingRules;
 import dev.affonso.foundryapparatus.core.model.XpFluidSpec;
 import dev.affonso.foundryapparatus.core.model.ApparatusDefinition.UpgradeConfig;
 import dev.affonso.foundryapparatus.core.model.AuxiliaryDefinitions.AuxiliaryBlockDefinition;
@@ -90,7 +91,7 @@ public final class ApparatusValidator {
         }
         Optional<DefinitionReader.HeaderParts> parts = reader.header(r);
         r.allow("previous_ids", "display_name", "carrier", "storages", "on_break", "variables", "gui", "logic",
-                "logic_refs", "visual", "upgrades");
+                "logic_refs", "visual", "upgrades", "processing");
         List<IdentityValidator.PreviousId> previous = List.of();
         if (parts.isPresent()) {
             identity.checkDeclaration(parts.get().id(), root, relativePath);
@@ -141,6 +142,7 @@ public final class ApparatusValidator {
         }
         VisualDefinition visual = reader.visual(r);
         UpgradeConfig upgrades = upgrades(r);
+        ProcessingRules processing = processing(r);
         if (carrier.isPresent() && carrier.get() instanceof ItemCarrier item
                 && (!storages.isEmpty() || !variables.isEmpty()) && item.declaredMaxStackSize() > 1) {
             carrier = Optional.of(new ItemCarrier(item.operationModes(), 1, item.declaredMaxStackSize(), item.barBinding(), item.openScreen(),
@@ -156,8 +158,31 @@ public final class ApparatusValidator {
         String digest = StartupDigest.machine(header.get().id(), previousIds, displayName.get(), carrier.get(), storages,
                 onBreak, visual);
         ApparatusDefinition definition = new ApparatusDefinition(header.get(), previousIds, displayName.get(), carrier.get(),
-                storages, onBreak, variables, guiRef, inlineGui, logic, logicRefs, visual, upgrades, digest);
+                storages, onBreak, variables, guiRef, inlineGui, logic, logicRefs, visual, upgrades, processing, digest);
         return Optional.of(new Parsed<>(definition, new IdentityValidator.IdentityEntry(header.get().id(), previous)));
+    }
+
+    /**
+     * {@code processing}: {@code output_full} ({@code pause} default, {@code void}), {@code interrupted} ({@code pause}
+     * default, {@code reset}, {@code decay}) and {@code decay_per_tick} (only with {@code decay}).
+     */
+    private ProcessingRules processing(ObjectReader r) {
+        Optional<JsonObject> raw = r.object("processing", false);
+        if (raw.isEmpty()) {
+            return ProcessingRules.DEFAULT;
+        }
+        ObjectReader p = r.child(raw.get());
+        p.allow("output_full", "interrupted", "decay_per_tick");
+        ProcessingRules.OutputFull outputFull = p.enumValue("output_full", false, List.of("pause", "void"))
+                .map(v -> ProcessingRules.OutputFull.valueOf(v.toUpperCase(java.util.Locale.ROOT))).orElse(ProcessingRules.OutputFull.PAUSE);
+        ProcessingRules.Interrupted interrupted = p.enumValue("interrupted", false, List.of("pause", "reset", "decay"))
+                .map(v -> ProcessingRules.Interrupted.valueOf(v.toUpperCase(java.util.Locale.ROOT))).orElse(ProcessingRules.Interrupted.PAUSE);
+        int decay = p.integer("decay_per_tick", 1, 1_000_000, 1);
+        if (p.has("decay_per_tick") && interrupted != ProcessingRules.Interrupted.DECAY) {
+            p.domain("decay_per_tick", lexeme(p.raw("decay_per_tick")), "progress only decays with 'interrupted': 'decay'");
+        }
+        p.finish();
+        return new ProcessingRules(outputFull, interrupted, decay);
     }
 
     /** Upper bounds for item storages (generous, defensive against pathological definitions). */
