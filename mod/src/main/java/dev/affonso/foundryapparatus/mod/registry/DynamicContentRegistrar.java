@@ -39,6 +39,7 @@ public final class DynamicContentRegistrar {
 
     private static final Logger LOGGER = LoggerFactory.getLogger("Foundry Apparatus");
     public static final ResourceLocation SINGLE_BLOCK_ENTITY = ResourceLocation.fromNamespaceAndPath("foundry_apparatus", "single_block");
+    public static final ResourceLocation MULTIBLOCK_ENTITY = ResourceLocation.fromNamespaceAndPath("foundry_apparatus", "multiblock_host");
     public static final ResourceLocation CREATIVE_TAB = ResourceLocation.fromNamespaceAndPath("foundry_apparatus", "main");
 
     private static final List<SingleApparatusBlock> BLOCKS = new ArrayList<>();
@@ -55,8 +56,9 @@ public final class DynamicContentRegistrar {
         }
         Map<String, List<String>> skipped = new TreeMap<>();
         for (ApparatusDefinition definition : startup.startupModels().machines().values()) {
-            if (definition.carrier() instanceof SingleBlockCarrier) {
-                SingleApparatusBlock block = new SingleApparatusBlock(definition);
+            if (definition.carrier() instanceof SingleBlockCarrier || isControllerMultiblock(definition)) {
+                SingleApparatusBlock block = definition.carrier() instanceof SingleBlockCarrier
+                        ? new SingleApparatusBlock(definition) : new dev.affonso.foundryapparatus.mod.block.MultiblockControllerBlock(definition);
                 register.accept(location(definition), block);
                 BLOCKS.add(block);
             } else {
@@ -70,7 +72,7 @@ public final class DynamicContentRegistrar {
             AUXILIARY_BLOCKS.put(id, block);
         }
         AUXILIARY_ITEMS.addAll(startup.startupModels().items().values());
-        LOGGER.info("Foundry Apparatus registered {} single-block machine(s) and {} auxiliary block(s)", BLOCKS.size(),
+        LOGGER.info("Foundry Apparatus registered {} machine block(s) and {} auxiliary block(s)", BLOCKS.size(),
                 AUXILIARY_BLOCKS.size());
         skipped.forEach((carrier, ids) ->
                 LOGGER.info("Foundry Apparatus does not register {} machines yet (later spec 002 milestones): {}", carrier, ids));
@@ -98,10 +100,27 @@ public final class DynamicContentRegistrar {
     }
 
     public static void registerBlockEntityTypes(BiConsumer<ResourceLocation, BlockEntityType<?>> register) {
-        BlockEntityType<SingleApparatusBlockEntity> type = BlockEntityType.Builder
-                .of(SingleApparatusBlockEntity::new, BLOCKS.toArray(Block[]::new)).build(null);
+        BlockEntityType<SingleApparatusBlockEntity> type = BlockEntityType.Builder.of(SingleApparatusBlockEntity::new,
+                BLOCKS.stream().filter(b -> !(b instanceof dev.affonso.foundryapparatus.mod.block.MultiblockControllerBlock)).toArray(Block[]::new)).build(null);
         ApparatusBlockEntities.setSingle(type);
         register.accept(SINGLE_BLOCK_ENTITY, type);
+        BlockEntityType<dev.affonso.foundryapparatus.mod.block.MultiblockHostBlockEntity> multiblock = BlockEntityType.Builder
+                .of(dev.affonso.foundryapparatus.mod.block.MultiblockHostBlockEntity::new,
+                        BLOCKS.stream().filter(b -> b instanceof dev.affonso.foundryapparatus.mod.block.MultiblockControllerBlock).toArray(Block[]::new))
+                .build(null);
+        ApparatusBlockEntities.setMultiblock(multiblock);
+        register.accept(MULTIBLOCK_ENTITY, multiblock);
+    }
+
+    /** A {@code controller} multiblock gets a controller block; controllerless ones arrive with the key-block proxy. */
+    public static boolean isControllerMultiblock(ApparatusDefinition definition) {
+        return definition.carrier() instanceof dev.affonso.foundryapparatus.core.model.CarrierDefinition.MultiblockCarrier m
+                && m.mode() == dev.affonso.foundryapparatus.core.model.CarrierDefinition.FormationMode.CONTROLLER;
+    }
+
+    /** Whether the machine is a placed block (single block or multiblock controller). */
+    public static boolean isPlacedMachine(ApparatusDefinition definition) {
+        return definition.carrier() instanceof SingleBlockCarrier || isControllerMultiblock(definition);
     }
 
     public static void registerCreativeTabs(BiConsumer<ResourceLocation, CreativeModeTab> register) {

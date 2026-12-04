@@ -44,7 +44,7 @@ import org.jetbrains.annotations.Nullable;
  * the block carries a {@code status} property that follows the machine's operational state. It emits the signal of its
  * redstone output storages and gives comparators how full it is.
  */
-public final class SingleApparatusBlock extends BaseEntityBlock {
+public class SingleApparatusBlock extends BaseEntityBlock {
 
     /** The block state definition is built inside the super constructor, before fields exist: these travel here. */
     private static final ThreadLocal<Building> CONSTRUCTING = new ThreadLocal<>();
@@ -55,7 +55,7 @@ public final class SingleApparatusBlock extends BaseEntityBlock {
     private final Identifier definitionId;
     private final String displayName;
     private final RotationMode rotation;
-    private final boolean hasGui;
+    protected final boolean hasGui;
     /** The block shows its operational state ({@code status} property): the visual declares per-state looks. */
     private final boolean showsStatus;
     /** A redstone storage that emits ({@code out} or {@code both}) makes the block a signal source. */
@@ -84,12 +84,27 @@ public final class SingleApparatusBlock extends BaseEntityBlock {
 
     private static BlockBehaviour.Properties constructing(ApparatusDefinition definition) {
         CONSTRUCTING.set(new Building(rotationOf(definition), definition.visual().hasOperationalStates()));
-        return properties(definition.carrier() instanceof SingleBlockCarrier single ? single.properties() : BlockPhysicalProperties.DEFAULT,
-                definition.visual());
+        return properties(placedProperties(definition), definition.visual());
     }
 
-    private static RotationMode rotationOf(ApparatusDefinition definition) {
-        return definition.carrier() instanceof SingleBlockCarrier single ? single.rotation() : RotationMode.NONE;
+    /** The physical properties of the placed block: a single block's own, or a multiblock controller's. */
+    public static BlockPhysicalProperties placedProperties(ApparatusDefinition definition) {
+        if (definition.carrier() instanceof SingleBlockCarrier single) {
+            return single.properties();
+        }
+        if (definition.carrier() instanceof dev.affonso.foundryapparatus.core.model.CarrierDefinition.MultiblockCarrier multiblock) {
+            return multiblock.controllerProperties().orElse(BlockPhysicalProperties.DEFAULT);
+        }
+        return BlockPhysicalProperties.DEFAULT;
+    }
+
+    /** A single block rotates as declared; a multiblock controller turns horizontally to face the player who places it. */
+    public static RotationMode rotationOf(ApparatusDefinition definition) {
+        if (definition.carrier() instanceof SingleBlockCarrier single) {
+            return single.rotation();
+        }
+        return definition.carrier() instanceof dev.affonso.foundryapparatus.core.model.CarrierDefinition.MultiblockCarrier
+                ? RotationMode.HORIZONTAL : RotationMode.NONE;
     }
 
     private static Optional<DirectionProperty> facingProperty(RotationMode rotation) {
@@ -149,7 +164,7 @@ public final class SingleApparatusBlock extends BaseEntityBlock {
     @Override
     public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, net.minecraft.world.entity.player.Player player) {
         if (player instanceof net.minecraft.server.level.ServerPlayer server && server.gameMode.isCreative()
-                && level.getBlockEntity(pos) instanceof SingleApparatusBlockEntity entity
+                && level.getBlockEntity(pos) instanceof ApparatusHostBlockEntity entity
                 && ApparatusContentsHandler.keptState(entity).isPresent()) {
             net.minecraft.world.item.ItemStack stack = new net.minecraft.world.item.ItemStack(this);
             stack.applyComponents(entity.collectComponents());
@@ -199,7 +214,7 @@ public final class SingleApparatusBlock extends BaseEntityBlock {
     @Override
     protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block neighbor, BlockPos from, boolean moving) {
         super.neighborChanged(state, level, pos, neighbor, from, moving);
-        if (!level.isClientSide() && level.getBlockEntity(pos) instanceof SingleApparatusBlockEntity entity) {
+        if (!level.isClientSide() && level.getBlockEntity(pos) instanceof ApparatusHostBlockEntity entity) {
             entity.instance().ifPresent(machine -> machine.setRedstonePower(level.getBestNeighborSignal(pos)));
         }
     }
@@ -211,7 +226,7 @@ public final class SingleApparatusBlock extends BaseEntityBlock {
 
     @Override
     protected int getSignal(BlockState state, net.minecraft.world.level.BlockGetter level, BlockPos pos, Direction direction) {
-        return emitsRedstone && level.getBlockEntity(pos) instanceof SingleApparatusBlockEntity entity ? entity.emittedPower() : 0;
+        return emitsRedstone && level.getBlockEntity(pos) instanceof ApparatusHostBlockEntity entity ? entity.emittedPower() : 0;
     }
 
     @Override
@@ -222,7 +237,7 @@ public final class SingleApparatusBlock extends BaseEntityBlock {
     /** How full the machine is, like a vanilla container: 0 when empty, 1 to 15 with the average fill of its storages. */
     @Override
     protected int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos) {
-        return level.getBlockEntity(pos) instanceof SingleApparatusBlockEntity entity ? entity.comparatorSignal() : 0;
+        return level.getBlockEntity(pos) instanceof ApparatusHostBlockEntity entity ? entity.comparatorSignal() : 0;
     }
 
     /** The player who places the machine owns it (FR-027); a machine placed by automation has no owner. */
@@ -230,7 +245,7 @@ public final class SingleApparatusBlock extends BaseEntityBlock {
     public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable net.minecraft.world.entity.LivingEntity placer,
             net.minecraft.world.item.ItemStack stack) {
         super.setPlacedBy(level, pos, state, placer, stack);
-        if (!level.isClientSide() && placer instanceof Player player && level.getBlockEntity(pos) instanceof SingleApparatusBlockEntity entity) {
+        if (!level.isClientSide() && placer instanceof Player player && level.getBlockEntity(pos) instanceof ApparatusHostBlockEntity entity) {
             entity.instance().ifPresent(machine -> {
                 machine.setOwnerUuid(Optional.of(player.getUUID()));
                 machine.setRedstonePower(level.getBestNeighborSignal(pos));
@@ -257,7 +272,7 @@ public final class SingleApparatusBlock extends BaseEntityBlock {
     /** Breaking the machine spills what its {@code on_break} rules drop (what they keep travels in the item: see the loot table). */
     @Override
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
-        if (!state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof SingleApparatusBlockEntity entity) {
+        if (!state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof ApparatusHostBlockEntity entity) {
             ApparatusContentsHandler.spill(entity);
         }
         super.onRemove(state, level, pos, newState, movedByPiston);
@@ -269,7 +284,7 @@ public final class SingleApparatusBlock extends BaseEntityBlock {
         if (!hasGui) {
             return InteractionResult.PASS;
         }
-        if (player instanceof ServerPlayer serverPlayer && level.getBlockEntity(pos) instanceof SingleApparatusBlockEntity entity) {
+        if (player instanceof ServerPlayer serverPlayer && level.getBlockEntity(pos) instanceof ApparatusHostBlockEntity entity) {
             RuntimeMenu.open(serverPlayer, entity);
         }
         return InteractionResult.sidedSuccess(level.isClientSide());

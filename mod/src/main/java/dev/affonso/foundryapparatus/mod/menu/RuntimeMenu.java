@@ -592,7 +592,7 @@ public final class RuntimeMenu extends AbstractContainerMenu {
             return true;
         }
         return !entity.isRemoved() && entity.getLevel() == player.level() && entity.getLevel().getBlockEntity(pos) == entity
-                && instance().isPresent() && player.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) <= MAX_DISTANCE_SQR;
+                && instance().isPresent() && entity.running() && player.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) <= MAX_DISTANCE_SQR;
     }
 
     // ---------------------------------------------------------------------------------------------- gauges

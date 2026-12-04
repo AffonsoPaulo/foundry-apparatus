@@ -63,7 +63,7 @@ public final class VirtualClientResourcePack {
         }
         Map<String, Map<String, String>> names = new TreeMap<>();
         for (ApparatusDefinition machine : snapshot.startupModels().machines().values()) {
-            if (machine.carrier() instanceof SingleBlockCarrier && registeredBlock.test(machine.id())) {
+            if (dev.affonso.foundryapparatus.mod.registry.DynamicContentRegistrar.isPlacedMachine(machine) && registeredBlock.test(machine.id())) {
                 machine(files, names, snapshot, machine);
             }
         }
@@ -109,7 +109,7 @@ public final class VirtualClientResourcePack {
         VisualDefinition visual = machine.visual();
         String base = visual.model().isPresent() || visual.texture().isEmpty() ? model(snapshot, visual, FALLBACK_BLOCK_MODEL)
                 : textureModel(files, id, "", visual.texture().get());
-        RotationMode rotation = ((SingleBlockCarrier) machine.carrier()).rotation();
+        RotationMode rotation = dev.affonso.foundryapparatus.mod.block.SingleApparatusBlock.rotationOf(machine);
         if (!visual.hasOperationalStates()) {
             block(files, names, id, machine.displayName(), base, rotation);
             return;
