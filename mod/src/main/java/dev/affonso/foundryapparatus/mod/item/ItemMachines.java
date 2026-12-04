@@ -81,6 +81,14 @@ public final class ItemMachines {
     }
 
     /** The server stopped: nothing stays decoded. */
+    /** Drops the decoded machine of one stack (its state stays in the stack), as a restart would. */
+    public static void forget(ItemStack stack) {
+        CustomData state = stack.get(ApparatusContentsHandler.STATE);
+        if (state != null) {
+            BY_STATE.remove(state);
+        }
+    }
+
     public static void clear() {
         BY_STATE.values().forEach(ItemMachine::release);
         BY_STATE.clear();

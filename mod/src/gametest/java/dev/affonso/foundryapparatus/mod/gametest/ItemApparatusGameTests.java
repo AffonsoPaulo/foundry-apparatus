@@ -156,7 +156,7 @@ public final class ItemApparatusGameTests {
         ItemStack stack = machine("pocket_press");
         feed(helper, stack, 3);
         ItemMachine before = live(helper, stack);
-        ItemMachines.clear();
+        ItemMachines.forget(stack); // only this stack: tests run side by side
         ItemMachine after = live(helper, stack);
         helper.assertTrue(before != after, "decoded again");
         long input = ((ItemResourceStorage) after.instance().orElseThrow().storage("input").orElseThrow()).totalCount();
