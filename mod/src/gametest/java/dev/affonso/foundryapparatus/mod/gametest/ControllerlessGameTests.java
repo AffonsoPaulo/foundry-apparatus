@@ -179,7 +179,9 @@ public final class ControllerlessGameTests {
             helper.assertTrue(host.mimic().map(s -> s.is(Blocks.CRYING_OBSIDIAN)).orElse(false), "looks like the crying obsidian");
             helper.assertTrue(player.getMainHandItem().getDamageValue() == 2, "the shovel lost 2, damage " + player.getMainHandItem().getDamageValue());
             helper.assertTrue(host.instance().orElseThrow().ownerUuid().equals(Optional.of(player.getUUID())), "the player owns it");
-            helper.succeed();
+            helper.succeedWhen(() -> helper.assertTrue(helper.getLevel().getBrightness(net.minecraft.world.level.LightLayer.BLOCK,
+                    helper.absolutePos(KEY.above())) >= 9, "it gives off the crying obsidian's light (10), found "
+                    + helper.getLevel().getBrightness(net.minecraft.world.level.LightLayer.BLOCK, helper.absolutePos(KEY.above()))));
         });
     }
 
@@ -200,5 +202,120 @@ public final class ControllerlessGameTests {
             helper.assertTrue(loaded.isFormed(), "formed read back");
             helper.succeed();
         });
+    }
+
+    /** A reload that finds the pattern changed unforms it (FA-RT-007) and, empty, the original block comes back. */
+    @GameTest(template = "empty_3x3x3")
+    public static void aReloadThatNoLongerMatchesGivesTheOriginalBack(GameTestHelper helper) {
+        buildKeyPress(helper);
+        helper.runAfterDelay(2, () -> {
+            proxy(helper);
+            // flag 2: no neighbour notification, only the reload check notices
+            helper.getLevel().setBlock(helper.absolutePos(KEY.east()), Blocks.GOLD_BLOCK.defaultBlockState(), 2);
+            var diagnostics = dev.affonso.foundryapparatus.mod.registry.RuntimeSnapshotHolder.runtimeDiagnostics();
+            proxy(helper).rebind(dev.affonso.foundryapparatus.mod.registry.RuntimeSnapshotHolder.active().orElseThrow(), Optional.empty(),
+                    diagnostics);
+            helper.assertTrue(diagnostics.entries().stream().anyMatch(e -> e.diagnostic().code().equals("FA-RT-007")
+                    && e.diagnostic().message().contains("fatest:key_press")), "FA-RT-007 names the machine");
+            helper.runAfterDelay(2, () -> {
+                helper.assertTrue(helper.getBlockState(KEY).is(Blocks.LODESTONE), "the lodestone is back, found " + helper.getBlockState(KEY));
+                helper.succeed();
+            });
+        });
+    }
+
+    /** Pistons cannot move the key block of a formed structure. */
+    @GameTest(template = "empty_3x3x3", timeoutTicks = 60)
+    public static void pistonsCannotMoveTheKeyBlock(GameTestHelper helper) {
+        buildKeyPress(helper);
+        BlockPos piston = KEY.north(); // (1, 1, 0), facing south; (1, 1, 2) behind the key block is free
+        helper.runAfterDelay(2, () -> {
+            proxy(helper);
+            helper.setBlock(piston, Blocks.PISTON.defaultBlockState().setValue(net.minecraft.world.level.block.piston.PistonBaseBlock.FACING,
+                    Direction.SOUTH));
+            helper.setBlock(piston.above(), Blocks.REDSTONE_BLOCK);
+        });
+        helper.runAfterDelay(20, () -> {
+            helper.assertTrue(proxy(helper).isFormed(), "still formed, still in place");
+            helper.assertBlockPresent(Blocks.AIR, KEY.south());
+            helper.succeed();
+        });
+    }
+
+    /** A player breaking the key block with the right tool gets the lodestone and the contents, once. */
+    @GameTest(template = "empty_3x3x3")
+    public static void aPlayerBreakingTheKeyBlockGetsTheOriginal(GameTestHelper helper) {
+        HolderLookup.Provider registries = helper.getLevel().registryAccess();
+        buildKeyPress(helper);
+        helper.runAfterDelay(2, () -> {
+            ((ItemResourceStorage) proxy(helper).instance().orElseThrow().storage("input").orElseThrow())
+                    .insert(MinecraftVariants.toVariant(new ItemStack(Items.COBBLESTONE), registries), 1, false);
+            ServerPlayer player = helper.makeMockServerPlayerInLevel();
+            player.getAbilities().instabuild = false;
+            player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.DIAMOND_PICKAXE));
+            player.moveTo(helper.absoluteVec(net.minecraft.world.phys.Vec3.atCenterOf(KEY.above())));
+            helper.assertTrue(player.gameMode.destroyBlock(helper.absolutePos(KEY)), "the player breaks it");
+            helper.assertTrue(helper.getBlockState(KEY).isAir(), "gone");
+            helper.assertTrue(dropped(helper, Items.LODESTONE) == 1, "one lodestone, found " + dropped(helper, Items.LODESTONE));
+            helper.assertTrue(dropped(helper, Items.COBBLESTONE) == 1, "the cobblestone it held, found " + dropped(helper, Items.COBBLESTONE));
+            helper.succeed();
+        });
+    }
+
+    /** A key block holding data of its own (a barrel with items) is never replaced; emptied, it forms. */
+    @GameTest(template = "empty_3x3x3")
+    public static void aKeyBlockWithDataIsNeverReplaced(GameTestHelper helper) {
+        helper.setBlock(KEY.west(), Blocks.COPPER_BLOCK);
+        helper.setBlock(KEY, Blocks.BARREL);
+        ((net.minecraft.world.Container) helper.getBlockEntity(KEY)).setItem(0, new ItemStack(Items.DIAMOND, 2));
+        helper.setBlock(KEY.east(), Blocks.COPPER_BLOCK);
+        helper.runAfterDelay(2, () -> {
+            helper.assertTrue(helper.getBlockState(KEY).is(Blocks.BARREL), "a barrel holding items stays a barrel");
+            ((net.minecraft.world.Container) helper.getBlockEntity(KEY)).clearContent();
+            helper.setBlock(KEY.east(), Blocks.AIR);
+            helper.setBlock(KEY.east(), Blocks.COPPER_BLOCK);
+            helper.runAfterDelay(2, () -> {
+                helper.assertTrue(proxy(helper).mimic().map(st -> st.is(Blocks.BARREL)).orElse(false), "emptied, it forms and looks like the barrel");
+                helper.succeed();
+            });
+        });
+    }
+
+    /** Loaded back into the world, the proxy finds its structure again and runs. */
+    @GameTest(template = "empty_3x3x3")
+    public static void aLoadedProxyRunsAgain(GameTestHelper helper) {
+        HolderLookup.Provider registries = helper.getLevel().registryAccess();
+        buildKeyPress(helper);
+        helper.runAfterDelay(2, () -> {
+            CompoundTag saved = proxy(helper).saveWithFullMetadata(registries);
+            BlockPos at = helper.absolutePos(KEY);
+            // no updates: the machine is replaced in place, as a chunk reload would
+            helper.getLevel().removeBlockEntity(at);
+            helper.getLevel().setBlock(at, dev.affonso.foundryapparatus.mod.registry.DynamicContentRegistrar.proxyBlock().defaultBlockState(), 2);
+            helper.getBlockEntity(KEY).loadWithComponents(saved, registries);
+            helper.succeedWhen(() -> {
+                MultiblockHostBlockEntity host = proxy(helper);
+                helper.assertTrue(host.running(), "checked again and running");
+                helper.assertTrue(host.mimic().map(st -> st.is(Blocks.LODESTONE)).orElse(false), "still looks like the lodestone");
+            });
+        });
+    }
+
+    /** An empty, unformed proxy that missed its revert (the world closed in between) becomes the original when it loads. */
+    @GameTest(template = "empty_3x3x3")
+    public static void anEmptyUnformedProxyBecomesTheOriginalOnLoad(GameTestHelper helper) {
+        HolderLookup.Provider registries = helper.getLevel().registryAccess();
+        CompoundTag multiblock = new CompoundTag();
+        multiblock.putString("machine", "fatest:key_press");
+        multiblock.put("mimic_state", net.minecraft.nbt.NbtUtils.writeBlockState(Blocks.LODESTONE.defaultBlockState()));
+        CompoundTag host = new CompoundTag();
+        host.put("multiblock", multiblock);
+        CompoundTag tag = new CompoundTag();
+        tag.put("host", host);
+        helper.setBlock(KEY, dev.affonso.foundryapparatus.mod.registry.DynamicContentRegistrar.proxyBlock());
+        helper.getBlockEntity(KEY).loadWithComponents(tag, registries);
+        helper.succeedWhen(() -> helper.assertTrue(helper.getBlockState(KEY).is(Blocks.LODESTONE),
+                "the lodestone is back, found " + helper.getBlockState(KEY)));
     }
 }

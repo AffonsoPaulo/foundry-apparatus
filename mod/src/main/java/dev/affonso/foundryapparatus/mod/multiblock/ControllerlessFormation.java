@@ -21,6 +21,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -49,15 +50,26 @@ import net.minecraft.world.level.block.state.BlockState;
  */
 public final class ControllerlessFormation {
 
-    /** A controllerless machine and its pattern in every allowed orientation, offsets relative to the key cell. */
-    record Machine(Identifier id, MultiblockCarrier carrier, PatternKeyEntry keyEntry, List<TransformedPatternVariant> variants) {
+    /**
+     * A controllerless machine: for each symbol, the distinct offsets from that symbol's cells to the key cell in every
+     * allowed orientation, and the block ids its symbols name (a block that is none of them, when no symbol uses a tag,
+     * cannot belong to it: it is skipped without reading anything else).
+     */
+    record Machine(Identifier id, MultiblockCarrier carrier, PatternKeyEntry keyEntry, Map<Character, List<int[]>> offsetsBySymbol,
+            Set<Identifier> blockIds, boolean usesTags) {
         boolean needsTool() {
             return carrier.assemblyTool().isPresent();
+        }
+
+        boolean mayContain(Identifier block) {
+            return usesTags || blockIds.contains(block);
         }
     }
 
     private static long builtFor = Long.MIN_VALUE;
     private static List<Machine> machines = List.of();
+    private static Object clientBuiltFor;
+    private static List<Machine> clientMachines = List.of();
 
     private ControllerlessFormation() {
     }
@@ -77,8 +89,16 @@ public final class ControllerlessFormation {
     }
 
     /** The client's view, from the definitions every client loads at startup. */
-    private static List<Machine> clientMachines() {
-        return RuntimeSnapshotHolder.startup().map(s -> build(s.startupModels().machines().values())).orElse(List.of());
+    private static synchronized List<Machine> clientMachines() {
+        Optional<dev.affonso.foundryapparatus.core.model.LoadSnapshot> startup = RuntimeSnapshotHolder.startup();
+        if (startup.isEmpty()) {
+            return List.of();
+        }
+        if (clientBuiltFor != startup.get()) {
+            clientMachines = build(startup.get().startupModels().machines().values());
+            clientBuiltFor = startup.get();
+        }
+        return clientMachines;
     }
 
     static List<Machine> build(Collection<ApparatusDefinition> definitions) {
@@ -86,8 +106,28 @@ public final class ControllerlessFormation {
         for (ApparatusDefinition d : definitions) {
             if (d.carrier() instanceof MultiblockCarrier c && c.mode() == FormationMode.CONTROLLERLESS) {
                 Optional<PatternKeyEntry> key = c.pattern().key().values().stream().filter(PatternKeyEntry::keyBlock).findFirst();
-                key.ifPresent(k -> out.add(new Machine(d.id(), c, k,
-                        MultiblockCarrier.computeVariants(c.pattern(), c.allowedRotations(), c.allowMirror()))));
+                if (key.isEmpty()) {
+                    continue;
+                }
+                Map<Character, Map<Long, int[]>> offsets = new java.util.TreeMap<>();
+                for (TransformedPatternVariant variant : MultiblockCarrier.computeVariants(c.pattern(), c.allowedRotations(), c.allowMirror())) {
+                    for (PatternOffset o : variant.offsets()) {
+                        offsets.computeIfAbsent(o.symbol(), k -> new java.util.LinkedHashMap<>())
+                                .putIfAbsent(BlockPos.asLong(-o.dx(), -o.dy(), -o.dz()), new int[] {-o.dx(), -o.dy(), -o.dz()});
+                    }
+                }
+                Map<Character, List<int[]>> bySymbol = new java.util.TreeMap<>();
+                offsets.forEach((symbol, byPos) -> bySymbol.put(symbol, List.copyOf(byPos.values())));
+                Set<Identifier> blocks = new java.util.HashSet<>();
+                boolean tags = false;
+                for (Map.Entry<Character, PatternKeyEntry> e : c.pattern().key().entrySet()) {
+                    if (!bySymbol.containsKey(e.getKey())) {
+                        continue;
+                    }
+                    e.getValue().block().ifPresent(blocks::add);
+                    tags |= e.getValue().tag().isPresent() || e.getValue().block().isEmpty();
+                }
+                out.add(new Machine(d.id(), c, key.get(), bySymbol, Set.copyOf(blocks), tags));
             }
         }
         out.sort(java.util.Comparator.comparing(m -> m.id().toString()));
@@ -102,16 +142,20 @@ public final class ControllerlessFormation {
         if (all.isEmpty() || !LevelWorldView.isFullyLoaded(level, pos)) {
             return;
         }
+        net.minecraft.world.level.block.state.BlockState state = level.getBlockState(pos);
+        if (state.isAir()) {
+            return; // removing a block never completes a structure
+        }
+        boolean proxy = state.is(DynamicContentRegistrar.proxyBlock());
+        net.minecraft.resources.ResourceLocation key = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(state.getBlock());
+        Identifier blockId = Identifier.of(key.getNamespace(), key.getPath());
         BlockMatchInfo changed = null;
         for (Machine machine : all) {
-            if (machine.needsTool()) {
+            if (machine.needsTool() || !proxy && !machine.mayContain(blockId)) {
                 continue;
             }
             if (changed == null) {
                 changed = LevelWorldView.info(level, pos);
-                if (changed.air()) {
-                    return; // removing a block never completes a structure
-                }
             }
             for (long anchor : anchors(machine, changed, pos)) {
                 BlockPos at = BlockPos.of(anchor);
@@ -132,17 +176,17 @@ public final class ControllerlessFormation {
         }
     }
 
-    /** Key-cell positions a block matching some symbol could complete. */
+    /** Key-cell positions a block matching some symbol could complete (each symbol is matched once). */
     private static Set<Long> anchors(Machine machine, BlockMatchInfo found, BlockPos pos) {
         Set<Long> out = new LinkedHashSet<>();
-        for (TransformedPatternVariant variant : machine.variants()) {
-            for (PatternOffset o : variant.offsets()) {
-                PatternKeyEntry entry = machine.carrier().pattern().key().get(o.symbol());
-                if (entry != null && MultiblockMatcher.matches(machine.id(), entry, found)) {
-                    out.add(pos.offset(-o.dx(), -o.dy(), -o.dz()).asLong());
+        machine.offsetsBySymbol().forEach((symbol, offsets) -> {
+            PatternKeyEntry entry = machine.carrier().pattern().key().get(symbol);
+            if (entry != null && MultiblockMatcher.matches(machine.id(), entry, found)) {
+                for (int[] o : offsets) {
+                    out.add(BlockPos.asLong(pos.getX() + o[0], pos.getY() + o[1], pos.getZ() + o[2]));
                 }
             }
-        }
+        });
         return out;
     }
 

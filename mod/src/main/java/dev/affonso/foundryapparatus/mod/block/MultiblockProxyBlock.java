@@ -96,8 +96,12 @@ public final class MultiblockProxyBlock extends BaseEntityBlock {
         return mimic(level, pos).canHarvestBlock(level, pos, player);
     }
 
+    /** Contents this version cannot read (a newer save, or a machine missing from the pack) never blow up with it. */
     @Override
     public float getExplosionResistance(BlockState state, BlockGetter level, BlockPos pos, Explosion explosion) {
+        if (level.getBlockEntity(pos) instanceof MultiblockHostBlockEntity host && !host.contentsReadable()) {
+            return 3_600_000.0F;
+        }
         return mimic(level, pos).getExplosionResistance(level, pos, explosion);
     }
 
@@ -106,10 +110,28 @@ public final class MultiblockProxyBlock extends BaseEntityBlock {
         return mimic(level, pos).getSoundType(level, pos, entity);
     }
 
+    /** The original block's light, kept by the block entity in the chunk's auxiliary light (thread-safe, saved with it). */
+    @Override
+    public boolean hasDynamicLightEmission(BlockState state) {
+        return true;
+    }
+
     @Override
     public int getLightEmission(BlockState state, BlockGetter level, BlockPos pos) {
-        return level.getBlockEntity(pos) instanceof MultiblockHostBlockEntity host && host.mimic().isPresent()
-                ? host.mimic().get().getLightEmission(level, pos) : 0;
+        net.neoforged.neoforge.common.world.AuxiliaryLightManager light = level.getAuxLightManager(pos);
+        return light != null ? light.getLightAt(pos) : 0;
+    }
+
+    @Override
+    protected int getLightBlock(BlockState state, BlockGetter level, BlockPos pos) {
+        BlockState original = mimic(level, pos);
+        return original.is(this) ? 15 : original.getLightBlock(level, pos);
+    }
+
+    @Override
+    protected boolean propagatesSkylightDown(BlockState state, BlockGetter level, BlockPos pos) {
+        BlockState original = mimic(level, pos);
+        return !original.is(this) && original.propagatesSkylightDown(level, pos);
     }
 
     @Override
@@ -136,6 +158,10 @@ public final class MultiblockProxyBlock extends BaseEntityBlock {
         if (!state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof MultiblockHostBlockEntity host) {
             host.unformBecauseBroken();
             ApparatusContentsHandler.spillEverything(host); // there is no machine item to keep anything in
+            net.neoforged.neoforge.common.world.AuxiliaryLightManager light = level.getAuxLightManager(pos);
+            if (light != null) {
+                light.removeLightAt(pos);
+            }
         }
         super.onRemove(state, level, pos, newState, movedByPiston);
     }

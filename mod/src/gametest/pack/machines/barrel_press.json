@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "id": "fatest:barrel_press",
+  "display_name": "Barrel Press Test Multiblock",
+  "carrier": {
+    "type": "multiblock",
+    "mode": "controllerless",
+    "pattern": {
+      "layers": [
+        [
+          "CKC"
+        ]
+      ]
+    },
+    "key": {
+      "C": {
+        "block": "minecraft:copper_block"
+      },
+      "K": {
+        "block": "minecraft:barrel",
+        "key_block": true
+      }
+    },
+    "allowed_rotations": [
+      "horizontal"
+    ]
+  },
+  "storages": [
+    { "id": "input", "resource_type": "foundry_apparatus:item", "slots": 1, "direction": "in" },
+    { "id": "output", "resource_type": "foundry_apparatus:item", "slots": 1, "direction": "out" }
+  ]
+}

@@ -98,11 +98,32 @@ public final class MultiblockHostBlockEntity extends ApparatusHostBlockEntity {
         apply(new MultiblockEvent.Formed(assembly));
         owner.ifPresent(uuid -> instance().ifPresent(m -> m.setOwnerUuid(Optional.of(uuid))));
         if (level != null) {
-            level.getLightEngine().checkBlock(worldPosition); // the proxy gives off the original block's light
+            applyLight(); // the proxy gives off the original block's light
             // the swap itself told nobody: now that the proxy is filled, clients get block and data, neighbours an update
             level.sendBlockUpdated(worldPosition, original, getBlockState(), net.minecraft.world.level.block.Block.UPDATE_CLIENTS);
             level.updateNeighborsAt(worldPosition, getBlockState().getBlock());
         }
+    }
+
+    /** Whether this version can read and spill what the machine holds (not a newer save, the machine is in the pack). */
+    public boolean contentsReadable() {
+        return instance().map(m -> !m.isReadOnlyProtected()).orElse(false);
+    }
+
+    /** A proxy gives off the original block's light: kept in the chunk's auxiliary light, on both sides. */
+    private void applyLight() {
+        if (level != null && isProxy() && mimic != null) {
+            net.neoforged.neoforge.common.world.AuxiliaryLightManager light = level.getAuxLightManager(worldPosition);
+            if (light != null) {
+                light.setLightAt(worldPosition, mimic.getLightEmission());
+            }
+        }
+    }
+
+    @Override
+    public void onLoad() {
+        super.onLoad();
+        applyLight();
     }
 
     /** Nothing is left inside: no storage holds anything, no recipe runs and no upgrade is installed. */
@@ -160,6 +181,8 @@ public final class MultiblockHostBlockEntity extends ApparatusHostBlockEntity {
         FormationResult result = manager.tryForm(pos.asLong(), definitionId(), false);
         if (result.assembly().isPresent()) {
             apply(new MultiblockEvent.Formed(result.assembly().get()));
+        } else if (isProxy() && mimic != null && empty()) {
+            level.setBlock(pos, mimic, net.minecraft.world.level.block.Block.UPDATE_ALL); // unformed and empty: the original
         } else {
             manager.registerCandidate(pos.asLong(), definitionId());
         }
@@ -329,6 +352,9 @@ public final class MultiblockHostBlockEntity extends ApparatusHostBlockEntity {
                         net.minecraft.core.registries.BuiltInRegistries.BLOCK.asLookup(), tag.getCompound("mimic_state"));
                 boolean changedLook = !read.equals(mimic);
                 mimic = read;
+                if (changedLook) {
+                    applyLight();
+                }
                 if (changedLook && level != null && level.isClientSide()) {
                     // the model reads the original block from here: draw the section again with it
                     level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), net.minecraft.world.level.block.Block.UPDATE_IMMEDIATE);

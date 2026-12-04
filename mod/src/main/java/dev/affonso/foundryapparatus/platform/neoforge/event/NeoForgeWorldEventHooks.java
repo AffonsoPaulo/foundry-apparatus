@@ -36,6 +36,17 @@ public final class NeoForgeWorldEventHooks {
                 e.setCancellationResult(net.minecraft.world.InteractionResult.sidedSuccess(e.getLevel().isClientSide()));
             }
         });
+        NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.level.BlockEvent.BreakEvent.class, e -> {
+            // a key block whose contents this version cannot read (a newer save, a machine missing from the pack) has no
+            // item to keep them in: it cannot be broken until the pack or the version is back
+            if (e.getLevel().getBlockEntity(e.getPos()) instanceof dev.affonso.foundryapparatus.mod.block.MultiblockHostBlockEntity host
+                    && host.isProxy() && !host.contentsReadable()) {
+                e.setCanceled(true);
+                e.getPlayer().displayClientMessage(net.minecraft.network.chat.Component.translatableWithFallback(
+                        "message.foundry_apparatus.multiblock.protected_key",
+                        "This key block holds contents this version cannot read; it cannot be broken"), true);
+            }
+        });
         NeoForge.EVENT_BUS.addListener(ChunkEvent.Load.class, e -> {
             if (e.getLevel() instanceof ServerLevel level) {
                 MultiblockWorlds.onChunkLoaded(level, e.getChunk().getPos());
