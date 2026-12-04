@@ -258,7 +258,7 @@ How upgrades add up:
 - Each slot holds one stack of one upgrade, and **every item of the stack counts**. Four speed upgrades of `0.25` double the speed. Use `max_stack_size` to limit how many fit in a slot.
 - Different upgrades add together.
 - The speed never goes below 10% of normal, and the energy multiplier stays between 10% and 10 times.
-- A new speed applies from the **next** recipe, because a recipe's time is set when it starts. Energy used per tick changes right away.
+- Changes apply right away, even in the middle of a recipe. The time already spent counts, and the rest goes faster or slower. Taking speed upgrades out can't undo a finished recipe.
 
 Players see the effects in the upgrade's tooltip, like "+25% speed".
 

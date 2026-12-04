@@ -85,6 +85,26 @@ class UpgradeSlotsTest {
     }
 
     @Test
+    void anUpgradeAddedMidRecipeSpeedsUpTheRestOfIt() {
+        ApparatusRuntimeEngine engine = engine();
+        ApparatusInstance mixer = mixer(engine);
+        ((FluidResourceStorage) mixer.storage("water_in").orElseThrow()).insert(FluidVariant.of("minecraft:water"), FluidUnits.fromMillibuckets(1000), false);
+        ((FluidResourceStorage) mixer.storage("lava_in").orElseThrow()).insert(FluidVariant.of("minecraft:lava"), FluidUnits.fromMillibuckets(1000), false);
+        ((EnergyResourceStorage) mixer.storage("energy").orElseThrow()).insert(50_000, false);
+        for (int i = 0; i < 21; i++) { // start + 20 ticks of a 60-tick recipe
+            engine.tick(mixer, exampleIndex(), EnvironmentSnapshot.NONE, true);
+        }
+        assertEquals(20, mixer.activeRecipe().orElseThrow().elapsed());
+        upgrades(mixer).insert(SPEED, 4, false); // speed × 2: the recipe now takes 30 ticks
+        for (int i = 0; i < 10; i++) {
+            engine.tick(mixer, exampleIndex(), EnvironmentSnapshot.NONE, true);
+        }
+        ItemResourceStorage output = (ItemResourceStorage) mixer.storage("output").orElseThrow();
+        assertEquals(1, output.count(v -> v.id().equals(dev.affonso.foundryapparatus.core.api.Identifier.parse("minecraft:obsidian"))),
+                "20 ticks done + 10 more reach the new 30-tick duration");
+    }
+
+    @Test
     void saveAndLoadKeepTheUpgradesAndTheirModifiers() {
         ApparatusInstance a = mixer(engine());
         upgrades(a).insert(SPEED, 3, false);

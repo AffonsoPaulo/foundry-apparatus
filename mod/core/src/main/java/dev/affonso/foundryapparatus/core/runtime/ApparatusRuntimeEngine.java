@@ -124,8 +124,9 @@ public final class ApparatusRuntimeEngine {
             pause(instance, perTick);
             return;
         }
+        // The duration follows the upgrades installed now (like Mekanism): progress made is kept, the rest speeds up or slows down.
         ActiveRecipeState progressed = new ActiveRecipeState(active.get().recipeId(), active.get().elapsed() + 1,
-                active.get().duration(), active.get().batchCount(), active.get().overclockTier());
+                instance.modifiers().duration(recipe.get().recipe().durationTicks()), active.get().batchCount(), active.get().overclockTier());
         instance.setActiveRecipe(Optional.of(progressed));
         instance.setStatus(ApparatusOperationalState.RUNNING, StatusReasonCode.NONE, Optional.empty());
         if (progressed.elapsed() < progressed.duration()) {
