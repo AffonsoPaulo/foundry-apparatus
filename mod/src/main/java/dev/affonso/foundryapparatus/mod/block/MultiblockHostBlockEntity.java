@@ -73,7 +73,7 @@ public final class MultiblockHostBlockEntity extends ApparatusHostBlockEntity {
         if (cached != null) {
             return cached;
         }
-        java.util.Set<String> found = new java.util.TreeSet<>();
+        java.util.Set<String> found = new java.util.TreeSet<>(super.hiddenFromFaces());
         if (level instanceof ServerLevel server && formed) {
             Optional<dev.affonso.foundryapparatus.core.model.ApparatusDefinition> definition = definition();
             MultiblockWorlds.of(server).assembly(worldPosition.asLong()).ifPresent(assembly -> {

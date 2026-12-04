@@ -23,8 +23,24 @@ public final class SideGrouping {
 
     public enum Group { STORAGE, TYPE, MACHINE }
 
-    /** A storage as the side configuration sees it: id, resource kind ({@code item}, {@code fluid}...) and direction. */
-    public record Member(String id, String kind, String direction) {
+    /**
+     * A storage as the side configuration sees it: id, resource kind ({@code item}, {@code fluid}...), direction and the
+     * modes its faces may take ({@code automation.side_modes}; all four unless declared).
+     */
+    public record Member(String id, String kind, String direction, List<String> modes) {
+
+        public Member(String id, String kind, String direction) {
+            this(id, kind, direction, MODES);
+        }
+
+        public Member {
+            modes = modes.isEmpty() ? MODES : List.copyOf(modes);
+        }
+
+        public boolean allows(String mode) {
+            return modes.contains(mode);
+        }
+
         /** The mode that exposes this storage the way it works: {@code IN}, {@code OUT} or {@code BOTH}. */
         public String naturalMode() {
             return switch (direction.toUpperCase(Locale.ROOT)) {
@@ -89,9 +105,12 @@ public final class SideGrouping {
         return result;
     }
 
-    /** The choices a face of this group cycles through, in order. */
+    /**
+     * The choices a face of this group cycles through, in order: only those every member allows (a choice that would give a
+     * storage a mode outside its {@code side_modes} is left out).
+     */
     public static List<String> options(Group group, List<Member> members) {
-        return switch (group) {
+        List<String> all = switch (group) {
             case STORAGE, MACHINE -> MODES;
             case TYPE -> {
                 List<String> options = new ArrayList<>();
@@ -103,6 +122,18 @@ public final class SideGrouping {
                 yield options;
             }
         };
+        List<String> allowed = new ArrayList<>();
+        for (String option : all) {
+            boolean ok = true;
+            for (Map.Entry<String, String> e : apply(group, members, option).entrySet()) {
+                Member m = members.stream().filter(x -> x.id().equals(e.getKey())).findFirst().orElseThrow();
+                ok &= m.allows(e.getValue());
+            }
+            if (ok) {
+                allowed.add(option);
+            }
+        }
+        return allowed.isEmpty() ? List.of(current(group, members, Map.of())) : allowed;
     }
 
     /**
@@ -135,6 +166,9 @@ public final class SideGrouping {
     public static String step(Group group, List<Member> members, Map<String, String> modes, int step) {
         List<String> options = options(group, members);
         int index = options.indexOf(current(group, members, modes));
+        if (index < 0) {
+            return options.get(step > 0 ? 0 : options.size() - 1); // shown choice not allowed (any more): start from the ends
+        }
         return options.get(Math.floorMod(index + step, options.size()));
     }
 

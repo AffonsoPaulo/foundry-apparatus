@@ -111,7 +111,7 @@ public final class HatchCapabilities {
                 return Optional.empty(); // its saved data is written back untouched: nothing may move
             }
             ApparatusDefinition definition = instance.definition();
-            Optional<StorageSlotSpec> spec = hatch.boundStorage(definition);
+            Optional<StorageSlotSpec> spec = hatch.boundStorage(definition).filter(st -> st.automation().exposed());
             if (spec.isEmpty()) {
                 return Optional.empty();
             }
@@ -124,7 +124,8 @@ public final class HatchCapabilities {
             if (!insert && !extract) {
                 return Optional.empty();
             }
-            return Optional.of(new Binding(definition.id(), new FaceAccess.Entry(storage, insert, extract), hatch.maxTransferPerTick()));
+            return Optional.of(new Binding(definition.id(), new FaceAccess.Entry(storage, insert, extract,
+                    dev.affonso.foundryapparatus.mod.block.StorageBudgets.of(level, storage, spec.get().automation())), hatch.maxTransferPerTick()));
         });
     }
 

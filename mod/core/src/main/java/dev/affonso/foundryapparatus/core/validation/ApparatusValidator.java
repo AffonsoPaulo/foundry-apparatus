@@ -30,6 +30,7 @@ import dev.affonso.foundryapparatus.core.model.CarrierDefinition.PatternKeyEntry
 import dev.affonso.foundryapparatus.core.model.CarrierDefinition.RelativeFace;
 import dev.affonso.foundryapparatus.core.model.CarrierDefinition.RotationMode;
 import dev.affonso.foundryapparatus.core.model.CarrierDefinition.SideMode;
+import dev.affonso.foundryapparatus.core.model.AutomationSpec;
 import dev.affonso.foundryapparatus.core.model.CarrierDefinition.SingleBlockCarrier;
 import dev.affonso.foundryapparatus.core.model.CarrierDefinition.StructurePattern;
 import dev.affonso.foundryapparatus.core.model.ComponentSpec;
@@ -211,11 +212,91 @@ public final class ApparatusValidator {
                 .anyMatch(m -> m.value() instanceof JsonString str && "keep".equals(str.value()));
     }
 
+    /** {@code {face: mode}} relative to the machine front; unknown faces and modes are reported and skipped. */
+    private static Map<RelativeFace, SideMode> sideMap(ObjectReader r, String field) {
+        Map<RelativeFace, SideMode> sides = new EnumMap<>(RelativeFace.class);
+        r.object(field, false).ifPresent(o -> {
+            for (JsonObject.Member m : o.members().values()) {
+                Optional<RelativeFace> face = enumOf(RelativeFace.class, m.name());
+                if (face.isEmpty()) {
+                    r.out().report(DiagnosticCodes.FA_SCH_011, m.keySpan(), Map.of("field", m.name(), "didYouMean",
+                            FuzzyIdMatcher.formatCandidates(r.fuzzy().suggest(m.name(), List.of("front", "back", "left", "right", "top", "bottom")))
+                                    .map(c -> " (did you mean " + c + "?)").orElse("")));
+                    continue;
+                }
+                Optional<SideMode> mode = m.value() instanceof JsonString str ? enumOf(SideMode.class, str.value()) : Optional.empty();
+                if (mode.isEmpty()) {
+                    r.out().report(DiagnosticCodes.FA_SCH_004, m.value().span(), Map.of("field", m.name(),
+                            "value", m.value() instanceof JsonString str ? "'" + str.value() + "'" : m.value().typeName(),
+                            "constraint", "one of in, out, both, none"));
+                    continue;
+                }
+                sides.put(face.get(), mode.get());
+            }
+        });
+        return sides;
+    }
+
+    /**
+     * A storage's {@code automation}: {@code exposed}, {@code manual}, {@code max_input_per_tick},
+     * {@code max_output_per_tick}, {@code default_sides} and {@code side_modes}. Options that could never have an effect on
+     * this storage are reported.
+     */
+    private static AutomationSpec automation(ObjectReader s, StorageSlotSpec.Direction direction, boolean pipeable) {
+        Optional<JsonObject> raw = s.object("automation", false);
+        if (raw.isEmpty()) {
+            return AutomationSpec.DEFAULT;
+        }
+        ObjectReader a = s.child(raw.get());
+        a.allow("exposed", "manual", "max_input_per_tick", "max_output_per_tick", "default_sides", "side_modes");
+        boolean exposed = a.bool("exposed", pipeable);
+        boolean manual = a.bool("manual", true);
+        OptionalLong maxIn = a.integer("max_input_per_tick", false, 1, Long.MAX_VALUE);
+        OptionalLong maxOut = a.integer("max_output_per_tick", false, 1, Long.MAX_VALUE);
+        Map<RelativeFace, SideMode> sides = sideMap(a, "default_sides");
+        java.util.EnumSet<SideMode> modes = java.util.EnumSet.noneOf(SideMode.class);
+        for (String name : a.strings("side_modes", false)) {
+            Optional<SideMode> mode = enumOf(SideMode.class, name);
+            if (mode.isEmpty()) {
+                a.domain("side_modes", "'" + name + "'", "one of in, out, both, none");
+            } else {
+                modes.add(mode.get());
+            }
+        }
+        if (exposed && !pipeable) {
+            a.domain("exposed", "true", "only item, fluid, energy and experience storages can be exposed to automation");
+            exposed = false;
+        }
+        if (!exposed) {
+            for (String field : List.of("max_input_per_tick", "max_output_per_tick", "default_sides", "side_modes")) {
+                if (a.has(field)) {
+                    a.domain(field, lexeme(a.raw(field)), "an internal storage (\"exposed\": false) never meets automation: '" + field + "' has no effect");
+                }
+            }
+        }
+        if (maxIn.isPresent() && direction == StorageSlotSpec.Direction.OUT) {
+            a.domain("max_input_per_tick", lexeme(a.raw("max_input_per_tick")), "an output storage takes nothing in from automation");
+        }
+        if (maxOut.isPresent() && direction == StorageSlotSpec.Direction.IN) {
+            a.domain("max_output_per_tick", lexeme(a.raw("max_output_per_tick")), "an input storage gives nothing out to automation");
+        }
+        if (!modes.isEmpty()) {
+            for (Map.Entry<RelativeFace, SideMode> e : sides.entrySet()) {
+                if (!modes.contains(e.getValue())) {
+                    a.domain("default_sides", "'" + e.getValue().name().toLowerCase(Locale.ROOT) + "'",
+                            "a mode listed in 'side_modes' (the " + e.getKey().name().toLowerCase(Locale.ROOT) + " default is not)");
+                }
+            }
+        }
+        a.finish();
+        return new AutomationSpec(exposed, manual, maxIn, maxOut, sides, modes);
+    }
+
     private List<StorageSlotSpec> storages(ObjectReader r, Map<String, BreakRules.Rule> storageRules) {
         List<StorageSlotSpec> result = new ArrayList<>();
         Set<String> ids = new HashSet<>();
         for (ObjectReader s : r.objects("storages", false)) {
-            s.allow("id", "resource_type", "capacity", "slots", "slot_limit", "direction", "filter", "accept", "on_break", "fluid");
+            s.allow("id", "resource_type", "capacity", "slots", "slot_limit", "direction", "filter", "accept", "on_break", "fluid", "automation");
             Optional<String> id = s.localName("id", true);
             Optional<Identifier> type = s.vocabularyType("resource_type", true);
             boolean items = type.filter(ResourceTypeDescriptor.ITEM::equals).isPresent();
@@ -253,6 +334,9 @@ public final class ApparatusValidator {
                 breakRule = Optional.empty();
             }
             XpFluidSpec xpFluid = xpFluid(s, type.filter(ResourceTypeDescriptor.XP::equals).isPresent());
+            boolean pipeable = type.filter(t -> t.equals(ResourceTypeDescriptor.ITEM) || t.equals(ResourceTypeDescriptor.FLUID)
+                    || t.equals(ResourceTypeDescriptor.ENERGY) || t.equals(ResourceTypeDescriptor.XP)).isPresent();
+            AutomationSpec automation = automation(s, direction, pipeable || type.isEmpty());
             List<StorageSlotSpec.ResourceRef> filter = new ArrayList<>();
             for (ObjectReader f : s.objects("filter", false)) {
                 f.allow("id", "tag");
@@ -273,10 +357,10 @@ public final class ApparatusValidator {
             }
             if (id.isPresent() && items && slots.isPresent()) {
                 result.add(StorageSlotSpec.items(id.get(), (int) slots.getAsLong(), slotLimit, direction, filter,
-                        accept.filter("any"::equals).isPresent(), s.object().span()));
+                        accept.filter("any"::equals).isPresent(), s.object().span()).withAutomation(automation));
             } else if (id.isPresent() && type.isPresent() && capacity.isPresent()) {
                 result.add(StorageSlotSpec.of(id.get(), type.get(), capacity.getAsLong(), direction, filter, s.object().span())
-                        .withXpFluid(xpFluid));
+                        .withXpFluid(xpFluid).withAutomation(automation));
             }
         }
         return result;
@@ -392,26 +476,7 @@ public final class ApparatusValidator {
         r.allow("properties", "rotation", "default_sides", "allow_player_side_config");
         BlockPhysicalProperties properties = reader.blockProperties(r, "properties");
         RotationMode rotation = rotation(r, "rotation").orElse(RotationMode.HORIZONTAL);
-        Map<RelativeFace, SideMode> sides = new EnumMap<>(RelativeFace.class);
-        r.object("default_sides", false).ifPresent(o -> {
-            for (JsonObject.Member m : o.members().values()) {
-                Optional<RelativeFace> face = enumOf(RelativeFace.class, m.name());
-                if (face.isEmpty()) {
-                    ctx.out().report(DiagnosticCodes.FA_SCH_011, m.keySpan(), Map.of("field", m.name(), "didYouMean",
-                            FuzzyIdMatcher.formatCandidates(ctx.fuzzy().suggest(m.name(), List.of("front", "back", "left", "right", "top", "bottom")))
-                                    .map(c -> " (did you mean " + c + "?)").orElse("")));
-                    continue;
-                }
-                Optional<SideMode> mode = m.value() instanceof JsonString s ? enumOf(SideMode.class, s.value()) : Optional.empty();
-                if (mode.isEmpty()) {
-                    ctx.out().report(DiagnosticCodes.FA_SCH_004, m.value().span(), Map.of("field", m.name(),
-                            "value", m.value() instanceof JsonString s ? "'" + s.value() + "'" : m.value().typeName(),
-                            "constraint", "one of in, out, both, none"));
-                    continue;
-                }
-                sides.put(face.get(), mode.get());
-            }
-        });
+        Map<RelativeFace, SideMode> sides = sideMap(r, "default_sides");
         boolean playerConfig = r.bool("allow_player_side_config", true);
         return new SingleBlockCarrier(properties, rotation, sides, playerConfig);
     }

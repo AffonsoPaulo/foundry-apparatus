@@ -288,7 +288,7 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
                 return true;
             }
             case RESOURCE_GAUGE -> {
-                if (!menu.getCarried().isEmpty() && storage(w.storage()).filter(s -> s.kind().equals("fluid")).isPresent()) {
+                if (!menu.getCarried().isEmpty() && menu.manual(w.storage()) && storage(w.storage()).filter(s -> s.kind().equals("fluid")).isPresent()) {
                     MenuPayloads.sendToServer(new MenuPayloads.TankInteract(menu.containerId, w.storage(), button == 1));
                     return true;
                 }

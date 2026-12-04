@@ -94,6 +94,56 @@ To keep the sides fixed to your defaults, turn player configuration off:
 }
 ```
 
+## Fine-tuning each storage
+
+Each storage can take an `automation` block of its own. Every field is optional, and a storage without one behaves as
+described above:
+
+```json
+"storages": [
+  {
+    "id": "input",
+    "resource_type": "foundry_apparatus:item",
+    "slots": 1,
+    "direction": "in",
+    "automation": {
+      "manual": false,
+      "max_input_per_tick": 4,
+      "default_sides": {
+        "front": "none"
+      },
+      "side_modes": ["in", "none"]
+    }
+  },
+  {
+    "id": "heat_buffer",
+    "resource_type": "foundry_apparatus:fluid",
+    "capacity": 4000,
+    "automation": {
+      "exposed": false
+    }
+  }
+]
+```
+
+| Field | What it does |
+|---|---|
+| `exposed` | `false` makes the storage **internal**: no pipe, hopper, cable or [hatch](/docs/the-basics/multiblocks#hatches-connecting-pipes) reaches it, and the side panel does not show it. Recipes and the screen still use it. |
+| `manual` | `false` stops the player from moving its contents by hand: its slots refuse the cursor, buckets on its gauge do nothing, and an experience bar only shows the amount. Pipes still work. |
+| `max_input_per_tick` | The most that automation may put in during one game tick, **every side and hatch together**: items, millibuckets, FE or experience points. |
+| `max_output_per_tick` | The same for taking out. |
+| `default_sides` | This storage's own starting modes, written like the machine's [`default_sides`](#default-sides). They win over the machine's. |
+| `side_modes` | The modes a side may take for this storage. Players only cycle through these, and the server refuses any other. |
+
+A few rules keep these honest, and the validator reports [`FA-SCH-004`](/docs/errors/fa-sch-004) when one is broken:
+
+- An internal storage cannot also have limits, `default_sides` or `side_modes`: nothing would ever use them.
+- An output storage cannot have `max_input_per_tick`, and an input storage cannot have `max_output_per_tick`.
+- Every mode in the storage's `default_sides` must be listed in its `side_modes`.
+
+When a machine-wide default is not allowed for a storage, that storage starts with the closest allowed mode: `both`
+becomes `in`, then `out`; anything else becomes `none`.
+
 ## Experience in pipes
 
 Minecraft has no "experience pipe", so mods that move experience treat it as a liquid, like Liquid XP or Essence. Your machine's [experience storages](/docs/the-basics/storages#fluid-energy-and-experience-storages) work the same way: fluid pipes and tanks from other mods see them as a tank of liquid experience.

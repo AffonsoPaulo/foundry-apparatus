@@ -43,6 +43,11 @@ public final class StartupDigest {
             sb.append("storage|").append(s.id()).append('|').append(s.resourceType()).append('|').append(s.capacity()).append('|').append(s.slots()).append('|').append(s.slotLimit().isPresent() ? s.slotLimit().getAsLong() : -1).append('|').append(s.acceptAnyItem())
                     .append('|').append(s.direction());
             s.filter().forEach(f -> sb.append('|').append(f.tag() ? "#" : "").append(f.id()));
+            var a = s.automation(); // pipes and the side configuration on the client must agree with the server
+            sb.append("|automation|").append(a.exposed()).append('|').append(a.manual()).append('|')
+                    .append(a.maxInputPerTick().isPresent() ? a.maxInputPerTick().getAsLong() : -1).append('|')
+                    .append(a.maxOutputPerTick().isPresent() ? a.maxOutputPerTick().getAsLong() : -1).append('|')
+                    .append(a.defaultSides()).append('|').append(a.sideModes());
             var x = s.xpFluid(); // pipes on the client must see the same experience fluid as on the server
             sb.append("|xpfluid|").append(x.exposed()).append('|').append(x.output().map(Object::toString).orElse("")).append('|')
                     .append(x.millibucketsPerPoint());

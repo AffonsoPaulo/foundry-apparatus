@@ -53,14 +53,35 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
      * A storage the side configuration can bind a face to: its id, resource kind (item, fluid, energy) and the name and
      * colour the layout gives it ({@code name} empty and {@code color} {@code -1} when it gives none).
      */
-    public record StorageInfo(String id, String kind, String name, int color, String direction) {
+    /** A storage the side configuration shows; {@code modes} is a bit set of allowed face modes (bit i = MODES[i], 0 = all). */
+    public record StorageInfo(String id, String kind, String name, int color, String direction, int modes) {
 
         public StorageInfo(String id, String kind, String name, int color) {
-            this(id, kind, name, color, "BOTH");
+            this(id, kind, name, color, "BOTH", 0);
+        }
+
+        public StorageInfo(String id, String kind, String name, int color, String direction) {
+            this(id, kind, name, color, direction, 0);
         }
 
         public dev.affonso.foundryapparatus.core.runtime.gui.SideGrouping.Member member() {
-            return new dev.affonso.foundryapparatus.core.runtime.gui.SideGrouping.Member(id, kind, direction);
+            List<String> allowed = new ArrayList<>();
+            List<String> all = dev.affonso.foundryapparatus.core.runtime.gui.SideGrouping.MODES;
+            for (int i = 0; i < all.size(); i++) {
+                if (modes == 0 || (modes & (1 << i)) != 0) {
+                    allowed.add(all.get(i));
+                }
+            }
+            return new dev.affonso.foundryapparatus.core.runtime.gui.SideGrouping.Member(id, kind, direction, allowed);
+        }
+
+        static int bits(java.util.Set<dev.affonso.foundryapparatus.core.model.CarrierDefinition.SideMode> modes) {
+            int bits = 0;
+            List<String> all = dev.affonso.foundryapparatus.core.runtime.gui.SideGrouping.MODES;
+            for (var mode : modes) {
+                bits |= 1 << all.indexOf(mode.name());
+            }
+            return bits == (1 << all.size()) - 1 ? 0 : bits;
         }
     }
 
@@ -165,11 +186,12 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
                     : ResourceTypeDescriptor.FLUID.equals(spec.resourceType()) ? "fluid"
                     : ResourceTypeDescriptor.ENERGY.equals(spec.resourceType()) ? "energy"
                     : ResourceTypeDescriptor.XP.equals(spec.resourceType()) && spec.xpFluid().exposed() ? "xp" : "";
-            if (!kind.isEmpty() && storages.size() < MAX_STORAGES) { // what pipes and cables can reach
+            if (!kind.isEmpty() && spec.automation().exposed() && storages.size() < MAX_STORAGES) { // what pipes and cables can reach
                 GuiLayoutDefinition.StorageStyle style = source.storageStyles().get(spec.id());
                 String name = style == null ? "" : truncate(style.name().orElse(""), MAX_STRING);
                 int color = style == null || style.color().isEmpty() ? -1 : style.color().getAsInt() & 0xFFFFFF;
-                storages.add(new StorageInfo(spec.id(), kind, name, color, spec.direction().name()));
+                storages.add(new StorageInfo(spec.id(), kind, name, color, spec.direction().name(),
+                        StorageInfo.bits(spec.automation().sideModes())));
             }
         }
         GuiLayoutDefinition gui = editable ? StandardSideConfig.applyGrouped(source, storages.stream().map(StorageInfo::member).toList())
@@ -268,6 +290,9 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
                             if (ResourceTypeDescriptor.XP.equals(type)) {
                                 StorageSlotSpec.Direction way = specs.get(binding).direction();
                                 actions = (way != StorageSlotSpec.Direction.OUT ? XP_DEPOSIT : 0) | (way != StorageSlotSpec.Direction.IN ? XP_WITHDRAW : 0);
+                                if (!specs.get(binding).automation().manual()) {
+                                    actions = 0; // "manual": false — the bar only shows the amount
+                                }
                             }
                             widgets.add(new Widget(Kind.RESOURCE_GAUGE, x, y, w.width(), w.height(), binding, direction, levels, shiftLevels,
                                     layer, actions, "", ""));
@@ -436,6 +461,7 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
             buf.writeUtf(s.name(), MAX_STRING);
             buf.writeInt(s.color());
             buf.writeUtf(s.direction(), 8);
+            buf.writeVarInt(s.modes());
         }
         buf.writeUtf(layout.sideConfigGroup, 16);
     }
@@ -526,7 +552,7 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
         List<StorageInfo> storages = new ArrayList<>(storageCount);
         for (int i = 0; i < storageCount; i++) {
             storages.add(new StorageInfo(buf.readUtf(MAX_STRING), buf.readUtf(MAX_STRING), buf.readUtf(MAX_STRING), buf.readInt(),
-                    buf.readUtf(8)));
+                    buf.readUtf(8), buf.readVarInt() & 0xF));
         }
         String sideConfigGroup = buf.readUtf(16);
         return new MenuLayout(width, height, background, widgets, editable, storages, title, panels, theme, styles, colors,

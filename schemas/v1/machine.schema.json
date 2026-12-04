@@ -527,6 +527,59 @@
             "keep",
             "discard"
           ]
+        },
+        "automation": {
+          "description": "How the storage meets automation and the player. Every field is optional.",
+          "type": "object",
+          "properties": {
+            "exposed": {
+              "type": "boolean",
+              "default": true,
+              "description": "false keeps the storage internal: no pipe, hopper, cable or hatch reaches it, and the side configuration does not show it."
+            },
+            "manual": {
+              "type": "boolean",
+              "default": true,
+              "description": "Whether the player may move its contents by hand in the screen: slots, buckets on gauges and the experience bar."
+            },
+            "max_input_per_tick": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Most that automation may put in per game tick, every face and hatch together, in the storage's unit (items, mB, FE, experience points). Recipes and the screen never count. Not on output storages."
+            },
+            "max_output_per_tick": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Most that automation may take out per game tick, every face and hatch together. Not on input storages."
+            },
+            "default_sides": {
+              "description": "This storage's own default face modes, over the machine's default_sides. Faces relative to the machine front.",
+              "type": "object",
+              "propertyNames": {
+                "enum": [
+                  "front",
+                  "back",
+                  "left",
+                  "right",
+                  "top",
+                  "bottom"
+                ]
+              },
+              "additionalProperties": {
+                "$ref": "#/$defs/side_mode"
+              }
+            },
+            "side_modes": {
+              "description": "The modes a face may take for this storage; players cycle through these only. Default: all four.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/side_mode"
+              },
+              "uniqueItems": true,
+              "minItems": 1
+            }
+          },
+          "additionalProperties": false
         }
       },
       "if": {

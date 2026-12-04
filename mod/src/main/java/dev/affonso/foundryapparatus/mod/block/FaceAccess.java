@@ -22,7 +22,12 @@ import java.util.List;
  */
 public record FaceAccess(Identifier machineId, List<Entry> entries) {
 
-    public record Entry(ResourceStorage storage, boolean insert, boolean extract) {
+    /** One storage a face reaches, with the directions allowed and its per-tick automation budget. */
+    public record Entry(ResourceStorage storage, boolean insert, boolean extract, TransferLimit limit) {
+
+        public Entry(ResourceStorage storage, boolean insert, boolean extract) {
+            this(storage, insert, extract, TransferLimit.NONE);
+        }
     }
 
     public static final FaceAccess NONE = new FaceAccess(Identifier.of("foundry_apparatus", "none"), List.of());
@@ -40,6 +45,12 @@ public record FaceAccess(Identifier machineId, List<Entry> entries) {
      * direction. {@code face == null} is unsided access (every storage, within its direction).
      */
     public static FaceAccess of(Identifier machineId, RelativeFace face, SideConfigMatrix sides, Collection<ResourceStorage> storages) {
+        return of(machineId, face, sides, storages, s -> TransferLimit.NONE);
+    }
+
+    /** As {@link #of(Identifier, RelativeFace, SideConfigMatrix, Collection)}, with each storage's per-tick budget. */
+    public static FaceAccess of(Identifier machineId, RelativeFace face, SideConfigMatrix sides, Collection<ResourceStorage> storages,
+            java.util.function.Function<ResourceStorage, TransferLimit> limits) {
         List<Entry> entries = new ArrayList<>();
         for (ResourceStorage storage : storages) {
             boolean xpAsFluid = storage instanceof dev.affonso.foundryapparatus.core.runtime.storage.XpResourceStorage xp && xp.fluid().exposed();
@@ -51,7 +62,7 @@ public record FaceAccess(Identifier machineId, List<Entry> entries) {
             boolean insert = SideConfigMatrix.allowsInsertion(mode) && storage.direction() != StorageSlotSpec.Direction.OUT;
             boolean extract = SideConfigMatrix.allowsExtraction(mode) && storage.direction() != StorageSlotSpec.Direction.IN;
             if (insert || extract) {
-                entries.add(new Entry(storage, insert, extract));
+                entries.add(new Entry(storage, insert, extract, limits.apply(storage)));
             }
         }
         return new FaceAccess(machineId, entries);
@@ -65,6 +76,9 @@ public record FaceAccess(Identifier machineId, List<Entry> entries) {
     public static FaceAccess clientShape(ApparatusDefinition definition, RelativeFace face, SideConfigMatrix sides) {
         List<ResourceStorage> storages = new ArrayList<>();
         for (StorageSlotSpec spec : definition.storages()) {
+            if (!spec.automation().exposed()) {
+                continue; // internal: pipes never see it, on either side
+            }
             if (spec.resourceType().equals(ResourceTypeDescriptor.ITEM)) {
                 storages.add(new ItemResourceStorage(spec.id(), spec.direction(), Math.max(1, spec.slots()), spec.slotLimit(), v -> false, false));
             } else if (spec.resourceType().equals(ResourceTypeDescriptor.FLUID)) {

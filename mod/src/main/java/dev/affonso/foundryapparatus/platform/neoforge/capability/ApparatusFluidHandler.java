@@ -124,7 +124,11 @@ public final class ApparatusFluidHandler implements IFluidHandler {
                 break;
             }
             if (entry.insert()) {
-                long accepted = ((FluidResourceStorage) entry.storage()).insert(variant, remaining, action.simulate());
+                long allowed = entry.limit().allowIn(FluidUnits.toMillibucketsFloor(remaining)) * FluidUnits.DROPLETS_PER_MB;
+                long accepted = ((FluidResourceStorage) entry.storage()).insert(variant, Math.min(remaining, allowed), action.simulate());
+                if (action.execute()) {
+                    entry.limit().spentIn(FluidUnits.toMillibucketsFloor(accepted));
+                }
                 filled += accepted;
                 remaining -= accepted;
             }
@@ -138,7 +142,10 @@ public final class ApparatusFluidHandler implements IFluidHandler {
             XpResourceStorage storage = xpStorage(entry);
             if (entry.insert() && XpFluids.accepts(storage.fluid(), resource.getFluid())) {
                 int rate = XpFluids.rate(storage.fluid(), resource.getFluid());
-                long points = storage.insert(left / rate, action.simulate()); // whole points only
+                long points = storage.insert(entry.limit().allowIn(left / rate), action.simulate()); // whole points only
+                if (action.execute()) {
+                    entry.limit().spentIn(points);
+                }
                 millibuckets += points * rate;
                 left -= points * rate;
             }
@@ -168,7 +175,10 @@ public final class ApparatusFluidHandler implements IFluidHandler {
                 continue;
             }
             int rate = XpFluids.rate(storage.fluid(), fluid);
-            long points = storage.extract((millibuckets - drained) / rate, action.simulate());
+            long points = storage.extract(entry.limit().allowOut((millibuckets - drained) / rate), action.simulate());
+            if (action.execute()) {
+                entry.limit().spentOut(points);
+            }
             drained += points * rate;
         }
         return drained == 0 ? FluidStack.EMPTY : new FluidStack(fluid, toInt(drained));
@@ -204,8 +214,13 @@ public final class ApparatusFluidHandler implements IFluidHandler {
                 FluidResourceStorage tank = (FluidResourceStorage) entry.storage();
                 long available = tank.fluid().filter(fluid::equals).map(f -> tank.droplets()).orElse(0L);
                 long take = Math.min(wanted - drained, available - available % FluidUnits.DROPLETS_PER_MB);
+                take = Math.min(take, entry.limit().allowOut(take / FluidUnits.DROPLETS_PER_MB) * FluidUnits.DROPLETS_PER_MB);
                 if (take > 0) {
-                    drained += tank.extract(fluid::equals, take, action.simulate());
+                    long moved = tank.extract(fluid::equals, take, action.simulate());
+                    if (action.execute()) {
+                        entry.limit().spentOut(FluidUnits.toMillibucketsFloor(moved));
+                    }
+                    drained += moved;
                 }
             }
         }

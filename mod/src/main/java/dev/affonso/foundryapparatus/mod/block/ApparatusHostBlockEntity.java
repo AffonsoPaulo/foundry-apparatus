@@ -241,7 +241,15 @@ public abstract class ApparatusHostBlockEntity extends BlockEntity
                 editable = multiblock.allowPlayerSideConfig();
             }
         }
-        SideConfigMatrix matrix = new SideConfigMatrix(defaults, storages, editable);
+        Map<String, Map<RelativeFace, SideMode>> storageSides = new java.util.HashMap<>();
+        Map<String, java.util.Set<SideMode>> storageModes = new java.util.HashMap<>();
+        if (definition.isPresent()) {
+            for (StorageSlotSpec spec : definition.get().storages()) {
+                storageSides.put(spec.id(), spec.automation().defaultSides());
+                storageModes.put(spec.id(), spec.automation().sideModes());
+            }
+        }
+        SideConfigMatrix matrix = new SideConfigMatrix(defaults, storages, editable, storageSides, storageModes);
         if (host != null) {
             matrix.restore(readSideConfig(host.getCompound(SIDE_CONFIG)));
         }
@@ -258,9 +266,10 @@ public abstract class ApparatusHostBlockEntity extends BlockEntity
      * and read-only, on the same faces as the server (the side configuration is synchronized), so tools that ask the
      * client first (Jade, pipe placement) agree with the server.
      */
-    /** Storages the machine's own faces never expose (a multiblock's exclusive hatches own them). */
+    /** Storages the machine's own faces never expose: internal ones ({@code "exposed": false}), plus what subclasses add. */
     protected java.util.Set<String> hiddenFromFaces() {
-        return java.util.Set.of();
+        return definition().map(d -> d.storages().stream().filter(s -> !s.automation().exposed()).map(StorageSlotSpec::id)
+                .collect(java.util.stream.Collectors.toUnmodifiableSet())).orElse(java.util.Set.of());
     }
 
     /** Pipes drop the handlers they cached for this machine (its storages or faces changed). */
@@ -293,7 +302,9 @@ public abstract class ApparatusHostBlockEntity extends BlockEntity
         java.util.Collection<dev.affonso.foundryapparatus.core.runtime.storage.ResourceStorage> storages = hidden.isEmpty()
                 ? running.get().storages().values()
                 : running.get().storages().values().stream().filter(s -> !hidden.contains(s.storageId())).toList();
-        return FaceAccess.of(definitionId(), side == null ? null : relative(side), sideConfig(), storages);
+        java.util.function.Function<dev.affonso.foundryapparatus.core.runtime.storage.ResourceStorage, TransferLimit> limits =
+                definition().map(d -> StorageBudgets.of(level, d)).orElse(x -> TransferLimit.NONE);
+        return FaceAccess.of(definitionId(), side == null ? null : relative(side), sideConfig(), storages, limits);
     }
 
     /** {@code {storage: {face: mode}}}; unreadable entries are skipped. */
