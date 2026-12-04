@@ -136,6 +136,17 @@ class UpgradeSlotsTest {
         assertEquals("over_capacity", mixer.preservedStorages().get(ApparatusInstance.UPGRADES).reason());
         assertEquals(1.0 + 64 * 0.25, mixer.modifiers().speedMultiplier(), 1e-9, "only installed upgrades count");
 
+        // the next world load must keep both the installed and the preserved upgrades
+        ApparatusInstance reloaded = engine.createInstance(withUpgradeSlots(two, 1), 2, CarrierHostCallbacks.NONE, Optional.empty());
+        reloaded.loadTree(mixer.saveTree(3955));
+        assertEquals(64, reloaded.upgrades().orElseThrow().totalCount(), "installed upgrades survive the load");
+        assertTrue(reloaded.preservedStorages().containsKey(ApparatusInstance.UPGRADES), "preserved upgrades survive the load");
+        long kept = 0;
+        for (Object o : (java.util.List<?>) reloaded.preservedStorages().get(ApparatusInstance.UPGRADES).payload().get("items")) {
+            kept += ((Number) ((Map<?, ?>) o).get("count")).longValue();
+        }
+        assertEquals(32, kept, "all 32 extra upgrades are still preserved");
+
         ApparatusRuntimeEngine.RebindResult gone = engine.rebindSnapshot(mixer, withUpgradeSlots(two, 0), 3, exampleIndex());
         assertTrue(gone.guiChanged());
         assertTrue(mixer.upgrades().isEmpty());

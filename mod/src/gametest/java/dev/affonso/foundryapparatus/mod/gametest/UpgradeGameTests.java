@@ -24,6 +24,14 @@ import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemHandlerHelper;
+import dev.affonso.foundryapparatus.mod.block.ApparatusContentsHandler;
+import dev.affonso.foundryapparatus.mod.persistence.MinecraftVariants;
+import java.util.List;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.phys.AABB;
 
 /** Upgrade slots in the menu: only upgrades, the modifiers follow them, and automation never reaches them. */
 @GameTestHolder(FoundryApparatusNeoForge.MOD_ID)
@@ -102,6 +110,39 @@ public final class UpgradeGameTests {
             back += stack.is(speedUpgrade()) ? stack.getCount() : 0;
         }
         helper.assertTrue(back == 2, "the player got both upgrades back, got " + back);
+        helper.succeed();
+    }
+
+    /**
+     * The real break and place path, through the item's saved NBT: the mixer keeps its contents (on_break keep), so the
+     * upgrades ride in the item, which does not stack, and come back with their speed when it is placed again.
+     */
+    @GameTest(template = "empty_3x3x3")
+    public static void breakingKeepsUpgradesInTheItemAndPlacingRestoresThem(GameTestHelper helper) {
+        SingleApparatusBlockEntity entity = mixer(helper);
+        entity.instance().orElseThrow().upgrades().orElseThrow()
+                .insert(MinecraftVariants.toVariant(new ItemStack(speedUpgrade()), helper.getLevel().registryAccess()), 2, false);
+        ServerPlayer breaker = helper.makeMockServerPlayerInLevel();
+        breaker.setGameMode(GameType.SURVIVAL);
+        breaker.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.DIAMOND_PICKAXE));
+        helper.assertTrue(breaker.gameMode.destroyBlock(helper.absolutePos(POS)), "the player breaks the mixer");
+        List<ItemEntity> drops = helper.getLevel().getEntitiesOfClass(ItemEntity.class, new AABB(helper.absolutePos(POS)).inflate(4));
+        helper.assertTrue(drops.stream().noneMatch(e -> e.getItem().is(speedUpgrade())), "the kept upgrades do not also spill");
+        List<ItemStack> machines = drops.stream().map(ItemEntity::getItem).filter(st -> st.has(ApparatusContentsHandler.STATE)).toList();
+        helper.assertTrue(machines.size() == 1, "one filled mixer item drops, got " + machines.size());
+        ItemStack item = machines.get(0).copy();
+        helper.assertTrue(item.getOrDefault(DataComponents.MAX_STACK_SIZE, 64) == 1, "a mixer holding upgrades does not stack");
+        helper.assertTrue(item.get(ApparatusContentsHandler.STATE).copyTag().getCompound("storages").contains(ApparatusInstance.UPGRADES),
+                "the item's saved state holds the upgrades");
+        drops.forEach(ItemEntity::discard);
+
+        ServerPlayer placer = player(helper);
+        placer.setItemInHand(InteractionHand.MAIN_HAND, item);
+        helper.placeAt(placer, item, POS.below(), Direction.UP);
+        ApparatusInstance placed = ((SingleApparatusBlockEntity) helper.getBlockEntity(POS)).instance().orElseThrow();
+        helper.assertTrue(placed.upgrades().orElseThrow().totalCount() == 2, "placing the item brings both upgrades back");
+        helper.assertTrue(Math.abs(placed.modifiers().speedMultiplier() - 1.5) < 1e-9,
+                "and their speed, got " + placed.modifiers().speedMultiplier());
         helper.succeed();
     }
 

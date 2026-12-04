@@ -356,10 +356,12 @@ public final class ApparatusInstance {
         unknownEnvelopeKeys = new LinkedHashMap<>(e.unknownKeys());
         activeRecipe = e.activeRecipe();
         preservedStorages.clear();
-        // Previously preserved contents come back when a compatible storage with the same id reappears.
+        // Previously preserved contents come back when a compatible storage with the same id reappears empty. A storage
+        // that also has saved contents keeps its preserved entry: loading those contents below would replace it.
         for (Map.Entry<String, PreservedStorage> p : e.preservedStorages().entrySet()) {
             ResourceStorage target = storage(p.getKey()).orElse(null);
-            if (target != null && target.resourceTypeId().equals(p.getValue().type()) && target.isEmpty()) {
+            if (target != null && target.resourceTypeId().equals(p.getValue().type()) && target.isEmpty()
+                    && !e.storages().containsKey(p.getKey())) {
                 Map<String, Object> overflow = target.loadPayload(p.getValue().payload());
                 if (overflow != null) {
                     preserve(p.getKey(), p.getValue().type(), "over_capacity", overflow);
