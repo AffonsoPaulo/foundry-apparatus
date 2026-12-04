@@ -401,6 +401,12 @@
             "sneak_use",
             "never"
           ]
+        },
+        "max_state_bytes": {
+          "description": "Most data, in bytes, everything this item machine holds may take. Inserting something that would go over it is refused. Defaults to the server's 'item_state.max_bytes' (65536). The mod never allows more than 1048576.",
+          "type": "integer",
+          "minimum": 4096,
+          "maximum": 1048576
         }
       },
       "additionalProperties": false

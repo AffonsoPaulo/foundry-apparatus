@@ -17,6 +17,7 @@ public final class FoundryApparatusNeoForge {
 
     public FoundryApparatusNeoForge(IEventBus modEventBus, ModContainer modContainer) {
         PlatformServices.install(new NeoForgePlatformServices());
+        dev.affonso.foundryapparatus.platform.neoforge.config.FoundryConfig.register(modContainer);
         LOGGER.info("Foundry Apparatus {} initializing on NeoForge", modContainer.getModInfo().getVersion());
         NeoForgeLifecycleHooks.register(modEventBus);
     }

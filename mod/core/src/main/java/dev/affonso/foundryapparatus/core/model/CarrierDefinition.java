@@ -321,7 +321,13 @@ public sealed interface CarrierDefinition
      * @param openScreen how its screen opens ({@code sneak_use} by default when it runs {@code on_use}, else {@code use})
      */
     record ItemCarrier(Set<ItemOperationMode> operationModes, int maxStackSize, int declaredMaxStackSize,
-            Optional<String> barBinding, ScreenOpening openScreen) implements CarrierDefinition {
+            Optional<String> barBinding, ScreenOpening openScreen, java.util.OptionalInt maxStateBytes) implements CarrierDefinition {
+
+        /** Without a per-machine state size limit (the server's {@code item_state.max_bytes} applies). */
+        public ItemCarrier(Set<ItemOperationMode> operationModes, int maxStackSize, int declaredMaxStackSize,
+                Optional<String> barBinding, ScreenOpening openScreen) {
+            this(operationModes, maxStackSize, declaredMaxStackSize, barBinding, openScreen, java.util.OptionalInt.empty());
+        }
 
         public ItemCarrier {
             operationModes = Collections.unmodifiableSet(operationModes.isEmpty()

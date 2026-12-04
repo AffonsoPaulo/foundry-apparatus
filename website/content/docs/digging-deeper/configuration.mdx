@@ -1,0 +1,42 @@
+---
+title: Configuration
+description: The two configuration files of Foundry Apparatus, what each setting does and who should change it.
+since: 0.1.0
+---
+
+Most of what Foundry Apparatus does is set in your [pack folder](/docs/getting-started/the-pack-folder). A few settings
+are about the server itself, so they live in the usual mod configuration files instead. Both files are created the first
+time the game starts.
+
+## `config/foundry_apparatus-startup.toml`
+
+Read once, when the game starts. Every player and the server must use the same values, so ship this file with your
+modpack.
+
+```toml
+[item_state]
+	max_bytes = 65536
+```
+
+| Setting | Default | What it does |
+|---|---|---|
+| `item_state.max_bytes` | `65536` | Most data an [item machine](/docs/the-basics/item-machines#safety-rules) may hold, in bytes (`4096` to `1048576`). A machine's own `max_state_bytes` replaces it. |
+
+## `serverconfig/foundry_apparatus-server.toml`
+
+Kept inside each world's folder, and read when the world loads.
+
+```toml
+[commands]
+	server_write_enabled = false
+
+[network]
+	delta_sync_interval_ticks = 2
+```
+
+| Setting | Default | What it does |
+|---|---|---|
+| `commands.server_write_enabled` | `false` | Lets players with permission run [commands](/docs/digging-deeper/commands) that write files on a dedicated server. The console can always write. |
+| `network.delta_sync_interval_ticks` | `2` | How often, in ticks, an open machine screen sends its gauges to the player (`1` to `20`). Higher values send less. |
+
+To use the same server settings in every new world, put the file in `defaultconfigs/` of your modpack.

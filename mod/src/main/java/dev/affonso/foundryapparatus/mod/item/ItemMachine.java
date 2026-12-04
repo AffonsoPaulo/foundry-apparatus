@@ -103,7 +103,7 @@ public final class ItemMachine implements MachineCore.Owner {
         if (envelope.isEmpty()) {
             return;
         }
-        int limit = DefensiveLimits.defaults().runtimeDefaults().maxItemStateBytes();
+        int limit = stateLimit();
         if (envelope.get().sizeInBytes() > limit) {
             if (!warnedTooLarge) {
                 warnedTooLarge = true;
@@ -176,5 +176,20 @@ public final class ItemMachine implements MachineCore.Owner {
         Optional<Identifier> cancelled = core.rebind(active, previous, diagnostics);
         dirty = true; // written the next time the stack is used
         return cancelled;
+    }
+
+    /** The state size limit: the machine's {@code max_state_bytes}, else the server's {@code item_state.max_bytes}. */
+    public int stateLimit() {
+        return stateLimit(machineId);
+    }
+
+    /** The state size limit of an item machine definition (startup definitions; the configured default otherwise). */
+    public static int stateLimit(Identifier machineId) {
+        int fallback = dev.affonso.foundryapparatus.platform.PlatformServices.get().settings().maxItemStateBytes();
+        return RuntimeSnapshotHolder.startup()
+                .map(s -> s.startupModels().machines().get(machineId))
+                .filter(d -> d != null && d.carrier() instanceof dev.affonso.foundryapparatus.core.model.CarrierDefinition.ItemCarrier)
+                .map(d -> ((dev.affonso.foundryapparatus.core.model.CarrierDefinition.ItemCarrier) d.carrier()).maxStateBytes().orElse(fallback))
+                .orElse(fallback);
     }
 }

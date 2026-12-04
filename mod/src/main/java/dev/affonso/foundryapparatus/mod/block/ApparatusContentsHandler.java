@@ -49,7 +49,7 @@ public final class ApparatusContentsHandler {
     }
 
     private static int maxStateBytes() {
-        return DefensiveLimits.defaults().runtimeDefaults().maxItemStateBytes();
+        return dev.affonso.foundryapparatus.platform.PlatformServices.get().settings().maxItemStateBytes();
     }
 
     private static int dataVersion() {

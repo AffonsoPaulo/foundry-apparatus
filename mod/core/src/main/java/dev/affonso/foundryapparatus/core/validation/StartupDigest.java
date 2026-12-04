@@ -36,7 +36,7 @@ public final class StartupDigest {
                     .append('|').append(m.allowedRotations()).append('|').append(m.allowMirror()).append('|')
                     .append(m.assemblyTool()).append('|').append(m.wallSharing()).append('|').append(m.allowPlayerSideConfig());
             case ItemCarrier i -> sb.append("item|").append(i.operationModes()).append('|').append(i.maxStackSize())
-                    .append('|').append(i.barBinding()).append('|').append(i.openScreen());
+                    .append('|').append(i.barBinding()).append('|').append(i.openScreen()).append('|').append(i.maxStateBytes());
         }
         sb.append('\n');
         for (StorageSlotSpec s : storages) {

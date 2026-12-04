@@ -114,7 +114,8 @@ public final class FoundryCommands {
             json = PackCatalogExporter.json(catalog);
         }
         SafePackFileWriter.Result result = new SafePackFileWriter(packRoot, AUDIT::info).write(file, json, overwrite,
-                new SafePackFileWriter.Requester(source.getTextName(), source.isPlayer(), server.isDedicatedServer()));
+                new SafePackFileWriter.Requester(source.getTextName(), source.isPlayer(), server.isDedicatedServer(),
+                        dev.affonso.foundryapparatus.platform.PlatformServices.get().settings().serverWriteEnabled()));
         String command = "/" + ROOT + " export" + section.map(s -> " " + s.id()).orElse("") + namespace.map(n -> " " + n).orElse("");
         switch (result.outcome()) {
             case WRITTEN -> {

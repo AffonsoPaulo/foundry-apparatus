@@ -246,4 +246,23 @@ public final class ItemApparatusGameTests {
             helper.succeed();
         });
     }
+
+    /** A machine's own {@code max_state_bytes} replaces the server default: smaller here, so a mid-sized stack is refused. */
+    @GameTest(template = "empty_3x3x3")
+    public static void aMachineOwnStateLimitReplacesTheDefault(GameTestHelper helper) {
+        ServerPlayer player = player(helper);
+        ItemStack medium = new ItemStack(Items.COBBLESTONE);
+        CompoundTag data = new CompoundTag();
+        data.putString("filler", "x".repeat(6_000));
+        medium.set(DataComponents.CUSTOM_DATA, CustomData.of(data));
+        ItemStack tiny = machine("tiny_press");
+        player.getInventory().setItem(0, tiny);
+        RuntimeMenu small = RuntimeMenu.server(74, player.getInventory(), new ItemHost(live(helper, tiny), player, 0, tiny), BlockPos.ZERO).orElseThrow();
+        helper.assertTrue(!small.getSlot(0).mayPlace(medium), "over the machine's 4096 bytes: refused");
+        ItemStack normal = machine("pocket_press");
+        player.getInventory().setItem(1, normal);
+        RuntimeMenu big = RuntimeMenu.server(75, player.getInventory(), new ItemHost(live(helper, normal), player, 1, normal), BlockPos.ZERO).orElseThrow();
+        helper.assertTrue(big.getSlot(0).mayPlace(medium), "within the server default: accepted");
+        helper.succeed();
+    }
 }

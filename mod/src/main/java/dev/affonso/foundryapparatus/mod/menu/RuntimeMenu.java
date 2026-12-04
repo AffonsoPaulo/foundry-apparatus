@@ -46,7 +46,6 @@ import org.slf4j.LoggerFactory;
 public final class RuntimeMenu extends AbstractContainerMenu {
 
     private static final Logger LOGGER = LoggerFactory.getLogger("Foundry Apparatus");
-    private static final int DELTA_INTERVAL_TICKS = 2;
     /** Keeps the encoded layout well inside NeoForge's 32600-byte limit for menu opening data. */
     private static final int MAX_OPEN_BYTES = 30_000;
 
@@ -723,7 +722,7 @@ public final class RuntimeMenu extends AbstractContainerMenu {
         PlatformServices.get().sendToPlayer(viewer, new MenuPayloads.FullSync(containerId, generation, lastSent));
     }
 
-    /** Vanilla slot sync, then at most one coalesced delta of the gauges every {@value #DELTA_INTERVAL_TICKS} ticks. */
+    /** Vanilla slot sync, then at most one coalesced delta of the gauges every {@code network.delta_sync_interval_ticks} ticks. */
     @Override
     public void broadcastChanges() {
         super.broadcastChanges();
@@ -731,7 +730,7 @@ public final class RuntimeMenu extends AbstractContainerMenu {
             return;
         }
         long tick = viewer.serverLevel().getGameTime();
-        if (lastDeltaTick != Long.MIN_VALUE && tick - lastDeltaTick < DELTA_INTERVAL_TICKS) {
+        if (lastDeltaTick != Long.MIN_VALUE && tick - lastDeltaTick < dev.affonso.foundryapparatus.platform.PlatformServices.get().settings().deltaSyncIntervalTicks()) {
             return;
         }
         MenuState now = snapshot();

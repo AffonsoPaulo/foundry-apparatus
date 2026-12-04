@@ -117,7 +117,21 @@ public final class NeoForgeLifecycleHooks {
                 .map(c -> c.getModInfo().getVersion().toString()).orElse("1.21.1");
         Set<String> mods = ModList.get().getMods().stream().map(IModInfo::getModId).collect(Collectors.toSet());
         LoadEnvironment environment = new LoadEnvironment(SemanticVersion.tryParse(mcVersion).orElse(SemanticVersion.parse("1.21.1")),
-                Platform.NEOFORGE, mods, LoadEnvironment.BUILD_FEATURES, ResourceTypeRegistry.baseTypes(), BuiltinVocabulary.registry());
+                Platform.NEOFORGE, mods, LoadEnvironment.BUILD_FEATURES, extensions().resourceTypes(), extensions().vocabulary());
         return Optional.ofNullable(RuntimeSnapshotHolder.loadStartup(packRoot, environment));
+    }
+
+    private static dev.affonso.foundryapparatus.core.integration.ExtensionRegistry extensions;
+
+    /**
+     * The extension registry: its window opens once, on the first block registration (before validation pass 1 of the
+     * startup load), runs every extension and freezes. Built-in content only until spec 004 adds addon discovery.
+     */
+    public static synchronized dev.affonso.foundryapparatus.core.integration.ExtensionRegistry extensions() {
+        if (extensions == null) {
+            extensions = dev.affonso.foundryapparatus.core.integration.ExtensionRegistry.builtIn();
+            extensions.problems().forEach(p -> org.slf4j.LoggerFactory.getLogger("Foundry Apparatus").error("Foundry Apparatus extension: {}", p));
+        }
+        return extensions;
     }
 }
