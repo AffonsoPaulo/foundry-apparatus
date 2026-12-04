@@ -5,7 +5,7 @@ import dev.affonso.foundryapparatus.core.runtime.storage.FluidResourceStorage;
 import dev.affonso.foundryapparatus.core.runtime.storage.ItemResourceStorage;
 import dev.affonso.foundryapparatus.mod.block.ApparatusBlockEntities;
 import dev.affonso.foundryapparatus.mod.block.FaceAccess;
-import dev.affonso.foundryapparatus.mod.block.SingleApparatusBlockEntity;
+import dev.affonso.foundryapparatus.mod.block.ApparatusHostBlockEntity;
 import java.util.List;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
@@ -38,7 +38,7 @@ public final class CapabilityRegistrar {
         });
     }
 
-    private static net.minecraft.core.HolderLookup.Provider registries(SingleApparatusBlockEntity entity) {
+    private static net.minecraft.core.HolderLookup.Provider registries(ApparatusHostBlockEntity entity) {
         return entity.getLevel().registryAccess();
     }
 }

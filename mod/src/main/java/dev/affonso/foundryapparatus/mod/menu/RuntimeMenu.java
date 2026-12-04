@@ -12,7 +12,7 @@ import dev.affonso.foundryapparatus.core.runtime.storage.FluidResourceStorage;
 import dev.affonso.foundryapparatus.core.runtime.storage.ItemResourceStorage;
 import dev.affonso.foundryapparatus.core.runtime.storage.ItemStackValue;
 import dev.affonso.foundryapparatus.core.runtime.storage.ResourceStorage;
-import dev.affonso.foundryapparatus.mod.block.SingleApparatusBlockEntity;
+import dev.affonso.foundryapparatus.mod.block.ApparatusHostBlockEntity;
 import dev.affonso.foundryapparatus.mod.persistence.MinecraftVariants;
 import dev.affonso.foundryapparatus.mod.registry.RuntimeSnapshotHolder;
 import dev.affonso.foundryapparatus.platform.PlatformServices;
@@ -62,7 +62,7 @@ public final class RuntimeMenu extends AbstractContainerMenu {
     private final int machineSlotCount;
 
     // Server side
-    @Nullable private final SingleApparatusBlockEntity entity;
+    @Nullable private final ApparatusHostBlockEntity entity;
     @Nullable private final ApparatusInstance openedInstance;
     @Nullable private final ServerPlayer viewer;
     private MenuState lastSent;
@@ -74,7 +74,7 @@ public final class RuntimeMenu extends AbstractContainerMenu {
     private MenuState.Status status = new MenuState.Status("IDLE", "NONE");
 
     private RuntimeMenu(int containerId, Inventory inventory, MenuLayout layout, BlockPos pos, Identifier machineId, long generation,
-            @Nullable SingleApparatusBlockEntity entity, @Nullable ApparatusInstance openedInstance) {
+            @Nullable ApparatusHostBlockEntity entity, @Nullable ApparatusInstance openedInstance) {
         super(type, containerId);
         this.layout = layout;
         this.pos = pos;
@@ -163,7 +163,7 @@ public final class RuntimeMenu extends AbstractContainerMenu {
     }
 
     /** The layout the machine shows now, if it declares a GUI. */
-    public static Optional<MenuLayout> layoutOf(SingleApparatusBlockEntity entity) {
+    public static Optional<MenuLayout> layoutOf(ApparatusHostBlockEntity entity) {
         Optional<RuntimeSnapshotHolder.Active> active = RuntimeSnapshotHolder.active();
         Optional<ApparatusInstance> instance = entity.instance();
         if (active.isEmpty() || instance.isEmpty()) {
@@ -175,7 +175,7 @@ public final class RuntimeMenu extends AbstractContainerMenu {
     }
 
     /** The server half for a machine that declares a GUI (empty otherwise). */
-    public static Optional<RuntimeMenu> server(int containerId, Inventory inventory, SingleApparatusBlockEntity entity) {
+    public static Optional<RuntimeMenu> server(int containerId, Inventory inventory, ApparatusHostBlockEntity entity) {
         Optional<MenuLayout> layout = layoutOf(entity);
         Optional<ApparatusInstance> instance = entity.instance();
         if (layout.isEmpty() || instance.isEmpty()) {
@@ -195,7 +195,7 @@ public final class RuntimeMenu extends AbstractContainerMenu {
     }
 
     /** Opens the machine's menu for a player; returns false when the machine has no GUI or it cannot be sent. */
-    public static boolean open(ServerPlayer player, SingleApparatusBlockEntity entity) {
+    public static boolean open(ServerPlayer player, ApparatusHostBlockEntity entity) {
         Optional<MenuLayout> layout = layoutOf(entity);
         Optional<ApparatusInstance> instance = entity.instance();
         if (layout.isEmpty() || instance.isEmpty()) {
@@ -240,7 +240,7 @@ public final class RuntimeMenu extends AbstractContainerMenu {
                 menu.generation = RuntimeSnapshotHolder.active().map(RuntimeSnapshotHolder.Active::generation).orElse(menu.generation);
                 menu.sendFullSync();
             } else {
-                SingleApparatusBlockEntity entity = menu.entity;
+                ApparatusHostBlockEntity entity = menu.entity;
                 player.closeContainer();
                 if (now.isPresent() && !entity.isRemoved()) {
                     open(player, entity);

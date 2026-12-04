@@ -60,7 +60,7 @@ public final class ApparatusContentsHandler {
      * The state the machine's item keeps, computed on a copy (the machine itself does not change). Empty on the client,
      * when nothing is kept, or when the kept state cannot fit in an item.
      */
-    public static Optional<CompoundTag> keptState(SingleApparatusBlockEntity entity) {
+    public static Optional<CompoundTag> keptState(ApparatusHostBlockEntity entity) {
         Level level = entity.getLevel();
         if (level == null || level.isClientSide()) {
             return Optional.empty();
@@ -74,7 +74,7 @@ public final class ApparatusContentsHandler {
     }
 
     /** Spills on the ground what the rules drop and empties what they discard, on the machine itself. */
-    public static void spill(SingleApparatusBlockEntity entity) {
+    public static void spill(ApparatusHostBlockEntity entity) {
         if (!(entity.getLevel() instanceof ServerLevel level)) {
             return;
         }
@@ -107,7 +107,7 @@ public final class ApparatusContentsHandler {
     private record Plan(Optional<CompoundTag> kept, boolean spillKept) {
     }
 
-    private static Optional<Plan> plan(SingleApparatusBlockEntity entity, ApparatusInstance running) {
+    private static Optional<Plan> plan(ApparatusHostBlockEntity entity, ApparatusInstance running) {
         Optional<RuntimeSnapshotHolder.Active> active = RuntimeSnapshotHolder.active();
         if (active.isEmpty()) {
             return Optional.empty();
@@ -125,7 +125,7 @@ public final class ApparatusContentsHandler {
         return Optional.of(new Plan(kept, false));
     }
 
-    private static Optional<CompoundTag> keptOnCopy(SingleApparatusBlockEntity entity, ApparatusInstance running,
+    private static Optional<CompoundTag> keptOnCopy(ApparatusHostBlockEntity entity, ApparatusInstance running,
             RuntimeSnapshotHolder.Active active, boolean spillKept) {
         ApparatusDefinition definition = running.definition();
         ApparatusInstance copy = active.engine().createInstance(definition, active.generation(), CarrierHostCallbacks.NONE,
