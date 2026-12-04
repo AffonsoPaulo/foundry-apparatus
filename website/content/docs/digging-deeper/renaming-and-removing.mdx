@@ -1,0 +1,69 @@
+---
+title: Renaming and Removing Content
+description: What happens to machines already in a world when you rename one, delete it or break its file, and how to clean up for good.
+since: 0.1.0
+---
+
+Players spend hours filling machines. Foundry Apparatus makes sure a typo, a deleted file or a rename never wipes them
+out of a world. Removing content for good is always something you do on purpose.
+
+## Renaming a machine
+
+To change a machine's id, give it the new id and list the old one in `previous_ids`:
+
+```json title="foundry_apparatus/machines/arc_furnace.json"
+{
+  "schema_version": 1,
+  "id": "mypack:arc_furnace",
+  "previous_ids": [
+    "mypack:electric_furnace"
+  ],
+  "display_name": "Arc Furnace",
+  "carrier": {
+    "type": "single_block"
+  }
+}
+```
+
+Restart the game. Every `mypack:electric_furnace` already in the world, placed or carried as an item, is now an
+`mypack:arc_furnace`, with everything it held. `previous_ids` works the same way on
+[blocks and items](/docs/the-basics/machines), and you can list several former ids.
+
+- Keep the old id in `previous_ids` for as long as worlds made before the rename may still be loaded.
+- Two definitions cannot claim the same former id (`FA-SCH-010`).
+
+## When a definition disappears
+
+If a machine, block or item that was in the game last time is missing now, because you deleted its file, the file
+has an error, or its [load conditions](/docs/getting-started/the-pack-folder) turn it off, it is **not** removed from
+worlds. It stays as a **placeholder**:
+
+- It keeps the same id, its place in the world and **everything saved in it**, untouched.
+- It does nothing: no recipes, no screen, nothing for pipes.
+- It cannot be broken, pushed by pistons or blown up, so nothing can be lost by accident.
+- Using it, or reading its tooltip, says why it is a placeholder (`FA-RT-001`).
+- The server log lists every placeholder at startup.
+
+Fix the file (or bring it back) and restart: the machine runs again with all its contents.
+
+### How it remembers
+
+Foundry Apparatus keeps a list of everything it registered in `foundry_apparatus/.registry-manifest.json`. You do not
+edit this file. If it is ever damaged, it is left untouched and the log reports `FA-RT-010`; fix or delete the file.
+
+## Removing content for good
+
+When you really want placeholders gone, an admin (permission level 4) runs:
+
+```text
+/foundry purge-missing
+```
+
+This only **lists** what would be removed. To remove it:
+
+```text
+/foundry purge-missing confirm
+```
+
+The placeholders are taken off the list, and they disappear from the world, with everything they hold, on the
+**next restart**. Until then, nothing changes, so you can still restore the definitions and skip the restart.

@@ -1,0 +1,10 @@
+{
+  "manifest_version": 1,
+  "entries": [
+    {"id": "fatest:old_press", "kind": "single_block_machine"},
+    {"id": "fatest:removed_casing", "kind": "casing"},
+    {"id": "fatest:removed_controller", "kind": "multiblock_controller"},
+    {"id": "fatest:removed_gadget", "kind": "item_machine"},
+    {"id": "fatest:removed_press", "kind": "single_block_machine"}
+  ]
+}

@@ -44,7 +44,7 @@ import org.jetbrains.annotations.Nullable;
  * the block carries a {@code status} property that follows the machine's operational state. It emits the signal of its
  * redstone output storages and gives comparators how full it is.
  */
-public class SingleApparatusBlock extends BaseEntityBlock {
+public class SingleApparatusBlock extends BaseEntityBlock implements MachineBlock {
 
     /** The block state definition is built inside the super constructor, before fields exist: these travel here. */
     private static final ThreadLocal<Building> CONSTRUCTING = new ThreadLocal<>();

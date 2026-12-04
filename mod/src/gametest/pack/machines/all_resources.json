@@ -2,17 +2,55 @@
   "schema_version": 1,
   "id": "fatest:all_resources",
   "display_name": "All Resources Test Machine",
+  "previous_ids": [
+    "fatest:old_press"
+  ],
   "carrier": {
     "type": "single_block",
     "rotation": "horizontal"
   },
   "storages": [
-    { "id": "ore", "resource_type": "foundry_apparatus:item", "slots": 1, "direction": "in" },
-    { "id": "water", "resource_type": "foundry_apparatus:fluid", "capacity": 4000, "direction": "in" },
-    { "id": "energy", "resource_type": "foundry_apparatus:energy", "capacity": 10000, "direction": "in" },
-    { "id": "signal_in", "resource_type": "foundry_apparatus:redstone", "capacity": 15, "direction": "in" },
-    { "id": "result", "resource_type": "foundry_apparatus:item", "slots": 1, "direction": "out" },
-    { "id": "xp", "resource_type": "foundry_apparatus:xp", "capacity": 100, "direction": "out" },
-    { "id": "signal_out", "resource_type": "foundry_apparatus:redstone", "capacity": 15, "direction": "out" }
+    {
+      "id": "ore",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "in"
+    },
+    {
+      "id": "water",
+      "resource_type": "foundry_apparatus:fluid",
+      "capacity": 4000,
+      "direction": "in"
+    },
+    {
+      "id": "energy",
+      "resource_type": "foundry_apparatus:energy",
+      "capacity": 10000,
+      "direction": "in"
+    },
+    {
+      "id": "signal_in",
+      "resource_type": "foundry_apparatus:redstone",
+      "capacity": 15,
+      "direction": "in"
+    },
+    {
+      "id": "result",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "out"
+    },
+    {
+      "id": "xp",
+      "resource_type": "foundry_apparatus:xp",
+      "capacity": 100,
+      "direction": "out"
+    },
+    {
+      "id": "signal_out",
+      "resource_type": "foundry_apparatus:redstone",
+      "capacity": 15,
+      "direction": "out"
+    }
   ]
 }
