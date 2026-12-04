@@ -1,0 +1,180 @@
+package dev.affonso.foundryapparatus.mod.item;
+
+import dev.affonso.foundryapparatus.core.api.Identifier;
+import dev.affonso.foundryapparatus.core.runtime.ApparatusInstance;
+import dev.affonso.foundryapparatus.core.runtime.ApparatusOperationalState;
+import dev.affonso.foundryapparatus.core.runtime.port.CarrierHostCallbacks;
+import dev.affonso.foundryapparatus.core.loader.DefensiveLimits;
+import dev.affonso.foundryapparatus.mod.block.ApparatusContentsHandler;
+import dev.affonso.foundryapparatus.mod.machine.MachineCore;
+import dev.affonso.foundryapparatus.core.runtime.RuntimeDiagnosticsCollector;
+import dev.affonso.foundryapparatus.mod.registry.RuntimeSnapshotHolder;
+import java.util.Optional;
+import javax.annotation.Nullable;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.level.Level;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * The live machine of one item stack value. The stack's {@code foundry_apparatus:apparatus_state} component is the only
+ * truth: this is a decoded copy of it, kept while the stack is used, and every change is written back to the stack before
+ * anything leaves the machine (the end of its tick, a click in its screen). Copies of a stack share the component value
+ * until one of them changes, so each copy ends up with a machine of its own.
+ */
+public final class ItemMachine implements MachineCore.Owner {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger("Foundry Apparatus");
+
+    private final Identifier machineId;
+    private final MachineCore core;
+    private Level level;
+    private ItemStack stack;
+    @Nullable private CustomData key;
+    @Nullable private CompoundTag lastWritten;
+    private boolean dirty;
+    private long lastTick = Long.MIN_VALUE;
+    long lastTouched;
+    /** Its state could not be built (no active snapshot, disabled definition, unreadable data): kept untouched. */
+    boolean broken;
+    private boolean warnedTooLarge;
+
+    ItemMachine(Identifier machineId, Level level, ItemStack stack, @Nullable CustomData key) {
+        this.machineId = machineId;
+        this.core = new MachineCore(this);
+        this.level = level;
+        this.stack = stack;
+        this.key = key;
+        if (key != null) {
+            CompoundTag envelope = key.copyTag();
+            core.replace(envelope);
+            this.lastWritten = envelope;
+        }
+    }
+
+    @Nullable
+    CustomData key() {
+        return key;
+    }
+
+    void touch(Level level, ItemStack stack, long gameTime) {
+        this.level = level;
+        this.stack = stack;
+        this.lastTouched = gameTime;
+    }
+
+    /** The stack this machine writes to (the one last used). */
+    public ItemStack stack() {
+        return stack;
+    }
+
+    public Optional<ApparatusInstance> instance() {
+        return core.instance();
+    }
+
+    /** Runs one tick at {@code pos} (once per game tick, however many slots report the same value). */
+    void tick(BlockPos pos) {
+        long now = level.getGameTime();
+        if (now == lastTick) {
+            return;
+        }
+        lastTick = now;
+        core.instance().ifPresent(machine -> {
+            if (!machine.isReadOnlyProtected()) {
+                MachineCore.tick(machine, level, pos);
+            }
+        });
+        flush();
+    }
+
+    /** Writes the machine's state to its stack if it changed; refuses (and rolls back) a state over the size limit. */
+    public void flush() {
+        if (!dirty && key != null) {
+            return;
+        }
+        dirty = false;
+        if (key != null && stack.get(ApparatusContentsHandler.STATE) != key) {
+            return; // the stack moved on (replaced or copied and changed): nothing of ours to write
+        }
+        Optional<CompoundTag> envelope = core.envelope(level.registryAccess());
+        if (envelope.isEmpty()) {
+            return;
+        }
+        int limit = DefensiveLimits.defaults().runtimeDefaults().maxItemStateBytes();
+        if (envelope.get().sizeInBytes() > limit) {
+            if (!warnedTooLarge) {
+                warnedTooLarge = true;
+                LOGGER.warn("Foundry Apparatus refused a change of item machine {}: its state would take {} bytes, over the {} byte limit (FA-RT-008)",
+                        machineId, envelope.get().sizeInBytes(), limit);
+            }
+            if (lastWritten != null) {
+                core.replace(lastWritten); // state unchanged: the next access rebuilds it from what the stack holds
+            }
+            return;
+        }
+        CustomData written = CustomData.of(envelope.get());
+        stack.set(ApparatusContentsHandler.STATE, written);
+        ItemMachines.rekey(key, written, this);
+        key = written;
+        lastWritten = envelope.get();
+    }
+
+    /** Encoded size of the state as the stack holds it. */
+    int stateBytes() {
+        return lastWritten == null ? 0 : lastWritten.sizeInBytes();
+    }
+
+    void release() {
+        core.release();
+    }
+
+    // ------------------------------------------------------------------------------------------ MachineCore.Owner
+
+    @Override
+    public Identifier definitionId() {
+        return machineId;
+    }
+
+    @Override
+    public Level coreLevel() {
+        return level;
+    }
+
+    @Override
+    public String where() {
+        return "item " + machineId;
+    }
+
+    @Override
+    public CarrierHostCallbacks callbacks() {
+        return new CarrierHostCallbacks() {
+            @Override
+            public void onVisualStateChanged(ApparatusOperationalState state, boolean formed) {
+            }
+
+            @Override
+            public void onPersistDirty() {
+                dirty = true;
+            }
+
+            @Override
+            public void onCapabilitiesChanged() {
+            }
+
+            @Override
+            public void onComparatorSignalChanged() {
+            }
+        };
+    }
+
+    @Override
+    public Optional<Identifier> rebind(RuntimeSnapshotHolder.Active active, Optional<RuntimeSnapshotHolder.Active> previous,
+            RuntimeDiagnosticsCollector diagnostics) {
+        Optional<Identifier> cancelled = core.rebind(active, previous, diagnostics);
+        dirty = true; // written the next time the stack is used
+        return cancelled;
+    }
+}

@@ -59,7 +59,8 @@ public final class ApparatusBlockItem extends BlockItem {
                 .map(snapshot -> snapshot.startupModels().machines().get(((SingleApparatusBlock) getBlock()).definitionId()));
     }
 
-    private static void contents(CompoundTag envelope, List<Component> lines) {
+    /** Lists what a machine state carries, one line per storage that holds something. */
+    public static void contents(CompoundTag envelope, List<Component> lines) {
         lines.add(Component.translatable("tooltip.foundry_apparatus.contents").withStyle(ChatFormatting.GRAY));
         CompoundTag storages = envelope.getCompound("storages");
         for (String id : storages.getAllKeys().stream().sorted().toList()) {

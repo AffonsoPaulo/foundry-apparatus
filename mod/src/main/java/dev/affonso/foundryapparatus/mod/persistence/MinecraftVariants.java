@@ -45,7 +45,8 @@ public final class MinecraftVariants {
         DataComponentPatch patch = stack.getComponentsPatch();
         String components = patch.isEmpty() ? "" : CanonicalNbt.write(DataComponentPatch.CODEC
                 .encodeStart(registries.createSerializationContext(NbtOps.INSTANCE), patch).getOrThrow());
-        return new ItemVariant(id(BuiltInRegistries.ITEM.getKey(stack.getItem())), components, stack.getMaxStackSize(), false);
+        return new ItemVariant(id(BuiltInRegistries.ITEM.getKey(stack.getItem())), components, stack.getMaxStackSize(),
+                stack.has(dev.affonso.foundryapparatus.mod.block.ApparatusContentsHandler.STATE)); // a machine with contents
     }
 
     /** A stack of {@code count} items of the variant (counts above the stack size are fine in memory). */

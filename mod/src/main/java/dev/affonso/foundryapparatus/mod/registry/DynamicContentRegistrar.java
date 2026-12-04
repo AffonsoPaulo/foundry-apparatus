@@ -31,9 +31,8 @@ import org.slf4j.LoggerFactory;
 
 /**
  * Registers the content of the startup snapshot, in deterministic id order. The loader hook calls one method per
- * registry with a callback that performs the actual registration. Machines with a {@code single_block} carrier,
- * auxiliary blocks and auxiliary items are registered; the other carriers are reported once and arrive with their user
- * stories (spec 002 US2/US3).
+ * registry with a callback that performs the actual registration: machine blocks (single blocks and multiblock
+ * controllers), item machines, auxiliary blocks and auxiliary items. Controllerless multiblocks have no block of their own.
  */
 public final class DynamicContentRegistrar {
 
@@ -46,12 +45,13 @@ public final class DynamicContentRegistrar {
     private static final Map<ResourceLocation, Block> AUXILIARY_BLOCKS = new LinkedHashMap<>();
     private static final List<AuxiliaryItemDefinition> AUXILIARY_ITEMS = new ArrayList<>();
     private static final List<Item> ITEMS = new ArrayList<>();
+    private static final List<ApparatusDefinition> ITEM_MACHINES = new ArrayList<>();
 
     private DynamicContentRegistrar() {
     }
 
     public static void registerBlocks(LoadSnapshot startup, BiConsumer<ResourceLocation, Block> register) {
-        if (!BLOCKS.isEmpty() || !AUXILIARY_BLOCKS.isEmpty()) {
+        if (!BLOCKS.isEmpty() || !AUXILIARY_BLOCKS.isEmpty() || !ITEM_MACHINES.isEmpty()) {
             return;
         }
         Map<String, List<String>> skipped = new TreeMap<>();
@@ -61,6 +61,8 @@ public final class DynamicContentRegistrar {
                         ? new SingleApparatusBlock(definition) : new dev.affonso.foundryapparatus.mod.block.MultiblockControllerBlock(definition);
                 register.accept(location(definition), block);
                 BLOCKS.add(block);
+            } else if (definition.carrier() instanceof dev.affonso.foundryapparatus.core.model.CarrierDefinition.ItemCarrier) {
+                ITEM_MACHINES.add(definition);
             } else {
                 skipped.computeIfAbsent(definition.carrier().getClass().getSimpleName(), k -> new ArrayList<>()).add(definition.id().toString());
             }
@@ -72,8 +74,8 @@ public final class DynamicContentRegistrar {
             AUXILIARY_BLOCKS.put(id, block);
         }
         AUXILIARY_ITEMS.addAll(startup.startupModels().items().values());
-        LOGGER.info("Foundry Apparatus registered {} machine block(s) and {} auxiliary block(s)", BLOCKS.size(),
-                AUXILIARY_BLOCKS.size());
+        LOGGER.info("Foundry Apparatus registered {} machine block(s), {} item machine(s) and {} auxiliary block(s)", BLOCKS.size(),
+                ITEM_MACHINES.size(), AUXILIARY_BLOCKS.size());
         skipped.forEach((carrier, ids) ->
                 LOGGER.info("Foundry Apparatus does not register {} machines yet (later spec 002 milestones): {}", carrier, ids));
     }
@@ -85,6 +87,12 @@ public final class DynamicContentRegistrar {
         for (SingleApparatusBlock block : BLOCKS) {
             Item item = new ApparatusBlockItem(block, new Item.Properties());
             register.accept(location(block), item);
+            ITEMS.add(item);
+        }
+        for (ApparatusDefinition definition : ITEM_MACHINES) {
+            Item item = new dev.affonso.foundryapparatus.mod.item.ApparatusItem(definition,
+                    (dev.affonso.foundryapparatus.core.model.CarrierDefinition.ItemCarrier) definition.carrier());
+            register.accept(location(definition), item);
             ITEMS.add(item);
         }
         AUXILIARY_BLOCKS.forEach((id, block) -> {

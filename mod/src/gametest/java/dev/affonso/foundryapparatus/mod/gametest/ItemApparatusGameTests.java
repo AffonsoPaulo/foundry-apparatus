@@ -1,0 +1,249 @@
+package dev.affonso.foundryapparatus.mod.gametest;
+
+import dev.affonso.foundryapparatus.core.runtime.storage.ItemResourceStorage;
+import dev.affonso.foundryapparatus.mod.block.ApparatusContentsHandler;
+import dev.affonso.foundryapparatus.mod.item.ItemHost;
+import dev.affonso.foundryapparatus.mod.item.ItemMachine;
+import dev.affonso.foundryapparatus.mod.item.ItemMachines;
+import dev.affonso.foundryapparatus.mod.menu.RuntimeMenu;
+import dev.affonso.foundryapparatus.mod.persistence.MinecraftVariants;
+import dev.affonso.foundryapparatus.platform.neoforge.FoundryApparatusNeoForge;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.CustomData;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+/**
+ * Item machines (T026): the three operation modes, the state living in the stack (written before anything leaves the
+ * machine), copies that diverge, the screen's locked slot, refusals inside container items and other item machines, the
+ * state size limit, and persistence once nothing is decoded any more.
+ */
+@GameTestHolder(FoundryApparatusNeoForge.MOD_ID)
+@PrefixGameTestTemplate(false)
+public final class ItemApparatusGameTests {
+
+    private ItemApparatusGameTests() {
+    }
+
+    private static ItemStack machine(String id) {
+        return new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.parse("fatest:" + id)));
+    }
+
+    /** A survival player whose inventory the test ticks by hand (mock players are not ticked). */
+    private static ServerPlayer player(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.getAbilities().instabuild = false;
+        player.getInventory().selected = 0;
+        return player;
+    }
+
+    private static ItemMachine live(GameTestHelper helper, ItemStack stack) {
+        return ItemMachines.resolve(helper.getLevel(), stack, dev.affonso.foundryapparatus.core.api.Identifier.parse(
+                BuiltInRegistries.ITEM.getKey(stack.getItem()).toString())).orElseThrow();
+    }
+
+    /** Puts {@code count} cobblestone in the machine's input and writes it to the stack. */
+    private static void feed(GameTestHelper helper, ItemStack stack, int count) {
+        ItemMachine machine = live(helper, stack);
+        ((ItemResourceStorage) machine.instance().orElseThrow().storage("input").orElseThrow()).insert(
+                MinecraftVariants.toVariant(new ItemStack(Items.COBBLESTONE), helper.getLevel().registryAccess()), count, false);
+        machine.instance().orElseThrow().wake();
+        machine.flush();
+    }
+
+    /** Items the stack's own state says a storage holds (what is really saved, not the decoded copy). */
+    private static long saved(ItemStack stack, String storage) {
+        CustomData state = stack.get(ApparatusContentsHandler.STATE);
+        if (state == null) {
+            return 0;
+        }
+        ListTag slots = state.copyTag().getCompound("storages").getCompound(storage).getList("slots", Tag.TAG_COMPOUND);
+        long total = 0;
+        for (int i = 0; i < slots.size(); i++) {
+            total += slots.getCompound(i).getLong("count");
+        }
+        return total;
+    }
+
+    private static void tickInventory(GameTestHelper helper, ServerPlayer player, int ticks, Runnable then) {
+        for (int t = 1; t <= ticks; t++) {
+            helper.runAfterDelay(t, () -> player.getInventory().tick());
+        }
+        helper.runAfterDelay(ticks + 1, then);
+    }
+
+    /** {@code in_inventory}: runs anywhere in the inventory with no screen open; the result is in the stack's own state. */
+    @GameTest(template = "empty_3x3x3")
+    public static void anInInventoryMachineRunsAndWritesItsStack(GameTestHelper helper) {
+        ServerPlayer player = player(helper);
+        ItemStack stack = machine("pocket_press");
+        player.getInventory().setItem(20, stack);
+        feed(helper, stack, 1);
+        helper.assertTrue(saved(stack, "input") == 1, "the input is written to the stack at once");
+        tickInventory(helper, player, 15, () -> {
+            helper.assertTrue(saved(stack, "output") == 1 && saved(stack, "input") == 0, "processed: " + saved(stack, "output"));
+            helper.succeed();
+        });
+    }
+
+    /** {@code in_hand}: pauses (keeping its state) while away from the hands and runs once in a hand. */
+    @GameTest(template = "empty_3x3x3")
+    public static void anInHandMachineRunsOnlyInAHand(GameTestHelper helper) {
+        ServerPlayer player = player(helper);
+        ItemStack stack = machine("hand_press");
+        player.getInventory().setItem(5, stack);
+        feed(helper, stack, 1);
+        tickInventory(helper, player, 15, () -> {
+            helper.assertTrue(saved(stack, "output") == 0 && saved(stack, "input") == 1, "paused while not in a hand");
+            player.getInventory().selected = 5;
+            tickInventory(helper, player, 15, () -> {
+                helper.assertTrue(saved(stack, "output") == 1, "ran once in the main hand");
+                helper.succeed();
+            });
+        });
+    }
+
+    /** {@code on_use}: runs only while being used. */
+    @GameTest(template = "empty_3x3x3")
+    public static void anOnUseMachineRunsOnlyWhileUsed(GameTestHelper helper) {
+        ServerPlayer player = player(helper);
+        ItemStack stack = machine("use_press");
+        player.getInventory().setItem(0, stack);
+        feed(helper, stack, 1);
+        tickInventory(helper, player, 15, () -> {
+            helper.assertTrue(saved(stack, "output") == 0, "held but not used: nothing");
+            player.startUsingItem(InteractionHand.MAIN_HAND);
+            helper.assertTrue(player.isUsingItem() && player.getUseItem() == stack, "being used");
+            tickInventory(helper, player, 15, () -> {
+                helper.assertTrue(saved(stack, "output") == 1, "ran while used");
+                helper.succeed();
+            });
+        });
+    }
+
+    /** A copy of a stack shares nothing live with the original once either changes: each runs its own contents. */
+    @GameTest(template = "empty_3x3x3")
+    public static void aCopiedStackRunsAsAMachineOfItsOwn(GameTestHelper helper) {
+        ServerPlayer player = player(helper);
+        ItemStack original = machine("pocket_press");
+        feed(helper, original, 2);
+        ItemStack copy = original.copy();
+        player.getInventory().setItem(10, original);
+        player.getInventory().setItem(11, copy);
+        tickInventory(helper, player, 30, () -> {
+            helper.assertTrue(saved(original, "output") == 2 && saved(copy, "output") == 2, "each ran its own two");
+            helper.assertTrue(ItemMachines.peek(original).orElse(null) != ItemMachines.peek(copy).orElse(null), "two machines");
+            helper.succeed();
+        });
+    }
+
+    /** The state is all there is: with nothing decoded (a restart), the stack still holds its contents. */
+    @GameTest(template = "empty_3x3x3")
+    public static void theStateSurvivesWithNothingDecoded(GameTestHelper helper) {
+        ItemStack stack = machine("pocket_press");
+        feed(helper, stack, 3);
+        ItemMachine before = live(helper, stack);
+        ItemMachines.forget(stack); // only this stack: tests run side by side
+        ItemMachine after = live(helper, stack);
+        helper.assertTrue(before != after, "decoded again");
+        long input = ((ItemResourceStorage) after.instance().orElseThrow().storage("input").orElseThrow()).totalCount();
+        helper.assertTrue(input == 3, "same contents: " + input);
+        helper.succeed();
+    }
+
+    /**
+     * The screen locks the machine's own slot: no pickup, no throw, no number-key swap into it, no double-click collect;
+     * a click that puts items in writes the stack before it returns; the screen closes once the stack leaves its slot.
+     */
+    @GameTest(template = "empty_3x3x3")
+    public static void theScreenLocksTheMachineSlot(GameTestHelper helper) {
+        ServerPlayer player = player(helper);
+        ItemStack stack = machine("pocket_press");
+        player.getInventory().setItem(0, stack);
+        player.getInventory().setItem(1, new ItemStack(Items.COBBLESTONE, 4));
+        ItemMachine machine = live(helper, stack);
+        RuntimeMenu menu = RuntimeMenu.server(71, player.getInventory(), new ItemHost(machine, player, 0, stack), BlockPos.ZERO).orElseThrow();
+        int machineSlots = menu.machineSlotCount();
+        int hotbar0 = machineSlots + 27; // inventory panel: 27 main slots, then the hotbar
+        helper.assertTrue(menu.stillValid(player), "valid while the stack is in its slot");
+        for (ClickType type : new ClickType[] {ClickType.PICKUP, ClickType.QUICK_MOVE, ClickType.THROW, ClickType.CLONE, ClickType.PICKUP_ALL}) {
+            menu.clicked(hotbar0, 0, type, player);
+            helper.assertTrue(player.getInventory().getItem(0) == stack && menu.getCarried().isEmpty(), "locked against " + type);
+        }
+        menu.clicked(hotbar0 + 1, 0, ClickType.SWAP, player); // number key 1 over the cobblestone: would swap into slot 0
+        helper.assertTrue(player.getInventory().getItem(0) == stack, "a number-key swap into the locked slot is refused");
+        menu.clicked(hotbar0 + 1, 0, ClickType.PICKUP, player); // take the cobblestone
+        menu.clicked(0, 0, ClickType.PICKUP, player); // put it into the machine's input
+        helper.assertTrue(saved(stack, "input") == 4, "written to the stack before the click returned: " + saved(stack, "input"));
+        player.getInventory().setItem(0, ItemStack.EMPTY);
+        helper.assertTrue(!menu.stillValid(player), "the screen closes once the stack leaves its slot");
+        helper.succeed();
+    }
+
+    /**
+     * A machine with contents does not go into container items or another item machine; a stack that would take the state
+     * over the size limit is refused.
+     */
+    @GameTest(template = "empty_3x3x3")
+    public static void nestingAndOversizedStatesAreRefused(GameTestHelper helper) {
+        ServerPlayer player = player(helper);
+        ItemStack full = machine("pocket_press");
+        feed(helper, full, 1);
+        helper.assertTrue(!full.canFitInsideContainerItems(), "no shulker box or bundle for a machine with contents");
+        helper.assertTrue(machine("pocket_press").canFitInsideContainerItems(), "a never used one fits");
+        ItemStack emptied = machine("pocket_press");
+        live(helper, emptied); // gets a state, holding nothing
+        helper.assertTrue(emptied.has(ApparatusContentsHandler.STATE) && emptied.canFitInsideContainerItems(), "an empty one fits");
+        ItemStack host = machine("hand_press");
+        player.getInventory().setItem(0, host);
+        ItemMachine machine = live(helper, host);
+        RuntimeMenu menu = RuntimeMenu.server(72, player.getInventory(), new ItemHost(machine, player, 0, host), BlockPos.ZERO).orElseThrow();
+        helper.assertTrue(!menu.getSlot(0).mayPlace(full), "an item machine with contents does not go inside another");
+        ItemStack huge = new ItemStack(Items.COBBLESTONE);
+        CompoundTag big = new CompoundTag();
+        big.putString("filler", "x".repeat(70_000));
+        huge.set(DataComponents.CUSTOM_DATA, CustomData.of(big));
+        helper.assertTrue(!menu.getSlot(0).mayPlace(huge), "a stack over the state size limit is refused (FA-RT-008)");
+        helper.assertTrue(menu.getSlot(0).mayPlace(new ItemStack(Items.COBBLESTONE)), "an ordinary input is accepted");
+        helper.succeed();
+    }
+
+    /** The screen stays open past the time an unused machine is dropped, even when its mode is not met (on_use, not used). */
+    @GameTest(template = "empty_3x3x3", timeoutTicks = 400)
+    public static void anOpenScreenKeepsItsMachine(GameTestHelper helper) {
+        ServerPlayer player = player(helper);
+        ItemStack stack = machine("use_press");
+        player.getInventory().setItem(0, stack);
+        player.getInventory().setItem(1, new ItemStack(Items.COBBLESTONE, 2));
+        ItemMachine machine = live(helper, stack);
+        RuntimeMenu menu = RuntimeMenu.server(73, player.getInventory(), new ItemHost(machine, player, 0, stack), BlockPos.ZERO).orElseThrow();
+        for (int t = 1; t <= 300; t++) {
+            int at = t;
+            helper.runAfterDelay(t, () -> {
+                player.getInventory().tick();
+                helper.assertTrue(menu.stillValid(player), "still valid " + at + " ticks in"); // the server checks every tick
+                ItemMachines.sweep(helper.getLevel().getGameTime()); // as the server does each tick (in case its tick runs first)
+            });
+        }
+        helper.runAfterDelay(302, () -> {
+            int hotbar1 = menu.machineSlotCount() + 28;
+            menu.clicked(hotbar1, 0, ClickType.PICKUP, player);
+            menu.clicked(0, 0, ClickType.PICKUP, player);
+            helper.assertTrue(saved(stack, "input") == 2, "a click still lands after 300 ticks (the server sweeps unused machines every second)");
+            helper.succeed();
+        });
+    }
+}

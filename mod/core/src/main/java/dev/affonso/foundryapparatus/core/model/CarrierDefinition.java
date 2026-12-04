@@ -29,6 +29,16 @@ public sealed interface CarrierDefinition
 
     enum ItemOperationMode { ON_USE, IN_HAND, IN_INVENTORY, CURIO_TRINKET }
 
+    /** How a player opens an item machine's screen. */
+    enum ScreenOpening {
+        /** Using the item opens it. */
+        USE,
+        /** Using the item while sneaking opens it (plain use runs an {@code on_use} machine). */
+        SNEAK_USE,
+        /** The item has no screen to open, even when it declares a GUI. */
+        NEVER
+    }
+
     /** A machine occupying one block. */
     record SingleBlockCarrier(
             BlockPhysicalProperties properties,
@@ -308,13 +318,19 @@ public sealed interface CarrierDefinition
      *
      * @param maxStackSize effective stack size (clamped to 1 when the item is stateful, {@code FA-PF-009})
      * @param declaredMaxStackSize value written by the author
+     * @param openScreen how its screen opens ({@code sneak_use} by default when it runs {@code on_use}, else {@code use})
      */
     record ItemCarrier(Set<ItemOperationMode> operationModes, int maxStackSize, int declaredMaxStackSize,
-            Optional<String> barBinding) implements CarrierDefinition {
+            Optional<String> barBinding, ScreenOpening openScreen) implements CarrierDefinition {
 
         public ItemCarrier {
             operationModes = Collections.unmodifiableSet(operationModes.isEmpty()
                     ? EnumSet.noneOf(ItemOperationMode.class) : EnumSet.copyOf(operationModes));
+        }
+
+        /** The default way to open the screen: sneaking when plain use already runs the machine. */
+        public static ScreenOpening defaultOpening(Set<ItemOperationMode> modes) {
+            return modes.contains(ItemOperationMode.ON_USE) ? ScreenOpening.SNEAK_USE : ScreenOpening.USE;
         }
     }
 }

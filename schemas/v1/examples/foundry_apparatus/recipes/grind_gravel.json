@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "id": "example:grind_gravel",
+  "type": "foundry_apparatus:machine_recipe",
+  "machines": [
+    "example:hand_grinder"
+  ],
+  "duration": 40,
+  "inputs": [
+    {
+      "type": "foundry_apparatus:item",
+      "id": "minecraft:gravel",
+      "amount": 1
+    }
+  ],
+  "outputs": [
+    {
+      "type": "foundry_apparatus:item",
+      "id": "minecraft:sand",
+      "amount": 1
+    }
+  ]
+}
