@@ -16,7 +16,9 @@ import net.neoforged.neoforge.capabilities.BlockCapability;
  *         connections -> new ManaHandler(connections)));
  * }</pre>
  *
- * Provisional before 1.0: machines expose these capabilities once the first bridge (Mekanism) wires them.
+ * Machines (single blocks and controller multiblocks) expose the capability on every face that reaches storages of the
+ * bound type, applying the face's side mode, the storage direction and its per-tick limit. Hatches and item machines don't
+ * yet. Provisional before 1.0.
  */
 public final class NeoForgeConnectorBindings {
 

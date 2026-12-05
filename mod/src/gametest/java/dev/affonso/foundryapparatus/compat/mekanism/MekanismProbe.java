@@ -79,6 +79,20 @@ final class MekanismProbe {
         return "";
     }
 
+    static String unknownChemicalStays(GameTestHelper helper, BlockPos pos, Direction side, ExtensionResourceStorage gas) {
+        IChemicalHandler h = handler(helper, pos, side);
+        if (h == null) {
+            return "no chemical handler on " + side;
+        }
+        if (!h.getChemicalInTank(0).isEmpty()) {
+            return "Mekanism can't see a chemical it doesn't know: " + h.getChemicalInTank(0);
+        }
+        if (!h.extractChemical(0, 100, Action.EXECUTE).isEmpty() || gas.amount() != 200) {
+            return "a chemical Mekanism doesn't know is never taken out: " + gas.amount();
+        }
+        return "";
+    }
+
     static String pipeIn(GameTestHelper helper, BlockPos pos, Direction side, long amount) {
         IChemicalHandler h = handler(helper, pos, side);
         if (h == null) {

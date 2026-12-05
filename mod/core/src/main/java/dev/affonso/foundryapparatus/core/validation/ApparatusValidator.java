@@ -388,7 +388,8 @@ public final class ApparatusValidator {
      * {@code max_output_per_tick}, {@code default_sides} and {@code side_modes}. Options that could never have an effect on
      * this storage are reported.
      */
-    private static AutomationSpec automation(ObjectReader s, StorageSlotSpec.Direction direction, boolean pipeable, boolean xp) {
+    private static AutomationSpec automation(ObjectReader s, StorageSlotSpec.Direction direction, boolean pipeable, boolean xp,
+            boolean addon) {
         Optional<JsonObject> raw = s.object("automation", false);
         if (raw.isEmpty()) {
             return AutomationSpec.DEFAULT;
@@ -430,6 +431,14 @@ public final class ApparatusValidator {
         }
         if (maxOut.isPresent() && direction == StorageSlotSpec.Direction.IN) {
             a.domain("max_output_per_tick", lexeme(a.raw("max_output_per_tick")), "an input storage gives nothing out to automation");
+        }
+        if (addon) {
+            for (String field : List.of("auto_eject", "auto_pull")) {
+                if (a.has(field)) {
+                    a.domain(field, lexeme(a.raw(field)), "addon resource types (such as chemicals) are never moved by automatic eject or pull: '"
+                            + field + "' has no effect");
+                }
+            }
         }
         if (xp) {
             for (String field : List.of("auto_eject", "auto_pull")) {
@@ -511,7 +520,9 @@ public final class ApparatusValidator {
             XpFluidSpec xpFluid = xpFluid(s, type.filter(ResourceTypeDescriptor.XP::equals).isPresent());
             // every type but redstone can meet automation: addon types (Mekanism chemicals...) through their connector
             boolean pipeable = type.filter(t -> !t.equals(ResourceTypeDescriptor.REDSTONE)).isPresent();
-            AutomationSpec automation = automation(s, direction, pipeable || type.isEmpty(), type.filter(ResourceTypeDescriptor.XP::equals).isPresent());
+            boolean addonType = type.filter(t -> ResourceTypeDescriptor.baseTypes().stream().noneMatch(b -> b.id().equals(t))).isPresent();
+            AutomationSpec automation = automation(s, direction, pipeable || type.isEmpty(), type.filter(ResourceTypeDescriptor.XP::equals).isPresent(),
+                    addonType);
             List<StorageSlotSpec.ResourceRef> filter = new ArrayList<>();
             for (ObjectReader f : s.objects("filter", false)) {
                 f.allow("id", "tag");

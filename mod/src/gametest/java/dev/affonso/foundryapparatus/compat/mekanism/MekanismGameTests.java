@@ -116,6 +116,19 @@ public final class MekanismGameTests {
         helper.succeed();
     }
 
+    /** A chemical Mekanism no longer knows (its addon was removed) is never drained away and destroyed. */
+    @GameTest(template = "empty_3x3x3")
+    public static void anUnknownChemicalIsNeverDestroyed(GameTestHelper helper) {
+        if (skip(helper)) {
+            return;
+        }
+        ExtensionResourceStorage gas = storage(place(helper).instance().orElseThrow(), "gas");
+        gas.insert(Optional.of(Identifier.of("removed_addon", "plasma")), 200, false);
+        String problem = MekanismProbe.unknownChemicalStays(helper, helper.absolutePos(POS), Direction.UP, gas);
+        helper.assertTrue(problem.isEmpty(), problem);
+        helper.succeed();
+    }
+
     /** A filled chemical tank comes back from the block entity's real save, kind and amount. */
     @GameTest(template = "empty_3x3x3")
     public static void aChemicalTankSurvivesSaveAndLoad(GameTestHelper helper) {
