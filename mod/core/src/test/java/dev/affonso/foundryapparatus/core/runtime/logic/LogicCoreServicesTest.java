@@ -81,6 +81,18 @@ class LogicCoreServicesTest {
     }
 
     @Test
+    void anUnloadedQueueFreesItsShareSoLoadingAgainDoesNotCountTwice() {
+        ScheduledActionQueue.GlobalCounter global = new ScheduledActionQueue.GlobalCounter();
+        ScheduledActionQueue q = new ScheduledActionQueue(global);
+        q.schedule(step(A, 10, true), 64, 2);
+        q.schedule(step(B, 10, true), 64, 2);
+        List<Object> saved = q.encode();
+        q.release();
+        assertEquals(0, global.pending());
+        assertEquals(0, new ScheduledActionQueue(global).decode(saved, 64, 2), "both fit again under a global cap of 2");
+    }
+
+    @Test
     void aReloadDropsOnlyTheStepsThatNoLongerExist() {
         ScheduledActionQueue q = new ScheduledActionQueue(new ScheduledActionQueue.GlobalCounter());
         q.schedule(step(A, 10, true), 64, 4096);

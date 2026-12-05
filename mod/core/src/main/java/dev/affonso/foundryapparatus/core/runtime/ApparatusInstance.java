@@ -56,6 +56,7 @@ public final class ApparatusInstance {
     private VariableStore variables;
     private List<Object> scheduledActions = new ArrayList<>();
     private dev.affonso.foundryapparatus.core.runtime.logic.ApparatusLifecycleEvents.Listener lifecycle;
+    private List<dev.affonso.foundryapparatus.core.runtime.logic.ApparatusLifecycleEvents.Event> heldEvents;
     private Map<String, Object> unknownEnvelopeKeys = new LinkedHashMap<>();
 
     ApparatusInstance(ApparatusDefinition definition, long snapshotGeneration, CarrierHostCallbacks callbacks,
@@ -215,8 +216,31 @@ public final class ApparatusInstance {
     }
 
     void publish(dev.affonso.foundryapparatus.core.runtime.logic.ApparatusLifecycleEvents.Event event) {
-        if (lifecycle != null) {
+        if (lifecycle == null) {
+            return;
+        }
+        if (heldEvents != null) {
+            heldEvents.add(event);
+        } else {
             lifecycle.onEvent(this, event);
+        }
+    }
+
+    /** From now on events wait until {@link #deliverHeldEvents()} (the engine holds them during a tick). */
+    void holdEvents() {
+        if (heldEvents == null) {
+            heldEvents = new ArrayList<>(2);
+        }
+    }
+
+    /** Delivers the held events in order; events they cause are delivered at once. */
+    void deliverHeldEvents() {
+        List<dev.affonso.foundryapparatus.core.runtime.logic.ApparatusLifecycleEvents.Event> events = heldEvents;
+        heldEvents = null;
+        if (events != null && lifecycle != null) {
+            for (var e : events) {
+                lifecycle.onEvent(this, e);
+            }
         }
     }
 

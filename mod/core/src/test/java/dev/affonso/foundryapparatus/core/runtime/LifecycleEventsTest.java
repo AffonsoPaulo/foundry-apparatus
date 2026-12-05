@@ -57,6 +57,24 @@ class LifecycleEventsTest {
                 "setting the same value is not a change");
     }
 
+    /** A listener that changes a variable while the machine pauses must still wake it (events wait until the tick ends). */
+    @Test
+    void aListenerActsAfterTheTickSoItsWakeIsNotOverwritten() {
+        ApparatusInstance press = engine.createInstance(machine("example:thermal_press"), 1, CarrierHostCallbacks.NONE, Optional.empty());
+        ((ItemResourceStorage) press.storage("input").orElseThrow()).insert(ItemVariant.of("minecraft:iron_ingot"), 1, false);
+        press.setLifecycleListener((m, e) -> {
+            if (e.kind() == Kind.STATE_CHANGED && e.to().equals("PAUSED")) {
+                m.setVariable("heat", 700); // logic reacting to the pause
+            }
+        });
+        for (int t = 0; t < 3 && !press.state().name().equals("PAUSED"); t++) {
+            engine.tick(press, index, EnvironmentSnapshot.NONE, true);
+        }
+        assertEquals("PAUSED", press.state().name(), "no energy: it pauses (" + press.reasonCode() + ")");
+        assertEquals(Double.valueOf(700), press.variables().value("heat").orElse(null));
+        assertTrue(!press.isDormant(), "the change made by the listener woke the machine for the next tick");
+    }
+
     @Test
     void structureChangesArePublishedAndNothingWithoutAListener() {
         ApparatusInstance press = press();

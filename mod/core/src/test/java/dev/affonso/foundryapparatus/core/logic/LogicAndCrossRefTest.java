@@ -158,6 +158,29 @@ class LogicAndCrossRefTest {
         assertEquals(16, ExecutableLogicPlanCompiler.stepId("x", "y").length());
     }
 
+    /** Contract vocabulary 4.3: an action's own id names its step, so reordering keeps it; without an id the index does. */
+    @Test
+    void actionIdsNameTheirStepsAndSurviveReordering() {
+        String vent = "{\"id\": \"vent\", \"type\": \"add_variable\", \"params\": {\"variable\": \"heat\", \"amount\": 5}}";
+        String off = "{\"type\": \"set_variable\", \"params\": {\"variable\": \"on\", \"value\": false}}";
+        String template = """
+                {"schema_version": 1, "id": "mypack:rules", "rules": [{"id": "heat",
+                   "trigger": {"type": "recipe_completed"}, "actions": [%s]}]}
+                """;
+        ApparatusDefinition m = machine();
+        ExecutableLogicPlanCompiler compiler = new ExecutableLogicPlanCompiler(ctx.out(), ctx.environment().vocabulary(), 256, 512);
+        java.util.function.Function<String, List<String>> ids = actions -> compiler.compile(m.id(), "mypack:rules",
+                        reloadable.logic(json(template.formatted(actions)), "logic/rules.json").orElseThrow(), m.variables())
+                .stepsByTrigger().values().iterator().next().get(0).body().stream().map(ExecutableLogicPlan.PlanNode::stepId).toList();
+        List<String> first = ids.apply(vent + ", " + off);
+        List<String> swapped = ids.apply(off + ", " + vent);
+        // reference value computed independently: SHA-256("mypack:rules|rule/heat/actions/@vent"), first 8 bytes
+        assertEquals("eed93eb8cdac9833", first.get(0));
+        assertEquals(first.get(0), swapped.get(1), "the action with an id keeps its step when moved");
+        assertEquals(ExecutableLogicPlanCompiler.stepId("mypack:rules", "rule/heat/actions/1"), first.get(1), "no id: the index names it");
+        assertEquals(ExecutableLogicPlanCompiler.stepId("mypack:rules", "rule/heat/actions/0"), swapped.get(0));
+    }
+
     // ------------------------------------------------------------------ vocabulary
 
     private void logicOnMixer(String rulesJson) {

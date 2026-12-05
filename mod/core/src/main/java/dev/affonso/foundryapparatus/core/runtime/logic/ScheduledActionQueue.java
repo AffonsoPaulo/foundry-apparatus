@@ -98,6 +98,14 @@ public final class ScheduledActionQueue {
 
     /** Drops every step (the machine was broken, disassembled or its item destroyed). */
     public void cancelAll() {
+        release();
+    }
+
+    /**
+     * The queue is let go without running its steps (the machine unloaded, or its state is replaced by a saved one that
+     * holds them): its share of the global cap is freed so loading the steps again does not count them twice.
+     */
+    public void release() {
         global.pending.addAndGet(-entries.size());
         entries.clear();
     }

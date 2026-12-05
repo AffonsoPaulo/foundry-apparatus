@@ -98,6 +98,21 @@ public final class ApparatusRuntimeEngine {
      * @param hostActive {@code false} when the host cannot operate (item outside its active mode, unloaded chunks)
      */
     public void tick(ApparatusInstance instance, MachineRecipeIndex index, EnvironmentSnapshot environment, boolean hostActive) {
+        if (!instance.hasLifecycleListener()) {
+            tickNow(instance, index, environment, hostActive);
+            return;
+        }
+        // Events raised during the tick reach logic only after it, so a listener never acts on a half-updated machine
+        // (for example, a variable it sets is not overwritten by the dormancy decided later in the same tick).
+        instance.holdEvents();
+        try {
+            tickNow(instance, index, environment, hostActive);
+        } finally {
+            instance.deliverHeldEvents();
+        }
+    }
+
+    private void tickNow(ApparatusInstance instance, MachineRecipeIndex index, EnvironmentSnapshot environment, boolean hostActive) {
         if (instance.isDormant() || !hostActive || instance.isReadOnlyProtected()) {
             return;
         }
