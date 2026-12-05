@@ -79,7 +79,7 @@ public class SingleApparatusBlock extends BaseEntityBlock implements MachineBloc
                         ? m.placementFacing() : dev.affonso.foundryapparatus.core.model.CarrierDefinition.PlacementFacing.PLAYER;
         this.shapes = BlockShapes.of(placedProperties(definition));
         this.hasGui = definition.guiRef().isPresent() || definition.inlineGui().isPresent();
-        this.showsStatus = definition.visual().hasOperationalStates();
+        this.showsStatus = definition.visual().showsStatus();
         // machines with logic may set a redstone or light level (set_redstone_output, set_light_level)
         this.hasLogic = definition.logic().isPresent() || !definition.logicRefs().isEmpty();
         this.emitsRedstone = hasLogic || definition.storages().stream().anyMatch(s -> s.resourceType().equals(ResourceTypeDescriptor.REDSTONE)
@@ -97,7 +97,7 @@ public class SingleApparatusBlock extends BaseEntityBlock implements MachineBloc
     }
 
     private static BlockBehaviour.Properties constructing(ApparatusDefinition definition) {
-        CONSTRUCTING.set(new Building(rotationOf(definition), definition.visual().hasOperationalStates(), formedPropertiesOf(definition)));
+        CONSTRUCTING.set(new Building(rotationOf(definition), definition.visual().showsStatus(), formedPropertiesOf(definition)));
         return properties(placedProperties(definition), definition.visual());
     }
 

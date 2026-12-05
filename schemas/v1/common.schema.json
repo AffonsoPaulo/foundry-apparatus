@@ -831,7 +831,7 @@
           ]
         },
         "animated_parts": {
-          "description": "Separate models that move with the machine (not active yet). Each part has its own model, a pivot and up to 16 animations.",
+          "description": "Separate models that move with the machine. Each part has its own model, a pivot and up to 16 animations. State drives play now; progress, variable and event drives are not active yet.",
           "type": "array",
           "maxItems": 32,
           "items": {

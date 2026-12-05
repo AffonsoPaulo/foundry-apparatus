@@ -282,7 +282,9 @@ public final class DefinitionReader {
             }
         });
         boolean animated = false;
-        for (String key : List.of("animated_parts", "skeletal", "particles", "sounds")) {
+        // animated parts driven by the machine's state work now; progress, variable and event drives are gated one by one
+        animated = r.has("animated_parts");
+        for (String key : List.of("skeletal", "particles", "sounds")) {
             if (r.has(key)) {
                 animated = true;
                 ctx.gate().use(FeatureGate.Construct.ANIMATED_VISUALS, r.spanOf(key)).ifPresent(ctx.out()::add);
@@ -401,6 +403,9 @@ public final class DefinitionReader {
             d.allow("states", "variable", "min", "max", "event", "duration_ticks");
             d.finish();
             return Optional.empty();
+        }
+        if (!type.get().equals("state")) { // the client does not receive progress, variables or events for parts yet
+            ctx.gate().use(FeatureGate.Construct.ANIMATED_VISUALS, d.spanOf("type")).ifPresent(ctx.out()::add);
         }
         Set<String> states = Set.of();
         Optional<String> variable = Optional.empty();

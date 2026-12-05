@@ -167,6 +167,18 @@ class ScalingAndVisualFieldsTest {
                 "the part's model is checked like any other model");
     }
 
+    /** State-driven parts work; progress, variable and event drives, skeletal, particles and sounds are still informational. */
+    @Test
+    void onlyStateDrivenPartsAreActive() {
+        ApparatusDefinition def = startup.machine(json(machine(ROTOR.formatted("heat"))), "machines/press.json").orElseThrow().definition();
+        List<String> gated = ctx.out().diagnostics().stream().filter(d -> d.code().equals("FA-COMPAT-006"))
+                .map(d -> d.location().fieldPath()).toList();
+        assertEquals(List.of("/visual/skeletal", "/visual/particles", "/visual/sounds",
+                "/visual/animated_parts/0/animations/1/drive/type", "/visual/animated_parts/0/animations/2/drive/type"), gated);
+        assertEquals(3, def.visual().animatedParts().get(0).animations().size(), "all three are read into the model");
+        assertTrue(def.visual().showsStatus(), "the block carries the status its state drive reads");
+    }
+
     @Test
     void animationsReadANumberVariableOfTheMachine() {
         startup.machine(json(machine(ROTOR.formatted("haet"))), "machines/press.json");

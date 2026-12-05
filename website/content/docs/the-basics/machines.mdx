@@ -160,12 +160,12 @@ A state you leave out keeps the base look. If you only want the machine to glow 
 }
 ```
 
-When a machine has states, its block gets a `status` property (`idle`, `running`, `paused`, `errored`), so you can also write your own blockstate file for it. A blockstate file of yours always wins over the generated one.
+When a machine has states or animated parts, its block gets a `status` property (`idle`, `running`, `paused`, `errored`), so you can also write your own blockstate file for it. States without a look of their own show the base model. A blockstate file of yours always wins over the generated one.
 
 ### Moving parts, particles and sounds
 
 <Callout type="info">
-  You can already write these fields, and the [validator](/docs/digging-deeper/commands#find-and-fix-problems) checks them, but machines don't play them yet. They start working in a later release; until then the validator reminds you with an informational [`FA-COMPAT-006`](/docs/errors/fa-compat-006).
+  Animated parts moved by a `state` drive already play. Everything else here (`progress`, `variable` and `event` drives, `skeletal`, `particles` and `sounds`) is checked by the [validator](/docs/digging-deeper/commands#find-and-fix-problems) but not played yet; until it is, the validator reminds you with an informational [`FA-COMPAT-006`](/docs/errors/fa-compat-006) on each of them.
 </Callout>
 
 Four more fields bring a machine to life:
@@ -222,6 +222,8 @@ Four more fields bring a machine to life:
 
     `translate`, `scale` and `oscillate` go back to rest when they stop. With `period_ticks`, `translate` and `scale` go out and back once per period while they play; without it, they follow the drive.
   - `drive`, what moves it: `state` (while the machine is in one of `states`), `progress` (with the recipe progress), `variable` (with one of the machine's number [variables](#variables), between `min` and `max`, default `0` and `1`) or `event` (for `duration_ticks`, default `20`, after a [logic](/docs/reference/logic-schema) event of that name; firing it again restarts it). With `progress` and `variable`, the movement is scaled by how far along they are.
+  - **Directions:** a positive `rotate` speed or `oscillate` angle turns counter-clockwise when you look from the positive end of the axis (from above for `y`). Parts follow the block when it is placed facing another way. A speed above 180 degrees per tick may look as if it turned backwards, like a wheel in a film.
+  - **Players can turn moving parts off** (`visuals.decorative_animations` in their client config) or limit how far away they move (`visuals.animation_cull_distance`, 48 blocks by default). Parts then hold still but are still drawn.
   - **Several animations on one part:** animations on different movements (turning around `y`, moving along `y`, growing...) all play together. When two animations move the part the same way, an `event` wins over a `state`, and a `state` wins over `progress` and `variable`.
 - **`skeletal`**: a model animated with [GeckoLib](https://modrinth.com/mod/geckolib), used when that mod is installed. Name the `model`, the `animations` file, which animation plays in each state (`states`) and on each event (`events`). Without GeckoLib, the machine uses its `fallback`: `static` (the normal model, the default) or `animated_parts`. When GeckoLib is not installed, the validator tells you so with a warning ([`FA-COMPAT-001`](/docs/errors/fa-compat-001)), so you know the fallback is what players will see.
 - **`particles`**: up to 16 emitters, each with a `particle`, the `states` it plays in, where it starts (`offset`, in blocks from the machine's corner), how far around that it spreads (`spread`), and `count` particles every `interval_ticks`.

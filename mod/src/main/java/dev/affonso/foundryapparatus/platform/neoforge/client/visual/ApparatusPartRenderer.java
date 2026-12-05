@@ -1,0 +1,137 @@
+package dev.affonso.foundryapparatus.platform.neoforge.client.visual;
+
+import dev.affonso.foundryapparatus.mod.client.visual.ClientVisualSettings;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import dev.affonso.foundryapparatus.core.model.AnimatedPartSpec;
+import dev.affonso.foundryapparatus.core.runtime.visual.PartAnimationEvaluator;
+import dev.affonso.foundryapparatus.core.runtime.visual.PartTransforms;
+import dev.affonso.foundryapparatus.mod.block.ApparatusHostBlockEntity;
+import dev.affonso.foundryapparatus.mod.block.MachineStatus;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
+import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
+import net.minecraft.client.resources.model.BakedModel;
+import net.minecraft.client.resources.model.ModelResourceLocation;
+import net.minecraft.core.Direction;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.client.RenderTypeHelper;
+import net.neoforged.neoforge.client.model.data.ModelData;
+import org.joml.Matrix4f;
+
+/**
+ * Draws a machine's {@code animated_parts} (spec 003 US5). Registered on the machine block entity type; machines without
+ * parts return on the first line, so they cost one list check per frame and nothing else.
+ *
+ * <p>Each part is its own model, loaded as an extra model ({@link #partModel}), moved by {@link PartAnimationEvaluator}
+ * and placed by {@link PartTransforms}. The evaluator advances once per game tick (it catches up at most a second after
+ * the block was off screen, and stops while the game is paused because game time does), and only within the client's
+ * {@code visuals.animation_cull_distance} with {@code visuals.decorative_animations} on; otherwise parts hold still.
+ */
+public final class ApparatusPartRenderer<T extends ApparatusHostBlockEntity> implements BlockEntityRenderer<T> {
+
+    private static final int MAX_CATCH_UP_TICKS = 20;
+
+    public ApparatusPartRenderer(BlockEntityRendererProvider.Context context) {
+    }
+
+    /** The extra model of a part ({@code ns:block/rotor} reads {@code assets/ns/models/block/rotor.json}). */
+    public static ModelResourceLocation partModel(dev.affonso.foundryapparatus.core.api.Identifier id) {
+        return ModelResourceLocation.standalone(ResourceLocation.fromNamespaceAndPath(id.namespace(), id.path()));
+    }
+
+    /** Per block: one evaluator and state per part, and the game time last advanced to. */
+    private static final class Animations {
+        final List<AnimatedPartSpec> parts;
+        final List<PartAnimationEvaluator> evaluators = new ArrayList<>();
+        final List<PartAnimationEvaluator.State> states = new ArrayList<>();
+        long lastTick = Long.MIN_VALUE;
+
+        Animations(List<AnimatedPartSpec> parts) {
+            this.parts = parts;
+            for (AnimatedPartSpec part : parts) {
+                PartAnimationEvaluator e = new PartAnimationEvaluator(part);
+                evaluators.add(e);
+                states.add(e.newState());
+            }
+        }
+    }
+
+    @Override
+    public void render(T entity, float partialTick, PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
+        List<AnimatedPartSpec> parts = entity.animatedParts();
+        if (parts.isEmpty() || entity.getLevel() == null) {
+            return;
+        }
+        Animations animations = entity.partAnimations() instanceof Animations a && a.parts == parts ? a : new Animations(parts);
+        entity.partAnimations(animations); // a reload with new parts starts fresh
+        BlockState state = entity.getBlockState();
+        long now = entity.getLevel().getGameTime();
+        var settings = ClientVisualSettings.get();
+        Vec3 camera = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+        boolean animate = settings.enableDecorativeAnimations()
+                && Vec3.atCenterOf(entity.getBlockPos()).closerThan(camera, settings.animationCullDistance());
+        if (animations.lastTick == Long.MIN_VALUE || !animate) {
+            animations.lastTick = now;
+        }
+        long ticks = Math.min(MAX_CATCH_UP_TICKS, Math.max(0, now - animations.lastTick));
+        animations.lastTick = now;
+        String status = state.hasProperty(MachineStatus.PROPERTY) ? state.getValue(MachineStatus.PROPERTY).getSerializedName() : "idle";
+        PartAnimationEvaluator.Inputs inputs = new PartAnimationEvaluator.Inputs(status, 0, Map.of(), Set.of());
+        for (int i = 0; i < parts.size(); i++) {
+            for (long t = 0; t < ticks; t++) {
+                animations.evaluators.get(i).tick(animations.states.get(i), inputs);
+            }
+        }
+        double yaw = 0;
+        double pitch = 0;
+        Direction facing = state.hasProperty(BlockStateProperties.HORIZONTAL_FACING) ? state.getValue(BlockStateProperties.HORIZONTAL_FACING)
+                : state.hasProperty(BlockStateProperties.FACING) ? state.getValue(BlockStateProperties.FACING) : Direction.NORTH;
+        switch (facing) {
+            case EAST -> yaw = 90;
+            case SOUTH -> yaw = 180;
+            case WEST -> yaw = 270;
+            case UP -> pitch = 270;
+            case DOWN -> pitch = 90;
+            default -> { }
+        }
+        var models = Minecraft.getInstance().getModelManager();
+        BakedModel missing = models.getMissingModel();
+        var blockRenderer = Minecraft.getInstance().getBlockRenderer().getModelRenderer();
+        for (int i = 0; i < parts.size(); i++) {
+            BakedModel model = models.getModel(partModel(parts.get(i).model()));
+            if (model == missing) {
+                continue; // the validator already reported the missing model
+            }
+            PartAnimationEvaluator.Transform transform = animations.evaluators.get(i).sample(animations.states.get(i), partialTick);
+            pose.pushPose();
+            pose.mulPose(new Matrix4f().set(PartTransforms.matrix(transform, yaw, pitch)));
+            for (RenderType type : model.getRenderTypes(state, RandomSource.create(42), ModelData.EMPTY)) {
+                blockRenderer.renderModel(pose.last(), buffers.getBuffer(RenderTypeHelper.getEntityRenderType(type, false)), state, model,
+                        1f, 1f, 1f, light, overlay, ModelData.EMPTY, type);
+            }
+            pose.popPose();
+        }
+    }
+
+    @Override
+    public AABB getRenderBoundingBox(T entity) {
+        List<AnimatedPartSpec> parts = entity.animatedParts();
+        if (parts.isEmpty()) {
+            return new AABB(entity.getBlockPos());
+        }
+        double reach = parts.stream().mapToDouble(PartTransforms::reachBlocks).max().orElse(1);
+        return AABB.ofSize(Vec3.atCenterOf(entity.getBlockPos()), reach * 2, reach * 2, reach * 2);
+    }
+}
