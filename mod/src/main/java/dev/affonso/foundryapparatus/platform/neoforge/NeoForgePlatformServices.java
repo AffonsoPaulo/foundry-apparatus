@@ -112,6 +112,26 @@ public final class NeoForgePlatformServices implements PlatformServices {
     }
 
     @Override
+    public int dynamicLight(net.minecraft.world.level.BlockGetter level, net.minecraft.core.BlockPos pos) {
+        var manager = level.getAuxLightManager(pos);
+        return manager == null ? 0 : manager.getLightAt(pos);
+    }
+
+    @Override
+    public void setDynamicLight(net.minecraft.world.level.Level level, net.minecraft.core.BlockPos pos, int light) {
+        var manager = level.getAuxLightManager(pos);
+        if (manager == null) {
+            return;
+        }
+        if (light <= 0) {
+            manager.removeLightAt(pos);
+        } else {
+            manager.setLightAt(pos, Math.min(15, light));
+        }
+        level.getLightEngine().checkBlock(pos);
+    }
+
+    @Override
     public boolean isDedicatedServer() {
         return net.neoforged.fml.loading.FMLEnvironment.dist.isDedicatedServer();
     }

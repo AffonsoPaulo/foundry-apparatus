@@ -26,6 +26,7 @@ public record VersionedSaveEnvelope(
         Optional<ActiveRecipeState> activeRecipe,
         List<Object> scheduledActions,
         Map<String, PreservedStorage> preservedStorages,
+        Map<String, Object> logicOutputs,
         Map<String, Object> unknownKeys) {
 
     /** Highest envelope version this build reads and writes. */
@@ -50,6 +51,7 @@ public record VersionedSaveEnvelope(
         variables = Collections.unmodifiableMap(new LinkedHashMap<>(variables));
         scheduledActions = List.copyOf(scheduledActions);
         preservedStorages = Collections.unmodifiableMap(new LinkedHashMap<>(preservedStorages));
+        logicOutputs = Collections.unmodifiableMap(new LinkedHashMap<>(logicOutputs));
         unknownKeys = Collections.unmodifiableMap(new LinkedHashMap<>(unknownKeys));
     }
 }

@@ -180,4 +180,53 @@ public final class LogicRuntimeGameTests {
             });
         });
     }
+
+    /** A timed redstone level powers neighbours, survives the real save path with its remaining ticks, then reverts. */
+    @GameTest(template = "empty_3x3x3", timeoutTicks = 120)
+    public static void aTimedRedstoneLevelSurvivesSavingAndReverts(GameTestHelper helper) {
+        SingleApparatusBlockEntity entity = place(helper, Direction.NORTH);
+        ApparatusInstance machine = entity.instance().orElseThrow();
+        BlockPos lamp = POS.east();
+        helper.setBlock(lamp, Blocks.REDSTONE_LAMP);
+        machine.setVariable("charge", 20.0);
+        helper.assertBlockProperty(lamp, BlockStateProperties.LIT, true);
+        var registries = helper.getLevel().registryAccess();
+        helper.runAfterDelay(10, () -> {
+            entity.loadWithComponents(entity.saveWithFullMetadata(registries), registries);
+            ApparatusInstance reloaded = entity.instance().orElseThrow();
+            helper.assertTrue(reloaded.logicRedstone() == 9, "the level came back from the save");
+            helper.assertTrue(reloaded.logicRedstoneTicks() > 20 && reloaded.logicRedstoneTicks() < 32,
+                    "with its remaining ticks, got " + reloaded.logicRedstoneTicks());
+            helper.runAfterDelay(40, () -> {
+                helper.assertTrue(entity.instance().orElseThrow().logicRedstone() == -1, "reverted");
+                helper.runAfterDelay(5, () -> { // the lamp turns off a few ticks after losing power
+                    helper.assertBlockProperty(lamp, BlockStateProperties.LIT, false);
+                    helper.succeed();
+                });
+            });
+        });
+    }
+
+    /** set_light_level lights the area around the machine, and 0 puts it out. */
+    @GameTest(template = "empty_3x3x3")
+    public static void logicLightsTheMachine(GameTestHelper helper) {
+        ApparatusInstance machine = place(helper, Direction.NORTH).instance().orElseThrow();
+        BlockPos above = helper.absolutePos(POS.above());
+        machine.setVariable("charge", 21.0);
+        // the server's light engine works off-thread: wait until it has caught up
+        java.util.concurrent.atomic.AtomicBoolean litSeen = new java.util.concurrent.atomic.AtomicBoolean();
+        helper.succeedWhen(() -> {
+            int light = helper.getLevel().getBrightness(net.minecraft.world.level.LightLayer.BLOCK, above);
+            if (!litSeen.get()) {
+                helper.assertTrue(light == 11, "light 12 at the machine gives 11 above it, got " + light);
+                litSeen.set(true);
+                machine.setVariable("charge", 22.0);
+            }
+            BlockPos at = helper.absolutePos(POS);
+            int emitted = helper.getLevel().getBlockState(at).getLightEmission(helper.getLevel(), at);
+            helper.assertTrue(emitted == 0, "0 puts it out, still emits " + emitted);
+            // other tests' machines nearby may light this spot a little, never as much as the machine did
+            helper.assertTrue(light < 11, "the area went dark again, got " + light);
+        });
+    }
 }

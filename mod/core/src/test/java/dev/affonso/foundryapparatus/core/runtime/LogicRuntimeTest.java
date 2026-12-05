@@ -803,7 +803,59 @@ class LogicRuntimeTest {
             rt.fire(logic, Identifier.parse("foundry_apparatus:custom_event"), p -> true);
             var outcome = logic.trace().last(1).get(0).actionOutcomes().get(0);
             assertNotEquals("unknown", outcome.blockedCode(), action + " has no executor");
-            assertEquals(LogicRuntime.NOT_EXECUTED_YET.contains(action), outcome.blockedCode().equals("not-executed-yet"), action);
         }
+    }
+
+    @Test
+    void redstoneAndLightNeedTheMachinesOwnBlockAndRevertAfterTheirDuration() {
+        LogicRuntime rt = runtime(Map.of());
+        String rules = """
+                [{"id": "r", "trigger": {"type": "custom_event", "params": {"event": "r"}},
+                  "actions": [{"type": "set_redstone_output", "params": {"level": 9, "duration_ticks": 3}},
+                              {"type": "set_light_level", "params": {"level": 12}}]},
+                 {"id": "s", "trigger": {"type": "custom_event", "params": {"event": "s"}},
+                  "actions": [{"type": "set_redstone_output", "params": {"level": 4}}]}]
+                """;
+        ApparatusInstance item = press();
+        MachineLogic noBlock = rt.attach(item, plan(rules), new FakeHost()).orElseThrow();
+        rt.beginTick(1);
+        event(rt, noBlock, "r");
+        assertEquals(-1, item.logicRedstone(), "a machine without its own block emits nothing");
+        assertEquals(-1, item.logicLight());
+
+        ApparatusInstance m = press();
+        FakeHost block = new FakeHost() {
+            @Override
+            public boolean hasOwnBlock() {
+                return true;
+            }
+        };
+        MachineLogic logic = rt.attach(m, plan(rules), block).orElseThrow();
+        rt.beginTick(2);
+        event(rt, logic, "r");
+        assertEquals(9, m.logicRedstone());
+        assertEquals(12, m.logicLight());
+        assertTrue(logic.needsTick(), "a timed level keeps the machine ticking");
+        Map<String, Object> saved = m.saveTree(1);
+        rt.tick(logic);
+        rt.tick(logic);
+        assertEquals(9, m.logicRedstone());
+        rt.tick(logic);
+        assertEquals(-1, m.logicRedstone(), "reverted after 3 ticks");
+        assertEquals(12, m.logicLight(), "light has no duration");
+
+        ApparatusInstance reloaded = press();
+        reloaded.loadTree(saved);
+        assertEquals(9, reloaded.logicRedstone(), "levels are saved");
+        assertEquals(3, reloaded.logicRedstoneTicks(), "with their remaining ticks");
+        assertEquals(12, reloaded.logicLight());
+
+        rt.beginTick(10);
+        event(rt, logic, "s");
+        assertEquals(4, m.logicRedstone());
+        assertEquals(0, m.logicRedstoneTicks(), "a set without a duration stays");
+        m.clearLogicOutputs();
+        assertEquals(-1, m.logicRedstone());
+        assertEquals(-1, m.logicLight());
     }
 }

@@ -40,7 +40,7 @@ public final class EnvelopeNbt {
 
     private static final Set<String> STRUCTURED = Set.of(EnvelopeCodec.ENVELOPE_VERSION, EnvelopeCodec.DATA_VERSION,
             EnvelopeCodec.DEFINITION_ID, EnvelopeCodec.OWNER_UUID, EnvelopeCodec.STORAGES, EnvelopeCodec.ACTIVE_RECIPE,
-            EnvelopeCodec.PRESERVED_STORAGES);
+            EnvelopeCodec.PRESERVED_STORAGES, EnvelopeCodec.LOGIC_OUTPUTS);
 
     private EnvelopeNbt() {
     }

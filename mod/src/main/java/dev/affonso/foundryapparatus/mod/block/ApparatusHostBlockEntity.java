@@ -51,6 +51,7 @@ public abstract class ApparatusHostBlockEntity extends BlockEntity
     private static final String ENVELOPE = "envelope";
 
     private static final String HOST = "host";
+    private static final String LOGIC_LIGHT = "logic_light";
     private static final String SIDE_CONFIG = "side_config";
     /** {@code {storage: {eject: bool, pull: bool}}}: automatic transfers that differ from the definition. */
     private static final String AUTO_TRANSFER = "auto_transfer";
@@ -105,6 +106,13 @@ public abstract class ApparatusHostBlockEntity extends BlockEntity
         showStatus(created.state()); // a block saved while running shows idle again after a restart, and vice versa
         lastEmitted = emittedPower();
         invalidateOwnCapabilities(); // storages now exist on every face
+        if (level != null && !level.isClientSide()) {
+            var platform = dev.affonso.foundryapparatus.platform.PlatformServices.get();
+            int light = Math.max(0, created.logicLight());
+            if (platform.dynamicLight(level, worldPosition) != light) {
+                platform.setDynamicLight(level, worldPosition, light); // e.g. placed back from an item that kept it
+            }
+        }
     }
 
     @Override
@@ -114,7 +122,8 @@ public abstract class ApparatusHostBlockEntity extends BlockEntity
 
     @Override
     public dev.affonso.foundryapparatus.core.runtime.logic.LogicRuntime.Host logicHost() {
-        return new dev.affonso.foundryapparatus.mod.logic.MachineLogicHost(() -> level, this::getBlockPos, () -> dev.affonso.foundryapparatus.mod.logic.MachineLogicHost.facing(front()), () -> true);
+        return new dev.affonso.foundryapparatus.mod.logic.MachineLogicHost(() -> level, this::getBlockPos, () -> dev.affonso.foundryapparatus.mod.logic.MachineLogicHost.facing(front()), () -> true)
+                .withOwnBlock();
     }
 
     @Override
@@ -405,6 +414,11 @@ public abstract class ApparatusHostBlockEntity extends BlockEntity
             host.put(SIDE_CONFIG, new CompoundTag());
         }
         writeHostExtra(host);
+        core.built().ifPresent(m -> {
+            if (m.logicLight() > 0) {
+                host.putInt(LOGIC_LIGHT, m.logicLight());
+            }
+        });
         tag.put(HOST, host);
         return tag;
     }
@@ -454,7 +468,7 @@ public abstract class ApparatusHostBlockEntity extends BlockEntity
         if (built.isEmpty()) {
             return 0;
         }
-        int power = 0;
+        int power = Math.max(0, built.get().logicRedstone()); // what the machine's logic set
         for (ResourceStorage storage : built.get().storages().values()) {
             if (storage instanceof dev.affonso.foundryapparatus.core.runtime.storage.RedstoneResourceStorage redstone
                     && redstone.direction() != StorageSlotSpec.Direction.IN) {
@@ -688,6 +702,15 @@ public abstract class ApparatusHostBlockEntity extends BlockEntity
             }
 
             @Override
+            public void onLogicLightChanged(int light) {
+                if (level != null && !level.isClientSide()) {
+                    dev.affonso.foundryapparatus.platform.PlatformServices.get().setDynamicLight(level, worldPosition, Math.max(0, light));
+                    // the loader sends this light with the chunk only: clients already watching get it with the block entity
+                    level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), net.minecraft.world.level.block.Block.UPDATE_CLIENTS);
+                }
+            }
+
+            @Override
             public void onComparatorSignalChanged() {
                 if (level != null && !level.isClientSide()) {
                     level.updateNeighbourForOutputSignal(worldPosition, getBlockState().getBlock());
@@ -747,6 +770,11 @@ public abstract class ApparatusHostBlockEntity extends BlockEntity
             readHostExtra(pendingHost);
             if (level != null && level.isClientSide()) {
                 level.invalidateCapabilities(worldPosition);
+                int light = pendingHost.getInt(LOGIC_LIGHT);
+                var platform = dev.affonso.foundryapparatus.platform.PlatformServices.get();
+                if (platform.dynamicLight(level, worldPosition) != light) {
+                    platform.setDynamicLight(level, worldPosition, light); // the light machine logic set
+                }
             }
         } else {
             redstoneChoice = null;

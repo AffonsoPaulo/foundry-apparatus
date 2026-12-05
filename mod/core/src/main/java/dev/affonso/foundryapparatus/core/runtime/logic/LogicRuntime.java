@@ -60,7 +60,6 @@ public final class LogicRuntime {
     private static final String NS = "foundry_apparatus";
 
     /** Built-in types this runtime does not execute yet; they do nothing (traced) until their executor exists. */
-    public static final Set<String> NOT_EXECUTED_YET = Set.of("set_redstone_output", "set_light_level");
 
     /** Triggers this runtime fires itself (machine lifecycle, intervals, buttons, custom events). */
     public static final Set<String> CORE_TRIGGERS = Set.of("recipe_started", "recipe_completed", "state_changed", "formed", "disassembled",
@@ -101,6 +100,11 @@ public final class LogicRuntime {
         default long offset(int dx, int dy, int dz) {
             long a = anchorPos();
             return WorldActionPort.pack(WorldActionPort.x(a) + dx, WorldActionPort.y(a) + dy, WorldActionPort.z(a) + dz);
+        }
+
+        /** Whether the machine has a block of its own that can emit redstone and light (block machines and controllers). */
+        default boolean hasOwnBlock() {
+            return false;
         }
 
         /** Whether the block at {@code pos} matches a {@code BlockMatcher}; unknown when it cannot be read (unloaded). */
@@ -157,7 +161,7 @@ public final class LogicRuntime {
 
         /** Whether the host must tick it: pending delayed steps or interval triggers. */
         public boolean needsTick() {
-            return !queue.isEmpty() || plan.stepsByTrigger().containsKey(Identifier.of(NS, "interval"));
+            return !queue.isEmpty() || plan.stepsByTrigger().containsKey(Identifier.of(NS, "interval")) || machine.logicRedstoneTicks() > 0;
         }
     }
 
@@ -298,6 +302,7 @@ public final class LogicRuntime {
     /** One tick of a loaded machine: its delayed steps count down (and run when due) and interval triggers fire. */
     public void tick(MachineLogic logic) {
         logic.ticksAlive++;
+        logic.machine.tickLogicOutputs(); // a timed redstone level reverts
         boolean saved = logic.queue.hasGameSteps();
         for (ScheduledAction due : logic.queue.tick()) {
             DelayStep step = logic.delays.get(due.stepId());
@@ -613,7 +618,18 @@ public final class LogicRuntime {
                         blocked = "FA-RT-057";
                     }
                 }
-                default -> blocked = NOT_EXECUTED_YET.contains(type.path()) ? "not-executed-yet" : "unknown";
+                case "set_redstone_output", "set_light_level" -> {
+                    if (!logic.host.hasOwnBlock()) {
+                        blocked = "no-own-block"; // item machines and controller-less structures have no block to emit from
+                    } else if (type.path().equals("set_light_level")) {
+                        logic.machine.setLogicLight(Math.max(0, Math.min(15, intParam(p, "level", 0))));
+                        applied = true;
+                    } else {
+                        logic.machine.setLogicRedstone(Math.max(0, Math.min(15, intParam(p, "level", 0))), Math.max(0, intParam(p, "duration_ticks", 0)));
+                        applied = true;
+                    }
+                }
+                default -> blocked = "unknown";
             }
             if (blocked.isEmpty() && !applied && !type.path().endsWith("_variable")) {
                 applied = true;

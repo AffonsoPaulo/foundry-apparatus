@@ -49,6 +49,7 @@ public final class MachineLogicHost implements LogicRuntime.Host {
     private final Supplier<Rotation> rotation;
     private final Supplier<Boolean> spatial;
     private final WorldActionPort world;
+    private boolean ownBlock;
     private EnvironmentSnapshot environment;
     private long environmentTick = Long.MIN_VALUE;
 
@@ -89,6 +90,17 @@ public final class MachineLogicHost implements LogicRuntime.Host {
     @Nullable
     private Level level() {
         return level.get();
+    }
+
+    /** The machine is a block of its own (block machines, controllers): it can emit redstone and light. */
+    public MachineLogicHost withOwnBlock() {
+        this.ownBlock = true;
+        return this;
+    }
+
+    @Override
+    public boolean hasOwnBlock() {
+        return ownBlock;
     }
 
     @Override

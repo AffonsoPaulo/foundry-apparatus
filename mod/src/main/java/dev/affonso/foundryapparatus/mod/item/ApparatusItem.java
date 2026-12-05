@@ -157,7 +157,7 @@ public final class ApparatusItem extends Item {
             }
             CompoundTag envelope = state.copyTag();
             boolean empty = !envelope.contains("active_recipe") && !envelope.contains("preserved_storages")
-                    && !envelope.contains("scheduled_actions");
+                    && !envelope.contains("scheduled_actions") && !envelope.contains("logic_outputs");
             CompoundTag storages = envelope.getCompound("storages");
             for (String id : storages.getAllKeys()) {
                 CompoundTag payload = storages.getCompound(id);

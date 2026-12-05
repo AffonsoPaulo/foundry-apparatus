@@ -25,9 +25,11 @@ public final class EnvelopeCodec {
     public static final String ACTIVE_RECIPE = "active_recipe";
     public static final String SCHEDULED_ACTIONS = "scheduled_actions";
     public static final String PRESERVED_STORAGES = "preserved_storages";
+    /** Redstone and light levels machine logic set: {@code redstone}, {@code redstone_ticks} (remaining), {@code light}. */
+    public static final String LOGIC_OUTPUTS = "logic_outputs";
 
     private static final Set<String> KNOWN = Set.of(ENVELOPE_VERSION, DATA_VERSION, DEFINITION_ID, OWNER_UUID, STORAGES,
-            VARIABLES, ACTIVE_RECIPE, SCHEDULED_ACTIONS, PRESERVED_STORAGES);
+            VARIABLES, ACTIVE_RECIPE, SCHEDULED_ACTIONS, PRESERVED_STORAGES, LOGIC_OUTPUTS);
 
     /** Decode outcome. */
     public sealed interface DecodeResult permits Decoded, NewerVersion, Unreadable {
@@ -83,6 +85,9 @@ public final class EnvelopeCodec {
             });
             tree.put(PRESERVED_STORAGES, preserved);
         }
+        if (!e.logicOutputs().isEmpty()) {
+            tree.put(LOGIC_OUTPUTS, new LinkedHashMap<>(e.logicOutputs()));
+        }
         tree.putAll(e.unknownKeys());
         return tree;
     }
@@ -124,6 +129,7 @@ public final class EnvelopeCodec {
                             map(entry.get("payload"), "payload")));
                 });
             }
+            Map<String, Object> outputs = tree.get(LOGIC_OUTPUTS) instanceof Map<?, ?> o ? stringKeys(o) : Map.of();
             Map<String, Object> unknown = new LinkedHashMap<>();
             tree.forEach((k, v) -> {
                 if (!KNOWN.contains(k)) {
@@ -131,7 +137,7 @@ public final class EnvelopeCodec {
                 }
             });
             return new Decoded(new VersionedSaveEnvelope(version, dataVersion, definition, owner, storages, variables, active,
-                    scheduled, preserved, unknown));
+                    scheduled, preserved, outputs, unknown));
         } catch (RuntimeException e) {
             return new Unreadable(e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage(), tree);
         }

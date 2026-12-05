@@ -82,6 +82,12 @@ public interface PlatformServices {
     boolean placeAs(net.minecraft.server.level.ServerLevel level, net.minecraft.server.level.ServerPlayer player,
             net.minecraft.core.BlockPos pos, net.minecraft.world.level.block.state.BlockState state);
 
+    /** A block's extra light level kept by the loader with the chunk (0 when none or unreadable). */
+    int dynamicLight(net.minecraft.world.level.BlockGetter level, net.minecraft.core.BlockPos pos);
+
+    /** Sets ({@code 1..15}) or removes ({@code 0}) a block's extra light level; the loader saves it and syncs clients. */
+    void setDynamicLight(net.minecraft.world.level.Level level, net.minecraft.core.BlockPos pos, int light);
+
     /** Whether the running server is a dedicated server (false on the client and in single player). */
     boolean isDedicatedServer();
 

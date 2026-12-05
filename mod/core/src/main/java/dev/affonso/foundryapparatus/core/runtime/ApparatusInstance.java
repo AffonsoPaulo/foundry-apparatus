@@ -36,6 +36,9 @@ public final class ApparatusInstance {
     private long snapshotGeneration;
     private Optional<UUID> ownerUuid;
     private final CarrierHostCallbacks callbacks;
+    private int logicRedstone = -1;
+    private int logicRedstoneTicks;
+    private int logicLight = -1;
     private final Map<String, ResourceStorage> storages;
     private final Map<String, PreservedStorage> preservedStorages = new LinkedHashMap<>();
     private final DeltaSyncTracker syncTracker = new DeltaSyncTracker();
@@ -490,6 +493,88 @@ public final class ApparatusInstance {
         snapshotGeneration = generation;
     }
 
+    // ------------------------------------------------------------------------------------------ logic outputs
+
+    /** The redstone level machine logic set ({@code -1}: none; the storages' own signal applies). */
+    public int logicRedstone() {
+        return logicRedstone;
+    }
+
+    /** Ticks until the logic redstone level reverts ({@code 0}: it stays). */
+    public int logicRedstoneTicks() {
+        return logicRedstoneTicks;
+    }
+
+    /** The light level machine logic set ({@code -1}: none). */
+    public int logicLight() {
+        return logicLight;
+    }
+
+    /**
+     * Sets the logic redstone level for {@code ticks} ticks ({@code 0}: until changed). Neighbours hear it only when the
+     * level actually changes; a later set without a duration cancels a pending revert.
+     */
+    public void setLogicRedstone(int level, int ticks) {
+        int clamped = Math.max(-1, Math.min(15, level));
+        boolean changed = clamped != logicRedstone;
+        boolean timerChanged = ticks != logicRedstoneTicks;
+        logicRedstone = clamped;
+        logicRedstoneTicks = clamped < 0 ? 0 : Math.max(0, ticks);
+        if (changed || timerChanged) {
+            callbacks.onPersistDirty();
+        }
+        if (changed) {
+            callbacks.onComparatorSignalChanged(); // the host compares its output and updates neighbours
+        }
+    }
+
+    /** Sets the logic light level ({@code -1}: none); the world's light updates only when it changes. */
+    public void setLogicLight(int level) {
+        int clamped = Math.max(-1, Math.min(15, level));
+        if (clamped != logicLight) {
+            logicLight = clamped;
+            callbacks.onPersistDirty();
+            callbacks.onLogicLightChanged(clamped);
+        }
+    }
+
+    /** One logic tick: a timed redstone level counts down and reverts. Returns whether a revert is still pending. */
+    public boolean tickLogicOutputs() {
+        if (logicRedstoneTicks > 0) {
+            logicRedstoneTicks--;
+            if (logicRedstoneTicks == 0) {
+                setLogicRedstone(-1, 0);
+            } else {
+                callbacks.onPersistDirty();
+            }
+        }
+        return logicRedstoneTicks > 0;
+    }
+
+    /** The machine's logic was removed (reload): nothing it set keeps acting. */
+    public void clearLogicOutputs() {
+        setLogicRedstone(-1, 0);
+        setLogicLight(-1);
+    }
+
+    private Map<String, Object> encodeLogicOutputs() {
+        Map<String, Object> out = new LinkedHashMap<>();
+        if (logicRedstone >= 0) {
+            out.put("redstone", logicRedstone);
+            if (logicRedstoneTicks > 0) {
+                out.put("redstone_ticks", logicRedstoneTicks);
+            }
+        }
+        if (logicLight >= 0) {
+            out.put("light", logicLight);
+        }
+        return out;
+    }
+
+    private static int clampLevel(Object o) {
+        return o instanceof Number n ? Math.max(0, Math.min(15, n.intValue())) : -1;
+    }
+
     CarrierHostCallbacks callbacks() {
         return callbacks;
     }
@@ -520,7 +605,8 @@ public final class ApparatusInstance {
         }
         VersionedSaveEnvelope envelope = new VersionedSaveEnvelope(VersionedSaveEnvelope.SUPPORTED_VERSION, dataVersion,
                 definition.id(), ownerUuid, payloads, variables.encode(), activeRecipe,
-                scheduledSource != null ? scheduledSource.get() : scheduledActions, preservedStorages, unknownEnvelopeKeys);
+                scheduledSource != null ? scheduledSource.get() : scheduledActions, preservedStorages, encodeLogicOutputs(),
+                unknownEnvelopeKeys);
         return EnvelopeCodec.encode(envelope);
     }
 
@@ -567,6 +653,9 @@ public final class ApparatusInstance {
             callbacks.onPersistDirty(); // save the reset now, so it is reported only once
         }
         scheduledActions = new ArrayList<>(e.scheduledActions());
+        logicRedstone = clampLevel(e.logicOutputs().get("redstone"));
+        logicRedstoneTicks = logicRedstone < 0 ? 0 : Math.max(0, e.logicOutputs().get("redstone_ticks") instanceof Number n ? n.intValue() : 0);
+        logicLight = clampLevel(e.logicOutputs().get("light"));
         unknownEnvelopeKeys = new LinkedHashMap<>(e.unknownKeys());
         activeRecipe = e.activeRecipe();
         preservedStorages.clear();

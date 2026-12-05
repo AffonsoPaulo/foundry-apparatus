@@ -7,6 +7,7 @@ before 1.0.0, any release may change the pack format without a migration.
 
 ### Added
 
+- Machine logic can set the machine's redstone output (optionally for a number of ticks, kept across saves) and its light level, on block machines and controllers (still off for players).
 - Machine logic can change the world as the machine's owner (still off for players): placing, breaking and transforming blocks, dropping items, spawning mobs (with their spawn equipment), damaging, effects, controlled explosions, particles and sounds. Changes go through the game's break and place events, so protection mods decide; chunks are never loaded, and unbreakable blocks, containers and the machine's own blocks are never touched, explosions included. A machine without an owner changes nothing in the world.
 - Machine logic is wired into block, structure and item machines (still off for players until the world triggers and world actions land): delayed steps survive saving and reloads, `fire_trigger` buttons fire `gui_button` rules, offsets turn with the machine's facing, and `insert_resource`, `extract_resource` and `block_at` work.
 - Machine logic engine in the core (not active in game yet): triggers, conditions, variable/event/delay/world/cosmetic actions under the server's limits (cooldown, per-machine and server step budgets with deferral, recursion depth, radius, entity cap, owner checks).
