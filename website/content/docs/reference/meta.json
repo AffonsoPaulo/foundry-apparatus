@@ -1,4 +1,13 @@
 {
   "title": "Reference",
-  "pages": ["machine-schema", "recipe-schema", "gui-schema"]
+  "pages": [
+    "machine-schema",
+    "recipe-schema",
+    "gui-schema",
+    "block-schema",
+    "item-schema",
+    "creative-tab-schema",
+    "pack-schema",
+    "catalog-schema"
+  ]
 }

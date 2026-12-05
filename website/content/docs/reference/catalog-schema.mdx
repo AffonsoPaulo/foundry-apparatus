@@ -1,0 +1,9 @@
+---
+title: Pack Catalog
+description: The format of the catalog that /foundry export writes, which lets the offline validator check ids from every mod in your pack.
+since: 0.1.0
+---
+
+`/foundry export` writes your modpack's catalog to `foundry_apparatus/exports/pack-catalog-<version>.json`. It lists every block, item, fluid and tag installed, so the [offline validator](/docs/digging-deeper/commands#why-export-a-catalog) can check ids from other mods without starting the game. You never write this file by hand. The table is generated from the official schema, [`pack-catalog.schema.json`](/schemas/v1/pack-catalog.schema.json), and is here for tools that read the catalog.
+
+<SchemaFields file="pack-catalog.schema.json" />
