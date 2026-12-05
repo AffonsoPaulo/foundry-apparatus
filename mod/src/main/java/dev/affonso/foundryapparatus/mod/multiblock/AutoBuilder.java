@@ -115,6 +115,16 @@ public final class AutoBuilder {
                 finish(e.getKey(), player, task, false);
                 continue;
             }
+            BlockPos origin = BlockPos.of(task.origin());
+            if (!task.level().isLoaded(origin) || !(task.level().getBlockEntity(origin) instanceof MultiblockHostBlockEntity host)
+                    || !host.definitionId().equals(task.machine())) {
+                finish(e.getKey(), player, task, false); // the controller is gone or became another machine
+                continue;
+            }
+            if (host.isFormed()) {
+                finish(e.getKey(), player, task, true); // done (the rest is already right)
+                continue;
+            }
             int done = 0;
             while (done < perTick && task.index()[0] < task.steps().size()) {
                 PlacementStep step = task.steps().get(task.index()[0]++);
@@ -133,12 +143,15 @@ public final class AutoBuilder {
         if (!level.isLoaded(pos)) {
             return;
         }
-        if (!level.getBlockState(pos).canBeReplaced()) {
-            task.obstructed().add(step.pos()); // never broken: reported
+        if (MultiblockMatcher.matches(task.machine(), step.entry(), LevelWorldView.info(level, pos), task.transform(), false)) {
+            return; // already right (placed by hand, or by another player's build): nothing to do, nothing to report
+        }
+        if (!level.getBlockState(pos).canBeReplaced() || !level.mayInteract(player, pos)) {
+            task.obstructed().add(step.pos()); // never broken; spawn protection and the world border refuse, like a click
             return;
         }
         Optional<BlockState> wanted = wantedState(step.entry(), task.transform());
-        if (wanted.isEmpty() || multiPart(wanted.get())) {
+        if (wanted.isEmpty()) {
             task.obstructed().add(step.pos());
             return;
         }
@@ -150,23 +163,30 @@ public final class AutoBuilder {
             return;
         }
         ItemStack using = creative ? new ItemStack(wanted.get().getBlock().asItem()) : player.getInventory().getItem(slot).copyWithCount(1);
-        if (using.isEmpty() || !(using.getItem() instanceof BlockItem blockItem)) {
-            task.obstructed().add(step.pos());
+        if (using.isEmpty() || !(using.getItem() instanceof BlockItem blockItem) || multiPart(blockItem.getBlock().defaultBlockState())) {
+            task.obstructed().add(step.pos()); // doors, beds, tall plants fill two positions: never placed
             return;
         }
         BlockPlaceContext context = new BlockPlaceContext(player, InteractionHand.MAIN_HAND, using,
                 new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
-        using.useOn(context); // the player's own placement: fires the place event, protection may refuse it
-        BlockState placed = level.getBlockState(pos);
-        if (placed.getBlock() != blockItem.getBlock()) {
-            task.obstructed().add(step.pos()); // refused (protection, no room)
+        if (!context.getClickedPos().equals(pos) || !context.canPlace()) {
+            task.obstructed().add(step.pos()); // the block would land elsewhere (layered snow: one above)
             return;
         }
-        if (wanted.get().getBlock() == placed.getBlock() && !placed.equals(wanted.get())) {
-            level.setBlock(pos, wanted.get(), Block.UPDATE_ALL); // turned like the structure, not like the player
+        ItemStack hand = player.getMainHandItem().copy();
+        using.useOn(context); // the player's own placement: fires the place event, protection may refuse it
+        player.setItemInHand(InteractionHand.MAIN_HAND, hand); // some items (powder snow bucket) rewrite the hand they think they are in
+        if (!creative && using.isEmpty()) {
+            player.getInventory().getItem(slot).shrink(1); // the copy was used: one item was spent, whatever ended up there
         }
-        if (!creative) {
-            player.getInventory().getItem(slot).shrink(1); // only after the block is really there
+        BlockState placed = level.getBlockState(pos);
+        if (placed.getBlock() != blockItem.getBlock()) {
+            task.obstructed().add(step.pos()); // refused (protection, no room) or a different block (wall torch)
+            return;
+        }
+        BlockState turned = applyProperties(placed, step.entry(), task.transform());
+        if (!turned.equals(placed)) {
+            level.setBlock(pos, turned, Block.UPDATE_ALL); // turned like the structure; what the entry does not name stays
         }
         task.placed()[0]++;
     }
@@ -195,6 +215,17 @@ public final class AutoBuilder {
         int missing = report.missing().stream().mapToInt(AutoBuildPayloads.Missing::count).sum();
         return Component.translatableWithFallback("message.foundry_apparatus.auto_build.done",
                 "Auto-build placed %s block(s); %s missing, %s in the way", report.placed(), missing, report.obstructed().size());
+    }
+
+    /** {@code /reload}: the plans were made from the old definitions, so every running build stops. */
+    public static void reloaded(MinecraftServer server) {
+        List<Map.Entry<UUID, Task>> tasks;
+        synchronized (TASKS) {
+            tasks = new ArrayList<>(TASKS.entrySet());
+        }
+        for (Map.Entry<UUID, Task> e : tasks) {
+            finish(e.getKey(), server.getPlayerList().getPlayer(e.getKey()), e.getValue(), false);
+        }
     }
 
     /** Forgets every task (server stopping). */
@@ -232,7 +263,11 @@ public final class AutoBuilder {
         if (block == null || block.defaultBlockState().isAir()) {
             return Optional.empty();
         }
-        BlockState state = block.defaultBlockState();
+        return Optional.of(applyProperties(block.defaultBlockState(), entry, transform));
+    }
+
+    /** The entry's state properties, turned with the structure, applied on top of {@code state}; the rest is kept. */
+    private static BlockState applyProperties(BlockState state, PatternKeyEntry entry, PatternTransform transform) {
         for (Map.Entry<String, String> p : entry.properties().entrySet()) {
             boolean directionalKey = switch (p.getKey()) {
                 case "north", "south", "east", "west", "up", "down" -> true;
@@ -246,7 +281,7 @@ public final class AutoBuilder {
                 }
             }
         }
-        return Optional.of(state);
+        return state;
     }
 
     private static <T extends Comparable<T>> BlockState with(BlockState state, Property<T> property, String value) {

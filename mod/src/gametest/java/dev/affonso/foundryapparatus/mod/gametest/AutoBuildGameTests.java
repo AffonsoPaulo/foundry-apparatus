@@ -195,6 +195,77 @@ public final class AutoBuildGameTests {
         });
     }
 
+    /**
+     * Layered snow passes the "replaceable" flag but the block would land one above: refused, nothing placed above, no item
+     * taken. A block already right is skipped silently, not reported "in the way".
+     */
+    @GameTest(template = "empty_12x3x12", timeoutTicks = 100)
+    public static void misplacementIsRefusedAndRightBlocksAreSkipped(GameTestHelper helper) {
+        BlockPos controller = cube(helper);
+        BlockPos snow = controller.west(2);
+        BlockPos already = controller.east(2);
+        helper.setBlock(snow, Blocks.SNOW.defaultBlockState().setValue(net.minecraft.world.level.block.SnowLayerBlock.LAYERS, 2));
+        helper.setBlock(already, Blocks.IRON_BLOCK);
+        ServerPlayer player = builder(helper, 80);
+        List<AutoBuildPayloads.Report> reports = Collections.synchronizedList(new ArrayList<>());
+        var listener = collect(player, reports);
+        helper.runAfterDelay(2, () -> AutoBuilder.request(player, helper.absolutePos(controller).asLong(), 0));
+        helper.runAfterDelay(40, () -> {
+            AutoBuilder.SENT.remove(listener);
+            AutoBuildPayloads.Report r = reports.get(0);
+            helper.assertBlockPresent(Blocks.SNOW, snow);
+            helper.assertTrue(r.obstructed().equals(List.of(helper.absolutePos(snow).asLong())), "only the snow is in the way: " + r.obstructed());
+            helper.assertTrue(r.placed() == 72, "74 - snow - the one already there = 72: " + r.placed());
+            helper.assertTrue(iron(player) == 8, "one iron per block really placed: " + iron(player));
+            helper.succeed();
+        });
+    }
+
+    /**
+     * A tag entry with a directional property, in a turned orientation: whatever log the player has is placed, then turned
+     * with the structure (axis along the row, not the player's "up"), and the structure forms.
+     */
+    @GameTest(template = "empty_3x3x3", timeoutTicks = 60)
+    public static void tagEntriesAreTurnedWithTheStructure(GameTestHelper helper) {
+        BlockPos controller = new BlockPos(1, 1, 1);
+        helper.setBlock(controller, BuiltInRegistries.BLOCK.get(ResourceLocation.parse("fatest:log_press")));
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.getAbilities().instabuild = false;
+        player.getInventory().clearContent();
+        player.getInventory().add(new ItemStack(Items.BIRCH_LOG, 4));
+        BlockPos stand = helper.absolutePos(new BlockPos(1, 1, 4));
+        player.moveTo(stand.getX() + 0.5, stand.getY(), stand.getZ() + 0.5);
+        helper.runAfterDelay(2, () -> AutoBuilder.request(player, helper.absolutePos(controller).asLong(), 1));
+        helper.runAfterDelay(10, () -> {
+            boolean alongZ = helper.getBlockState(controller.north()).is(Blocks.BIRCH_LOG) && helper.getBlockState(controller.south()).is(Blocks.BIRCH_LOG);
+            boolean alongX = helper.getBlockState(controller.west()).is(Blocks.BIRCH_LOG) && helper.getBlockState(controller.east()).is(Blocks.BIRCH_LOG);
+            helper.assertTrue(alongX != alongZ, "two logs in a row: x " + alongX + ", z " + alongZ);
+            BlockPos log = alongZ ? controller.north() : controller.east();
+            var axis = helper.getBlockState(log).getValue(net.minecraft.world.level.block.RotatedPillarBlock.AXIS);
+            helper.assertTrue(axis == (alongZ ? net.minecraft.core.Direction.Axis.Z : net.minecraft.core.Direction.Axis.X), "turned along the row: " + axis);
+            helper.assertTrue(((MultiblockHostBlockEntity) helper.getBlockEntity(controller)).isFormed(), "it formed");
+            helper.assertTrue(player.getInventory().countItem(Items.BIRCH_LOG) == 2, "two logs taken");
+            helper.succeed();
+        });
+    }
+
+    /** Breaking the controller mid-build stops the task: the rest is not placed around a controller that is gone. */
+    @GameTest(template = "empty_12x3x12", timeoutTicks = 60)
+    public static void breakingTheControllerStopsTheTask(GameTestHelper helper) {
+        BlockPos controller = cube(helper);
+        ServerPlayer player = builder(helper, 80);
+        List<AutoBuildPayloads.Report> reports = Collections.synchronizedList(new ArrayList<>());
+        var listener = collect(player, reports);
+        helper.runAfterDelay(2, () -> AutoBuilder.request(player, helper.absolutePos(controller).asLong(), 0));
+        helper.runAfterDelay(4, () -> helper.setBlock(controller, Blocks.AIR));
+        helper.runAfterDelay(20, () -> {
+            AutoBuilder.SENT.remove(listener);
+            helper.assertTrue(reports.size() == 1 && !reports.get(0).finished(), "stopped: " + reports);
+            helper.assertTrue(reports.get(0).placed() < 74 && iron(player) == 80 - reports.get(0).placed(), "items match what was placed");
+            helper.succeed();
+        });
+    }
+
     /** The task stops when the player leaves: nothing more is placed, and the items stay. */
     @GameTest(template = "empty_12x3x12", timeoutTicks = 60)
     public static void leavingStopsTheTask(GameTestHelper helper) {
