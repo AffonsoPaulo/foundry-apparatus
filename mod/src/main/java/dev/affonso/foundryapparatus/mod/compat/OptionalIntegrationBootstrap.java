@@ -63,7 +63,10 @@ public final class OptionalIntegrationBootstrap {
     static final List<Module> EXTENSION_WINDOW_MODULES = List.of(
             new Module("mekanism", "mekanism", ActivationPhase.EXTENSION_WINDOW, "10.7.x", v -> v.startsWith("10.7."),
                     () -> new dev.affonso.foundryapparatus.compat.mekanism.MekanismChemicalType(),
-                    () -> new dev.affonso.foundryapparatus.compat.mekanism.MekanismConnector()));
+                    () -> new dev.affonso.foundryapparatus.compat.mekanism.MekanismConnector()),
+            new Module("ars_nouveau", "ars_nouveau", ActivationPhase.EXTENSION_WINDOW, "5.x", v -> v.startsWith("5."),
+                    () -> new dev.affonso.foundryapparatus.compat.arsnouveau.ArsSourceType(),
+                    () -> new dev.affonso.foundryapparatus.compat.arsnouveau.ArsSourceBridge()));
 
     private static volatile List<IntegrationModuleDescriptor> descriptors = List.of();
 

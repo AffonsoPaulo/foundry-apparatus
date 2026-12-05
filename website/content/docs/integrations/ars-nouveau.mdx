@@ -1,0 +1,147 @@
+---
+title: Ars Nouveau
+description: Give your machines Source storages, fill them from Ars Nouveau jars and relays, and use Source in recipes.
+since: 0.1.0
+---
+
+With [Ars Nouveau](https://www.curseforge.com/minecraft/mc-mods/ars-nouveau) installed, your machines can hold
+**Source**, Ars Nouveau's magical energy. Nearby Source jars feed them by themselves, Ars's relays and wands move Source
+in and out, and your [recipes](/docs/the-basics/recipes) can use Source as an input.
+
+Nothing needs to be installed besides Ars Nouveau itself: Foundry Apparatus turns this on by itself when Ars Nouveau is
+there.
+
+## A Source storage
+
+Give a machine a [storage](/docs/the-basics/storages) of type `foundry_apparatus:source`:
+
+```json title="foundry_apparatus/machines/source_press.json"
+{
+  "schema_version": 1,
+  "id": "mypack:source_press",
+  "display_name": "Source Press",
+  "carrier": {
+    "type": "single_block"
+  },
+  "storages": [
+    {
+      "id": "input",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "in"
+    },
+    {
+      "id": "output",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "out"
+    },
+    {
+      "id": "source",
+      "resource_type": "foundry_apparatus:source",
+      "capacity": 5000,
+      "direction": "in"
+    }
+  ]
+}
+```
+
+A Source storage works like an energy buffer:
+
+- `capacity` is in Source, the same unit Ars Nouveau's jars show (a jar holds 10,000).
+- There is only one kind of Source, so anything that offers Source can fill it.
+- [Sides](/docs/the-basics/sides-and-automation), the storage's `direction`, `automation.exposed` and the per-tick
+  limits apply to Ars's relays and wands exactly as they do to pipes.
+- When the machine breaks, Source follows the same
+  [on_break](/docs/the-basics/machines#what-happens-to-the-contents-when-it-breaks) rules as energy: by default it stays
+  in the machine's item.
+
+## Jars feed the machine
+
+A machine with room in a Source storage whose `direction` is `in` or `both` takes Source from Ars Nouveau's jars around
+it, the way Ars's own machines do. You don't need to connect anything: place a filled jar nearby.
+
+Two server settings in [`serverconfig/foundry_apparatus-server.toml`](/docs/digging-deeper/configuration#integration-settings)
+tune this:
+
+| Setting | Default | What it does |
+|---|---|---|
+| `integrations.ars_nouveau.source_transfer_interval_ticks` | `10` | How often a machine takes Source from jars, in ticks. |
+| `integrations.ars_nouveau.source_provider_radius` | `6` | How far, in blocks, a machine looks for jars. |
+
+A machine takes at most 1,000 Source per transfer, and only what fits. Machines don't all look for jars on the same tick,
+so many machines next to each other don't slow the server down at once. A storage with `"exposed": false` is never fed
+by jars.
+
+## Source in recipes
+
+Use the same type in a recipe input. `id` is always `foundry_apparatus:source`, and `amount` is in Source:
+
+<Tabs items={['JSON', 'KubeJS', 'CraftTweaker']} groupId="recipe-language" persist>
+<Tab value="JSON">
+
+```json title="foundry_apparatus/recipes/source_pressing.json"
+{
+  "schema_version": 1,
+  "id": "mypack:source_pressing",
+  "type": "foundry_apparatus:machine_recipe",
+  "machines": [
+    "mypack:source_press"
+  ],
+  "duration": 40,
+  "inputs": [
+    {
+      "type": "foundry_apparatus:item",
+      "id": "minecraft:cobblestone",
+      "amount": 1
+    },
+    {
+      "type": "foundry_apparatus:source",
+      "id": "foundry_apparatus:source",
+      "amount": 100,
+      "storage": "source"
+    }
+  ],
+  "outputs": [
+    {
+      "type": "foundry_apparatus:item",
+      "id": "minecraft:stone",
+      "amount": 1
+    }
+  ]
+}
+```
+
+</Tab>
+<Tab value="KubeJS">
+
+The KubeJS integration arrives in a later release. Until then, write this recipe as JSON.
+
+</Tab>
+<Tab value="CraftTweaker">
+
+The CraftTweaker integration arrives in a later release. Until then, write this recipe as JSON.
+
+</Tab>
+</Tabs>
+
+## When Ars Nouveau is not installed
+
+A pack that uses Source still loads without Ars Nouveau. Every machine storage or recipe that needs
+`foundry_apparatus:source` is switched off, and the report says which mod it needs
+([`FA-COMPAT-001`](/docs/errors/fa-compat-001)). Source already inside machines is never lost: it is
+[kept aside](/docs/errors/fa-rt-003) and comes back when Ars Nouveau does.
+
+To keep the report clean in a pack that works with or without Ars Nouveau, load the Source machines and recipes only
+when it is there:
+
+```json
+{
+  "load_conditions": [
+    {
+      "type": "mod_loaded",
+      "mod": "ars_nouveau"
+    }
+  ]
+}
+```

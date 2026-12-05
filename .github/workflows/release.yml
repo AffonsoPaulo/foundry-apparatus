@@ -81,6 +81,9 @@ jobs:
       - name: Run GameTests with Mekanism (1.21.1-neoforge)
         run: ./gradlew ":1.21.1-neoforge:runGameTestServer" -Pfoundry.gametest.mods=mekanism --console=plain
 
+      - name: Run GameTests with Ars Nouveau (1.21.1-neoforge)
+        run: ./gradlew ":1.21.1-neoforge:runGameTestServer" -Pfoundry.gametest.mods=ars_nouveau --console=plain
+
       # Release notes are the CHANGELOG.md section of this version, from its heading to the next one.
       - name: Extract the release notes
         run: |

@@ -33,7 +33,7 @@ public final class GameTestProfileGameTest {
     }
 
     /** The optional mods a profile may load. */
-    static final List<String> OPTIONAL_MODS = List.of("mekanism", "ars_nouveau", "jei", "emi", "jade", "kubejs", "crafttweaker");
+    static final List<String> OPTIONAL_MODS = List.of("mekanism", "ars_nouveau", "curios", "geckolib", "jei", "emi", "jade", "kubejs", "crafttweaker");
 
     @GameTest(template = "empty_3x3x3")
     public static void theDefaultProfileHasNoOptionalMod(GameTestHelper helper) {
@@ -55,7 +55,12 @@ public final class GameTestProfileGameTest {
             helper.assertTrue(!profileMods().isEmpty(), "a profile with optional mods names them");
             List<String> missing = profileMods().stream().filter(m -> !ModList.get().isLoaded(m)).toList();
             helper.assertTrue(missing.isEmpty(), "the profile names mods that did not load: " + missing);
-            List<String> extra = OPTIONAL_MODS.stream().filter(m -> ModList.get().isLoaded(m) && !profileMods().contains(m)).toList();
+            // Ars Nouveau brings the mods it requires
+            List<String> allowed = new java.util.ArrayList<>(profileMods());
+            if (allowed.contains("ars_nouveau")) {
+                allowed.addAll(List.of("curios", "geckolib"));
+            }
+            List<String> extra = OPTIONAL_MODS.stream().filter(m -> ModList.get().isLoaded(m) && !allowed.contains(m)).toList();
             helper.assertTrue(extra.isEmpty(), "mods loaded that the profile doesn't name: " + extra);
             helper.succeed();
         }
