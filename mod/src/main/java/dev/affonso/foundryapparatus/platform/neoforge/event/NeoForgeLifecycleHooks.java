@@ -88,6 +88,7 @@ public final class NeoForgeLifecycleHooks {
             if (e.getPlayer() == null) {
                 try {
                     RuntimeSnapshotHolder.commitReload(e.getPlayerList().getServer());
+                    dev.affonso.foundryapparatus.mod.multiblock.MultiblockHolograms.reloaded(e.getPlayerList().getServer());
                 } catch (RuntimeException failure) {
                     // The game's own reload steps after this event must still run.
                     org.slf4j.LoggerFactory.getLogger("Foundry Apparatus").error("Foundry Apparatus reload commit failed", failure);

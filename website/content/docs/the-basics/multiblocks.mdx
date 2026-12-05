@@ -167,6 +167,23 @@ The action bar still names the first wrong block, with what was expected and wha
 
 On a dedicated server, the outlines come from the server's pattern, datapack changes included, never from the player's own files.
 
+### The build guide
+
+Players don't have to read your JSON to build the structure. **Sneaking and using the controller with empty hands** shows a see-through guide of every block still missing, right where each one goes. Doing it again hides it.
+
+- The guide starts in the orientation the player has already begun building, or the first one allowed.
+- It disappears by itself when the structure forms, after a `/reload`, in another dimension, or when the player walks farther than the [`hologram.max_distance`](/docs/digging-deeper/configuration) client setting.
+- A tag in the pattern shows the first block of that tag.
+- Players can move through it with key bindings (*Options → Controls → Foundry Apparatus*):
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| All layers / one layer | `H` | Shows every layer, or only one, to build from the bottom up |
+| Layer up / Layer down | not bound | Moves the single layer shown |
+| Rotate | not bound | Shows the next allowed orientation |
+
+The guide shows your server's pattern, datapack changes included, never the player's own files. It is only for multiblocks with a controller: a controllerless structure has no block to sneak-use, so it has no guide yet.
+
 ### Requiring an assembly tool
 
 To make players finish the structure on purpose, require a tool:

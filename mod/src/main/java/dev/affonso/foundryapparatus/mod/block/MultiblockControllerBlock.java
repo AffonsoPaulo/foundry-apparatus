@@ -73,6 +73,13 @@ public final class MultiblockControllerBlock extends SingleApparatusBlock {
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (level.getBlockEntity(pos) instanceof MultiblockHostBlockEntity host && !host.isFormed()) {
+            if (player.isSecondaryUseActive()) { // sneaking with empty hands: show or hide the build hologram
+                if (player instanceof ServerPlayer server) {
+                    dev.affonso.foundryapparatus.mod.multiblock.MultiblockHolograms.toggle(server, server.serverLevel(), pos.asLong(),
+                            host.definitionId());
+                }
+                return InteractionResult.sidedSuccess(level.isClientSide());
+            }
             if (player instanceof ServerPlayer server) {
                 FormationResult attempt = host.tryForm(Optional.of(server.getUUID()), false);
                 tell(server, attempt);
