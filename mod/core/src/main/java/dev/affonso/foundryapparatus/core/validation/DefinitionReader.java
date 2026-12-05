@@ -250,7 +250,7 @@ public final class DefinitionReader {
             return VisualDefinition.NONE;
         }
         ObjectReader r = parent.child(o.get())
-                .allow("model", "texture", "states", "animated_parts", "skeletal", "particles", "sounds");
+                .allow("model", "texture", "states", "formed_properties", "animated_parts", "skeletal", "particles", "sounds");
         List<VisualDefinition.AssetReference> refs = new ArrayList<>();
         Optional<Identifier> model = r.identifier("model", false);
         model.ifPresent(m -> refs.add(new VisualDefinition.AssetReference(m, "model", r.spanOf("model"))));
@@ -286,8 +286,15 @@ public final class DefinitionReader {
                 ctx.gate().use(FeatureGate.Construct.ANIMATED_VISUALS, r.spanOf(key)).ifPresent(ctx.out()::add);
             }
         }
+        VisualDefinition.FormedProperties formed = r.enumValue("formed_properties", false, List.of("none", "formed", "formed_and_connections"))
+                .map(v -> VisualDefinition.FormedProperties.valueOf(v.toUpperCase(java.util.Locale.ROOT)))
+                .orElse(stateVisuals.containsKey("formed") || stateVisuals.containsKey("unformed")
+                        ? VisualDefinition.FormedProperties.FORMED : VisualDefinition.FormedProperties.NONE);
+        if (formed == VisualDefinition.FormedProperties.NONE && (stateVisuals.containsKey("formed") || stateVisuals.containsKey("unformed"))) {
+            r.domain("formed_properties", "'none'", "the 'formed' and 'unformed' states need the 'formed' property: drop them or keep the property");
+        }
         r.finish();
-        return new VisualDefinition(model, texture, stateVisuals, refs, animated);
+        return new VisualDefinition(model, texture, stateVisuals, refs, animated, formed);
     }
 
     /** A {@code {"id": ...}} or {@code {"tag": ...}} reference, with optional {@code components}/{@code strict} (predicate). */

@@ -17,7 +17,25 @@ import java.util.OptionalInt;
  * @param animated whether animated parts, skeletal animation, particles or sounds are declared (phase-gated)
  */
 public record VisualDefinition(Optional<Identifier> model, Optional<Identifier> texture, Map<String, StateVisual> states,
-        List<AssetReference> assetReferences, boolean animated) {
+        List<AssetReference> assetReferences, boolean animated, FormedProperties formedProperties) {
+
+    /**
+     * Which block state properties a pack block or controller carries so its look can follow its structure (FR-048):
+     * none, {@code formed}, or {@code formed} plus one boolean per face ({@code north}…{@code down}) telling whether the
+     * neighbour on that side belongs to the same formed structure (for connected frames in the author's blockstate).
+     */
+    public enum FormedProperties { NONE, FORMED, FORMED_AND_CONNECTIONS }
+
+    public VisualDefinition(Optional<Identifier> model, Optional<Identifier> texture, Map<String, StateVisual> states,
+            List<AssetReference> assetReferences, boolean animated) {
+        this(model, texture, states, assetReferences, animated,
+                states.containsKey("formed") || states.containsKey("unformed") ? FormedProperties.FORMED : FormedProperties.NONE);
+    }
+
+    /** Whether the block's look follows its structure (it carries a {@code formed} property). */
+    public boolean followsStructure() {
+        return formedProperties != FormedProperties.NONE;
+    }
 
     /** The operational states a block machine shows. */
     public static final List<String> OPERATIONAL_STATES = List.of("idle", "running", "paused", "errored");
@@ -37,7 +55,7 @@ public record VisualDefinition(Optional<Identifier> model, Optional<Identifier> 
     }
 
     public VisualDefinition {
-        states = Map.copyOf(states);
+        states = java.util.Collections.unmodifiableMap(new java.util.TreeMap<>(states));
         assetReferences = List.copyOf(assetReferences);
     }
 

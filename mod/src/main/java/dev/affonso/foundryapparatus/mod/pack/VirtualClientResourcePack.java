@@ -84,8 +84,22 @@ public final class VirtualClientResourcePack {
         }
         for (AuxiliaryBlockDefinition block : snapshot.startupModels().blocks().values()) {
             if (registeredBlock.test(block.header().id())) {
-                block(files, names, block.header().id(), block.displayName(), model(snapshot, block.visual(), FALLBACK_BLOCK_MODEL),
-                        RotationMode.NONE);
+                Identifier id = block.header().id();
+                VisualDefinition visual = block.visual();
+                String layer = block.properties().renderLayer();
+                String base = visual.model().isPresent() || visual.texture().isEmpty() ? model(snapshot, visual, FALLBACK_BLOCK_MODEL)
+                        : textureModel(files, id, "", visual.texture().get(), layer);
+                if (!visual.followsStructure()) {
+                    block(files, names, id, block.displayName(), base, RotationMode.NONE);
+                    continue;
+                }
+                java.util.Optional<String> formed = stateModel(files, snapshot, id, visual, "formed", layer);
+                java.util.Optional<String> unformed = stateModel(files, snapshot, id, visual, "unformed", layer);
+                putIfAbsent(files, "assets/" + id.namespace() + "/blockstates/" + id.path() + ".json", blockstate(
+                        (status, f) -> (f.equals("true") ? formed : unformed).orElse(base), RotationMode.NONE, false, true));
+                putIfAbsent(files, "assets/" + id.namespace() + "/models/item/" + id.path() + ".json",
+                        "{\"parent\":\"" + unformed.orElse(base) + "\"}");
+                names.computeIfAbsent(id.namespace(), k -> new TreeMap<>()).put("block." + id.namespace() + "." + id.path(), block.displayName());
             }
         }
         for (AuxiliaryItemDefinition item : snapshot.startupModels().items().values()) {
@@ -161,24 +175,45 @@ public final class VirtualClientResourcePack {
         String base = visual.model().isPresent() || visual.texture().isEmpty() ? model(snapshot, visual, FALLBACK_BLOCK_MODEL)
                 : textureModel(files, id, "", visual.texture().get(), layer);
         RotationMode rotation = dev.affonso.foundryapparatus.mod.block.SingleApparatusBlock.rotationOf(machine);
-        if (!visual.hasOperationalStates()) {
+        boolean follows = dev.affonso.foundryapparatus.mod.block.SingleApparatusBlock.formedPropertiesOf(machine)
+                != VisualDefinition.FormedProperties.NONE;
+        if (!visual.hasOperationalStates() && !follows) {
             block(files, names, id, machine.displayName(), base, rotation);
             return;
         }
-        Map<String, String> byStatus = new TreeMap<>();
-        for (String status : VisualDefinition.OPERATIONAL_STATES) {
-            VisualDefinition.StateVisual state = visual.states().get(status);
-            String model = base;
-            if (state != null && state.model().isPresent() && !snapshot.disabledElements().contains("asset:model:" + state.model().get())) {
-                model = state.model().get().toString();
-            } else if (state != null && state.model().isEmpty() && state.texture().isPresent()) {
-                model = textureModel(files, id, "_" + status, state.texture().get(), layer);
-            }
-            byStatus.put(status, model);
+        Map<String, String> byState = new TreeMap<>();
+        for (String name : java.util.List.of("idle", "running", "paused", "errored", "formed", "unformed")) {
+            stateModel(files, snapshot, id, visual, name, layer).ifPresent(m -> byState.put(name, m));
         }
-        putIfAbsent(files, "assets/" + id.namespace() + "/blockstates/" + id.path() + ".json", blockstate(byStatus::get, rotation, true));
+        // FR-048 (f): unformed wins while the structure is incomplete; formed shows the operational state's look when it
+        // declares one, else the formed look, else the base
+        java.util.function.BiFunction<String, String, String> modelFor = (status, formed) -> {
+            if (formed.equals("false") && byState.containsKey("unformed")) {
+                return byState.get("unformed");
+            }
+            if (!status.isEmpty() && byState.containsKey(status)) {
+                return byState.get(status);
+            }
+            return formed.equals("true") && byState.containsKey("formed") ? byState.get("formed") : base;
+        };
+        putIfAbsent(files, "assets/" + id.namespace() + "/blockstates/" + id.path() + ".json",
+                blockstate(modelFor, rotation, visual.hasOperationalStates(), follows));
         putIfAbsent(files, "assets/" + id.namespace() + "/models/item/" + id.path() + ".json", "{\"parent\":\"" + base + "\"}");
         names.computeIfAbsent(id.namespace(), k -> new TreeMap<>()).put("block." + id.namespace() + "." + id.path(), machine.displayName());
+    }
+
+    /** A state's own look: its model, or a model drawing its texture on every face; empty when it declares neither. */
+    private static java.util.Optional<String> stateModel(SortedMap<String, byte[]> files, LoadSnapshot snapshot, Identifier id,
+            VisualDefinition visual, String name, String layer) {
+        VisualDefinition.StateVisual state = visual.states().get(name);
+        if (state == null) {
+            return java.util.Optional.empty();
+        }
+        if (state.model().isPresent()) {
+            return snapshot.disabledElements().contains("asset:model:" + state.model().get()) ? java.util.Optional.empty()
+                    : java.util.Optional.of(state.model().get().toString());
+        }
+        return state.texture().map(t -> textureModel(files, id, "_" + name, t, layer));
     }
 
     /**
@@ -225,6 +260,16 @@ public final class VirtualClientResourcePack {
 
     /** Variants per facing and, with {@code status}, per operational state ({@code idle}, {@code running}...). */
     public static String blockstate(java.util.function.Function<String, String> modelForStatus, RotationMode rotation, boolean status) {
+        return blockstate((st, formed) -> modelForStatus.apply(st), rotation, status, false);
+    }
+
+    /**
+     * Variants per facing, per operational state with {@code status}, and per {@code formed} value with {@code formed}.
+     * The model function receives the status ({@code ""} without one) and {@code "true"}/{@code "false"} ({@code ""}
+     * without the property). Connection properties are left out of the keys: they match any value.
+     */
+    public static String blockstate(java.util.function.BiFunction<String, String, String> modelFor, RotationMode rotation, boolean status,
+            boolean formed) {
         String[][] facings = switch (rotation) {
             case NONE -> new String[][] {{"", "", ""}};
             case HORIZONTAL -> new String[][] {{"facing=north", "", ""}, {"facing=east", "", ",\"y\":90"},
@@ -234,14 +279,26 @@ public final class VirtualClientResourcePack {
                     {"facing=down", "", ",\"x\":90"}};
         };
         java.util.List<String> statuses = status ? VisualDefinition.OPERATIONAL_STATES : java.util.List.of("");
+        java.util.List<String> formedValues = formed ? java.util.List.of("false", "true") : java.util.List.of("");
         StringBuilder sb = new StringBuilder("{\"variants\":{");
         boolean first = true;
         for (String[] facing : facings) {
             for (String s : statuses) {
-                String key = facing[0].isEmpty() ? (s.isEmpty() ? "" : "status=" + s) : facing[0] + (s.isEmpty() ? "" : ",status=" + s);
-                sb.append(first ? "" : ",").append('"').append(key).append("\":{\"model\":\"").append(modelForStatus.apply(s)).append('"')
-                        .append(facing[2]).append('}');
-                first = false;
+                for (String f : formedValues) {
+                    java.util.List<String> parts = new java.util.ArrayList<>();
+                    if (!facing[0].isEmpty()) {
+                        parts.add(facing[0]);
+                    }
+                    if (!f.isEmpty()) {
+                        parts.add("formed=" + f);
+                    }
+                    if (!s.isEmpty()) {
+                        parts.add("status=" + s);
+                    }
+                    sb.append(first ? "" : ",").append('"').append(String.join(",", parts)).append("\":{\"model\":\"")
+                            .append(modelFor.apply(s, f)).append('"').append(facing[2]).append('}');
+                    first = false;
+                }
             }
         }
         return sb.append("}}").toString();

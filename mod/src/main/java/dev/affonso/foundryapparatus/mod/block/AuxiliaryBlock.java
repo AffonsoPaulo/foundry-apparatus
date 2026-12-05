@@ -16,8 +16,27 @@ public final class AuxiliaryBlock extends Block {
     private final java.util.Optional<dev.affonso.foundryapparatus.core.model.AuxiliaryDefinitions.HatchSpec> hatch;
     private final java.util.Optional<BlockShapes> shapes;
 
+    /** The state definition is built inside the super constructor, before fields exist: the properties travel here. */
+    private static final ThreadLocal<dev.affonso.foundryapparatus.core.model.VisualDefinition.FormedProperties> CONSTRUCTING = new ThreadLocal<>();
+
+    private static net.minecraft.world.level.block.state.BlockBehaviour.Properties constructing(AuxiliaryBlockDefinition definition) {
+        CONSTRUCTING.set(definition.visual().formedProperties());
+        return SingleApparatusBlock.properties(definition.properties());
+    }
+
+    @Override
+    protected void createBlockStateDefinition(net.minecraft.world.level.block.state.StateDefinition.Builder<Block,
+            net.minecraft.world.level.block.state.BlockState> builder) {
+        var formed = CONSTRUCTING.get();
+        if (formed != null) {
+            FormedStates.add(builder, formed);
+        }
+    }
+
     public AuxiliaryBlock(AuxiliaryBlockDefinition definition) {
-        super(SingleApparatusBlock.properties(definition.properties()));
+        super(constructing(definition));
+        CONSTRUCTING.remove();
+        registerDefaultState(FormedStates.unformed(stateDefinition.any()));
         this.displayName = definition.displayName();
         this.hatch = definition.hatch();
         this.presentation = definition.presentation();
@@ -45,6 +64,24 @@ public final class AuxiliaryBlock extends Block {
     /** The hatch binding, absent for a casing. */
     public java.util.Optional<dev.affonso.foundryapparatus.core.model.AuxiliaryDefinitions.HatchSpec> hatch() {
         return hatch;
+    }
+
+    /** A formed look that no structure switched on (a copied state, {@code /setblock}) is switched back on the next tick. */
+    @Override
+    protected void onPlace(net.minecraft.world.level.block.state.BlockState state, net.minecraft.world.level.Level level,
+            net.minecraft.core.BlockPos pos, net.minecraft.world.level.block.state.BlockState old, boolean moving) {
+        super.onPlace(state, level, pos, old, moving);
+        if (level instanceof net.minecraft.server.level.ServerLevel server && state.hasProperty(FormedStates.FORMED)
+                && state.getValue(FormedStates.FORMED)
+                && !dev.affonso.foundryapparatus.mod.multiblock.FormedLooks.of(server).switchedBySomeone(pos.asLong())) {
+            server.scheduleTick(pos, this, 1);
+        }
+    }
+
+    @Override
+    protected void tick(net.minecraft.world.level.block.state.BlockState state, net.minecraft.server.level.ServerLevel level,
+            net.minecraft.core.BlockPos pos, net.minecraft.util.RandomSource random) {
+        dev.affonso.foundryapparatus.mod.multiblock.FormedLooks.of(level).revertIfStray(pos);
     }
 
     @Override

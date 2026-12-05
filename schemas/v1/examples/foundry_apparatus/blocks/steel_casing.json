@@ -8,5 +8,13 @@
     "blast_resistance": 12,
     "mining_tool": "pickaxe",
     "requires_correct_tool": true
+  },
+  "visual": {
+    "model": "minecraft:block/iron_block",
+    "states": {
+      "formed": {
+        "model": "minecraft:block/copper_block"
+      }
+    }
   }
 }

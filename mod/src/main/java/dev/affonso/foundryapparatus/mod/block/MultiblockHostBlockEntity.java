@@ -182,6 +182,10 @@ public final class MultiblockHostBlockEntity extends ApparatusHostBlockEntity {
                 formed = true;
                 transform = f.assembly().transform();
                 syncInstance();
+                if (level instanceof ServerLevel server) {
+                    dev.affonso.foundryapparatus.mod.multiblock.FormedLooks.of(server)
+                            .form(dev.affonso.foundryapparatus.mod.multiblock.FormedLooks.controllerKey(worldPosition.asLong()), f.assembly().occupied());
+                }
                 if (changed) {
                     hostChanged();
                 }
@@ -189,6 +193,7 @@ public final class MultiblockHostBlockEntity extends ApparatusHostBlockEntity {
             case MultiblockEvent.Unformed u -> {
                 formed = false;
                 syncInstance();
+                unformLooks();
                 hostChanged();
                 LOGGER.info("Foundry Apparatus unformed {} at {}: {} at {} (expected {}, found {}); blocks and contents are kept",
                         definitionId(), worldPosition.toShortString(), u.failure().reason(),
@@ -247,11 +252,20 @@ public final class MultiblockHostBlockEntity extends ApparatusHostBlockEntity {
         registered = false;
     }
 
+    /** Every block this structure switched to its formed look switches back. */
+    private void unformLooks() {
+        if (level instanceof ServerLevel server) {
+            dev.affonso.foundryapparatus.mod.multiblock.FormedLooks.of(server)
+                    .unform(dev.affonso.foundryapparatus.mod.multiblock.FormedLooks.controllerKey(worldPosition.asLong()));
+        }
+    }
+
     /** The controller was broken: the structure unforms on purpose. */
     void unformBecauseBroken() {
         if (level instanceof ServerLevel server) {
             MultiblockWorlds.of(server).unform(worldPosition.asLong());
         }
+        unformLooks();
         formed = false;
         syncInstance();
     }

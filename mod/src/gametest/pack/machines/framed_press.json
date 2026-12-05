@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "id": "fatest:framed_press",
+  "display_name": "Framed Press Test Multiblock",
+  "carrier": {
+    "type": "multiblock",
+    "mode": "controller",
+    "controller_properties": { "hardness": 3 },
+    "pattern": { "layers": [["FKF"]] },
+    "key": {
+      "F": { "block": "fatest:frame_casing" },
+      "K": { "controller": true }
+    },
+    "allowed_rotations": ["horizontal"]
+  },
+  "visual": {
+    "formed_properties": "formed"
+  }
+}

@@ -166,6 +166,52 @@ To make players finish the structure on purpose, require a tool:
 
 Now the structure forms only when a player uses the controller **with that tool**. Each successful assembly costs the tool `damage_amount` durability (not in creative mode). Use `"tag"` instead of `"item"` to accept any tool of a tag. The player who assembles the structure becomes its owner.
 
+## Blocks that look formed
+
+A structure can change how its blocks look while it is formed, like a reactor whose casings join into one big frame. Nothing changes unless you ask for it. Give a casing of your pack a `formed` look in its [visual](/docs/the-basics/machines#how-it-looks-while-it-works):
+
+```json
+{
+  "id": "mypack:steel_casing",
+  "kind": "casing",
+  "visual": {
+    "model": "mypack:block/steel_casing",
+    "states": {
+      "formed": {
+        "model": "mypack:block/steel_casing_formed"
+      }
+    }
+  }
+}
+```
+
+When the structure forms, every steel casing in it switches to the `formed` model; when it comes apart, they switch back. An `unformed` state works the same way for the other direction. A controller takes the same `formed` and `unformed` states in its machine's `visual`. While formed, a controller that also has [operational states](/docs/the-basics/machines#how-it-looks-while-it-works) shows `running` (or `idle`…) first, then `formed`.
+
+### Connected frames
+
+For a frame that joins up across the whole structure, ask for connections and write the blockstate yourself:
+
+```json
+"visual": {
+  "formed_properties": "formed_and_connections"
+}
+```
+
+The block then has a `formed` property and one property per side (`north`, `south`, `east`, `west`, `up`, `down`). A side is `true` when the block next to it belongs to the same formed structure. Write `assets/mypack/blockstates/steel_casing.json` with the variants or multipart you want, as in any resource pack; your file always wins over the one Foundry Apparatus makes.
+
+| `formed_properties` | Properties the block gets |
+| --- | --- |
+| `none` | None: the block never changes. The default without a `formed` or `unformed` state. |
+| `formed` | `formed`. The default when you declare a `formed` or `unformed` state. |
+| `formed_and_connections` | `formed` and the six sides. |
+
+A few things to know:
+
+- Only blocks of your pack can change. Vanilla blocks and blocks of other mods in a structure always stay as they are.
+- The switch happens once when the structure forms or comes apart, never every tick, and it does not make the structure check itself again.
+- A block keeps its formed look while any structure that uses it is formed, and switches back even if part of the structure was in an unloaded area when it came apart.
+- Changing `formed_properties` or the states needs a restart, because it changes the block itself.
+
 ## Breaking, pistons and chunks
 
 A formed structure is protected, and nothing it holds is ever lost or duplicated:
