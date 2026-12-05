@@ -107,6 +107,11 @@ public final class LogicRuntime {
             return false;
         }
 
+        /** Living, non-spectator entities in a box, matching an {@code EntityMatcher} (null: any); never loads chunks. */
+        default int countEntities(long center, int radius, JsonValue matcher) {
+            return world().countEntitiesInBox(center, radius);
+        }
+
         /** Whether the block at {@code pos} matches a {@code BlockMatcher}; unknown when it cannot be read (unloaded). */
         default Tri blockMatches(long pos, JsonValue matcher) {
             return Tri.UNKNOWN;
@@ -131,6 +136,10 @@ public final class LogicRuntime {
         private final Map<String, Long> nextAllowed = new HashMap<>();
         private final java.util.Set<String> deferredKeys = new java.util.HashSet<>();
         private final Map<String, Long> nextInterval = new HashMap<>();
+        /** Polled triggers: what was seen last (nothing fires for the first look, so loading is never a change). */
+        private long lastDayTime = -1;
+        private String lastWeather;
+        private final Map<String, Boolean> areaInside = new HashMap<>();
         private final ExecutionTraceRingBuffer trace = new ExecutionTraceRingBuffer();
         private long ticksAlive;
         /** Detached (unloaded, replaced, reloaded away): a run in progress stops at its next step. */
@@ -161,9 +170,12 @@ public final class LogicRuntime {
 
         /** Whether the host must tick it: pending delayed steps or interval triggers. */
         public boolean needsTick() {
-            return !queue.isEmpty() || plan.stepsByTrigger().containsKey(Identifier.of(NS, "interval")) || machine.logicRedstoneTicks() > 0;
+            return !queue.isEmpty() || machine.logicRedstoneTicks() > 0 || POLLED.stream().anyMatch(t -> plan.stepsByTrigger().containsKey(Identifier.of(NS, t)));
         }
     }
+
+    /** Triggers checked while the machine ticks (each only while some rule uses it). */
+    static final List<String> POLLED = List.of("interval", "time_reached", "weather_changed", "entity_in_area");
 
     /** A world trigger waiting for the end of the world update that raised it (FR-027); every one runs, in order. */
     private record WorldEvent(MachineLogic logic, Identifier trigger, Predicate<JsonObject> matches) {
@@ -321,6 +333,79 @@ public final class LogicRuntime {
         }
     }
 
+    /**
+     * Time, weather and area triggers, checked as the machine ticks. The first look at each only records what it sees,
+     * so loading, attaching or a reload never counts as a change.
+     */
+    private void pollWorld(MachineLogic logic) {
+        if (!logic.host.spatialAvailable()) {
+            return;
+        }
+        Map<Identifier, List<CompiledTrigger>> by = logic.plan.stepsByTrigger();
+        List<CompiledTrigger> times = by.getOrDefault(Identifier.of(NS, "time_reached"), List.of());
+        List<CompiledTrigger> weathers = by.getOrDefault(Identifier.of(NS, "weather_changed"), List.of());
+        List<CompiledTrigger> areas = by.getOrDefault(Identifier.of(NS, "entity_in_area"), List.of());
+        if (times.isEmpty() && weathers.isEmpty() && areas.isEmpty()) {
+            return;
+        }
+        EnvironmentSnapshot env = logic.host.environment();
+        if (!times.isEmpty()) {
+            long now = env.dayTime();
+            long before = logic.lastDayTime;
+            logic.lastDayTime = now;
+            if (before >= 0 && now != before) {
+                for (CompiledTrigger t : times) {
+                    if (crossed(before, now, intParam(t.trigger().params(), "time_of_day", 0))) {
+                        fireOne(logic, t, 0);
+                    }
+                }
+            }
+        }
+        if (!weathers.isEmpty()) {
+            String weather = env.thundering() ? "thunder" : env.raining() ? "rain" : "clear";
+            String before = logic.lastWeather;
+            logic.lastWeather = weather;
+            if (before != null && !before.equals(weather)) {
+                for (CompiledTrigger t : weathers) {
+                    if (weather.equals(str(t.trigger().params(), "to"))) {
+                        fireOne(logic, t, 0);
+                    }
+                }
+            }
+        }
+        for (CompiledTrigger t : areas) {
+            JsonObject p = t.trigger().params();
+            int interval = Math.max(intParam(p, "check_interval_ticks", 20), limits.minAreaCheckIntervalTicks());
+            // staggered: machines and rules check on different ticks instead of all at once
+            if (Math.floorMod(logic.ticksAlive + t.stepId().hashCode(), interval) != 0) {
+                continue;
+            }
+            JsonObject area = p.get("area").orElse(null) instanceof JsonObject a ? a : null;
+            if (area == null || !areaWithin(area) || !spend(logic)) {
+                continue;
+            }
+            int count = logic.host.countEntities(offsetPos(logic, area.get("center").orElse(null)), intParam(area, "radius", 0),
+                    p.get("entity").orElse(null));
+            boolean inside = count >= Math.max(1, intParam(p, "min_count", 1));
+            Boolean before = logic.areaInside.put(t.stepId(), inside);
+            if (before != null && inside && !before) {
+                fireOne(logic, t, 0); // something entered (use the entity_count condition for "while present")
+            }
+        }
+    }
+
+    /** Whether the day clock passed {@code target} going from {@code before} to {@code now} (jumps count once). */
+    public static boolean crossed(long before, long now, int target) {
+        long elapsed = now - before;
+        if (elapsed >= 24000) {
+            return true; // a whole day or more went by (sleeping, /time add): every time of day was reached, once
+        }
+        // forward distance around the day clock (a clock set back counts as going forward through midnight)
+        long forward = elapsed > 0 ? elapsed : Math.floorMod(now - before, 24000L);
+        long toTarget = Math.floorMod((long) target - before, 24000L);
+        return toTarget > 0 && toTarget <= forward;
+    }
+
     /** Whether the machine's logic has rules for a trigger (e.g. a click it should take instead of the item). */
     public boolean subscribes(MachineLogic logic, String trigger) {
         return logic.plan.stepsByTrigger().containsKey(Identifier.of(NS, trigger));
@@ -394,6 +479,7 @@ public final class LogicRuntime {
         if (saved || logic.queue.hasGameSteps()) {
             logic.machine.markPersistDirty(); // remaining ticks changed, or a saved step was added or ran
         }
+        pollWorld(logic);
         for (CompiledTrigger t : logic.plan.stepsByTrigger().getOrDefault(Identifier.of(NS, "interval"), List.of())) {
             int period = intParam(t.trigger().params(), "period_ticks", 20);
             long next = logic.nextInterval.computeIfAbsent(t.stepId(), k -> logic.ticksAlive - 1 + period);
@@ -644,7 +730,8 @@ public final class LogicRuntime {
                     report("FA-RT-054", logic, "entity_count area reaches beyond the server's limit " + limits.maxActionRadius());
                     return OptionalInt.empty();
                 }
-                return OptionalInt.of(logic.host.world().countEntitiesInBox(offsetPos(logic, area.get("center").orElse(null)), radius));
+                return OptionalInt.of(logic.host.countEntities(offsetPos(logic, area.get("center").orElse(null)), radius,
+                        entity.map(e -> (JsonValue) new JsonString(e, SourceSpan.file("logic"))).orElse(null)));
             }
         };
     }
