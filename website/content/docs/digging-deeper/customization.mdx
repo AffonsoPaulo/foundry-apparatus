@@ -1,0 +1,66 @@
+---
+title: Customizing Everything
+description: Every part of a machine you can change, at a glance. Each one works without writing anything, has an easy mode with ready-made choices, and an advanced mode for full control.
+since: 0.1.0
+---
+
+Foundry Apparatus is built so that nothing about your machines is fixed. Every part follows the same three steps:
+
+1. **Write nothing**, and you get what modern 1.21 tech mods do.
+2. **Easy mode**: one short value picks a ready-made option.
+3. **Advanced mode**: an object controls every detail.
+
+You only go as deep as you need. The tables below list each part, what you get by default, both modes, and the page that explains it.
+
+## The machine
+
+| Part | Default | Easy mode | Advanced mode | Read more |
+| --- | --- | --- | --- | --- |
+| Breaking it | Items and experience drop; fluids and energy stay in the item | `"on_break": "keep"` (or `drop`, `discard`) | One rule per resource type, and per storage | [Contents when it breaks](/docs/the-basics/machines#what-happens-to-the-contents-when-it-breaks) |
+| Which way it faces | Toward the player who placed it | `"placement_facing"` | — | [Rotation](/docs/the-basics/machines#which-way-it-faces-when-placed) |
+| Opening the screen | Right-click, from up to 8 blocks | `"open_screen": "sneak_use"` (or `never`) | `requires`: an item or tag, the owner only, a permission level, your own message | [Who can open it](/docs/the-basics/machines#who-can-open-it-and-from-how-far) |
+| How it looks while working | One model | A texture or `light_level` per state | A model per state | [How it looks while it works](/docs/the-basics/machines#how-it-looks-while-it-works) |
+| Shape and sounds | A full cube that sounds like metal | `"sound": "copper"` | Your own shape, collision and sounds | [Shape, sounds and map colour](/docs/the-basics/machines#shape-sounds-and-map-colour) |
+| Redstone | Ignores redstone; players can switch the mode | `"processing": {"redstone": {"default": "high"}}` | Which modes players may pick, or none | [Redstone control](/docs/the-basics/machines#redstone-control) |
+| Upgrades | Any upgrade of your pack, up to a stack | `"upgrades": {"slots": 2}` | Which upgrades, and how many of each | [Upgrades](/docs/the-basics/machines#upgrades) |
+
+## Recipes
+
+| Part | Default | Easy mode | Advanced mode | Read more |
+| --- | --- | --- | --- | --- |
+| When inputs are used | When the recipe finishes, like a furnace | `"consumption": "start"` | `"per_tick"` | [Fluids and energy](/docs/the-basics/recipes#fluids-and-energy) |
+| Output full | Waits until everything fits | `"processing": {"output_full": "void"}` | — | [When a recipe cannot go on](/docs/the-basics/recipes#when-a-recipe-cannot-go-on) |
+| Energy or another per-tick input runs out | Keeps the progress | `"interrupted": "reset"` | `"decay"` with `decay_per_tick` | [When a recipe cannot go on](/docs/the-basics/recipes#when-a-recipe-cannot-go-on) |
+| Recipes of other mods | None | A `recipe_import` of a whole type | `include`, `exclude`, `duration`, extra inputs | [Importing a whole recipe type](/docs/the-basics/recipes#importing-a-whole-recipe-type) |
+
+## Storages and automation
+
+| Part | Default | Easy mode | Advanced mode | Read more |
+| --- | --- | --- | --- | --- |
+| How much a slot holds | One stack | `"slot_limit": 4096` | — | [Slot limit](/docs/the-basics/storages#slot-limit-how-many-fit-in-one-slot) |
+| What goes in | Only what a recipe uses | `"accept": "any"` | `filter` | [What players and hoppers may put in](/docs/the-basics/storages#what-players-and-hoppers-may-put-in) |
+| Sides | Every face takes and gives everything | `default_sides` | Per-storage sides and allowed modes | [Default sides](/docs/the-basics/sides-and-automation#default-sides) |
+| Pipes and players | Everything is reachable | `"exposed": false`, `"manual": false` | Limits per tick | [Fine-tuning each storage](/docs/the-basics/sides-and-automation#fine-tuning-each-storage) |
+| Pushing and pulling | Off | `"auto_eject": true` | `auto_interval` | [Automatic eject and pull](/docs/the-basics/sides-and-automation#automatic-eject-and-pull) |
+| Experience in pipes | Any `c:experience` fluid at 20 mB per point | `"fluid": "none"` | Your own fluid and rates | [Experience in pipes](/docs/the-basics/sides-and-automation#experience-in-pipes) |
+
+## The screen
+
+| Part | Default | Easy mode | Advanced mode | Read more |
+| --- | --- | --- | --- | --- |
+| Side configuration | Added for you, one tab per resource type | `"side_config_group": "storage"` (or `machine`) | Your own buttons and panel | [Letting players choose](/docs/the-basics/sides-and-automation#letting-players-choose) |
+| Panels | — | `"placement": "right"` | `anchor`, and windows the player can move | [Panels](/docs/digging-deeper/panels-and-buttons#panels) |
+| Colors | The default theme | `storage_styles` colors | `colors`, or a theme of your own | [Colors](/docs/digging-deeper/styles-and-themes#colors) |
+| Look of each part | The default sprites | A `style` per widget | Your own sprites, or a whole theme | [Styles](/docs/digging-deeper/styles-and-themes#styles) |
+| Numbers and units | `12,500 / 50,000 FE` | `"numbers": "compact"` | Your own unit labels | [Numbers and units](/docs/digging-deeper/styles-and-themes#numbers-and-units) |
+| Click sound | The vanilla button click | `"sounds": false` | Your own sound, volume and pitch | [Sounds](/docs/digging-deeper/styles-and-themes#sounds) |
+
+## Items and your pack
+
+| Part | Default | Easy mode | Advanced mode | Read more |
+| --- | --- | --- | --- | --- |
+| Item name and tooltip | The display name | `"rarity"`, `"name_color"` | `tooltip` lines | [Items and Creative Tabs](/docs/digging-deeper/items-and-creative-tabs) |
+| Creative tabs | One "Foundry Apparatus" tab | One tab file | Many tabs, with icon, order and items from other mods | [Items and Creative Tabs](/docs/digging-deeper/items-and-creative-tabs) |
+| Credit | "Foundry Apparatus" | A `pack.json` with your pack's name | Your own credit text, or none | [The Pack Folder](/docs/getting-started/the-pack-folder) |
+
+If something you want to change is not on this list, it is either on its way or a gap: [open an issue](https://github.com/AffonsoPaulo/foundry-apparatus/issues) and tell us.
