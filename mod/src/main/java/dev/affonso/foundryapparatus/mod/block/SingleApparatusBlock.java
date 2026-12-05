@@ -329,23 +329,16 @@ public class SingleApparatusBlock extends BaseEntityBlock implements MachineBloc
         if (!hasGui) {
             return InteractionResult.PASS;
         }
-        // how the screen opens is reloadable: read it from the running definition (the client may not know it, so it
-        // claims every click and the server decides; a refused click does nothing else, as on a locked chest)
+        // how the screen opens is reloadable: read from the running definition on the server (the client claims every
+        // click and the server decides; a refused click does nothing else, as on a locked chest)
         if (player instanceof ServerPlayer serverPlayer && level.getBlockEntity(pos) instanceof ApparatusHostBlockEntity entity) {
-            Optional<dev.affonso.foundryapparatus.core.runtime.ApparatusInstance> instance = entity.instance();
-            dev.affonso.foundryapparatus.core.model.InteractionRules rules = instance.map(i -> i.definition().interaction())
-                    .orElse(dev.affonso.foundryapparatus.core.model.InteractionRules.DEFAULT);
-            boolean sneaking = player.isSecondaryUseActive();
-            if (rules.openScreen() == dev.affonso.foundryapparatus.core.model.CarrierDefinition.ScreenOpening.NEVER
-                    || rules.openScreen() == dev.affonso.foundryapparatus.core.model.CarrierDefinition.ScreenOpening.SNEAK_USE && !sneaking) {
-                return InteractionResult.PASS;
-            }
-            Optional<net.minecraft.network.chat.Component> refusal = instance
-                    .flatMap(i -> dev.affonso.foundryapparatus.mod.menu.MachineAccess.refusal(serverPlayer, i));
-            if (refusal.isPresent()) {
-                serverPlayer.displayClientMessage(refusal.get(), true);
-            } else if (entity.reachable(serverPlayer, pos)) {
-                RuntimeMenu.open(serverPlayer, entity);
+            switch (dev.affonso.foundryapparatus.mod.menu.MachineAccess.decide(serverPlayer, entity, pos, true)) {
+                case dev.affonso.foundryapparatus.mod.menu.MachineAccess.Decision.Pass pass -> {
+                    return InteractionResult.PASS;
+                }
+                case dev.affonso.foundryapparatus.mod.menu.MachineAccess.Decision.Refused refused ->
+                        serverPlayer.displayClientMessage(refused.message(), true);
+                case dev.affonso.foundryapparatus.mod.menu.MachineAccess.Decision.Open open -> RuntimeMenu.open(serverPlayer, entity);
             }
         }
         return InteractionResult.sidedSuccess(level.isClientSide());

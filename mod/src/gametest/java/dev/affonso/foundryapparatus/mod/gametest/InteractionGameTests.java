@@ -69,6 +69,42 @@ public final class InteractionGameTests {
         helper.succeed();
     }
 
+    /** Uses the block the way a click does and tells whether a screen opened. */
+    private static boolean clickOpens(GameTestHelper helper, String id, ServerPlayer player) {
+        helper.setBlock(POS, BuiltInRegistries.BLOCK.get(ResourceLocation.parse(id)));
+        BlockPos at = helper.absolutePos(POS);
+        // the mock player cannot receive a screen: ask the decision the block's click and a structure's click both act on
+        return MachineAccess.decide(player, (dev.affonso.foundryapparatus.mod.block.ApparatusHostBlockEntity) helper.getBlockEntity(POS), at, true)
+                instanceof MachineAccess.Decision.Open;
+    }
+
+    private static ServerPlayer near(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        BlockPos at = helper.absolutePos(POS);
+        player.setPos(at.getX() + 0.5, at.getY() + 1.0, at.getZ() + 2.0);
+        return player;
+    }
+
+    @GameTest(template = "empty_3x3x3")
+    public static void aClickHonoursTheRules(GameTestHelper helper) {
+        ServerPlayer player = near(helper);
+        helper.assertTrue(clickOpens(helper, "example:electric_furnace", player), "a machine without rules opens on use");
+
+        helper.assertFalse(clickOpens(helper, "fatest:locked_box", player), "the locked box needs a stick");
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.STICK));
+        helper.assertTrue(clickOpens(helper, "fatest:locked_box", player), "with a stick (no owner recorded) it opens");
+        player.setPos(player.getX(), player.getY(), player.getZ() + 2.5);
+        helper.assertFalse(clickOpens(helper, "fatest:locked_box", player), "beyond max_distance 3 it does not open");
+        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+
+        ServerPlayer other = near(helper);
+        helper.assertFalse(clickOpens(helper, "fatest:sealed_box", other), "\"never\" opens nothing");
+        helper.assertFalse(clickOpens(helper, "fatest:sneak_box", other), "\"sneak_use\" without sneaking");
+        other.setShiftKeyDown(true);
+        helper.assertTrue(clickOpens(helper, "fatest:sneak_box", other), "\"sneak_use\" while sneaking");
+        helper.succeed();
+    }
+
     @GameTest(template = "empty_3x3x3")
     public static void theScreenReachFollowsMaxDistance(GameTestHelper helper) {
         helper.setBlock(POS, box());

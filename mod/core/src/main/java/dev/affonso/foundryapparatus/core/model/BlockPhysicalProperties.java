@@ -59,7 +59,9 @@ public record BlockPhysicalProperties(
      */
     public record BlockSound(String preset, Map<String, Identifier> events, double volume, double pitch) {
         public BlockSound {
-            events = Map.copyOf(events);
+            // sorted: the startup digest (compared between client and server) prints this map, and Map.copyOf's order
+            // changes from one JVM run to the next
+            events = java.util.Collections.unmodifiableMap(new java.util.TreeMap<>(events));
         }
 
         public static BlockSound of(String preset) {

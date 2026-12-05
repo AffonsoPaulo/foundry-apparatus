@@ -73,6 +73,15 @@ public final class ExternalReferences {
                     addComponents(refs, f.components(), elementKey);
                 }
             }
+            var access = machine.interaction(); // a missing key item would lock the machine for everyone
+            if (access.requiresItem()) {
+                SourceSpan root = machine.header().source();
+                String reqPtr = JsonPointer.child(JsonPointer.child(root.fieldPath(), "interaction"), "requires");
+                access.requiredItem().ifPresent(i -> add(refs, packIds, Kind.ITEM, i, root.withFieldPath(JsonPointer.child(reqPtr, "item")),
+                        "machine:" + machine.id() + "/interaction"));
+                access.requiredTag().ifPresent(t -> add(refs, packIds, Kind.ITEM_TAG, t, root.withFieldPath(JsonPointer.child(reqPtr, "tag")),
+                        "machine:" + machine.id() + "/interaction"));
+            }
             if (machine.carrier() instanceof MultiblockCarrier mb) {
                 for (PatternKeyEntry e : mb.pattern().key().values()) {
                     e.block().ifPresent(b -> add(refs, packIds, Kind.BLOCK, b, child(e.span(), "block"), "machine:" + machine.id() + "/structure"));

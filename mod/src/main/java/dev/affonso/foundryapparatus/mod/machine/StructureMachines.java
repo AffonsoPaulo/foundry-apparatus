@@ -466,15 +466,12 @@ public final class StructureMachines extends SavedData {
                     "Part of the structure is in an unloaded area; it resumes when that area loads"), true);
             return;
         }
-        Optional<net.minecraft.network.chat.Component> refusal = machine.instance()
-                .flatMap(i -> dev.affonso.foundryapparatus.mod.menu.MachineAccess.refusal(player, i));
-        if (refusal.isPresent()) {
-            player.displayClientMessage(refusal.get(), true);
+        if (dev.affonso.foundryapparatus.mod.menu.MachineAccess.decide(player, machine, pos, false)
+                instanceof dev.affonso.foundryapparatus.mod.menu.MachineAccess.Decision.Refused refused) {
+            player.displayClientMessage(refused.message(), true);
             return;
         }
-        if (machine.reachable(player, pos)) {
-            RuntimeMenu.open(player, machine, pos);
-        }
+        RuntimeMenu.open(player, machine, pos);
     }
 
     // ------------------------------------------------------------------------------------------- saving

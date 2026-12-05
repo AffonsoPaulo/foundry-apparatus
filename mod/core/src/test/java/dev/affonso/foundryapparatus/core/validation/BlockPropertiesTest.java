@@ -78,6 +78,29 @@ class BlockPropertiesTest {
         ctx.out().diagnostics();
     }
 
+    /** What the block is made of decides registration: it must reach the startup digest, the same on every JVM. */
+    @Test
+    void theDigestSeesEveryBlockFieldInAStableOrder() {
+        String base = digest("{}", "");
+        for (String props : List.of("{\"shape\": [[0, 0, 0, 16, 8, 16]]}", "{\"sound\": \"wood\"}", "{\"map_color\": \"gold\"}",
+                "{\"collision\": \"none\"}", "{\"render_layer\": \"cutout\"}")) {
+            assertFalse(base.equals(digest(props, "")), props);
+        }
+        assertFalse(base.equals(digest("{}", ", \"placement_facing\": \"away\"")), "placement_facing");
+        // the same events written in two orders give one digest
+        assertEquals(digest("{\"sound\": {\"break\": \"minecraft:a\", \"step\": \"minecraft:b\", \"place\": \"minecraft:c\"}}", ""),
+                digest("{\"sound\": {\"place\": \"minecraft:c\", \"step\": \"minecraft:b\", \"break\": \"minecraft:a\"}}", ""));
+        assertEquals(List.of("break", "place", "step"), List.copyOf(read("{\"sound\": {\"step\": \"minecraft:b\", \"place\": "
+                + "\"minecraft:c\", \"break\": \"minecraft:a\"}}").sound().events().keySet()));
+    }
+
+    private String digest(String properties, String carrierExtra) {
+        String m = "{\"schema_version\": 1, \"id\": \"mypack:x\", \"display_name\": \"X\", \"carrier\": {\"type\": \"single_block\", "
+                + "\"properties\": " + properties + carrierExtra + "}}";
+        JsonObject json = (JsonObject) JsoncParser.parse("machines/x.json", m, 64).value().orElseThrow();
+        return new ApparatusValidator(ctx).machine(json, "machines/x.json").orElseThrow().definition().startupFieldsDigest();
+    }
+
     @Test
     void unknownPresetColourAndEventAreRefused() {
         read("{\"sound\": \"squeaky\", \"map_color\": \"purple\", \"collision\": \"soft\"}");

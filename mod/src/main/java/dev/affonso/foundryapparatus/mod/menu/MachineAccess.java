@@ -22,6 +22,41 @@ public final class MachineAccess {
     private MachineAccess() {
     }
 
+    /** What a click on a placed machine does. */
+    public sealed interface Decision {
+        /** The screen opens. */
+        record Open() implements Decision {
+        }
+
+        /** The click is not the machine's ({@code open_screen} says no): the game goes on as if it had no screen. */
+        record Pass() implements Decision {
+        }
+
+        /** The player is told why nothing opened. */
+        record Refused(Component message) implements Decision {
+        }
+    }
+
+    /**
+     * The whole decision for a click: {@code open_screen} (blocks only), {@code requires}, then {@code max_distance}.
+     *
+     * @param block whether the click is on a block of its own (a structure opens from its screen cells instead)
+     */
+    public static Decision decide(ServerPlayer player, MenuHost host, net.minecraft.core.BlockPos pos, boolean block) {
+        Optional<ApparatusInstance> instance = host.instance();
+        InteractionRules rules = instance.map(i -> i.definition().interaction()).orElse(InteractionRules.DEFAULT);
+        if (block && (rules.openScreen() == dev.affonso.foundryapparatus.core.model.CarrierDefinition.ScreenOpening.NEVER
+                || rules.openScreen() == dev.affonso.foundryapparatus.core.model.CarrierDefinition.ScreenOpening.SNEAK_USE
+                        && !player.isSecondaryUseActive())) {
+            return new Decision.Pass();
+        }
+        Optional<Component> refusal = instance.flatMap(i -> refusal(player, i));
+        if (refusal.isPresent()) {
+            return new Decision.Refused(refusal.get());
+        }
+        return host.reachable(player, pos) ? new Decision.Open() : new Decision.Refused(tooFar());
+    }
+
     /** Why this player may not open the machine, or empty when they may. */
     public static Optional<Component> refusal(ServerPlayer player, ApparatusInstance instance) {
         InteractionRules rules = instance.definition().interaction();
@@ -39,6 +74,11 @@ public final class MachineAccess {
                     "message.foundry_apparatus.access.item", "Hold %s to open this machine", item)));
         }
         return Optional.empty();
+    }
+
+    /** A click from closer than the game's reach but beyond the machine's {@code max_distance}. */
+    public static Component tooFar() {
+        return Component.translatableWithFallback("message.foundry_apparatus.access.distance", "Move closer to open this machine");
     }
 
     private static Component message(InteractionRules rules, String key, String fallback) {
