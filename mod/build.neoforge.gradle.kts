@@ -57,11 +57,6 @@ repositories {
         name = "Modrinth"
         content { includeGroup("maven.modrinth") }
     }
-    // Curios: only loaded by the Ars Nouveau GameTest profile (Ars Nouveau requires it).
-    maven("https://maven.theillusivec4.top/") {
-        name = "Curios"
-        content { includeGroup("top.theillusivec4.curios") }
-    }
     // GeckoLib (compile-only, optional bridge).
     maven("https://dl.cloudsmith.io/public/geckolib3/geckolib/maven/") {
         name = "GeckoLib"
@@ -121,7 +116,7 @@ dependencies {
     "gametestCompileOnly"("mekanism:Mekanism:${sc.current.version}-${sc.properties["deps.mekanism"]}:api") { isTransitive = false }
     if ("ars_nouveau" in gametestMods) { // Ars Nouveau needs Curios and GeckoLib at runtime
         "gametestRuntimeOnly"("com.hollingsworth.ars_nouveau:ars_nouveau-${sc.current.version}:${sc.properties["deps.ars_nouveau"]}") { isTransitive = false }
-        "gametestRuntimeOnly"("top.theillusivec4.curios:curios-neoforge:9.6.1+${sc.current.version}") { isTransitive = false }
+        "gametestRuntimeOnly"("maven.modrinth:curios:9.6.1+${sc.current.version}") { isTransitive = false } // from the Modrinth repository above
         "gametestRuntimeOnly"("software.bernie.geckolib:geckolib-neoforge-${sc.current.version}:${sc.properties["deps.geckolib"]}") { isTransitive = false }
     }
     "gametestCompileOnly"("com.hollingsworth.ars_nouveau:ars_nouveau-${sc.current.version}:${sc.properties["deps.ars_nouveau"]}") { isTransitive = false }
