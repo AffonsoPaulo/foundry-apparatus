@@ -72,7 +72,10 @@ public final class LogicRuntime {
             "lightning_struck");
 
     /** A problem the server should log or show ({@code /foundry trace}, the runtime report). */
-    public record LogicReport(String code, Identifier machine, String detail) {
+    public record LogicReport(String code, Identifier machine, String detail, MachineLogic source) {
+        public LogicReport(String code, Identifier machine, String detail) {
+            this(code, machine, detail, null);
+        }
     }
 
     /** What logic needs from where the machine lives. */
@@ -148,7 +151,7 @@ public final class LogicRuntime {
         private final Map<String, Boolean> areaInside = new HashMap<>();
         /** Thrown items already seen in each rule's area (bounded by the host's item cap). */
         private final Map<String, Set<Integer>> itemsSeen = new HashMap<>();
-        private final ExecutionTraceRingBuffer trace = new ExecutionTraceRingBuffer();
+        private ExecutionTraceRingBuffer trace = new ExecutionTraceRingBuffer();
         private long ticksAlive;
         /** Detached (unloaded, replaced, reloaded away): a run in progress stops at its next step. */
         private boolean detached;
@@ -290,6 +293,7 @@ public final class LogicRuntime {
             report("FA-RT-056", fresh, missing.size() + " delayed step(s) were removed by the reload and dropped");
         }
         fresh.nextAllowed.putAll(old.nextAllowed);
+        fresh.trace = old.trace; // a reload keeps a running trace and what it recorded
         fresh.ticksAlive = old.ticksAlive;
         fresh.nextInterval.putAll(old.nextInterval); // a reload keeps interval timers running
         old.machine.setScheduledActionsSource(fresh.queue::encode);
@@ -669,6 +673,16 @@ public final class LogicRuntime {
         work.run();
     }
 
+    /** The server tick logic last started (trace timestamps and the trace's auto-off count from it). */
+    public long currentTick() {
+        return currentTick;
+    }
+
+    /** How many entries a machine's trace keeps (the server's {@code trace_buffer_capacity}). */
+    public int traceCapacity() {
+        return limits.traceBufferCapacity();
+    }
+
     // ------------------------------------------------------------------------------------------ execution
 
     private void run(MachineLogic logic, List<PlanNode> nodes, CompiledTrigger root) {
@@ -683,7 +697,7 @@ public final class LogicRuntime {
         long start = tracing ? System.nanoTime() : 0;
         execute(logic, nodes, conditions, actions);
         if (tracing) {
-            logic.trace.record(new ExecutionTraceEntry(currentTick, logic.depth, root != null ? root.stepId() : "delayed",
+            logic.trace.record(new ExecutionTraceEntry(currentTick, logic.depth, root != null ? root.sourceId() : "delayed step",
                     conditions, actions, System.nanoTime() - start));
         }
     }
@@ -1046,6 +1060,6 @@ public final class LogicRuntime {
     }
 
     private void report(String code, MachineLogic logic, String detail) {
-        reports.accept(new LogicReport(code, logic.machine.definitionId(), detail));
+        reports.accept(new LogicReport(code, logic.machine.definitionId(), detail, logic));
     }
 }

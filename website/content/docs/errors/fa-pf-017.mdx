@@ -1,0 +1,70 @@
+---
+title: "FA-PF-017"
+description: "A neighbor_changed rule watches offset …, which is not next to the machine: the rule can never fire."
+since: "0.1.0"
+---
+
+<DiagnosticFacts code="FA-PF-017" />
+
+## Why this happens
+
+A `neighbor_changed` rule reacts when a block **touching** the machine changes. Minecraft only tells a block about changes to the six blocks right next to it: above, below and the four sides. With an `offset` farther away, like `[0, 2, 0]`, nothing ever tells the machine about that block, so the rule never runs.
+
+## How to fix
+
+1. **Watch a block next to the machine:** use one of the six offsets that touch it. This rule reacts when the block above changes:
+
+    ```json
+    {
+      "id": "lid",
+      "trigger": {
+        "type": "foundry_apparatus:neighbor_changed",
+        "params": {
+          "offset": [0, 1, 0]
+        }
+      },
+      "actions": [
+        {
+          "type": "foundry_apparatus:emit_event",
+          "params": {
+            "event": "lid_changed"
+          }
+        }
+      ]
+    }
+    ```
+
+2. **React to any neighbour:** leave `offset` out.
+
+3. **Watch a block farther away:** check it every so often with an `interval` rule and a `block_at` condition:
+
+    ```json
+    {
+      "id": "far_block",
+      "trigger": {
+        "type": "foundry_apparatus:interval",
+        "params": {
+          "period_ticks": 20
+        }
+      },
+      "conditions": [
+        {
+          "type": "foundry_apparatus:block_at",
+          "params": {
+            "offset": [0, 2, 0],
+            "block": "minecraft:gold_block"
+          }
+        }
+      ],
+      "actions": [
+        {
+          "type": "foundry_apparatus:emit_event",
+          "params": {
+            "event": "gold_above"
+          }
+        }
+      ]
+    }
+    ```
+
+Then save the file and run `/reload` in game.

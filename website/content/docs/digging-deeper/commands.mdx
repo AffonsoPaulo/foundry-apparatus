@@ -194,6 +194,39 @@ It is the quickest way to test a screen or a [recipe that waits for a variable](
 - Click the reply to copy the same change as a `set_variable` action, ready to paste into machine
   [logic](/docs/reference/logic-schema).
 
+## Watch a machine's logic
+
+When a machine's [logic](/docs/the-basics/machines#variables) does something you didn't expect, record what it does. Look at the machine (or hold the item machine) and turn the trace on:
+
+```text
+/foundry trace on
+```
+
+Use the machine for a while, then print the last runs:
+
+```text
+/foundry trace
+```
+
+Each run shows the tick, the rule's `id`, how long it took, every condition with its answer, and every action. An action that was stopped shows the code that stopped it, like `[FA-RT-054]`:
+
+```text
+tick 828 · pulse · 12.4 µs
+  if redstone_level: yes
+  do add_variable: done
+  do place_block: blocked [FA-RT-054]
+```
+
+`/foundry trace 30` prints the last 30 runs instead of 10, up to the server's [`logic.trace_buffer_capacity`](/docs/digging-deeper/configuration) (32 by default). While the trace is on, you also get the machine's runtime warnings in chat; click the code to open its page.
+
+The trace costs nothing while it is off, and it turns itself off after 10 minutes. Turn it off sooner with:
+
+```text
+/foundry trace off
+```
+
+All three need operator permission (level 2). Machine logic is not active for players yet, so for now the trace only records in test servers.
+
 ## Give a machine
 
 ```text

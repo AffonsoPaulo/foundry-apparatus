@@ -268,5 +268,12 @@
   "command.foundry_apparatus.set_var.bad_value": "'%s' is not a valid value for %s (%s).",
   "command.foundry_apparatus.set_var.title": "%s = %s",
   "command.foundry_apparatus.set_var.clamped": "%s is outside the range of %s: it was kept at %s.",
-  "command.foundry_apparatus.set_var.copy": "Copy as a set_variable action"
+  "command.foundry_apparatus.set_var.copy": "Copy as a set_variable action",
+  "command.foundry_apparatus.trace.no_machine": "Look at a machine, or hold an item machine.",
+  "command.foundry_apparatus.trace.no_logic": "%s has no running logic to trace.",
+  "command.foundry_apparatus.trace.on": "Trace on for %s (it turns itself off after 10 minutes).",
+  "command.foundry_apparatus.trace.off": "Trace off for %s.",
+  "command.foundry_apparatus.trace.title": "Trace of %s",
+  "command.foundry_apparatus.trace.is_off": "Trace is off: turn it on with /foundry trace on.",
+  "command.foundry_apparatus.trace.empty": "Nothing recorded yet."
 }

@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "id": "case:watch",
+  "rules": [
+    {
+      "id": "far",
+      "trigger": {
+        "type": "foundry_apparatus:neighbor_changed",
+        "params": {
+          "offset": [0, 2, 0]
+        }
+      },
+      "actions": [
+        {
+          "type": "foundry_apparatus:emit_event",
+          "params": {
+            "event": "changed"
+          }
+        }
+      ]
+    }
+  ]
+}

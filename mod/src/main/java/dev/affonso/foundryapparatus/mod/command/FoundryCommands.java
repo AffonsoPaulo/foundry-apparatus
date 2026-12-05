@@ -73,6 +73,7 @@ public final class FoundryCommands {
         AuthoringCommands.addTo(tree);
         CaptureCommands.addTo(tree);
         MachineSetVarCommand.addTo(tree);
+        TraceCommand.addTo(tree);
         LiteralCommandNode<CommandSourceStack> root = dispatcher.register(tree);
         for (String alias : ALIASES) {
             dispatcher.register(Commands.literal(alias).redirect(root));

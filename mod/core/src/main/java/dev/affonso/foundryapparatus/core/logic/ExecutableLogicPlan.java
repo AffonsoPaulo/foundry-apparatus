@@ -41,9 +41,15 @@ public record ExecutableLogicPlan(Identifier machineId, Map<Identifier, List<Com
      *        each branch; informational)
      * @param cooldownTicks the declared {@code cooldown_ticks}, or -1 for the server's minimum
      */
-    public record CompiledTrigger(String stepId, CompiledEntry trigger, int delayTicks, double chance, int cooldownTicks, List<PlanNode> body) {
+    public record CompiledTrigger(String stepId, CompiledEntry trigger, int delayTicks, double chance, int cooldownTicks, List<PlanNode> body,
+            String sourceId) {
         public CompiledTrigger {
             body = List.copyOf(body);
+        }
+
+        /** {@code sourceId}: the rule or trigger node id the author wrote (what the trace shows). */
+        public CompiledTrigger(String stepId, CompiledEntry trigger, int delayTicks, double chance, int cooldownTicks, List<PlanNode> body) {
+            this(stepId, trigger, delayTicks, chance, cooldownTicks, body, stepId);
         }
 
         public CompiledTrigger(String stepId, CompiledEntry trigger, int delayTicks, double chance, List<PlanNode> body) {

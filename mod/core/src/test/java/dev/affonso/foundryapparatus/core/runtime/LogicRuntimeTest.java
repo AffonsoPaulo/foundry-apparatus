@@ -5,6 +5,7 @@ import static dev.affonso.foundryapparatus.core.runtime.RuntimeTestSupport.machi
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.affonso.foundryapparatus.core.api.BuiltinVocabulary;
@@ -444,6 +445,7 @@ class LogicRuntimeTest {
                   "actions": [{"id": "y", "delay": 5, "type": "add_variable", "params": {"variable": "heat", "amount": 10}}]}]
                 """));
         assertEquals(List.of("FA-RT-056"), codes());
+        assertSame(after, reports.get(0).source(), "a report names the machine logic it came from (trace chat lines)");
         assertEquals(1, rt.pendingScheduledSteps());
         for (int t = 0; t < 5; t++) {
             rt.tick(after);
@@ -989,5 +991,26 @@ class LogicRuntimeTest {
         rt.beginTick(tick++);
         rt.tick(logic); // clear
         assertEquals(11, heat(m));
+    }
+
+    @Test
+    void aReloadKeepsARunningTraceAndWhatItRecorded() {
+        LogicRuntime rt = runtime(Map.of());
+        ApparatusInstance m = press();
+        String rules = """
+                [{"id": "a", "trigger": {"type": "custom_event", "params": {"event": "go"}},
+                  "actions": [{"type": "add_variable", "params": {"variable": "heat", "amount": 1}}]}]
+                """;
+        MachineLogic logic = rt.attach(m, plan(rules), new FakeHost()).orElseThrow();
+        rt.beginTick(1);
+        assertFalse(logic.trace().allocated(), "nothing is allocated while trace is off");
+        logic.trace().enable(rt.traceCapacity(), rt.currentTick());
+        event(rt, logic, "go");
+        MachineLogic after = rt.rebind(logic, plan(rules));
+        assertTrue(after.trace().enabled(rt.currentTick()), "the reload kept the trace running");
+        assertEquals(1, after.trace().last(10).size());
+        rt.beginTick(10);
+        event(rt, after, "go");
+        assertEquals(List.of("a", "a"), after.trace().last(10).stream().map(e -> e.sourceRuleOrNodeId()).toList());
     }
 }

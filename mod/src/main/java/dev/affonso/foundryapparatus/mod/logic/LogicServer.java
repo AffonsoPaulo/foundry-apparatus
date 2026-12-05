@@ -35,6 +35,10 @@ public final class LogicServer {
     private static LogicRuntime runtime;
     private static final Map<ApparatusInstance, MachineLogic> BY_MACHINE = new IdentityHashMap<>();
     private static final Map<String, long[]> LAST_REPORT = new HashMap<>();
+    /** Operators who turned trace on for a machine: they get its runtime reports in chat while the trace runs. */
+    private static final Map<ApparatusInstance, java.util.Set<java.util.UUID>> TRACERS = new IdentityHashMap<>();
+    @Nullable
+    private static net.minecraft.server.MinecraftServer server;
     /** Machines with explosion, lightning or landing rules, with their host (where they are): only these hear world events. */
     private static final Map<MachineLogic, LogicRuntime.Host> EVENT_LISTENERS = new IdentityHashMap<>();
     /** World events reach no rule farther than this from the machine (largest radius plus the largest area offset). */
@@ -51,6 +55,7 @@ public final class LogicServer {
 
     public static synchronized void start() {
         BY_MACHINE.clear();
+        TRACERS.clear();
         EVENT_LISTENERS.clear();
         LAST_REPORT.clear();
         runtime = new LogicRuntime(LogicSafetyLimits.of(PlatformServices.get().settings().logicLimits()), RandomGenerator.getDefault(),
@@ -60,6 +65,8 @@ public final class LogicServer {
 
     public static synchronized void stop() {
         BY_MACHINE.clear();
+        TRACERS.clear();
+        server = null;
         EVENT_LISTENERS.clear();
         runtime = null;
     }
@@ -99,6 +106,7 @@ public final class LogicServer {
             runtime.detach(logic);
             BY_MACHINE.remove(logic.machine());
             EVENT_LISTENERS.remove(logic);
+            TRACERS.remove(logic.machine());
         }
     }
 
@@ -184,6 +192,37 @@ public final class LogicServer {
         }
     }
 
+    /** Turns trace recording on for {@code machine}'s logic; {@code by} then gets its reports in chat. False: no logic runs it. */
+    public static boolean traceOn(ApparatusInstance machine, @Nullable net.minecraft.server.level.ServerPlayer by) {
+        MachineLogic logic = BY_MACHINE.get(machine);
+        if (logic == null || runtime == null) {
+            return false;
+        }
+        logic.trace().enable(runtime.traceCapacity(), runtime.currentTick());
+        if (by != null) {
+            server = by.server;
+            TRACERS.computeIfAbsent(machine, m -> new java.util.HashSet<>()).add(by.getUUID());
+        }
+        return true;
+    }
+
+    /** Turns trace recording off and drops what it recorded. */
+    public static boolean traceOff(ApparatusInstance machine) {
+        MachineLogic logic = BY_MACHINE.get(machine);
+        TRACERS.remove(machine);
+        if (logic == null) {
+            return false;
+        }
+        logic.trace().disable();
+        return true;
+    }
+
+    /** Whether {@code machine}'s trace is recording now (it turns itself off after a while). */
+    public static boolean tracing(ApparatusInstance machine) {
+        MachineLogic logic = BY_MACHINE.get(machine);
+        return logic != null && runtime != null && logic.trace().enabled(runtime.currentTick());
+    }
+
     /** A {@code fire_trigger} button was clicked on {@code machine}. */
     public static void fireGuiButton(ApparatusInstance machine, String widget) {
         MachineLogic logic = BY_MACHINE.get(machine);
@@ -262,6 +301,29 @@ public final class LogicServer {
         last[0] = tick;
         last[1] = 0;
         LOGGER.warn("[{}] {}: {}{}", report.code(), report.machine(), report.detail(), repeated);
+        tellTracers(report, repeated);
+    }
+
+    /** The same rate-limited line, in chat, to the operators tracing that machine (with a link to the code's page). */
+    private static void tellTracers(LogicReport report, String repeated) {
+        if (report.source() == null || server == null || runtime == null) {
+            return;
+        }
+        java.util.Set<java.util.UUID> tracers = TRACERS.get(report.source().machine());
+        if (tracers == null || !report.source().trace().enabled(runtime.currentTick())) {
+            return;
+        }
+        net.minecraft.network.chat.MutableComponent line = net.minecraft.network.chat.Component.literal("[" + report.code() + "] ")
+                .withStyle(s -> s.withColor(net.minecraft.ChatFormatting.YELLOW).withClickEvent(new net.minecraft.network.chat.ClickEvent(
+                        net.minecraft.network.chat.ClickEvent.Action.RUN_COMMAND, "/foundry docs " + report.code())))
+                .append(net.minecraft.network.chat.Component.literal(report.machine() + ": " + report.detail() + repeated)
+                        .withStyle(net.minecraft.ChatFormatting.GRAY));
+        for (java.util.UUID id : tracers) {
+            net.minecraft.server.level.ServerPlayer player = server.getPlayerList().getPlayer(id);
+            if (player != null && player.hasPermissions(2)) {
+                player.sendSystemMessage(line);
+            }
+        }
     }
 
     static Identifier id(net.minecraft.resources.ResourceLocation location) {
