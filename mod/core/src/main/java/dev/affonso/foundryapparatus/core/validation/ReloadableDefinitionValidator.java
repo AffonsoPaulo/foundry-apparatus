@@ -141,8 +141,31 @@ public final class ReloadableDefinitionValidator {
      * true) and {@code consumption} ({@code end}, the default, or {@code start}).
      */
     private Optional<RecipeShape> recipeShape(ObjectReader s, dev.affonso.foundryapparatus.core.json.SourceSpan span) {
-        s.allow("storage", "pattern", "key", "mirror", "consumption");
+        s.allow("storage", "pattern", "key", "mirror", "consumption", "ingredients");
         Optional<String> storage = s.localName("storage", true);
+        if (s.has("ingredients")) {
+            for (String field : List.of("pattern", "key", "mirror")) {
+                if (s.has(field)) {
+                    s.domain(field, "present", "either 'pattern' and 'key' or 'ingredients', not both");
+                }
+            }
+            List<ResourceRef> ingredients = new ArrayList<>();
+            for (ObjectReader i : s.objects("ingredients", true)) {
+                i.allow("id", "tag");
+                reader.resourceRef(i).ifPresent(ingredients::add);
+                i.finish();
+            }
+            if (s.raw("ingredients").orElse(null) instanceof JsonValue.JsonArray a && (a.elements().isEmpty() || a.elements().size() > 256)) {
+                s.domain("ingredients", a.elements().size() + " entries", "1 to 256 ingredients");
+            }
+            ConsumptionTiming timing = s.enumValue("consumption", false, List.of("start", "end"))
+                    .map(t -> t.equals("start") ? ConsumptionTiming.START : ConsumptionTiming.END).orElse(ConsumptionTiming.END);
+            s.finish();
+            if (storage.isEmpty() || ingredients.isEmpty()) {
+                return Optional.empty();
+            }
+            return Optional.of(new RecipeShape(storage.get(), List.of(), Map.of(), false, timing, ingredients, span));
+        }
         List<String> pattern = s.strings("pattern", true);
         boolean ok = !pattern.isEmpty();
         if (pattern.size() > MAX_SHAPE_SIZE) {

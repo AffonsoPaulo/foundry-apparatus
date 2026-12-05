@@ -3,7 +3,9 @@
   "id": "fatest:import_grid_crafting",
   "type": "foundry_apparatus:recipe_import",
   "source": "minecraft:crafting",
-  "machines": ["fatest:grid_crafter"],
+  "machines": [
+    "fatest:grid_crafter"
+  ],
   "duration": 20,
-  "include": ["minecraft:chest"]
+  "limit": 10000
 }

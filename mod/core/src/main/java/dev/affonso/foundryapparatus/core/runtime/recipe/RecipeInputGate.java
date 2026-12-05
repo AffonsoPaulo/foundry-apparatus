@@ -45,7 +45,7 @@ public final class RecipeInputGate {
         for (SourcedMachineRecipe sourced : index.all(machineId)) {
             var shape = sourced.recipe().shape();
             if (shape.isPresent() && shape.get().storage().equals(storageId)
-                    && shape.get().key().values().stream().anyMatch(ref -> matcher.matches(variant, ref))) {
+                    && shape.get().refs().stream().anyMatch(ref -> matcher.matches(variant, ref))) {
                 return true;
             }
             for (ResourceEntry input : sourced.recipe().inputs()) {

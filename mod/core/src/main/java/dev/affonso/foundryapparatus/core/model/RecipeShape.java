@@ -17,13 +17,32 @@ import java.util.TreeMap;
  * @param key what each symbol means (one item per slot)
  * @param mirror whether the pattern also matches flipped left to right (vanilla crafting does)
  * @param consumption {@code START} or {@code END}: when the grid's items are used
+ * @param ingredients a shapeless grid recipe ({@code pattern} and {@code key} empty): exactly these items, one per slot, in
+ *     any slots, every other slot empty
  */
 public record RecipeShape(String storage, List<String> pattern, Map<Character, StorageSlotSpec.ResourceRef> key, boolean mirror,
-        ConsumptionTiming consumption, SourceSpan span) {
+        ConsumptionTiming consumption, List<StorageSlotSpec.ResourceRef> ingredients, SourceSpan span) {
 
     public RecipeShape {
         pattern = List.copyOf(pattern);
         key = Collections.unmodifiableMap(new TreeMap<>(key));
+        ingredients = List.copyOf(ingredients);
+    }
+
+    /** A shaped grid recipe. */
+    public RecipeShape(String storage, List<String> pattern, Map<Character, StorageSlotSpec.ResourceRef> key, boolean mirror,
+            ConsumptionTiming consumption, SourceSpan span) {
+        this(storage, pattern, key, mirror, consumption, List.of(), span);
+    }
+
+    /** Whether the items may sit in any slots (an {@code ingredients} list instead of a pattern). */
+    public boolean shapeless() {
+        return !ingredients.isEmpty();
+    }
+
+    /** Every item reference the grid accepts. */
+    public java.util.Collection<StorageSlotSpec.ResourceRef> refs() {
+        return shapeless() ? ingredients : key.values();
     }
 
     public int width() {

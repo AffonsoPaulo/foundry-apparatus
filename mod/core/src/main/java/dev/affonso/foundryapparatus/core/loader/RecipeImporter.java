@@ -153,7 +153,8 @@ public final class RecipeImporter {
             if (imp.exclude().stream().anyMatch(f -> matches(f, source, resultInTag))) {
                 continue;
             }
-            boolean shaped = source.gridWidth() > 0 && shape.grid().isPresent();
+            // On machines with a grid every recipe matches exactly: shaped ones by position, the others one item per slot.
+            boolean shaped = shape.grid().isPresent();
             Optional<String> problem = problem(imp, source, shape, shaped);
             if (problem.isPresent()) {
                 leftOut.merge(problem.get(), 1, Integer::sum);
@@ -231,6 +232,10 @@ public final class RecipeImporter {
     private static void convertShaped(RecipeImport imp, SourceRecipe source, MachineShape shape, java.util.Set<String> taken,
             List<Generated> out, SortedMap<String, Integer> leftOut) {
         Grid grid = shape.grid().orElseThrow();
+        if (source.gridWidth() == 0) {
+            convertShapeless(imp, source, shape, grid, taken, out, leftOut);
+            return;
+        }
         int width = source.gridWidth();
         int height = source.ingredients().size() / width;
         if (width * height != source.ingredients().size()) {
@@ -307,6 +312,53 @@ public final class RecipeImporter {
             Identifier id = variants == 1 ? base : Identifier.of(base.namespace(), base.path() + "_" + (v + 1));
             out.add(new Generated(id, document(imp, id, duration, new ArrayList<>(imp.extraInputsJson()), source, shape,
                     Optional.of(shapeJson.toString()))));
+        }
+    }
+
+    /**
+     * A recipe without positions for machines with a grid: exactly its ingredients, one per slot, in any slots, every other
+     * slot empty (like shapeless crafting), so a one-item recipe never runs on a grid that holds a larger shape.
+     */
+    private static void convertShapeless(RecipeImport imp, SourceRecipe source, MachineShape shape, Grid grid, java.util.Set<String> taken,
+            List<Generated> out, SortedMap<String, Integer> leftOut) {
+        List<List<Choice>> cells = source.ingredients().stream().filter(c -> !c.isEmpty()).toList();
+        if (cells.size() > grid.width() * grid.height()) {
+            leftOut.merge("more ingredients than the machines' " + grid.width() + "×" + grid.height() + " grid", 1, Integer::sum);
+            return;
+        }
+        long variants = 1;
+        for (List<Choice> c : cells) {
+            variants *= c.size();
+            if (variants > MAX_VARIANTS) {
+                leftOut.merge("more than " + MAX_VARIANTS + " ingredient combinations", 1, Integer::sum);
+                return;
+            }
+        }
+        int duration = duration(imp, source);
+        Identifier base = Identifier.of(imp.header().id().namespace(),
+                imp.header().id().path() + "/" + source.id().namespace() + "/" + source.id().path());
+        for (int v = 0; v < variants; v++) {
+            if (out.size() >= imp.limit()) {
+                leftOut.merge("over the import's limit of " + imp.limit(), 1, Integer::sum);
+                return;
+            }
+            List<String> chosen = new ArrayList<>();
+            int rest = v;
+            for (List<Choice> choices : cells) {
+                chosen.add(choices.get(rest % choices.size()).keyJson());
+                rest /= choices.size();
+            }
+            List<String> sorted = new ArrayList<>(chosen);
+            sorted.sort(null);
+            String shapeKey = "shapeless|" + String.join(",", sorted);
+            if (imp.machines().stream().allMatch(m -> taken.contains(m + "|" + shapeKey))) {
+                leftOut.merge("same inputs as an earlier imported recipe (only the first one could ever run)", 1, Integer::sum);
+                continue;
+            }
+            imp.machines().forEach(m -> taken.add(m + "|" + shapeKey));
+            String shapeJson = "{\"storage\":\"" + grid.storage() + "\",\"ingredients\":[" + String.join(",", chosen) + "]}";
+            Identifier id = variants == 1 ? base : Identifier.of(base.namespace(), base.path() + "_" + (v + 1));
+            out.add(new Generated(id, document(imp, id, duration, new ArrayList<>(imp.extraInputsJson()), source, shape, Optional.of(shapeJson))));
         }
     }
 

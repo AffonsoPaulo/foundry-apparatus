@@ -193,5 +193,18 @@ public final class RecipeImportGameTests {
                         "the diagonal in the lower right corner matches"))
                 .thenSucceed();
     }
+
+    @GameTest(template = "empty_3x3x3", timeoutTicks = 200)
+    public static void aOneItemRecipeNeverShadowsAShapeOnAGrid(GameTestHelper helper) {
+        helper.setBlock(GRID_POS, BuiltInRegistries.BLOCK.get(ResourceLocation.parse("fatest:grid_crafter")));
+        // two planks stacked: sticks on a crafting table. The oak button (one plank, shapeless) sorts first by id.
+        place(helper, 1, Items.OAK_PLANKS);
+        place(helper, 4, Items.OAK_PLANKS);
+        helper.succeedWhen(() -> {
+            ItemResourceStorage output = gridOf(helper, "output");
+            helper.assertTrue(output.count(v -> v.id().toString().equals("minecraft:oak_button")) == 0, "no button from two planks");
+            helper.assertTrue(output.count(v -> v.id().toString().equals("minecraft:stick")) == 4, "two stacked planks make four sticks");
+        });
+    }
 }
 

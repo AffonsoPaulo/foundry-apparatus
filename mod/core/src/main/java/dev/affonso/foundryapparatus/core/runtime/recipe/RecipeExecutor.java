@@ -128,7 +128,8 @@ public final class RecipeExecutor {
         recipe.shape().ifPresent(shape -> {
             Attempt a = transaction(storages, List.of(Op.of(shape)), modifiers, false);
             if (!a.success()) {
-                long cells = shape.pattern().stream().mapToLong(row -> row.chars().filter(c -> c != ' ').count()).sum();
+                long cells = shape.shapeless() ? shape.ingredients().size()
+                        : shape.pattern().stream().mapToLong(row -> row.chars().filter(c -> c != ' ').count()).sum();
                 ResourceEntry asEntry = new ResourceEntry(ResourceTypeDescriptor.ITEM, Optional.empty(), cells, java.util.OptionalDouble.empty(),
                         shape.consumption(), Optional.of(shape.storage()), shape.span());
                 problems.add(new Problem(true, asEntry, a.reason(), a.storageId()));
@@ -432,6 +433,9 @@ public final class RecipeExecutor {
         if (!(storages.get(shape.storage()) instanceof ItemResourceStorage grid) || grid.gridWidth() == 0) {
             return Attempt.fail(StatusReasonCode.INSUFFICIENT_INPUT, shape.storage());
         }
+        if (shape.shapeless()) {
+            return applyShapeless(storages, grid, shape);
+        }
         int width = grid.gridWidth();
         int height = grid.slotCount() / width;
         for (int oy = 0; oy + shape.height() <= height; oy++) {
@@ -444,6 +448,59 @@ public final class RecipeExecutor {
             }
         }
         return Attempt.fail(StatusReasonCode.INSUFFICIENT_INPUT, shape.storage());
+    }
+
+    /** Most ingredients a shapeless grid recipe is matched against (the slot-to-ingredient search is exponential). */
+    private static final int MAX_SHAPELESS = 81;
+
+    /**
+     * A shapeless grid recipe: the occupied slots must be exactly as many as the ingredients and each ingredient gets its
+     * own slot (tags may overlap, so slots are assigned by search).
+     */
+    private Attempt applyShapeless(Map<String, ResourceStorage> storages, ItemResourceStorage grid, RecipeShape shape) {
+        List<Integer> occupied = new ArrayList<>();
+        for (int i = 0; i < grid.slotCount(); i++) {
+            if (grid.slot(i).isPresent()) {
+                occupied.add(i);
+            }
+        }
+        List<StorageSlotSpec.ResourceRef> wanted = shape.ingredients();
+        if (occupied.size() != wanted.size() || wanted.size() > MAX_SHAPELESS) {
+            return Attempt.fail(StatusReasonCode.INSUFFICIENT_INPUT, shape.storage());
+        }
+        int[] assigned = new int[wanted.size()];
+        if (!assign(grid, wanted, occupied, 0, new boolean[occupied.size()], assigned)) {
+            return Attempt.fail(StatusReasonCode.INSUFFICIENT_INPUT, shape.storage());
+        }
+        for (int slot : assigned) {
+            Optional<ItemStackValue> taken = grid.extractFromSlot(slot, 1, false);
+            if (taken.isEmpty()) {
+                return Attempt.fail(StatusReasonCode.INSUFFICIENT_INPUT, shape.storage());
+            }
+            Optional<ItemVariant> remainder = items.craftingRemainder(taken.get().variant());
+            if (remainder.isPresent() && !placeRemainder(storages, grid, remainder.get(), 1)) {
+                return Attempt.fail(StatusReasonCode.OUTPUT_FULL, shape.storage());
+            }
+        }
+        return Attempt.OK;
+    }
+
+    private boolean assign(ItemResourceStorage grid, List<StorageSlotSpec.ResourceRef> wanted, List<Integer> occupied, int next,
+            boolean[] used, int[] assigned) {
+        if (next == wanted.size()) {
+            return true;
+        }
+        for (int s = 0; s < occupied.size(); s++) {
+            if (!used[s] && matcher.matches(grid.slot(occupied.get(s)).orElseThrow().variant(), wanted.get(next))) {
+                used[s] = true;
+                assigned[next] = occupied.get(s);
+                if (assign(grid, wanted, occupied, next + 1, used, assigned)) {
+                    return true;
+                }
+                used[s] = false;
+            }
+        }
+        return false;
     }
 
     private boolean shapeFits(ItemResourceStorage grid, RecipeShape shape, int width, int ox, int oy, boolean mirrored) {

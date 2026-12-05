@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "id": "example:assembly_crafting",
+  "type": "foundry_apparatus:recipe_import",
+  "source": "minecraft:crafting",
+  "machines": [
+    "example:assembly_table"
+  ],
+  "duration": 40,
+  "limit": 10000,
+  "inputs": [
+    {
+      "type": "foundry_apparatus:energy",
+      "amount": 10,
+      "consumption": "per_tick"
+    }
+  ]
+}

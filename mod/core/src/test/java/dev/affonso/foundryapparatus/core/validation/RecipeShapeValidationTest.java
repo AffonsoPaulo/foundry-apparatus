@@ -89,4 +89,37 @@ class RecipeShapeValidationTest {
         List<String> blank = errors(load(grid, SHAPE.replace("[\"II\", \"II\"]", "[\"  \"]")));
         assertTrue(blank.contains("FA-SCH-004 /shape/pattern"), blank.toString());
     }
+
+    @Test
+    void shapelessGridsAndLooseItemInputs() throws IOException {
+        String grid = ", \"grid\": {\"width\": 3, \"height\": 3}";
+        LoadSnapshot ok = load(grid, "{\"storage\": \"grid\", \"ingredients\": [{\"id\": \"minecraft:oak_planks\"}]}");
+        assertEquals(List.of(), errors(ok));
+        MachineRecipe r = (MachineRecipe) ok.reloadable().recipes().get(Identifier.parse("mypack:r"));
+        assertTrue(r.shape().orElseThrow().shapeless());
+        List<String> both = errors(load(grid, """
+                {"storage": "grid", "pattern": ["I"], "key": {"I": {"id": "minecraft:iron_ingot"}}, "ingredients": [{"id": "minecraft:dirt"}]}"""));
+        assertTrue(both.contains("FA-SCH-004 /shape/pattern"), both.toString());
+        // an item input without its own storage would also take from the grid
+        LoadSnapshot loose = loadWithInputs(grid, SHAPE, "[{\"type\": \"foundry_apparatus:item\", \"id\": \"minecraft:dirt\", \"amount\": 1}]");
+        assertTrue(errors(loose).contains("FA-REF-002 /inputs/0/storage"), errors(loose).toString());
+    }
+
+    private LoadSnapshot loadWithInputs(String grid, String shape, String inputs) throws IOException {
+        Path root = temp.resolve("pack" + counter++);
+        Files.createDirectories(root.resolve("machines"));
+        Files.createDirectories(root.resolve("recipes"));
+        Files.writeString(root.resolve("machines/bench.json"), """
+                {"schema_version": 1, "id": "mypack:bench", "display_name": "Bench", "carrier": {"type": "single_block"},
+                 "storages": [
+                   {"id": "grid", "resource_type": "foundry_apparatus:item", "slots": 9, "direction": "in" %s},
+                   {"id": "output", "resource_type": "foundry_apparatus:item", "slots": 1, "direction": "out"}]}
+                """.formatted(grid), StandardCharsets.UTF_8);
+        Files.writeString(root.resolve("recipes/r.json"), """
+                {"schema_version": 1, "id": "mypack:r", "type": "foundry_apparatus:machine_recipe", "machines": ["mypack:bench"],
+                 "duration": 20, "shape": %s, "inputs": %s, "outputs": [{"type": "foundry_apparatus:item", "id": "minecraft:clay", "amount": 1}]}
+                """.formatted(shape, inputs), StandardCharsets.UTF_8);
+        return new FoundryPackLoader().loadStartup(root, LoadEnvironment.defaults(), DefensiveLimits.defaults());
+    }
 }
+

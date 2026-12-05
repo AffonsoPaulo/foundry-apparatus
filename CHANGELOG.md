@@ -16,5 +16,7 @@ before 1.0.0, any release may change the pack format without a migration.
 - Item machines that work in the inventory, in the hand or while used.
 - Customizable screens: panels, windows, side panels, themes and colors per storage.
 - Recipe imports that turn every recipe of another type (such as smelting) into machine recipes.
+- Grid recipes: item storages laid out as a grid of any size (up to 16 × 16) and recipes that match items by position
+  (`shape` with a `pattern`) or exactly one item per slot (`ingredients`); imported crafting recipes keep their shape.
 - Authoring commands: `/foundry reload`, `report`, `validate`, `machine inspect`, `give [filled]`, `capture` and
   `purge-missing`.

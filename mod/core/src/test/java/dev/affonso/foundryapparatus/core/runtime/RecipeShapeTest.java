@@ -154,4 +154,29 @@ class RecipeShapeTest {
         grid.extractFromSlot(4, 1, false);
         assertFalse(executor.endInputsPresent(storages, recipe, UpgradeModifiers.NONE), "taking one out cancels the recipe");
     }
+
+    private MachineRecipe shapeless(String ingredients) {
+        return recipe("{\"storage\": \"grid\", \"ingredients\": " + ingredients + "}");
+    }
+
+    @Test
+    void shapelessNeedsExactlyItsItemsOnePerSlot() {
+        MachineRecipe button = shapeless("[{\"id\": \"minecraft:oak_planks\"}]");
+        put(1, "minecraft:oak_planks");
+        put(4, "minecraft:oak_planks");
+        assertFalse(craft(button), "two planks are not a one-plank recipe");
+        grid.extractFromSlot(1, 1, false);
+        assertTrue(craft(button), "one plank, in any slot");
+        assertEquals(0, grid.count(v -> true));
+    }
+
+    @Test
+    void shapelessAssignsOverlappingTagsBySearch() {
+        // the first ingredient takes any item, the second only dirt: a greedy pick of dirt for the first would fail
+        MachineRecipe recipe = shapeless("[{\"id\": \"minecraft:dirt\"}, {\"id\": \"minecraft:stone\"}]");
+        put(0, "minecraft:stone");
+        put(8, "minecraft:dirt");
+        assertTrue(craft(recipe));
+    }
 }
+

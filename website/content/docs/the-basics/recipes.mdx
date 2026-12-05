@@ -331,19 +331,25 @@ First, lay the input slots out as a grid. `width` × `height` must equal `slots`
             "resource_type": "foundry_apparatus:item",
             "slots": 1,
             "direction": "out"
+        },
+        {
+            "id": "energy",
+            "resource_type": "foundry_apparatus:energy",
+            "capacity": 10000,
+            "direction": "in"
         }
     ]
 }
 ```
 
-The slots are read row by row: the first `width` slots are the top row, the next `width` the second row, and so on. Put the slots on the [screen](/docs/the-basics/screens) in the same order so players see the grid they fill.
+The slots are read row by row: the first `width` slots are the top row, the next `width` the second row, and so on. Put the slots on the [screen](/docs/the-basics/screens) in the same order so players see the grid they fill: an `item_slot` widget picks its slot with `"params": {"slot": 0}`, counting from the top left.
 
 Then draw the recipe with letters, exactly like a [crafting table recipe](#crafting-table-recipes):
 
-```json title="foundry_apparatus/recipes/reinforced_plate.json"
+```json title="foundry_apparatus/recipes/heavy_plate.json"
 {
     "schema_version": 1,
-    "id": "mypack:reinforced_plate",
+    "id": "mypack:heavy_plate",
     "type": "foundry_apparatus:machine_recipe",
     "machines": ["mypack:assembly_table"],
     "duration": 60,
@@ -367,7 +373,7 @@ Then draw the recipe with letters, exactly like a [crafting table recipe](#craft
         {"type": "foundry_apparatus:energy", "amount": 40, "consumption": "per_tick"}
     ],
     "outputs": [
-        {"type": "foundry_apparatus:item", "id": "mypack:reinforced_plate", "amount": 1}
+        {"type": "foundry_apparatus:item", "id": "mypack:heavy_plate", "amount": 1}
     ]
 }
 ```
@@ -380,7 +386,28 @@ Here is how a shape matches:
 - `mirror` (default `true`) lets the pattern also match flipped left to right, as vanilla crafting does. Set it to `false` when left and right matter.
 - `consumption` (default `"end"`) uses the items when the recipe finishes, so taking one out cancels it. Use `"start"` to take them when it begins.
 
-A shaped recipe can still have `inputs`, for energy, fluids or items from other storages, and you can leave `inputs` out when the shape is all it needs. The [report](/docs/digging-deeper/commands#find-and-fix-problems) tells you when the storage has no grid ([`FA-REF-002`](/docs/errors/fa-ref-002)), when the pattern is bigger than the grid, or when a letter is missing from `key`.
+When the position does not matter but the grid should hold exactly certain items, like a shapeless crafting recipe, write `ingredients` instead of `pattern` and `key`:
+
+```json
+"shape": {
+    "storage": "grid",
+    "ingredients": [
+        {
+            "id": "minecraft:iron_ingot"
+        },
+        {
+            "id": "minecraft:iron_ingot"
+        },
+        {
+            "tag": "c:dusts/redstone"
+        }
+    ]
+}
+```
+
+Each entry needs its own slot, in any slots, and every other slot must be empty. Two iron ingots therefore mean two slots with an ingot each, not one slot with two.
+
+A recipe with a shape can still have `inputs`, for energy, fluids or items from another storage. An item input must then name that storage with `"storage"`, because the grid only holds the shape. You can leave `inputs` out when the shape is all the recipe needs. The [report](/docs/digging-deeper/commands#find-and-fix-problems) tells you when the storage has no grid ([`FA-REF-002`](/docs/errors/fa-ref-002)), when the pattern is bigger than the grid, or when a letter is missing from `key`.
 
 ## Recipes from datapacks
 
@@ -442,7 +469,7 @@ Nothing is ever approximated. An ingredient that accepts several items, like the
 
 Crafting table recipes can be imported too (`"source": "minecraft:crafting"`). What happens depends on the machine:
 
-- When every machine of the import has an input storage with a [`grid`](#recipes-with-a-shape) (the same storage id in all of them), shaped crafting recipes keep their shape. A chest needs its ring of planks, in that shape, anywhere in the grid. Recipes whose pattern is bigger than the grid are left out. Shapeless crafting recipes still only need the right items.
+- When every machine of the import has an input storage with a [`grid`](#recipes-with-a-shape) (the same storage id in all of them), every imported recipe matches the grid exactly. Shaped crafting recipes keep their shape: a chest needs its ring of planks, in that shape, anywhere in the grid. Every other recipe becomes an `ingredients` list, one item per slot, so a one-plank button never runs when the grid holds the two planks of a stick. Recipes bigger than the grid are left out.
 - Otherwise the machine ignores where each ingredient sits: it only needs the right items. Recipes that only differ by the arrangement of the same items become identical, so only the first one of them is kept.
 
 Crafting has no cooking time, so give the import a `duration` in ticks.
