@@ -55,7 +55,8 @@ public final class OutputExperienceGameTests {
 
     private static int orbs(GameTestHelper helper, ServerPlayer player) {
         return helper.getLevel().getEntitiesOfClass(ExperienceOrb.class, new AABB(player.blockPosition()).inflate(3)).stream()
-                .mapToInt(ExperienceOrb::getValue).sum();
+                .mapToInt(orb -> orb.getValue() * Math.max(1, orb.saveWithoutId(new net.minecraft.nbt.CompoundTag()).getInt("Count")))
+                .sum(); // vanilla may merge equal orbs into one with a count (by entity id: it varied between runs)
     }
 
     private static ServerPlayer player(GameTestHelper helper) {

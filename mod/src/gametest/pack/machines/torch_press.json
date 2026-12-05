@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "id": "fatest:torch_press",
+  "display_name": "Torch Press Test Multiblock",
+  "gui": "fatest:mini_press",
+  "carrier": {
+    "type": "multiblock",
+    "mode": "controller",
+    "controller_properties": {
+      "hardness": 3,
+      "blast_resistance": 6
+    },
+    "pattern": {
+      "layers": [
+        [
+          "TK"
+        ]
+      ]
+    },
+    "key": {
+      "T": {
+        "block": "minecraft:torch"
+      },
+      "K": {
+        "controller": true
+      }
+    },
+    "allowed_rotations": [
+      "none"
+    ]
+  },
+  "storages": [
+    {
+      "id": "input",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "in"
+    },
+    {
+      "id": "output",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "out"
+    }
+  ]
+}
