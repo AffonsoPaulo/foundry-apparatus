@@ -16,7 +16,9 @@ import org.junit.jupiter.api.Test;
 class CoreIsolationTest {
 
     private static final Pattern FORBIDDEN_IMPORT =
-            Pattern.compile("^\\s*import\\s+(static\\s+)?(net\\.(minecraft|neoforged|fabricmc)|software\\.bernie)\\.", Pattern.MULTILINE);
+            Pattern.compile("^\\s*import\\s+(static\\s+)?(net\\.(minecraft|neoforged|fabricmc)|software\\.bernie|mekanism|com\\.hollingsworth"
+                    + "|mezz\\.jei|dev\\.emi|snownee\\.jade|dev\\.latvian\\.mods|com\\.blamejared\\.crafttweaker|mcjty\\.theoneprobe)\\.",
+                    Pattern.MULTILINE);
     /** Both Stonecutter comment forms: line ({@code //?}) and block ({@code /*?}). */
     private static final Pattern VERSIONED_COMMENT_PATTERN = Pattern.compile("//\\?|/\\*\\?");
     private static final String VERSION_ADAPTER_PACKAGE = "dev/affonso/foundryapparatus/mod/version/";
@@ -102,6 +104,69 @@ class CoreIsolationTest {
             }
         }
         assertTrue(violations.isEmpty(), "GeckoLib named outside compat.geckolib: " + violations);
+    }
+
+    /**
+     * Optional mods (spec 004 T025a): only their bridge packages may name them, so nothing loads their classes when they are
+     * absent. Each mod's packages, and where its bridge lives in the shared tree.
+     */
+    private static final java.util.Map<String, List<String>> OPTIONAL_MOD_BRIDGES = java.util.Map.of(
+            "software.bernie.", List.of("dev/affonso/foundryapparatus/compat/geckolib/"),
+            "mezz.jei.", List.of("dev/affonso/foundryapparatus/mod/compat/jei/", "dev/affonso/foundryapparatus/compat/jei/"),
+            "mekanism.", List.of("dev/affonso/foundryapparatus/compat/mekanism/"),
+            "com.hollingsworth.", List.of("dev/affonso/foundryapparatus/compat/arsnouveau/"),
+            "dev.emi.", List.of("dev/affonso/foundryapparatus/compat/emi/"),
+            "snownee.jade.", List.of("dev/affonso/foundryapparatus/compat/jade/"),
+            "dev.latvian.mods.", List.of("dev/affonso/foundryapparatus/compat/kubejs/"),
+            "com.blamejared.crafttweaker.", List.of("dev/affonso/foundryapparatus/compat/crafttweaker/"),
+            "mcjty.theoneprobe.", List.of("dev/affonso/foundryapparatus/compat/theoneprobe/"));
+
+    @Test
+    void optionalModsOnlyInTheirBridges() throws IOException {
+        Path sharedTree = repoRoot().resolve("mod/src");
+        List<String> violations = new ArrayList<>();
+        for (Path file : javaFiles(sharedTree)) {
+            String rel = sharedTree.relativize(file).toString().replace('\\', '/');
+            String text = Files.readString(file, StandardCharsets.UTF_8);
+            OPTIONAL_MOD_BRIDGES.forEach((pkg, bridges) -> {
+                if (bridges.stream().noneMatch(rel::contains)
+                        && Pattern.compile("^\\s*import\\s+(static\\s+)?" + Pattern.quote(pkg), Pattern.MULTILINE).matcher(text).find()) {
+                    violations.add(rel + " imports " + pkg);
+                }
+            });
+        }
+        assertTrue(violations.isEmpty(), "Optional mods named outside their bridge packages: " + violations);
+    }
+
+    /**
+     * Spec 004: everything reachable from an api.v1 signature becomes public API, so api.v1 imports only the JDK, itself
+     * and the core packages that are part of the public surface (descriptors and JSON values).
+     */
+    @Test
+    void publicApiImportsOnlyItsAllowedSurface() throws IOException {
+        Pattern anyImport = Pattern.compile("^\\s*import\\s+(static\\s+)?([\\w.]+)", Pattern.MULTILINE);
+        List<String> allowed = List.of("java.", "dev.affonso.foundryapparatus.api.v1.", "dev.affonso.foundryapparatus.core.api.",
+                "dev.affonso.foundryapparatus.core.json.");
+        Path api = repoRoot().resolve("mod/core/src/main/java/dev/affonso/foundryapparatus/api/v1");
+        List<String> violations = new ArrayList<>();
+        for (Path file : javaFiles(api)) {
+            var m = anyImport.matcher(Files.readString(file, StandardCharsets.UTF_8));
+            while (m.find()) {
+                String imported = m.group(2);
+                if (allowed.stream().noneMatch(imported::startsWith)) {
+                    violations.add(api.relativize(file) + ": " + imported);
+                }
+            }
+        }
+        assertTrue(Files.isDirectory(api), "api.v1 missing");
+        assertTrue(violations.isEmpty(), "api.v1 imports outside its public surface: " + violations);
+    }
+
+    /** Spec 004 T002: the declarative public API lives in :core; its Minecraft-facing part never does. */
+    @Test
+    void minecraftFacingApiIsNotInCore() {
+        assertTrue(!Files.exists(repoRoot().resolve("mod/core/src/main/java/dev/affonso/foundryapparatus/api/v1/mc")),
+                "dev.affonso.foundryapparatus.api.v1.mc belongs to the mod, not to :core");
     }
 
     @Test

@@ -15,3 +15,13 @@ deps.neo_loader = "21.1.268"
 deps.jei = "19.76.1.484"
 # GeckoLib, compile-only: the optional bridge for animated models (cloudsmith geckolib3 maven, 2026-12-05).
 deps.geckolib = "4.9.6"
+# Spec 004 wave 1, all compile-only (versions installed in the reference CurseForge instance, 2026-12-05):
+# Mekanism API (modmaven.dev), Ars Nouveau and CraftTweaker (maven.blamejared.com), EMI API (maven.terraformersmc.com),
+# Jade (Modrinth Maven), KubeJS and Rhino (maven.latvian.dev).
+deps.mekanism = "10.7.19.85"
+deps.ars_nouveau = "5.14.0.1468"
+deps.emi = "1.1.24"
+deps.jade = "15.10.6"
+deps.kubejs = "2101.7.2-build.381"
+deps.rhino = "2101.2.7-build.85"
+deps.crafttweaker = "21.0.38"
