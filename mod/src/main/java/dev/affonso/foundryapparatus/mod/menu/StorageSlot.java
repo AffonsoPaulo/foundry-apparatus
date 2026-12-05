@@ -73,17 +73,23 @@ public final class StorageSlot extends Slot implements RuntimeMenu.LayeredSlot {
         return ItemStack.isSameItemSameComponents(live, asideItem) ? live.copyWithCount(live.getCount() + aside) : live;
     }
 
-    /** Writes what the click did to the live stack; a refused write (cannot happen after vanilla's checks) is logged. */
-    void flush() {
+    /**
+     * Writes what the click did to the live stack; a refused write (cannot happen after vanilla's checks) is logged.
+     *
+     * @return false when the storage refused it
+     */
+    boolean flush() {
         ItemStack stored = menu.read(storageId, index);
         ItemStack target = merged();
-        if (!ItemStack.matches(stored, target) && !menu.write(storageId, index, target)) {
+        boolean written = ItemStack.matches(stored, target) || menu.write(storageId, index, target);
+        if (!written) {
             org.slf4j.LoggerFactory.getLogger("Foundry Apparatus").error(
                     "Foundry Apparatus could not store {} in slot {} of '{}'", target, index, storageId);
         }
         live = ItemStack.EMPTY;
         aside = 0;
         asideItem = ItemStack.EMPTY;
+        return written;
     }
 
     @Override

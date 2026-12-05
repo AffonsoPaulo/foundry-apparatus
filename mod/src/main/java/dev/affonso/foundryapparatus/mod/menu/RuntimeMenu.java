@@ -519,6 +519,157 @@ public final class RuntimeMenu extends AbstractContainerMenu {
         return stack.getCount() == before.getCount() ? ItemStack.EMPTY : before;
     }
 
+    // ---------------------------------------------------------------------------------------------- recipe transfer
+
+    /** Most crafts' worth one "transfer all" moves (each one all-or-nothing). */
+    static final int MAX_TRANSFER_CRAFTS = 64;
+
+    /**
+     * Moves the item ingredients of {@code recipe} from the player's inventory into this machine (spec 004 T014), with the
+     * same rules as a manual click: each target slot's {@code mayPlace} (manual use, direction, filter, accept, read-only
+     * protection) and stack limit. Each craft's worth is all-or-nothing: if any ingredient
+     * can't be fully moved, nothing of that craft moves. Upgrade slots are never touched. Shaped recipes (grid placement)
+     * and item machines are refused for now.
+     *
+     * @return how many crafts' worth moved (0 when nothing could)
+     */
+    public int transferRecipe(ServerPlayer player, dev.affonso.foundryapparatus.core.model.RecipeDefinition.MachineRecipe recipe, boolean all) {
+        if (entity == null || player.containerMenu != this || !stillValid(player) || recipe.shape().isPresent()
+                || entity instanceof dev.affonso.foundryapparatus.mod.item.ItemHost) {
+            return 0; // item machines check their data limit item by item, not for a whole batch: not offered yet
+        }
+        List<dev.affonso.foundryapparatus.core.model.RecipeDefinition.ResourceEntry> items = recipe.inputs().stream()
+                .filter(e -> e.type().equals(dev.affonso.foundryapparatus.core.api.ResourceTypeDescriptor.ITEM) && e.resource().isPresent()
+                        && e.amount() > 0)
+                .toList();
+        if (items.isEmpty()) {
+            return 0;
+        }
+        var registries = entity.menuLevel().registryAccess();
+        var factory = new dev.affonso.foundryapparatus.core.runtime.storage.StorageFactory(
+                dev.affonso.foundryapparatus.mod.world.MinecraftTagLookup.INSTANCE,
+                new dev.affonso.foundryapparatus.mod.world.MinecraftComponents(registries));
+        int crafts = 0;
+        int limit = all ? MAX_TRANSFER_CRAFTS : 1;
+        while (crafts < limit && transferOnce(items, factory, registries)) {
+            crafts++;
+        }
+        if (crafts > 0) {
+            entity.markChanged();
+            broadcastChanges();
+        }
+        return crafts;
+    }
+
+    /**
+     * One craft's worth, committed on its own: the moves happen on live stacks, then every machine slot is written. If any
+     * ingredient falls short, or a storage refuses a write (an item machine over its data limit, for example), the machine
+     * slots get their stored contents back and the player's slots their stacks: nothing is created or lost.
+     */
+    private boolean transferOnce(List<dev.affonso.foundryapparatus.core.model.RecipeDefinition.ResourceEntry> items,
+            dev.affonso.foundryapparatus.core.runtime.storage.StorageFactory factory, net.minecraft.core.HolderLookup.Provider registries) {
+        List<StorageSlot> machine = new ArrayList<>();
+        Map<StorageSlot, ItemStack> stored = new LinkedHashMap<>();
+        for (Slot slot : slots.subList(0, machineSlotCount)) {
+            StorageSlot target = (StorageSlot) slot;
+            machine.add(target);
+            stored.put(target, read(target.storageId(), target.index()));
+            target.refresh();
+        }
+        Map<Slot, ItemStack> player = new LinkedHashMap<>();
+        for (Slot slot : slots.subList(machineSlotCount, slots.size())) {
+            player.put(slot, slot.getItem().copy());
+        }
+        boolean moved;
+        clicking = true;
+        try {
+            moved = moveIngredients(items, factory, registries);
+        } finally {
+            clicking = false;
+        }
+        boolean written = true;
+        for (StorageSlot target : machine) {
+            if (moved) {
+                written &= target.flush();
+            } else {
+                target.refresh(); // drop the live moves: the stored contents stay as they were
+                target.flush();
+            }
+        }
+        if (moved && written) {
+            return true;
+        }
+        if (moved) { // a storage refused: put everything back as it was
+            stored.forEach((target, stack) -> {
+                if (!ItemStack.matches(read(target.storageId(), target.index()), stack)) {
+                    write(target.storageId(), target.index(), stack);
+                }
+            });
+        }
+        player.forEach(Slot::set);
+        return false;
+    }
+
+    private boolean moveIngredients(List<dev.affonso.foundryapparatus.core.model.RecipeDefinition.ResourceEntry> items,
+            dev.affonso.foundryapparatus.core.runtime.storage.StorageFactory factory, net.minecraft.core.HolderLookup.Provider registries) {
+        for (var entry : items) {
+            long needed = entry.amount();
+            for (int i = machineSlotCount; i < slots.size() && needed > 0; i++) {
+                Slot from = slots.get(i);
+                if (from instanceof PanelSlot panel && panel.locked()) {
+                    continue; // the open item machine itself is never an ingredient
+                }
+                ItemStack stack = from.getItem();
+                if (stack.isEmpty() || !factory.matches(MinecraftVariants.toVariant(stack, registries), entry.resource().get())) {
+                    continue;
+                }
+                ItemStack moving = stack.split((int) Math.min(needed, stack.getCount()));
+                int offered = moving.getCount();
+                insertIntoMachine(moving, entry.storage());
+                needed -= offered - moving.getCount();
+                stack.grow(moving.getCount()); // what didn't fit goes back
+                from.setChanged();
+            }
+            if (needed > 0) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Into the machine's input slots (of {@code storage}, if named): same items first, then empty slots. */
+    private void insertIntoMachine(ItemStack moving, Optional<String> storage) {
+        for (int pass = 0; pass < 2 && !moving.isEmpty(); pass++) {
+            for (Slot slot : slots.subList(0, machineSlotCount)) {
+                StorageSlot target = (StorageSlot) slot;
+                if (moving.isEmpty()) {
+                    return;
+                }
+                if (target.storageId().equals(ApparatusInstance.UPGRADES) || storage.isPresent() && !storage.get().equals(target.storageId())
+                        || !target.mayPlace(moving)) {
+                    continue;
+                }
+                ItemStack current = target.getItem();
+                boolean same = !current.isEmpty() && ItemStack.isSameItemSameComponents(current, moving);
+                if (pass == 0 ? !same : !current.isEmpty()) {
+                    continue;
+                }
+                int room = target.getMaxStackSize(moving) - current.getCount();
+                if (room <= 0) {
+                    continue;
+                }
+                int put = Math.min(room, moving.getCount());
+                if (same) {
+                    current.grow(put);
+                    target.setChanged();
+                } else {
+                    target.set(moving.copyWithCount(put));
+                }
+                moving.shrink(put);
+            }
+        }
+    }
+
     // ---------------------------------------------------------------------------------------------- client actions
 
     /** Routes a side configuration change to the player's open machine menu; false when refused. */

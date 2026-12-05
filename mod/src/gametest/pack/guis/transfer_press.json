@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "id": "fatest:transfer_press",
+  "width": 176,
+  "height": 166,
+  "widgets": [
+    { "id": "ore0", "type": "foundry_apparatus:item_slot", "x": 25, "y": 34, "width": 18, "height": 18, "target_binding": "ore", "params": { "slot": 0 } },
+    { "id": "ore1", "type": "foundry_apparatus:item_slot", "x": 43, "y": 34, "width": 18, "height": 18, "target_binding": "ore", "params": { "slot": 1 } },
+    { "id": "wood", "type": "foundry_apparatus:item_slot", "x": 61, "y": 34, "width": 18, "height": 18, "target_binding": "wood" },
+    { "id": "sealed", "type": "foundry_apparatus:item_slot", "x": 79, "y": 34, "width": 18, "height": 18, "target_binding": "sealed" },
+    { "id": "output", "type": "foundry_apparatus:item_slot", "x": 115, "y": 34, "width": 18, "height": 18, "target_binding": "output" },
+    { "id": "inventory", "type": "foundry_apparatus:player_inventory", "x": 7, "y": 83, "width": 162, "height": 76 }
+  ]
+}

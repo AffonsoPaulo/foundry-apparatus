@@ -83,6 +83,12 @@ public final class NeoForgeNetworkRegistrar {
                 dev.affonso.foundryapparatus.mod.menu.RuntimeMenu.handleWidgetTrigger(player, payload);
             }
         });
+        registrar.playToServer(dev.affonso.foundryapparatus.mod.network.RecipeTransferPayload.TYPE,
+                dev.affonso.foundryapparatus.mod.network.RecipeTransferPayload.CODEC, (payload, context) -> {
+                    if (context.player() instanceof net.minecraft.server.level.ServerPlayer player) {
+                        dev.affonso.foundryapparatus.mod.network.RecipeTransferHandler.handle(player, payload);
+                    }
+                });
         registrar.playToServer(MenuPayloads.RedstoneModeSet.TYPE, MenuPayloads.RedstoneModeSet.CODEC, (payload, context) -> {
             if (context.player() instanceof net.minecraft.server.level.ServerPlayer player) {
                 dev.affonso.foundryapparatus.mod.menu.RuntimeMenu.handleRedstoneMode(player, payload);
