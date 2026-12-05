@@ -84,6 +84,10 @@ before 1.0.0, any release may change the pack format without a migration.
   (`allow_overclock`, `allow_parallel`) and the full shape of `visual.animated_parts`, `skeletal`, `particles` and
   `sounds`, all checked now and taking effect in a later release.
 
+### Fixed
+
+- Variables raised by upgrades no longer reset when the machine loads: the bonus already applied is saved with the machine, so a value machine logic set while the upgrades were installed survives saving and loading.
+
 ### Changed
 
 - **Upgrades now have default caps:** recipes run at most 16 times faster and energy never drops below a quarter (it was 10%), unless the machine sets its own `upgrades.limits`.
