@@ -1,0 +1,8 @@
+{
+  "$schema": "../../expected-diagnostics.schema.json",
+  "description": "A datapack machine recipe declares an id that differs from its location; the game id wins.",
+  "applicability": ["fs", "zip", "browser"],
+  "diagnostics": [
+    {"code": "FA-PF-014", "file": "datapack/data/case/recipe/press_stone.json", "fieldPath": "/id", "suggestion": "Remove the 'id' field or rename the file to match it."}
+  ]
+}

@@ -478,6 +478,10 @@ public final class FoundryPackLoader {
             entries.sort(Comparator.comparing(VirtualOverlaySource.OverlayEntry::relativePath));
             for (VirtualOverlaySource.OverlayEntry entry : entries) {
                 String[] segments = entry.relativePath().split("/");
+                if (segments.length >= 4 && segments[0].equals("data") && segments[2].equals("recipe") && entry.relativePath().endsWith(".json")) {
+                    checkRecipeIdentity(overlay.packId() + "/" + entry.relativePath(), segments, entry.content(), ctx);
+                    continue;
+                }
                 if (segments.length < 5 || !segments[0].equals("data") || !segments[2].equals("foundry_apparatus")
                         || !entry.relativePath().endsWith(".json")) {
                     continue;
@@ -506,6 +510,27 @@ public final class FoundryPackLoader {
             // Whole-file replacement by id; later packs win; no partial merge.
             resolveLayer(packGuis, env, ctx.out()).forEach(g -> guis.put(g.id(), g));
             resolveLayer(packLogic, env, ctx.out()).forEach(l -> logics.put(l.id(), l));
+        }
+    }
+
+    /**
+     * Recipe identity rule C16 for a datapack machine recipe: the game id is its location ({@code data/<ns>/recipe/<path>.json});
+     * a different declared {@code id} is reported with {@code FA-PF-014} and the game id wins, as it does in game.
+     */
+    private static void checkRecipeIdentity(String file, String[] segments, byte[] content, ValidationContext ctx) {
+        JsoncParser.ParseResult parsed = JsoncParser.parse(file, content, ctx.limits().maxJsonNestingDepth());
+        if (!parsed.problems().isEmpty() || !(parsed.value().orElseThrow() instanceof JsonObject root)) {
+            return; // the game reports unreadable recipes itself; this check is only about identity
+        }
+        boolean machineRecipe = root.get("type").filter(t -> t instanceof JsonValue.JsonString s
+                && s.value().equals("foundry_apparatus:machine_recipe")).isPresent();
+        if (!machineRecipe || !(root.get("id").orElse(null) instanceof JsonValue.JsonString declared)) {
+            return;
+        }
+        String path = String.join("/", java.util.Arrays.copyOfRange(segments, 3, segments.length));
+        String gameId = segments[1] + ":" + path.substring(0, path.length() - ".json".length());
+        if (!declared.value().equals(gameId)) {
+            ctx.out().report(DiagnosticCodes.FA_PF_014, SourceSpan.of(file, "/id"), Map.of("declared", declared.value(), "gameId", gameId));
         }
     }
 

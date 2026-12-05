@@ -95,6 +95,23 @@ public final class VirtualPackGameTests {
         helper.succeed();
     }
 
+    /** Recipe identity rule C16: a machine running a renamed datapack recipe records its game id, not the declared one. */
+    @GameTest(template = "empty_3x3x3")
+    public static void theActiveRecipeCarriesTheGameId(GameTestHelper helper) {
+        BlockPos pos = new BlockPos(1, 1, 1);
+        helper.setBlock(pos, BuiltInRegistries.BLOCK.get(rl("example:electric_furnace")));
+        var machine = ((SingleApparatusBlockEntity) helper.getBlockEntity(pos)).instance().orElseThrow();
+        ((ItemResourceStorage) machine.storages().get("input")).insert(
+                MinecraftVariants.toVariant(new ItemStack(Items.RAW_COPPER), helper.getLevel().registryAccess()), 1, false);
+        ((dev.affonso.foundryapparatus.core.runtime.storage.EnergyResourceStorage) machine.storages().get("energy")).insert(10_000, false);
+        helper.succeedWhen(() -> {
+            var active = machine.activeRecipe();
+            helper.assertTrue(active.isPresent(), "the furnace starts the copper recipe");
+            helper.assertTrue(active.get().recipeId().equals(Identifier.parse("foundry_apparatus_test:renamed")),
+                    "active recipe id: " + active.get().recipeId());
+        });
+    }
+
     @GameTest(template = "empty_3x3x3")
     public static void craftingRecipesAreServedToTheGame(GameTestHelper helper) {
         var level = helper.getLevel();

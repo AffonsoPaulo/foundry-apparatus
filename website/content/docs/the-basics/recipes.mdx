@@ -301,6 +301,27 @@ Your pack can also add normal crafting table recipes, for example to craft the m
 
 Each letter in `pattern` is a slot of the crafting grid, a space is an empty slot, and `key` says which item each letter means. For recipes where the position does not matter, use `foundry_apparatus:crafting_shapeless` with an `ingredients` list instead.
 
+## Recipes from datapacks
+
+A machine recipe does not have to live in the pack folder. Any datapack can add one in `data/<namespace>/recipe/`, with `"type": "foundry_apparatus:machine_recipe"` and the same fields as above:
+
+```json
+{
+    "type": "foundry_apparatus:machine_recipe",
+    "schema_version": 1,
+    "machines": ["mypack:electric_furnace"],
+    "duration": 100,
+    "inputs": [
+        {"type": "foundry_apparatus:item", "id": "minecraft:raw_copper", "amount": 1}
+    ],
+    "outputs": [
+        {"type": "foundry_apparatus:item", "id": "minecraft:copper_ingot", "amount": 1}
+    ]
+}
+```
+
+The recipe's id comes from where the file is, just like any other Minecraft recipe. A file at `data/mypack/recipe/smelt_copper.json` is the recipe `mypack:smelt_copper`. You can leave out `id`. If you do write one and it differs from the file's location, the location wins and the [report](/docs/digging-deeper/commands#find-and-fix-problems) shows [`FA-PF-014`](/docs/errors/fa-pf-014).
+
 ## What is next
 
 Recipes take from and put into [storages](/docs/the-basics/storages). To show their progress to players, give the machine a [screen](/docs/the-basics/screens). Every field is listed in the [recipe reference](/docs/reference/recipe-schema).
