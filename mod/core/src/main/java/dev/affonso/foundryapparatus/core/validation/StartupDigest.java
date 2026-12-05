@@ -58,6 +58,7 @@ public final class StartupDigest {
                     .append(a.maxOutputPerTick().isPresent() ? a.maxOutputPerTick().getAsLong() : -1).append('|')
                     .append(a.defaultSides()).append('|').append(a.sideModes()).append('|').append(a.autoEject()).append('|')
                     .append(a.autoPull()).append('|').append(a.autoInterval());
+            sb.append("|experience|").append(s.experience().orElse(""));
             var x = s.xpFluid(); // pipes on the client must see the same experience fluid as on the server
             sb.append("|xpfluid|").append(x.exposed()).append('|').append(x.output().map(Object::toString).orElse("")).append('|')
                     .append(x.millibucketsPerPoint());

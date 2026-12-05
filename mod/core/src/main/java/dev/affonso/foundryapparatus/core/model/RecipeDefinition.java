@@ -41,14 +41,26 @@ public sealed interface RecipeDefinition permits RecipeDefinition.MachineRecipe,
      * @param consume inputs only: {@code false} = catalyst (required, never consumed)
      * @param damage inputs only (items): durability removed instead of consuming the item (tool)
      * @param remainder inputs only (items): what is left after consumption
+     * @param thousandths experience outputs only: the fraction of a point beyond {@code amount}, in thousandths (0..999)
      */
     record ResourceEntry(Identifier type, Optional<StorageSlotSpec.ResourceRef> resource, long amount,
             OptionalDouble chance, ConsumptionTiming consumption, Optional<String> storage, boolean consume,
-            java.util.OptionalInt damage, Remainder remainder, SourceSpan span) {
+            java.util.OptionalInt damage, Remainder remainder, int thousandths, SourceSpan span) {
 
         public ResourceEntry(Identifier type, Optional<StorageSlotSpec.ResourceRef> resource, long amount,
                 OptionalDouble chance, ConsumptionTiming consumption, Optional<String> storage, SourceSpan span) {
-            this(type, resource, amount, chance, consumption, storage, true, java.util.OptionalInt.empty(), Remainder.AUTO, span);
+            this(type, resource, amount, chance, consumption, storage, true, java.util.OptionalInt.empty(), Remainder.AUTO, 0, span);
+        }
+
+        public ResourceEntry(Identifier type, Optional<StorageSlotSpec.ResourceRef> resource, long amount,
+                OptionalDouble chance, ConsumptionTiming consumption, Optional<String> storage, boolean consume,
+                java.util.OptionalInt damage, Remainder remainder, SourceSpan span) {
+            this(type, resource, amount, chance, consumption, storage, consume, damage, remainder, 0, span);
+        }
+
+        /** The exact amount, fractions included (experience outputs may be fractional, in thousandths of a point). */
+        public double exactAmount() {
+            return amount + thousandths / 1000.0;
         }
 
         /** Whether the entry removes items from the machine (not a catalyst and not a tool). */

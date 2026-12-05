@@ -474,6 +474,9 @@ public final class RuntimeMenu extends AbstractContainerMenu {
         } else {
             slot.setChanged();
         }
+        if (slot instanceof StorageSlot) {
+            slot.onTake(player, before); // as vanilla menus do, so a Shift-click counts as taking the items out
+        }
         return stack.getCount() == before.getCount() ? ItemStack.EMPTY : before;
     }
 
@@ -553,6 +556,30 @@ public final class RuntimeMenu extends AbstractContainerMenu {
         storageChanged();
         broadcastChanges();
         return true;
+    }
+
+    /**
+     * A player took items out of a storage by hand (click, Shift-click, number keys, Q): when that storage hands out
+     * experience, the player gets the whole points its experience storage holds, as experience orbs at their feet, like
+     * a vanilla furnace. The fraction of a point stays in the storage, so nothing is lost. Pipes and hoppers never go
+     * through here, so automation leaves the experience stored.
+     */
+    void outputTaken(Player player, String storageId) {
+        if (!(player instanceof ServerPlayer server) || entity == null) {
+            return;
+        }
+        Optional<ApparatusInstance> running = instance();
+        Optional<String> target = running.flatMap(i -> i.definition().storages().stream().filter(s -> s.id().equals(storageId)).findFirst())
+                .flatMap(StorageSlotSpec::experience);
+        Optional<dev.affonso.foundryapparatus.core.runtime.storage.XpResourceStorage> xp = target.flatMap(t -> running.get().storage(t))
+                .filter(dev.affonso.foundryapparatus.core.runtime.storage.XpResourceStorage.class::isInstance)
+                .map(dev.affonso.foundryapparatus.core.runtime.storage.XpResourceStorage.class::cast);
+        if (xp.isEmpty() || xp.get().points() == 0) {
+            return;
+        }
+        long points = xp.get().extract(Math.min(xp.get().points(), Integer.MAX_VALUE), false);
+        net.minecraft.world.entity.ExperienceOrb.award(server.serverLevel(), server.position(), (int) points);
+        storageChanged();
     }
 
     private boolean mayEditSides(ServerPlayer player, int id) {

@@ -23,6 +23,10 @@
       "type": "foundry_apparatus:item",
       "id": "minecraft:iron_block",
       "amount": 1
+    },
+    {
+      "type": "foundry_apparatus:xp",
+      "amount": 6.3
     }
   ]
 }

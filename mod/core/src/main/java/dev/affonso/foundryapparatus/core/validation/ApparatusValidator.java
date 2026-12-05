@@ -385,8 +385,10 @@ public final class ApparatusValidator {
     private List<StorageSlotSpec> storages(ObjectReader r, Map<String, BreakRules.Rule> storageRules) {
         List<StorageSlotSpec> result = new ArrayList<>();
         Set<String> ids = new HashSet<>();
+        Map<String, ObjectReader> links = new java.util.LinkedHashMap<>();
         for (ObjectReader s : r.objects("storages", false)) {
-            s.allow("id", "resource_type", "capacity", "slots", "slot_limit", "direction", "filter", "accept", "on_break", "fluid", "automation");
+            s.allow("id", "resource_type", "capacity", "slots", "slot_limit", "direction", "filter", "accept", "on_break", "fluid", "automation",
+                    "experience");
             Optional<String> id = s.localName("id", true);
             Optional<Identifier> type = s.vocabularyType("resource_type", true);
             boolean items = type.filter(ResourceTypeDescriptor.ITEM::equals).isPresent();
@@ -423,6 +425,14 @@ public final class ApparatusValidator {
                 s.domain("on_break", "'drop'", "only item and experience storages can be dropped on the ground: use 'keep' or 'discard'");
                 breakRule = Optional.empty();
             }
+            Optional<String> experience = s.localName("experience", false);
+            if (experience.isPresent() && (!items || direction == StorageSlotSpec.Direction.IN)) {
+                s.domain("experience", "'" + experience.get() + "'", "an item storage that gives items out (\"direction\": \"out\" or \"both\")");
+                experience = Optional.empty();
+            }
+            if (experience.isPresent() && id.isPresent()) {
+                links.put(id.get(), s);
+            }
             XpFluidSpec xpFluid = xpFluid(s, type.filter(ResourceTypeDescriptor.XP::equals).isPresent());
             boolean pipeable = type.filter(t -> t.equals(ResourceTypeDescriptor.ITEM) || t.equals(ResourceTypeDescriptor.FLUID)
                     || t.equals(ResourceTypeDescriptor.ENERGY) || t.equals(ResourceTypeDescriptor.XP)).isPresent();
@@ -447,13 +457,27 @@ public final class ApparatusValidator {
             }
             if (id.isPresent() && items && slots.isPresent()) {
                 result.add(StorageSlotSpec.items(id.get(), (int) slots.getAsLong(), slotLimit, direction, filter,
-                        accept.filter("any"::equals).isPresent(), s.object().span()).withAutomation(automation));
+                        accept.filter("any"::equals).isPresent(), s.object().span()).withAutomation(automation).withExperience(experience));
             } else if (id.isPresent() && type.isPresent() && capacity.isPresent()) {
                 result.add(StorageSlotSpec.of(id.get(), type.get(), capacity.getAsLong(), direction, filter, s.object().span())
                         .withXpFluid(xpFluid).withAutomation(automation));
             }
         }
-        return result;
+        // An output's experience must come from an experience storage of the same machine.
+        Map<String, Identifier> types = new java.util.HashMap<>();
+        result.forEach(spec -> types.put(spec.id(), spec.resourceType()));
+        List<StorageSlotSpec> checked = new ArrayList<>();
+        for (StorageSlotSpec spec : result) {
+            Optional<String> target = spec.experience();
+            if (target.isPresent() && !ResourceTypeDescriptor.XP.equals(types.get(target.get()))) {
+                links.get(spec.id()).domain("experience", "'" + target.get() + "'", types.containsKey(target.get())
+                        ? "an experience storage ('" + target.get() + "' holds another resource)" : "the id of an experience storage of this machine");
+                checked.add(spec.withExperience(Optional.empty()));
+            } else {
+                checked.add(spec);
+            }
+        }
+        return checked;
     }
 
     /**

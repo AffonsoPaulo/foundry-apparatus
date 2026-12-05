@@ -94,6 +94,42 @@ Players can fill and empty tanks with buckets right from the machine's [screen](
 
 Other mods' fluid pipes see experience storages as a tank of liquid experience. See [experience in pipes](/docs/the-basics/sides-and-automation#experience-in-pipes) to choose the fluid and the rate.
 
+### Experience when taking results out
+
+A vanilla furnace gives you experience when you take the smelted items out. A machine can do the same: point an item
+output at an experience storage with `experience`, and give its recipes an [experience output](/docs/the-basics/recipes#experience):
+
+```json
+"storages": [
+  {
+    "id": "output",
+    "resource_type": "foundry_apparatus:item",
+    "slots": 1,
+    "direction": "out",
+    "experience": "xp"
+  },
+  {
+    "id": "xp",
+    "resource_type": "foundry_apparatus:xp",
+    "capacity": 1000,
+    "direction": "out",
+    "automation": {
+      "exposed": false
+    }
+  }
+]
+```
+
+- When a player takes items out of `output` by hand (a click, Shift-click, a number key or Q), they get every whole point
+  stored in `xp`, as experience orbs at their feet.
+- Pipes and hoppers never get it: the experience waits in the machine until a player takes something out, or until the
+  machine is [broken](/docs/the-basics/machines#what-happens-to-the-contents-when-it-breaks).
+- `"exposed": false` keeps the experience storage away from pipes. Leave it out if you also want pipes to drain it as
+  liquid experience.
+
+The validator reports [`FA-SCH-004`](/docs/errors/fa-sch-004) when `experience` is on a storage that is not an item
+output, or names something that is not an experience storage of the same machine.
+
 ## Directions
 
 `direction` says which way things may flow through hoppers, pipes and cables:

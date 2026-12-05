@@ -145,6 +145,29 @@ With the default `end`, the input stays in its slot while the machine works. If 
 
 A recipe only starts when **every** input is there and **every** output fits in the machine. If the output is full, the machine waits instead of losing anything.
 
+## Experience
+
+An output of type `foundry_apparatus:xp` puts experience points in one of the machine's experience storages. Unlike other
+amounts, it may be fractional, with up to three decimals, like the experience of vanilla smelting recipes:
+
+```json
+"outputs": [
+  {
+    "type": "foundry_apparatus:item",
+    "id": "minecraft:iron_ingot",
+    "amount": 1
+  },
+  {
+    "type": "foundry_apparatus:xp",
+    "amount": 0.7
+  }
+]
+```
+
+The machine keeps the fraction and adds it up: three of these recipes store 2 points and 0.1 left over. Nothing is ever
+rounded away. To hand the experience to players when they take the ingots out, see
+[experience when taking results out](/docs/the-basics/storages#experience-when-taking-results-out).
+
 ## Chances
 
 An output with a `chance` is only produced sometimes. The chance is a percentage, and decimals are allowed:
