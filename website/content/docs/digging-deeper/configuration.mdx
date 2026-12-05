@@ -1,12 +1,12 @@
 ---
 title: Configuration
-description: The two configuration files of Foundry Apparatus, what each setting does and who should change it.
+description: The three configuration files of Foundry Apparatus, what each setting does and who should change it.
 since: 0.1.0
 ---
 
 Most of what Foundry Apparatus does is set in your [pack folder](/docs/getting-started/the-pack-folder). A few settings
-are about the server itself, so they live in the usual mod configuration files instead. Both files are created the first
-time the game starts.
+are about the server itself, so they live in the usual mod configuration files instead. They are created the first time
+the game starts.
 
 ## `config/foundry_apparatus-startup.toml`
 
@@ -90,3 +90,39 @@ file, but machines only start running logic in a later release, so changing them
 | `multiblock.max_mismatches_per_diagnostic` | `64` | Most wrong blocks one structure report lists (`8` to `512`). |
 
 To use the same server settings in every new world, put the file in `defaultconfigs/` of your modpack.
+
+## `config/foundry_apparatus-client.toml`
+
+Only on each player's computer, and never sent to the server. It trades machine visuals for frame rate, so every player
+can tune it for their own computer. You can ship a default with your modpack, but players are free to change it.
+
+```toml
+[visuals]
+	animation_cull_distance = 48
+	particle_cull_distance = 32
+	particle_density_multiplier = 1.0
+	max_particles_per_second = 200
+	decorative_animations = true
+
+[hologram]
+	opacity = 0.55
+	max_distance = 64
+
+[sounds]
+	one_shot_cooldown_ticks = 4
+```
+
+| Setting | Default | What it does |
+|---|---|---|
+| `visuals.animation_cull_distance` | `48` | Machines farther than this many blocks stop moving their [animated parts](/docs/the-basics/machines#moving-parts-particles-and-sounds) (`8` to `128`). |
+| `visuals.particle_cull_distance` | `32` | Machines farther than this many blocks spawn no particles (`8` to `128`). |
+| `visuals.particle_density_multiplier` | `1.0` | Share of machine particles shown: `1.0` all, `0.5` half, `0.0` none. |
+| `visuals.max_particles_per_second` | `200` | Most machine particles spawned per second (`0` to `2000`; `0` turns them off). |
+| `visuals.decorative_animations` | `true` | Plays animations that are only decoration. Progress bars and screens are not affected. |
+| `hologram.opacity` | `0.55` | How solid the multiblock build preview looks: higher is less see-through (`0.1` to `0.95`). |
+| `hologram.max_distance` | `64` | The build preview is hidden farther than this many blocks (`16` to `128`). |
+| `sounds.one_shot_cooldown_ticks` | `4` | Ticks before one machine can play the same one-shot sound again (`2` to `40`). |
+
+These settings are read by machine animations, particles, sounds and the build preview, which arrive in a later release.
+Until then, changing them has no visible effect.
+
