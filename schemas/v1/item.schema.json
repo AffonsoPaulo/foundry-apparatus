@@ -53,20 +53,29 @@
       "type": "object",
       "properties": {
         "speed": {
-          "type": "number"
+          "type": "number",
+          "description": "Added to the speed per item: 0.25 makes recipes 25% faster per upgrade."
         },
         "efficiency": {
-          "type": "number"
+          "type": "number",
+          "description": "Taken off the energy per item: 0.1 uses 10% less energy per upgrade; a negative value uses more."
         },
         "bonus_chance": {
-          "type": "number"
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100,
+          "description": "Percentage points added to chance outputs per item (not active yet)."
         },
         "capacity": {
-          "type": "number"
+          "type": "number",
+          "minimum": 0,
+          "description": "Added to the storage capacity per item: 0.5 adds half the base capacity per upgrade (not active yet)."
         },
         "parallelism": {
           "type": "integer",
-          "minimum": 0
+          "minimum": 0,
+          "maximum": 256,
+          "description": "Batches added per item (not active yet)."
         }
       },
       "additionalProperties": false

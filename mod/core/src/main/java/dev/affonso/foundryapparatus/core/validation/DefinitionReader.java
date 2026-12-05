@@ -4,6 +4,7 @@ import dev.affonso.foundryapparatus.core.api.Identifier;
 import dev.affonso.foundryapparatus.core.api.LoadCondition;
 import dev.affonso.foundryapparatus.core.json.JsonPointer;
 import dev.affonso.foundryapparatus.core.json.JsonValue;
+import dev.affonso.foundryapparatus.core.json.JsonValue.JsonArray;
 import dev.affonso.foundryapparatus.core.json.JsonValue.JsonNumber;
 import dev.affonso.foundryapparatus.core.json.JsonValue.JsonObject;
 import dev.affonso.foundryapparatus.core.json.JsonValue.JsonString;
@@ -287,6 +288,11 @@ public final class DefinitionReader {
                 ctx.gate().use(FeatureGate.Construct.ANIMATED_VISUALS, r.spanOf(key)).ifPresent(ctx.out()::add);
             }
         }
+        List<VisualDefinition.VariableUse> variableUses = new ArrayList<>();
+        Set<String> partIds = animatedParts(r, refs, variableUses);
+        skeletal(r, partIds, refs);
+        particles(r);
+        visualSounds(r);
         VisualDefinition.FormedProperties formed = r.enumValue("formed_properties", false, List.of("none", "formed", "formed_and_connections"))
                 .map(v -> VisualDefinition.FormedProperties.valueOf(v.toUpperCase(java.util.Locale.ROOT)))
                 .orElse(stateVisuals.containsKey("formed") || stateVisuals.containsKey("unformed")
@@ -295,7 +301,226 @@ public final class DefinitionReader {
             r.domain("formed_properties", "'none'", "the 'formed' and 'unformed' states need the 'formed' property: drop them or keep the property");
         }
         r.finish();
-        return new VisualDefinition(model, texture, stateVisuals, refs, animated, formed);
+        return new VisualDefinition(model, texture, stateVisuals, refs, animated, formed, variableUses);
+    }
+
+    /** Most animated parts, particle emitters and animations per part one visual declares. */
+    static final int MAX_ANIMATED_PARTS = 32;
+    static final int MAX_PARTICLE_EMITTERS = 16;
+    static final int MAX_ANIMATIONS_PER_PART = 16;
+    /** Events visuals may react to with a sound ({@code sounds.events}). */
+    static final List<String> VISUAL_SOUND_EVENTS = List.of("placed", "broken", "formed", "disassembled", "recipe_started",
+            "recipe_completed", "errored");
+    private static final String EVENT_NAME = "[a-z0-9_]{1,32}";
+
+    /** {@code visual.animated_parts}: returns the part ids. */
+    private Set<String> animatedParts(ObjectReader r, List<VisualDefinition.AssetReference> refs, List<VisualDefinition.VariableUse> uses) {
+        Set<String> ids = new java.util.LinkedHashSet<>();
+        List<ObjectReader> parts = r.objects("animated_parts", false);
+        if (parts.size() > MAX_ANIMATED_PARTS) {
+            r.domain("animated_parts", parts.size() + " parts", "at most " + MAX_ANIMATED_PARTS);
+        }
+        for (ObjectReader part : parts) {
+            part.allow("id", "model", "pivot", "animations");
+            part.string("id", true).ifPresent(id -> {
+                if (!id.matches(EVENT_NAME)) {
+                    part.domain("id", "'" + id + "'", "lowercase letters, digits and _ (1 to 32)");
+                } else if (!ids.add(id)) {
+                    part.domain("id", "'" + id + "'", "unique among the animated parts");
+                }
+            });
+            part.identifier("model", true).ifPresent(m -> refs.add(new VisualDefinition.AssetReference(m, "model", part.spanOf("model"))));
+            vec3(part, "pivot", false, -64, 64);
+            List<ObjectReader> animations = part.objects("animations", true);
+            if (part.raw("animations").orElse(null) instanceof JsonArray a
+                    && (a.elements().isEmpty() || a.elements().size() > MAX_ANIMATIONS_PER_PART)) {
+                part.domain("animations", a.elements().size() + " animations", "1 to " + MAX_ANIMATIONS_PER_PART);
+            }
+            for (ObjectReader animation : animations) {
+                animation(animation, uses);
+            }
+            part.finish();
+        }
+        return ids;
+    }
+
+    /** One animation of a part: {@code kind}, its axis and size, and what {@code drive}s it. */
+    private void animation(ObjectReader a, List<VisualDefinition.VariableUse> uses) {
+        a.allow("kind", "axis", "speed", "amplitude", "period_ticks", "drive");
+        Optional<String> kind = a.enumValue("kind", true, List.of("rotate", "translate", "scale", "oscillate"));
+        boolean axisNeeded = kind.isPresent() && !kind.get().equals("scale");
+        a.enumValue("axis", axisNeeded, List.of("x", "y", "z"));
+        if (kind.isPresent() && kind.get().equals("rotate")) {
+            a.number("speed", true, -360, 360);
+            if (a.has("amplitude")) {
+                a.domain("amplitude", "'amplitude'", "a rotation turns at 'speed' degrees per tick: 'amplitude' is for translate, scale and oscillate");
+            }
+        } else if (kind.isPresent()) {
+            a.number("amplitude", true, -64, 64);
+            if (a.has("speed")) {
+                a.domain("speed", "'speed'", "only rotate has a 'speed'; translate, scale and oscillate move by 'amplitude'");
+            }
+        }
+        a.integer("period_ticks", false, 1, 72000);
+        a.object("drive", true).map(a::child).ifPresent(d -> drive(d, uses));
+        a.finish();
+    }
+
+    /** {@code drive}: {@code state} (while in these states), {@code progress}, {@code variable} or {@code event}. */
+    private void drive(ObjectReader d, List<VisualDefinition.VariableUse> uses) {
+        Optional<String> type = d.enumValue("type", true, List.of("state", "progress", "variable", "event"));
+        if (type.isEmpty()) {
+            d.allow("states", "variable", "min", "max", "event", "duration_ticks");
+            d.finish();
+            return;
+        }
+        switch (type.get()) {
+            case "state" -> {
+                d.allow("states");
+                operationalStates(d, "states", true);
+            }
+            case "variable" -> {
+                d.allow("variable", "min", "max");
+                d.localName("variable", true).ifPresent(v -> uses.add(new VisualDefinition.VariableUse(v, d.spanOf("variable"))));
+                OptionalDouble min = d.number("min", false);
+                OptionalDouble max = d.number("max", false);
+                if (min.isPresent() && max.isPresent() && min.getAsDouble() >= max.getAsDouble()) {
+                    d.domain("max", max.getAsDouble(), "greater than 'min'");
+                }
+            }
+            case "event" -> {
+                d.allow("event", "duration_ticks");
+                d.string("event", true).filter(e -> !e.matches(EVENT_NAME))
+                        .ifPresent(e -> d.domain("event", "'" + e + "'", "lowercase letters, digits and _ (1 to 32)"));
+                d.integer("duration_ticks", false, 1, 72000);
+            }
+            default -> d.allow();
+        }
+        d.finish();
+    }
+
+    /** A list of operational state names ({@code idle}, {@code running}, {@code paused}, {@code errored}). */
+    private void operationalStates(ObjectReader r, String name, boolean required) {
+        List<String> states = r.strings(name, required);
+        if (required && states.isEmpty() && r.raw(name).orElse(null) instanceof JsonArray) {
+            r.domain(name, "[]", "at least one state");
+        }
+        for (String state : states) {
+            if (!VisualDefinition.OPERATIONAL_STATES.contains(state)) {
+                r.domain(name, "'" + state + "'", "one of " + String.join(", ", VisualDefinition.OPERATIONAL_STATES));
+            }
+        }
+    }
+
+    /** {@code visual.skeletal}: an optional animated model from another mod, with a fallback when that mod is missing. */
+    private void skeletal(ObjectReader r, Set<String> partIds, List<VisualDefinition.AssetReference> refs) {
+        Optional<JsonObject> o = r.object("skeletal", false);
+        if (o.isEmpty()) {
+            return;
+        }
+        ObjectReader k = r.child(o.get()).allow("provider", "model", "animations", "states", "events", "fallback");
+        k.enumValue("provider", true, List.of("geckolib"));
+        k.identifier("model", true);
+        k.identifier("animations", true);
+        k.object("states", false).ifPresent(states -> {
+            ObjectReader sr = k.child(states);
+            for (String state : states.members().keySet()) {
+                sr.allow(state);
+                if (!VisualDefinition.OPERATIONAL_STATES.contains(state)) {
+                    sr.domain(state, "'" + state + "'", "one of " + String.join(", ", VisualDefinition.OPERATIONAL_STATES));
+                }
+                sr.nonEmptyString(state, true);
+            }
+            sr.finish();
+        });
+        k.object("events", false).ifPresent(events -> {
+            ObjectReader er = k.child(events);
+            for (String event : events.members().keySet()) {
+                er.allow(event);
+                if (!event.matches(EVENT_NAME)) {
+                    er.domain(event, "'" + event + "'", "an event name: lowercase letters, digits and _ (1 to 32)");
+                }
+                er.nonEmptyString(event, true);
+            }
+            er.finish();
+        });
+        Optional<String> fallback = k.enumValue("fallback", false, List.of("static", "animated_parts"));
+        if (fallback.isPresent() && fallback.get().equals("animated_parts") && partIds.isEmpty()) {
+            k.domain("fallback", "'animated_parts'", "declare 'animated_parts' in the visual, or fall back to 'static'");
+        }
+        k.finish();
+    }
+
+    /** {@code visual.particles}: particles the machine gives off while in some states. */
+    private void particles(ObjectReader r) {
+        List<ObjectReader> emitters = r.objects("particles", false);
+        if (emitters.size() > MAX_PARTICLE_EMITTERS) {
+            r.domain("particles", emitters.size() + " emitters", "at most " + MAX_PARTICLE_EMITTERS);
+        }
+        for (ObjectReader p : emitters) {
+            p.allow("particle", "states", "offset", "spread", "speed", "count", "interval_ticks");
+            p.identifier("particle", true);
+            operationalStates(p, "states", false);
+            vec3(p, "offset", false, -8, 8);
+            vec3(p, "spread", false, 0, 8);
+            p.number("speed", false, 0, 10);
+            p.integer("count", false, 1, 64);
+            p.integer("interval_ticks", false, 1, 72000);
+            p.finish();
+        }
+    }
+
+    /** {@code visual.sounds}: a loop while in some states, and one-shot sounds per event. */
+    private void visualSounds(ObjectReader r) {
+        Optional<JsonObject> o = r.object("sounds", false);
+        if (o.isEmpty()) {
+            return;
+        }
+        ObjectReader s = r.child(o.get()).allow("loop", "events");
+        s.object("loop", false).map(s::child).ifPresent(loop -> {
+            loop.allow("sound", "states", "volume", "pitch");
+            loop.identifier("sound", true);
+            operationalStates(loop, "states", false);
+            loop.number("volume", false, 0, 4);
+            loop.number("pitch", false, 0.5, 2);
+            loop.finish();
+        });
+        s.object("events", false).ifPresent(events -> {
+            ObjectReader er = s.child(events);
+            for (String event : events.members().keySet()) {
+                er.allow(event);
+                if (!VISUAL_SOUND_EVENTS.contains(event)) {
+                    er.domain(event, "'" + event + "'", "one of " + String.join(", ", VISUAL_SOUND_EVENTS));
+                }
+                er.identifier(event, true);
+            }
+            er.finish();
+        });
+        s.finish();
+    }
+
+    /** {@code [x, y, z]}: three numbers between {@code min} and {@code max}. */
+    private static void vec3(ObjectReader r, String name, boolean required, double min, double max) {
+        Optional<JsonValue> raw = r.raw(name);
+        if (raw.isEmpty()) {
+            if (required) {
+                r.array(name, true);
+            }
+            return;
+        }
+        if (!(raw.get() instanceof JsonArray a) || a.elements().size() != 3
+                || !a.elements().stream().allMatch(e -> e instanceof dev.affonso.foundryapparatus.core.json.JsonValue.JsonNumber)) {
+            r.out().report(DiagnosticCodes.FA_SCH_002, raw.get().span(), Map.of("field", name, "expected", "[x, y, z] numbers"));
+            return;
+        }
+        for (JsonValue e : a.elements()) {
+            double v = ((dev.affonso.foundryapparatus.core.json.JsonValue.JsonNumber) e).doubleValue();
+            if (v < min || v > max) {
+                r.out().report(DiagnosticCodes.FA_SCH_004, e.span(), Map.of("field", name,
+                        "value", ((dev.affonso.foundryapparatus.core.json.JsonValue.JsonNumber) e).lexeme(),
+                        "constraint", "between " + (long) min + " and " + (long) max));
+            }
+        }
     }
 
     /** A {@code {"id": ...}} or {@code {"tag": ...}} reference, with optional {@code components}/{@code strict} (predicate). */

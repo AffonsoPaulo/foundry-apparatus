@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "id": "example:turbine",
+  "display_name": "Turbine",
+  "carrier": { "type": "single_block" },
+  "storages": [
+    { "id": "energy", "resource_type": "foundry_apparatus:energy", "capacity": 10000, "direction": "out" }
+  ],
+  "variables": [
+    { "name": "rpm", "type": "number", "min": 0, "max": 1000, "default": 0 }
+  ],
+  "visual": {
+    "animated_parts": [
+      {
+        "id": "rotor",
+        "model": "minecraft:block/stone",
+        "pivot": [8, 8, 8],
+        "animations": [
+          {
+            "kind": "rotate",
+            "axis": "y",
+            "speed": 9,
+            "drive": { "type": "variable", "variable": "rmp", "min": 0, "max": 1000 }
+          }
+        ]
+      }
+    ]
+  }
+}

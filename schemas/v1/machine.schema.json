@@ -1319,11 +1319,18 @@
           }
         },
         "max_parallelism": {
+          "description": "How many batches of one recipe the machine runs at once before upgrades (not active yet). Upgrades add on top, up to 256.",
           "type": "integer",
-          "minimum": 1
+          "minimum": 1,
+          "maximum": 256,
+          "default": 1
         },
         "overclock": {
+          "description": "Run recipes faster for more energy, in tiers (not active yet): a 'preset' (standard: 2× speed for 4× energy per tick per tier; perfect: 2× speed for 2×) or your own 'speed_per_tier' and 'cost_per_tier'.",
           "type": "object",
+          "required": [
+            "max_tiers"
+          ],
           "properties": {
             "preset": {
               "enum": [
@@ -1333,22 +1340,90 @@
             },
             "speed_per_tier": {
               "type": "number",
-              "exclusiveMinimum": 0
+              "exclusiveMinimum": 1,
+              "maximum": 16
             },
             "cost_per_tier": {
               "type": "number",
-              "exclusiveMinimum": 0
+              "minimum": 1,
+              "maximum": 64
             },
             "max_tiers": {
               "type": "integer",
-              "minimum": 1
+              "minimum": 0,
+              "maximum": 8
+            }
+          },
+          "additionalProperties": false,
+          "oneOf": [
+            {
+              "required": [
+                "preset"
+              ],
+              "not": {
+                "anyOf": [
+                  {
+                    "required": [
+                      "speed_per_tier"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "cost_per_tier"
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "required": [
+                "speed_per_tier",
+                "cost_per_tier"
+              ],
+              "not": {
+                "required": [
+                  "preset"
+                ]
+              }
+            }
+          ]
+        },
+        "limits": {
+          "description": "Caps of the combined effect of the installed upgrades (not active yet). Not to be confused with 'upgrade_limits', which caps how many of one upgrade item the machine holds.",
+          "type": "object",
+          "properties": {
+            "max_speed": {
+              "type": "number",
+              "minimum": 1,
+              "default": 16,
+              "description": "Highest combined speed multiplier."
+            },
+            "min_efficiency": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 1,
+              "default": 0.25,
+              "description": "Lowest combined energy multiplier (0.25 = a quarter of the energy)."
+            },
+            "max_bonus_chance": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100,
+              "default": 50,
+              "description": "Most percentage points upgrades add to chance outputs."
+            },
+            "max_capacity": {
+              "type": "number",
+              "minimum": 1,
+              "default": 4,
+              "description": "Highest combined storage capacity multiplier."
             }
           },
           "additionalProperties": false
         }
       },
       "additionalProperties": false,
-      "description": "Upgrade slots, plus parallelism and overclock (not active yet). Upgrade slots hold the pack's upgrade items (items of kind 'upgrade'); they stay out of recipes, automation, the side configuration and the comparator, and follow the machine's on_break rule for items."
+      "description": "Upgrade slots, which upgrades go in and how many of each, plus caps of the combined effects, parallelism and overclock (these three are not active yet). Upgrade slots hold the pack's upgrade items (items of kind 'upgrade'); they stay out of recipes, automation, the side configuration and the comparator, and follow the machine's on_break rule for items."
     }
   }
 }

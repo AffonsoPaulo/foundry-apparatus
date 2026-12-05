@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "id": "example:smelter",
+  "display_name": "Smelter",
+  "carrier": { "type": "single_block" },
+  "storages": [
+    { "id": "output", "resource_type": "foundry_apparatus:item", "slots": 1, "direction": "out" }
+  ],
+  "upgrades": {
+    "overclock": {
+      "preset": "standard",
+      "speed_per_tier": 2,
+      "cost_per_tier": 4,
+      "max_tiers": 3
+    }
+  }
+}
