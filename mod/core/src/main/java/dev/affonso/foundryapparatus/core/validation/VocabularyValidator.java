@@ -207,7 +207,9 @@ public final class VocabularyValidator {
                 return;
             }
             if (buttonOperation.get().equals("fire_trigger")) {
-                return; // fires gui_button for this widget; no variable involved
+                // fires gui_button for machine logic: accepted, and does nothing until logic runs
+                ctx.gate().use(FeatureGate.Construct.LOGIC, typeSpan(widget.span())).ifPresent(ctx.out()::add);
+                return;
             }
         }
         if (widget.type().equals(VARIABLE_BAR) || widget.type().equals(VARIABLE_TEXT)) {

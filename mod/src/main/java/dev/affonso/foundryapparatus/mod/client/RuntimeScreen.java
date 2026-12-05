@@ -471,6 +471,11 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
                 sound();
                 return true;
             }
+            case VARIABLE_BUTTON -> {
+                MenuPayloads.sendToServer(new MenuPayloads.WidgetTrigger(menu.containerId, w.direction()));
+                sound();
+                return true;
+            }
             case PANEL_BUTTON -> {
                 openFrom(w.target(), w, true);
                 sound();
@@ -1037,6 +1042,21 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
                         graphics.renderItem(redstoneIcon(mode), wx + (w.width() - 16) / 2, wy + (w.height() - 16) / 2);
                     }
                 }
+                case VARIABLE_BUTTON -> {
+                    // pressed look while a boolean variable is on; the label (or icon) sits in the middle
+                    boolean on = menu.snapshot().variables().stream().anyMatch(v -> v.name().equals(w.storage()) && v.text().equals("true"));
+                    button(graphics, w, style, wx, wy, hovered, on, -1);
+                    ResourceLocation icon = w.icon().isEmpty() ? null : ResourceLocation.tryParse(w.icon());
+                    if (icon != null) {
+                        ResourceLocation texture = ResourceLocation.fromNamespaceAndPath(icon.getNamespace(), "textures/" + icon.getPath() + ".png");
+                        int size = Math.max(1, Math.min(16, Math.min(w.width(), w.height()) - 2));
+                        graphics.blit(texture, wx + (w.width() - size) / 2, wy + (w.height() - size) / 2, size, size, 0f, 0f, 16, 16, 16, 16);
+                    } else if (!w.tooltip().isEmpty() && font.width(Component.translatableWithFallback(w.tooltip(), w.tooltip())) <= w.width() - 2) {
+                        Component label = Component.translatableWithFallback(w.tooltip(), w.tooltip());
+                        graphics.drawString(font, label, wx + (w.width() - font.width(label)) / 2, wy + (w.height() - 8) / 2,
+                                colors.title(), false);
+                    }
+                }
                 case PANEL_BUTTON -> {
                     button(graphics, w, style, wx, wy, hovered, panels.visible(w.target()), -1);
                     ResourceLocation icon = w.icon().isEmpty() ? null : ResourceLocation.tryParse(w.icon());
@@ -1232,6 +1252,15 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
                 case UPGRADE_SLOT -> upgradeSlotEmpty(w) ? List.of(Component.translatable("gui.foundry_apparatus.upgrade_slot"),
                         Component.translatable("gui.foundry_apparatus.upgrade_slot.hint").withStyle(ChatFormatting.GRAY)) : List.of();
                 case PANEL_BUTTON -> w.tooltip().isEmpty() ? List.of() : List.of(Component.translatableWithFallback(w.tooltip(), w.tooltip()));
+                case VARIABLE_BUTTON -> {
+                    List<Component> buttonLines = new java.util.ArrayList<>();
+                    if (!w.tooltip().isEmpty()) {
+                        buttonLines.add(Component.translatableWithFallback(w.tooltip(), w.tooltip()));
+                    }
+                    menu.snapshot().variables().stream().filter(v -> v.name().equals(w.storage())).findFirst().ifPresent(v -> buttonLines.add(
+                            Component.literal(v.name() + ": " + v.text() + (v.unit().isEmpty() ? "" : " " + v.unit())).withStyle(ChatFormatting.GRAY)));
+                    yield buttonLines;
+                }
                 case REDSTONE_BUTTON -> menu.status().redstone().isEmpty() ? List.of() : List.of(
                         Component.translatable("gui.foundry_apparatus.redstone." + menu.status().redstone().toLowerCase(Locale.ROOT)),
                         Component.translatable("gui.foundry_apparatus.redstone.hint").withStyle(ChatFormatting.GRAY));

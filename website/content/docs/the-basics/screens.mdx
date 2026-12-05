@@ -240,7 +240,57 @@ A bar wider than it is tall fills to the `right`, otherwise `up`. Set `direction
 
 Without `format` it shows the value and its unit, like `412.5 °C`. Numbers show at most two decimals. A `boolean` variable shows `true` or `false`, a `string` variable its text.
 
-For now nothing changes a variable while the game runs, so it keeps its `default`. Machine logic, which will set variables, comes in a later version.
+Variables change through [buttons](#variable-button), [`/foundry machine set-var`](/docs/digging-deeper/commands#change-a-machines-variables)
+and, in a later version, machine logic.
+
+### Variable button
+
+`foundry_apparatus:button_toggle` is a button that changes a variable when clicked. The `operation` says how:
+
+```json
+{
+  "id": "lock",
+  "type": "foundry_apparatus:button_toggle",
+  "x": 8,
+  "y": 16,
+  "width": 18,
+  "height": 18,
+  "target_binding": "locked",
+  "params": {
+    "label": "Lock",
+    "operation": { "type": "toggle_variable" }
+  }
+}
+```
+
+| Operation | Variable | What a click does |
+| --- | --- | --- |
+| `toggle_variable` (the default) | `boolean` | Switches it between `true` and `false`. |
+| `cycle_variable` | `string` with `allowed_values` | Moves to the next allowed value, back to the first after the last. `"reverse": true` goes backwards. |
+| `add_variable` | `number` | Adds `amount`, never past `max`. |
+| `subtract_variable` | `number` | Subtracts `amount`, never below `min`. |
+| `set_variable` | any | Sets it to `value`. |
+| `fire_trigger` | none | Starts machine logic's `gui_button` trigger. It does nothing until machine logic runs, in a later version. |
+
+Operations with options take them in `params`:
+
+```json
+"operation": {
+  "type": "add_variable",
+  "params": { "amount": 50 }
+}
+```
+
+- `label` is written on the button when it fits, and always shows when you hover it. `icon` draws a texture instead,
+  such as `minecraft:item/feather`.
+- A button whose `boolean` variable is `true` looks pressed.
+- Hovering the button shows the variable and its value.
+- The button looks like the screen's other buttons; give it a [`style`](/docs/digging-deeper/styles-and-themes) to change it.
+- The click is checked on the server, which reads the operation from its own copy of the screen: players can't make a
+  button do something else. Each button waits at least 4 ticks between clicks (`cooldown_ticks` makes it longer), and a
+  player can click at most 10 times in 20 ticks. Refused clicks are logged as
+  [`FA-RT-058`](/docs/errors/fa-rt-058). The 4 ticks are `gui.widget_trigger_cooldown_ticks` in the
+  [server configuration](/docs/digging-deeper/configuration).
 
 ### Progress arrow
 

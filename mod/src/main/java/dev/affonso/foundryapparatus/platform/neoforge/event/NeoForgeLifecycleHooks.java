@@ -52,6 +52,8 @@ public final class NeoForgeLifecycleHooks {
         modEventBus.addListener(net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent.class,
                 dev.affonso.foundryapparatus.platform.neoforge.capability.CapabilityRegistrar::register);
         NeoForge.EVENT_BUS.addListener(ServerAboutToStartEvent.class, e -> RuntimeSnapshotHolder.onServerAboutToStart(e.getServer()));
+        NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent.class,
+                e -> dev.affonso.foundryapparatus.mod.menu.RuntimeMenu.forgetTriggers(e.getEntity().getUUID()));
         NeoForge.EVENT_BUS.addListener(ServerStoppedEvent.class, e -> RuntimeSnapshotHolder.onServerStopped());
         modEventBus.addListener(net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent.class, e -> {
             if (e.getTabKey() == net.minecraft.world.item.CreativeModeTabs.OP_BLOCKS && e.hasPermissions()) {

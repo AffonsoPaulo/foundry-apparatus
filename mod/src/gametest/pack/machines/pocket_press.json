@@ -2,7 +2,7 @@
   "schema_version": 1,
   "id": "fatest:pocket_press",
   "display_name": "Pocket Press Test Item",
-  "gui": "fatest:mini_press",
+  "gui": "fatest:pocket_panel",
   "carrier": {
     "type": "item",
     "operation_modes": [
