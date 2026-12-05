@@ -298,6 +298,7 @@ public final class FoundryPackLoader {
                 }
             }
         }
+        dev.affonso.foundryapparatus.core.validation.TierChecks.check(machines, items, out);
         StartupRegistryPlan plan = new StartupRegistryPlan(entries, assets);
         String fingerprint = IncrementalPackCache.fingerprint(entries, assets);
         SortedMap<Identifier, dev.affonso.foundryapparatus.core.model.CreativeTabDefinition> tabs = new TreeMap<>();

@@ -27,6 +27,7 @@
     }
   ],
   "gui": "example:electric_furnace",
+  "tier": { "next": "example:advanced_electric_furnace" },
   "visual": {
     "states": {
       "running": {

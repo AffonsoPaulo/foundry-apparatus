@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "id": "fatest:tier_one",
+  "display_name": "Tier One",
+  "carrier": {
+    "type": "single_block",
+    "rotation": "horizontal"
+  },
+  "storages": [
+    {"id": "input", "resource_type": "foundry_apparatus:item", "slots": 2, "direction": "in"},
+    {"id": "buffer", "resource_type": "foundry_apparatus:item", "slots": 1, "direction": "both"},
+    {"id": "energy", "resource_type": "foundry_apparatus:energy", "capacity": 1000, "direction": "in"}
+  ],
+  "tier": {
+    "next": "fatest:tier_two"
+  }
+}

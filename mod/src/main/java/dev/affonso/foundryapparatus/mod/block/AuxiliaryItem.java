@@ -11,12 +11,21 @@ public final class AuxiliaryItem extends Item {
     private final String displayName;
     private final dev.affonso.foundryapparatus.core.model.ItemPresentation presentation;
     private final java.util.Optional<dev.affonso.foundryapparatus.core.model.AuxiliaryDefinitions.UpgradeModifierSpec> upgrade;
+    private final java.util.Optional<dev.affonso.foundryapparatus.core.model.AuxiliaryDefinitions.TierUpgradeSpec> tierUpgrade;
 
     public AuxiliaryItem(AuxiliaryItemDefinition definition) {
         super(properties(definition));
         this.displayName = definition.displayName();
         this.upgrade = definition.upgrade();
+        this.tierUpgrade = definition.tierUpgrade();
         this.presentation = definition.presentation();
+    }
+
+    /** A tier upgrade acts before the machine's own click (which would open its screen). */
+    @Override
+    public net.minecraft.world.InteractionResult onItemUseFirst(ItemStack stack, net.minecraft.world.item.context.UseOnContext context) {
+        return tierUpgrade.map(spec -> dev.affonso.foundryapparatus.mod.machine.TierUpgrades.use(context, spec))
+                .orElse(net.minecraft.world.InteractionResult.PASS);
     }
 
     /** An upgrade lists what it does in a machine's upgrade slots (each item of a stack counts). */

@@ -3,7 +3,8 @@
   "id": "example:smelt_iron",
   "type": "foundry_apparatus:machine_recipe",
   "machines": [
-    "example:electric_furnace"
+    "example:electric_furnace",
+    "example:advanced_electric_furnace"
   ],
   "duration": 100,
   "inputs": [

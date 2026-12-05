@@ -59,16 +59,31 @@ public record ApparatusDefinition(
      * @param maxPerUpgrade how many of one upgrade the machine holds at most, all slots together; empty means no limit
      *     beyond the slots
      * @param upgradeLimits per-upgrade limits, winning over {@code maxPerUpgrade}
+     * @param tierNext the machine a tier upgrade item turns this one into ({@code tier.next}), if any
      */
     public record UpgradeConfig(int slots, int maxParallelism, Optional<String> overclockPreset,
             OptionalDouble speedPerTier, OptionalDouble costPerTier, OptionalInt maxTiers,
-            List<StorageSlotSpec.ResourceRef> accepts, OptionalInt maxPerUpgrade, java.util.Map<Identifier, Integer> upgradeLimits) {
+            List<StorageSlotSpec.ResourceRef> accepts, OptionalInt maxPerUpgrade, java.util.Map<Identifier, Integer> upgradeLimits,
+            Optional<Identifier> tierNext) {
         public static final UpgradeConfig NONE = new UpgradeConfig(0, 1, Optional.empty(), OptionalDouble.empty(),
                 OptionalDouble.empty(), OptionalInt.empty());
 
         public UpgradeConfig(int slots, int maxParallelism, Optional<String> overclockPreset,
                 OptionalDouble speedPerTier, OptionalDouble costPerTier, OptionalInt maxTiers) {
             this(slots, maxParallelism, overclockPreset, speedPerTier, costPerTier, maxTiers, List.of(), OptionalInt.empty(), java.util.Map.of());
+        }
+
+        public UpgradeConfig(int slots, int maxParallelism, Optional<String> overclockPreset, OptionalDouble speedPerTier,
+                OptionalDouble costPerTier, OptionalInt maxTiers, List<StorageSlotSpec.ResourceRef> accepts, OptionalInt maxPerUpgrade,
+                java.util.Map<Identifier, Integer> upgradeLimits) {
+            this(slots, maxParallelism, overclockPreset, speedPerTier, costPerTier, maxTiers, accepts, maxPerUpgrade, upgradeLimits,
+                    Optional.empty());
+        }
+
+        /** The same rules for a machine with another {@code tier.next}. */
+        public UpgradeConfig withTierNext(Optional<Identifier> next) {
+            return new UpgradeConfig(slots, maxParallelism, overclockPreset, speedPerTier, costPerTier, maxTiers, accepts, maxPerUpgrade,
+                    upgradeLimits, next);
         }
 
         public UpgradeConfig {

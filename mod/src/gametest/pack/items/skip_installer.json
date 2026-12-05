@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "id": "fatest:skip_installer",
+  "display_name": "Skip Installer",
+  "kind": "tier_upgrade",
+  "tier_upgrade": {
+    "applies_to": ["fatest:tier_one"],
+    "target": "fatest:tier_three",
+    "owner_only": true,
+    "require_sneak": true,
+    "consume": false
+  }
+}
