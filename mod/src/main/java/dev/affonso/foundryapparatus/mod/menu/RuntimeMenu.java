@@ -370,7 +370,7 @@ public final class RuntimeMenu extends AbstractContainerMenu {
         }
         if (entity == null) {
             // The client applies the same rules from the definition and the synchronized recipes (the server decides).
-            return owner != null && ClientInputRules.accepts(owner.level(), machineId, storageId, stack);
+            return owner != null && ClientInputRules.accepts(owner.level(), machineId, storageId, stack, layout.upgradeRules());
         }
         return writable() && entity.accepts(stack) && itemStorage(storageId).filter(s -> s.direction() != StorageSlotSpec.Direction.OUT).map(s -> {
             var variant = MinecraftVariants.toVariant(stack, entity.menuLevel().registryAccess());
@@ -388,7 +388,7 @@ public final class RuntimeMenu extends AbstractContainerMenu {
             return itemStorage(ApparatusInstance.UPGRADES).map(s -> s.roomFor(variant, index)).orElse(0L);
         }
         Identifier item = MinecraftVariants.id(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()));
-        long limit = ClientInputRules.upgradeLimit(machineId, item);
+        long limit = layout.upgradeRules().limitOf(item.toString());
         if (limit == Long.MAX_VALUE) {
             return Long.MAX_VALUE;
         }
