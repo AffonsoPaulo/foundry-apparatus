@@ -58,6 +58,7 @@ public final class DynamicContentRegistrar {
     }
     private static final List<AuxiliaryItemDefinition> AUXILIARY_ITEMS = new ArrayList<>();
     private static final List<Item> ITEMS = new ArrayList<>();
+    public static final Item CAPTURE_WAND = new dev.affonso.foundryapparatus.mod.item.MultiblockCaptureWandItem();
     private static final Set<Item> ITEM_SET = new java.util.HashSet<>();
     private static final List<ApparatusDefinition> ITEM_MACHINES = new ArrayList<>();
     private static final List<dev.affonso.foundryapparatus.mod.lifecycle.PlaceholderBlock> PLACEHOLDER_BLOCKS = new ArrayList<>();
@@ -152,6 +153,8 @@ public final class DynamicContentRegistrar {
             ITEMS.add(item);
             ITEM_SET.add(item);
         }
+        // Built-in tool, not pack content: kept out of the pack's tabs (it goes in the vanilla Operator Utilities tab).
+        register.accept(dev.affonso.foundryapparatus.mod.item.MultiblockCaptureWandItem.ID, CAPTURE_WAND);
         // Placeholders are not listed in the creative tab: they only keep what the world already holds.
         for (var p : placeholders.placeholders()) {
             register.accept(ResourceLocation.fromNamespaceAndPath(p.id().namespace(), p.id().path()),

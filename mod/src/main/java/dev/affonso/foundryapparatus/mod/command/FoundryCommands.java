@@ -71,6 +71,7 @@ public final class FoundryCommands {
         LiteralArgumentBuilder<CommandSourceStack> tree = Commands.literal(ROOT).then(export).then(purge);
         UtilityCommands.addTo(tree);
         AuthoringCommands.addTo(tree);
+        CaptureCommands.addTo(tree);
         LiteralCommandNode<CommandSourceStack> root = dispatcher.register(tree);
         for (String alias : ALIASES) {
             dispatcher.register(Commands.literal(alias).redirect(root));
