@@ -1,7 +1,6 @@
 package dev.affonso.foundryapparatus.core.runtime.lifecycle;
 
 import dev.affonso.foundryapparatus.core.api.Identifier;
-import dev.affonso.foundryapparatus.core.json.JsonPointer;
 import dev.affonso.foundryapparatus.core.loader.FoundryPackLoader;
 import dev.affonso.foundryapparatus.core.model.ApparatusDefinition;
 import dev.affonso.foundryapparatus.core.model.LoadSnapshot;
@@ -9,7 +8,6 @@ import dev.affonso.foundryapparatus.core.model.StateEffects;
 import dev.affonso.foundryapparatus.core.validation.DiagnosticCatalog;
 import dev.affonso.foundryapparatus.core.validation.DiagnosticCodes;
 import dev.affonso.foundryapparatus.core.validation.DiagnosticCollector;
-import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -33,14 +31,9 @@ public final class ParticlePass {
     public static LoadSnapshot apply(LoadSnapshot snapshot, ParticleChecker checker) {
         DiagnosticCollector out = new DiagnosticCollector(DiagnosticCatalog.bundled());
         for (ApparatusDefinition machine : snapshot.startupModels().machines().values()) {
-            List<StateEffects.Emitter> emitters = machine.visual().effects().particles();
-            for (int i = 0; i < emitters.size(); i++) {
-                Identifier particle = emitters.get(i).particle();
-                int index = i;
-                checker.problem(particle).ifPresent(problem -> out.report(DiagnosticCodes.FA_RT_062,
-                        machine.header().source().withFieldPath(JsonPointer.child(JsonPointer.child(JsonPointer.child("/visual", "particles"),
-                                index), "particle")),
-                        Map.of("particle", particle.toString(), "detail", problem)));
+            for (StateEffects.Emitter emitter : machine.visual().effects().particles()) {
+                checker.problem(emitter.particle()).ifPresent(problem -> out.report(DiagnosticCodes.FA_RT_062, emitter.particleSpan(),
+                        Map.of("particle", emitter.particle().toString(), "detail", problem)));
             }
         }
         if (out.diagnostics().isEmpty()) {

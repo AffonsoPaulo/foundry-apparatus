@@ -531,7 +531,7 @@ public final class DefinitionReader {
             int interval = (int) p.integer("interval_ticks", false, 1, 72000).orElse(dev.affonso.foundryapparatus.core.model.StateEffects.DEFAULT_INTERVAL_TICKS);
             p.finish();
             particle.ifPresent(id -> out.add(new dev.affonso.foundryapparatus.core.model.StateEffects.Emitter(id, states, offset[0], offset[1], offset[2],
-                    spread[0], spread[1], spread[2], speed, count, interval)));
+                    spread[0], spread[1], spread[2], speed, count, interval, p.spanOf("particle"))));
         }
         return out;
     }

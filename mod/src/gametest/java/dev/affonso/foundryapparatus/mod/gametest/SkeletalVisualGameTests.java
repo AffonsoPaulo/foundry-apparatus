@@ -50,7 +50,7 @@ public final class SkeletalVisualGameTests {
                 .filter(d -> d.code().equals("FA-RT-062") && d.location().relativePath().endsWith("particle_press.json")).toList();
         helper.assertTrue(found.size() == 2, "two problems: " + found);
         helper.assertTrue(found.stream().anyMatch(d -> d.message().contains("minecraft:dust") && d.message().contains("extra data")
-                && d.location().fieldPath().equals("/visual/particles/1/particle")), "dust needs a colour: " + found);
+                && d.location().fieldPath().equals("/visual/particles/1/particle") && d.location().line() == 11), "dust needs a colour, at its own line: " + found);
         helper.assertTrue(found.stream().anyMatch(d -> d.message().contains("minecraft:no_such_particle") && d.message().contains("not a particle")),
                 "unknown particle: " + found);
         helper.assertTrue(RuntimeSnapshotHolder.active().orElseThrow().machine(dev.affonso.foundryapparatus.core.api.Identifier.of("fatest", "particle_press"))

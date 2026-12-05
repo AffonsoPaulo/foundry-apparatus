@@ -19,19 +19,23 @@ The machine still loads and works. Only that particle is skipped; the machine's 
 
 ```json
 "particles": [
+  { "particle": "minecraft:smoke" },
   { "particle": "minecraft:dust" }
 ]
 ```
 
+The game log, when it starts:
+
 ```text
-machines/press.json:12:9 /visual/particles/0/particle [FA-RT-062] Particle 'minecraft:dust' needs extra data (such as a colour or a block); it is not shown.
+machines/press.json:11:21 /visual/particles/1/particle [FA-RT-062] Particle 'minecraft:dust' needs extra data (such as a colour or a block); it is not shown.
 ```
 
 ## Fixed
 
 ```json
 "particles": [
-  { "particle": "minecraft:smoke" }
+  { "particle": "minecraft:smoke" },
+  { "particle": "minecraft:flame" }
 ]
 ```
 
