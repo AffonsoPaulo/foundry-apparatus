@@ -1,0 +1,8 @@
+{
+  "$schema": "../../expected-diagnostics.schema.json",
+  "description": "An item machine rule emits redstone, which only placed machines can do.",
+  "applicability": ["fs", "zip", "browser"],
+  "diagnostics": [
+    {"code": "FA-SCH-002", "file": "machines/wand.json", "fieldPath": "/logic/rules/0/actions/0/type", "suggestion": "Add 'type' with a value of type action for item machines ('foundry_apparatus:set_redstone_output' only works on single_block and multiblock machines)."}
+  ]
+}

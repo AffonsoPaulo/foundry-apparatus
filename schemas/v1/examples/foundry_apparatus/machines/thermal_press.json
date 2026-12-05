@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "id": "example:thermal_press",
+  "display_name": "Thermal Press",
+  "carrier": {
+    "type": "single_block"
+  },
+  "storages": [
+    { "id": "input", "resource_type": "foundry_apparatus:item", "slots": 1, "direction": "in" },
+    { "id": "output", "resource_type": "foundry_apparatus:item", "slots": 1, "direction": "out" },
+    { "id": "energy", "resource_type": "foundry_apparatus:energy", "capacity": 20000, "direction": "in" }
+  ],
+  "variables": [
+    { "name": "heat", "type": "number", "min": 0, "max": 1000, "default": 0, "unit": "°C", "hud_visible": true },
+    { "name": "locked", "type": "boolean", "default": false },
+    { "name": "mode", "type": "string", "default": "gentle", "allowed_values": ["gentle", "hard"] }
+  ],
+  "gui": "example:thermal_press",
+  "logic": {
+    "rules": [
+      {
+        "id": "heat_up",
+        "trigger": { "type": "foundry_apparatus:recipe_completed" },
+        "actions": [
+          { "type": "foundry_apparatus:add_variable", "params": { "variable": "heat", "amount": 25 } },
+          { "type": "foundry_apparatus:clamp_variable", "params": { "variable": "heat", "min": 0, "max": 1000 } }
+        ]
+      },
+      {
+        "id": "vent",
+        "trigger": { "type": "foundry_apparatus:gui_button", "params": { "widget": "vent" } },
+        "cooldown_ticks": 40,
+        "actions": [
+          { "type": "foundry_apparatus:set_variable", "params": { "variable": "heat", "value": 0 } },
+          { "type": "foundry_apparatus:spawn_particles", "params": { "particle": "minecraft:cloud", "count": 12 } }
+        ]
+      }
+    ]
+  },
+  "visual": {
+    "states": {
+      "running": { "light_level": 10 }
+    }
+  }
+}

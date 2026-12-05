@@ -1,0 +1,8 @@
+{
+  "$schema": "../../expected-diagnostics.schema.json",
+  "description": "An area radius above the schema maximum of 32.",
+  "applicability": ["fs", "zip", "browser"],
+  "diagnostics": [
+    {"code": "FA-SCH-004", "file": "machines/press.json", "fieldPath": "/logic/rules/0/trigger/params/area/radius", "suggestion": "Change 'radius' to between 1 and 32."}
+  ]
+}

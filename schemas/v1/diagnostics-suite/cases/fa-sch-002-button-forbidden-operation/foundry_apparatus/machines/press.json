@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "id": "example:press",
+  "display_name": "Press",
+  "carrier": {
+    "type": "single_block"
+  },
+  "storages": [
+    {
+      "id": "output",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "out"
+    }
+  ],
+  "variables": [
+    {
+      "name": "heat",
+      "type": "number",
+      "min": 0,
+      "max": 100,
+      "default": 0
+    }
+  ],
+  "gui": "example:press",
+  "logic": {
+    "rules": [
+      {
+        "id": "warm",
+        "trigger": {
+          "type": "foundry_apparatus:recipe_completed"
+        },
+        "actions": [
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "heat",
+              "amount": 1
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

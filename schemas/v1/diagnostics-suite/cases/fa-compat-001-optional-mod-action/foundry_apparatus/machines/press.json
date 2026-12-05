@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "id": "example:press",
+  "display_name": "Press",
+  "carrier": {
+    "type": "single_block"
+  },
+  "storages": [
+    {
+      "id": "output",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "out"
+    }
+  ],
+  "variables": [
+    {
+      "name": "heat",
+      "type": "number",
+      "min": 0,
+      "max": 100,
+      "default": 0
+    }
+  ],
+  "logic": {
+    "rules": [
+      {
+        "id": "r",
+        "trigger": {
+          "type": "foundry_apparatus:recipe_completed"
+        },
+        "actions": [
+          {
+            "type": "create:spin_up",
+            "params": {
+              "speed": 64
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

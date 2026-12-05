@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "id": "example:storm_altar",
+  "display_name": "Storm Altar",
+  "carrier": {
+    "type": "single_block"
+  },
+  "storages": [
+    { "id": "offering", "resource_type": "foundry_apparatus:item", "slots": 1, "direction": "in" }
+  ],
+  "variables": [
+    { "name": "charge", "type": "number", "min": 0, "max": 100, "default": 0, "hud_visible": true }
+  ],
+  "logic_refs": ["example:storm_altar_rules"]
+}

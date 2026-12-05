@@ -1,0 +1,66 @@
+{
+  "schema_version": 1,
+  "id": "example:storm_altar_graph",
+  "node_graph": {
+    "nodes": [
+      {
+        "id": "offering",
+        "kind": "trigger",
+        "type": "foundry_apparatus:item_thrown_in_area",
+        "params": {
+          "area": { "center": [0, 1, 0], "radius": 2 },
+          "item": "minecraft:copper_ingot"
+        },
+        "cooldown_ticks": 20
+      },
+      {
+        "id": "is_storm",
+        "kind": "condition",
+        "type": "foundry_apparatus:weather",
+        "params": { "is": "thunder" }
+      },
+      {
+        "id": "charge",
+        "kind": "action",
+        "type": "foundry_apparatus:add_variable",
+        "params": { "variable": "charge", "amount": 10 }
+      },
+      {
+        "id": "sparks",
+        "kind": "action",
+        "type": "foundry_apparatus:spawn_particles",
+        "params": { "particle": "minecraft:electric_spark", "count": 16 }
+      },
+      {
+        "id": "wait",
+        "kind": "action",
+        "type": "foundry_apparatus:delay",
+        "params": { "ticks": 40 }
+      },
+      {
+        "id": "oxidize",
+        "kind": "action",
+        "type": "foundry_apparatus:transform_block",
+        "params": {
+          "offset": [0, -1, 0],
+          "from": "minecraft:copper_block",
+          "to": { "block": "minecraft:exposed_copper" }
+        }
+      },
+      {
+        "id": "fizzle",
+        "kind": "action",
+        "type": "foundry_apparatus:spawn_particles",
+        "params": { "particle": "minecraft:smoke", "count": 4 }
+      }
+    ],
+    "edges": [
+      { "from": "offering", "to": "is_storm" },
+      { "from": "is_storm", "from_port": "true", "to": "charge" },
+      { "from": "charge", "to": "sparks" },
+      { "from": "sparks", "to": "wait" },
+      { "from": "wait", "to": "oxidize" },
+      { "from": "is_storm", "from_port": "false", "to": "fizzle" }
+    ]
+  }
+}

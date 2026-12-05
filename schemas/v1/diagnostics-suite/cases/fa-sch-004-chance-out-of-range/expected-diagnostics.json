@@ -1,0 +1,8 @@
+{
+  "$schema": "../../expected-diagnostics.schema.json",
+  "description": "A rule chance above 100.",
+  "applicability": ["fs", "zip", "browser"],
+  "diagnostics": [
+    {"code": "FA-SCH-004", "file": "machines/press.json", "fieldPath": "/logic/rules/0/chance", "suggestion": "Change 'chance' to a chance in (0, 100]."}
+  ]
+}

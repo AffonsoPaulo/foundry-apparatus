@@ -1,0 +1,8 @@
+{
+  "$schema": "../../expected-diagnostics.schema.json",
+  "description": "An animated part points at a model the pack does not ship.",
+  "applicability": ["fs", "zip", "browser"],
+  "diagnostics": [
+    {"code": "FA-COMPAT-002", "file": "machines/press.json", "fieldPath": "/visual/animated_parts/0/model", "suggestion": "Add the asset under foundry_apparatus/assets/ or fix the reference."}
+  ]
+}

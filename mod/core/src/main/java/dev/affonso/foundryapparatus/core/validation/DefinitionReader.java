@@ -419,8 +419,13 @@ public final class DefinitionReader {
             return;
         }
         ObjectReader k = r.child(o.get()).allow("provider", "model", "animations", "states", "events", "fallback");
-        k.enumValue("provider", true, List.of("geckolib"));
-        k.identifier("model", true);
+        Optional<String> provider = k.enumValue("provider", true, List.of("geckolib"));
+        Optional<Identifier> skeletalModel = k.identifier("model", true);
+        if (provider.isPresent() && !ctx.environment().loadedModIds().contains(provider.get())) {
+            // Not an error: the machine uses its fallback until the provider mod is installed.
+            ctx.out().report(DiagnosticCodes.FA_COMPAT_001, k.spanOf("provider"), Map.of("value",
+                    skeletalModel.map(Identifier::toString).orElse("visual.skeletal"), "mod", provider.get()));
+        }
         k.identifier("animations", true);
         k.object("states", false).ifPresent(states -> {
             ObjectReader sr = k.child(states);

@@ -1,0 +1,8 @@
+{
+  "$schema": "../../expected-diagnostics.schema.json",
+  "description": "A rule names a trigger type that does not exist (typo of recipe_completed).",
+  "applicability": ["fs", "zip", "browser"],
+  "diagnostics": [
+    {"code": "FA-REF-001", "file": "machines/press.json", "fieldPath": "/logic/rules/0/trigger/type", "suggestion": "Did you mean 'foundry_apparatus:recipe_completed'?"}
+  ]
+}

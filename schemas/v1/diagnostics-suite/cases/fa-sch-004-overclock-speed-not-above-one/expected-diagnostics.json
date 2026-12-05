@@ -1,0 +1,8 @@
+{
+  "$schema": "../../expected-diagnostics.schema.json",
+  "description": "Overclock speed_per_tier must be greater than 1.",
+  "applicability": ["fs", "zip", "browser"],
+  "diagnostics": [
+    {"code": "FA-SCH-004", "file": "machines/press.json", "fieldPath": "/upgrades/overclock/speed_per_tier", "suggestion": "Change 'speed_per_tier' to greater than 1 and at most 16."}
+  ]
+}

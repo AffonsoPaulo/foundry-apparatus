@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "id": "example:wand",
+  "display_name": "Wand",
+  "carrier": {
+    "type": "item",
+    "operation_modes": [
+      "in_hand"
+    ]
+  },
+  "storages": [
+    {
+      "id": "energy",
+      "resource_type": "foundry_apparatus:energy",
+      "capacity": 1000
+    }
+  ],
+  "logic": {
+    "rules": [
+      {
+        "id": "r",
+        "trigger": {
+          "type": "foundry_apparatus:item_used"
+        },
+        "actions": [
+          {
+            "type": "foundry_apparatus:set_redstone_output",
+            "params": {
+              "level": 15
+            }
+          }
+        ]
+      }
+    ]
+  }
+}
