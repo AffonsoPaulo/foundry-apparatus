@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "id": "fatest:gated_structure",
+  "display_name": "Gated Structure Test Machine",
+  "gui": "fatest:mini_press",
+  "carrier": {
+    "type": "multiblock",
+    "mode": "controllerless",
+    "pattern": {
+      "layers": [
+        [
+          "ELE"
+        ]
+      ]
+    },
+    "key": {
+      "E": {
+        "block": "minecraft:emerald_block"
+      },
+      "L": {
+        "block": "minecraft:lapis_block"
+      }
+    },
+    "allowed_rotations": [
+      "horizontal"
+    ]
+  },
+  "storages": [
+    {
+      "id": "input",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "in"
+    },
+    {
+      "id": "output",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "out"
+    }
+  ]
+}

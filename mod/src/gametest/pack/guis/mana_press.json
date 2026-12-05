@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "id": "fatest:mana_press",
+  "width": 176,
+  "height": 166,
+  "widgets": [
+    { "id": "mana", "type": "foundry_apparatus:resource_gauge", "x": 8, "y": 8, "width": 16, "height": 60, "target_binding": "mana" },
+    { "id": "input", "type": "foundry_apparatus:item_slot", "x": 55, "y": 34, "width": 18, "height": 18, "target_binding": "input" },
+    { "id": "output", "type": "foundry_apparatus:item_slot", "x": 115, "y": 34, "width": 18, "height": 18, "target_binding": "output" },
+    { "id": "inventory", "type": "foundry_apparatus:player_inventory", "x": 7, "y": 83, "width": 162, "height": 76 }
+  ]
+}

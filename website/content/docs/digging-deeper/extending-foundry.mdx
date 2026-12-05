@@ -72,7 +72,9 @@ Foundry runs every extension **once**, while the game starts, before any block o
    class name). Client and server therefore always end up with the same content.
 4. It closes registration. A registrar you kept and call later refuses everything ([`FA-API-004`](/docs/errors/fa-api-004)).
 
-After that, pack authors can use your ids in their JSON, and the validator knows them.
+After that, pack authors can use your ids in their JSON, and the validator knows them. The catalog that
+[`/foundry export`](/docs/digging-deeper/commands) writes lists them too, so a pack that uses your types also
+validates offline, outside the game.
 
 ## When something goes wrong
 
