@@ -35,6 +35,7 @@ public final class FoundryApparatusNeoForgeClient {
             event.registerBlockEntityRenderer(dev.affonso.foundryapparatus.mod.block.ApparatusBlockEntities.multiblock(),
                     dev.affonso.foundryapparatus.platform.neoforge.client.visual.ApparatusPartRenderer::new);
         });
+        dev.affonso.foundryapparatus.mod.visual.StateEffectsHook.install(dev.affonso.foundryapparatus.mod.client.visual.ClientStateEffects::tick);
         dev.affonso.foundryapparatus.mod.visual.PartDrivesPayload.install(payload -> {
             var level = net.minecraft.client.Minecraft.getInstance().level;
             if (level != null && level.getBlockEntity(net.minecraft.core.BlockPos.of(payload.pos()))

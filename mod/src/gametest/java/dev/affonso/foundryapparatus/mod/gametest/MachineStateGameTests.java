@@ -100,6 +100,51 @@ public final class MachineStateGameTests {
         });
     }
 
+    /**
+     * Event sounds play on the server, at most once every few ticks for the same event (a 1-tick recipe does not send a
+     * sound every tick), and breaking plays the broken sound. Particles and a loop give the block its status.
+     */
+    @GameTest(template = "empty_3x3x3", timeoutTicks = 100)
+    public static void eventSoundsPlayWithACooldown(GameTestHelper helper) {
+        java.util.List<String> played = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
+        java.util.List<Long> bellTicks = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
+        BlockPos absolute = helper.absolutePos(POS);
+        dev.affonso.foundryapparatus.mod.visual.EventSounds.PLAYED = (at, name) -> {
+            if (!at.equals(absolute)) {
+                return; // other tests' machines (the example Fluid Mixer has event sounds too)
+            }
+            played.add(name);
+            if (name.equals("recipe_completed")) {
+                bellTicks.add(helper.getLevel().getGameTime());
+            }
+        };
+        helper.setBlock(POS, block("fatest:chime"));
+        helper.assertTrue(helper.getBlockState(POS).hasProperty(dev.affonso.foundryapparatus.mod.block.MachineStatus.PROPERTY),
+                "particles and a loop read the status on the client");
+        SingleApparatusBlockEntity entity = (SingleApparatusBlockEntity) helper.getBlockEntity(POS);
+        ((ItemResourceStorage) entity.instance().orElseThrow().storages().get("input"))
+                .insert(MinecraftVariants.toVariant(new ItemStack(Items.COBBLESTONE), helper.getLevel().registryAccess()), 20, false);
+        helper.runAfterDelay(30, () -> {
+            dev.affonso.foundryapparatus.mod.visual.EventSounds.PLAYED = null;
+            helper.assertTrue(played.contains("recipe_started"), "recipe_started played: " + played);
+            helper.assertTrue(bellTicks.size() >= 2, "recipe_completed played more than once: " + bellTicks);
+            for (int i = 1; i < bellTicks.size(); i++) {
+                helper.assertTrue(bellTicks.get(i) - bellTicks.get(i - 1) >= dev.affonso.foundryapparatus.mod.visual.EventSounds.COOLDOWN_TICKS,
+                        "at most once every " + dev.affonso.foundryapparatus.mod.visual.EventSounds.COOLDOWN_TICKS + " ticks: " + bellTicks);
+            }
+            java.util.List<String> broken = new java.util.ArrayList<>();
+            dev.affonso.foundryapparatus.mod.visual.EventSounds.PLAYED = (at, name) -> {
+                if (at.equals(absolute)) {
+                    broken.add(name);
+                }
+            };
+            helper.destroyBlock(POS);
+            dev.affonso.foundryapparatus.mod.visual.EventSounds.PLAYED = null;
+            helper.assertTrue(broken.contains("broken"), "breaking played the broken sound: " + broken);
+            helper.succeed();
+        });
+    }
+
     /** The drives packet survives encoding, names at the longest allowed length included. */
     @GameTest(template = "empty_3x3x3")
     public static void partDrivesPacketRoundTrips(GameTestHelper helper) {

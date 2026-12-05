@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "id": "fatest:chime",
+  "display_name": "Chime Test Machine",
+  "carrier": {
+    "type": "single_block"
+  },
+  "storages": [
+    { "id": "input", "resource_type": "foundry_apparatus:item", "slots": 1, "direction": "in" },
+    { "id": "output", "resource_type": "foundry_apparatus:item", "slots": 1, "direction": "out" }
+  ],
+  "visual": {
+    "particles": [
+      { "particle": "minecraft:smoke" }
+    ],
+    "sounds": {
+      "loop": { "sound": "minecraft:block.furnace.fire_crackle" },
+      "events": {
+        "recipe_started": "minecraft:block.note_block.chime",
+        "recipe_completed": "minecraft:block.note_block.bell",
+        "broken": "minecraft:block.anvil.break"
+      }
+    }
+  }
+}

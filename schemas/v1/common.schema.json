@@ -1154,7 +1154,7 @@
           "additionalProperties": false
         },
         "particles": {
-          "description": "Particles the machine gives off while in some states (not active yet).",
+          "description": "Particles the machine gives off while in some states (default: running). Each player's game makes them; they turn with the machine's facing.",
           "type": "array",
           "maxItems": 16,
           "items": {
@@ -1215,7 +1215,7 @@
           }
         },
         "sounds": {
-          "description": "A sound looping while in some states, and one-shot sounds per event (not active yet).",
+          "description": "A sound looping while in some states (default: running), made by each player's game, and one-shot sounds per event, played by the server at most once every 4 ticks per event.",
           "type": "object",
           "properties": {
             "loop": {

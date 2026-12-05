@@ -61,6 +61,8 @@ public final class ApparatusInstance {
     private List<Object> scheduledActions = new ArrayList<>();
     private java.util.function.Supplier<List<Object>> scheduledSource;
     private dev.affonso.foundryapparatus.core.runtime.logic.ApparatusLifecycleEvents.Listener lifecycle;
+    /** A second listener, kept apart from the logic's: the machine's event sounds (FR-029). */
+    private dev.affonso.foundryapparatus.core.runtime.logic.ApparatusLifecycleEvents.Listener effectsListener;
     private List<dev.affonso.foundryapparatus.core.runtime.logic.ApparatusLifecycleEvents.Event> heldEvents;
     private Map<String, Object> unknownEnvelopeKeys = new LinkedHashMap<>();
 
@@ -244,19 +246,35 @@ public final class ApparatusInstance {
         lifecycle = listener;
     }
 
+    /** Installs (or, with null, removes) the effects listener; the logic's listener is not touched. */
+    public void setEffectsListener(dev.affonso.foundryapparatus.core.runtime.logic.ApparatusLifecycleEvents.Listener listener) {
+        effectsListener = listener;
+    }
+
     /** Whether something listens to this machine's lifecycle events. */
     public boolean hasLifecycleListener() {
-        return lifecycle != null;
+        return lifecycle != null || effectsListener != null;
     }
 
     void publish(dev.affonso.foundryapparatus.core.runtime.logic.ApparatusLifecycleEvents.Event event) {
-        if (lifecycle == null) {
+        if (!hasLifecycleListener()) {
             return;
         }
         if (heldEvents != null) {
             heldEvents.add(event);
         } else {
-            lifecycle.onEvent(this, event);
+            deliver(event);
+        }
+    }
+
+    private void deliver(dev.affonso.foundryapparatus.core.runtime.logic.ApparatusLifecycleEvents.Event event) {
+        var effects = effectsListener;
+        if (effects != null) {
+            effects.onEvent(this, event);
+        }
+        var logic = lifecycle;
+        if (logic != null) {
+            logic.onEvent(this, event);
         }
     }
 
@@ -288,9 +306,9 @@ public final class ApparatusInstance {
     void deliverHeldEvents() {
         List<dev.affonso.foundryapparatus.core.runtime.logic.ApparatusLifecycleEvents.Event> events = heldEvents;
         heldEvents = null;
-        if (events != null && lifecycle != null) {
+        if (events != null && hasLifecycleListener()) {
             for (var e : events) {
-                lifecycle.onEvent(this, e);
+                deliver(e);
             }
         }
     }
@@ -503,7 +521,7 @@ public final class ApparatusInstance {
         if (changed) {
             syncTracker.markDirty("state");
             callbacks.onVisualStateChanged(state, formed);
-            if (lifecycle != null) {
+            if (hasLifecycleListener()) {
                 publish(dev.affonso.foundryapparatus.core.runtime.logic.ApparatusLifecycleEvents.Event.state(from.name(), newState.name()));
             }
         }

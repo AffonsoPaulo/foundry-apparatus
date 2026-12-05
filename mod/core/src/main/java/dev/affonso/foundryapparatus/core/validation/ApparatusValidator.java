@@ -177,6 +177,11 @@ public final class ApparatusValidator {
                 }
             }
         }
+        if (carrier.isPresent() && !visual.effects().isEmpty() && (carrier.get() instanceof ItemCarrier
+                || carrier.get() instanceof CarrierDefinition.MultiblockCarrier mb && mb.mode() == CarrierDefinition.FormationMode.CONTROLLERLESS)) {
+            r.domain("visual", "'particles'/'sounds'", "item machines and controllerless multiblocks have no block of their own:"
+                    + " their particles and sounds do not play");
+        }
         if (carrier.isPresent() && carrier.get() instanceof ItemCarrier item
                 && (!storages.isEmpty() || !variables.isEmpty()) && item.declaredMaxStackSize() > 1) {
             carrier = Optional.of(new ItemCarrier(item.operationModes(), 1, item.declaredMaxStackSize(), item.barBinding(), item.openScreen(),
@@ -1211,6 +1216,9 @@ public final class ApparatusValidator {
                     Map.of("field", "hatch", "expected", "nothing ('hatch' is only allowed when kind is 'hatch')"));
         }
         VisualDefinition visual = reader.visual(r);
+        if (!visual.effects().isEmpty()) {
+            r.domain("visual", "'particles'/'sounds'", "only machines give off particles and sounds: they do not play here");
+        }
         visualVariables(visual, List.of());
         dev.affonso.foundryapparatus.core.model.ItemPresentation presentation = reader.presentation(r);
         Optional<DefinitionHeader> header = parts.map(p -> reader.finishHeader(p, r));
@@ -1315,6 +1323,9 @@ public final class ApparatusValidator {
             }
         }
         VisualDefinition visual = reader.visual(r);
+        if (!visual.effects().isEmpty()) {
+            r.domain("visual", "'particles'/'sounds'", "only machines give off particles and sounds: they do not play here");
+        }
         visualVariables(visual, List.of());
         dev.affonso.foundryapparatus.core.model.ItemPresentation presentation = reader.presentation(r);
         Optional<DefinitionHeader> header = parts.map(pp -> reader.finishHeader(pp, r));

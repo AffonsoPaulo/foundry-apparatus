@@ -54,6 +54,8 @@ public class SingleApparatusBlock extends BaseEntityBlock implements MachineBloc
     }
 
     private final Identifier definitionId;
+    /** The machine has state particles or a looping sound: its block entity ticks on the client too. */
+    protected final boolean clientEffects;
     private final String displayName;
     private final dev.affonso.foundryapparatus.core.model.ItemPresentation presentation;
     private final RotationMode rotation;
@@ -80,6 +82,7 @@ public class SingleApparatusBlock extends BaseEntityBlock implements MachineBloc
         this.shapes = BlockShapes.of(placedProperties(definition));
         this.hasGui = definition.guiRef().isPresent() || definition.inlineGui().isPresent();
         this.showsStatus = definition.visual().showsStatus();
+        this.clientEffects = definition.visual().effects().clientSide();
         // machines with logic may set a redstone or light level (set_redstone_output, set_light_level)
         this.hasLogic = definition.logic().isPresent() || !definition.logicRefs().isEmpty();
         this.emitsRedstone = hasLogic || definition.storages().stream().anyMatch(s -> s.resourceType().equals(ResourceTypeDescriptor.REDSTONE)
@@ -307,6 +310,9 @@ public class SingleApparatusBlock extends BaseEntityBlock implements MachineBloc
     public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable net.minecraft.world.entity.LivingEntity placer,
             net.minecraft.world.item.ItemStack stack) {
         super.setPlacedBy(level, pos, state, placer, stack);
+        if (!level.isClientSide() && level.getBlockEntity(pos) instanceof ApparatusHostBlockEntity placed) {
+            placed.playEventSound("placed");
+        }
         if (!level.isClientSide() && placer instanceof Player player && level.getBlockEntity(pos) instanceof ApparatusHostBlockEntity entity) {
             entity.instance().ifPresent(machine -> {
                 machine.setOwnerUuid(Optional.of(player.getUUID()));
@@ -347,6 +353,7 @@ public class SingleApparatusBlock extends BaseEntityBlock implements MachineBloc
     @Override
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
         if (!state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof ApparatusHostBlockEntity entity) {
+            entity.playEventSound("broken");
             ApparatusContentsHandler.spill(entity);
         }
         if (hasLogic && !state.is(newState.getBlock()) && level instanceof net.minecraft.server.level.ServerLevel server) {
@@ -398,6 +405,9 @@ public class SingleApparatusBlock extends BaseEntityBlock implements MachineBloc
     @Override
     @Nullable
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
-        return level.isClientSide() ? null : createTickerHelper(type, ApparatusBlockEntities.single(), SingleApparatusBlockEntity::serverTick);
+        if (level.isClientSide()) {
+            return clientEffects ? createTickerHelper(type, ApparatusBlockEntities.single(), ApparatusHostBlockEntity::clientTick) : null;
+        }
+        return createTickerHelper(type, ApparatusBlockEntities.single(), SingleApparatusBlockEntity::serverTick);
     }
 }

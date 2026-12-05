@@ -171,6 +171,57 @@ public abstract class ApparatusHostBlockEntity extends BlockEntity
         return definition().map(d -> d.visual().animatedParts()).orElse(java.util.List.of());
     }
 
+    /** Client side: leftover particle fractions of the state emitters, and the looping sound playing (if any). */
+    private final dev.affonso.foundryapparatus.core.runtime.visual.StateEffectPlanner.BlockState stateEffectsCarry =
+            new dev.affonso.foundryapparatus.core.runtime.visual.StateEffectPlanner.BlockState();
+    private Object clientLoop;
+
+    /** Particles and sounds by state and event this machine declares (the startup definition on the client). */
+    public dev.affonso.foundryapparatus.core.model.StateEffects stateEffects() {
+        return definition().map(d -> d.visual().effects()).orElse(dev.affonso.foundryapparatus.core.model.StateEffects.NONE);
+    }
+
+    public dev.affonso.foundryapparatus.core.runtime.visual.StateEffectPlanner.BlockState stateEffectsCarry() {
+        return stateEffectsCarry;
+    }
+
+    public Object clientLoop() {
+        return clientLoop;
+    }
+
+    public void setClientLoop(Object loop) {
+        clientLoop = loop;
+    }
+
+    private long clientLoopAttempt = Long.MIN_VALUE;
+
+    /** When this game last tried to start the loop (it retries at most once a second). */
+    public long clientLoopAttempt() {
+        return clientLoopAttempt;
+    }
+
+    public void setClientLoopAttempt(long tick) {
+        clientLoopAttempt = tick;
+    }
+
+    /** Client ticker of machines with state particles or a looping sound (installed by the client entrypoint). */
+    public static void clientTick(Level level, BlockPos pos, BlockState state, ApparatusHostBlockEntity entity) {
+        dev.affonso.foundryapparatus.mod.visual.StateEffectsHook.clientTick(level, pos, state, entity);
+    }
+
+    /** The block event sounds play at. */
+    @Override
+    public BlockPos effectsPos() {
+        return getBlockPos();
+    }
+
+    /** Plays one of the machine's event sounds ({@code placed}, {@code broken}) on the server. */
+    public void playEventSound(String event) {
+        if (level != null && !level.isClientSide()) {
+            core.instance().ifPresent(m -> dev.affonso.foundryapparatus.mod.visual.EventSounds.play(level, getBlockPos(), m, event));
+        }
+    }
+
     /** Server side: what this machine's animated parts last told clients (null until needed). */
     private dev.affonso.foundryapparatus.core.runtime.visual.PartDriveSync.Sender driveSender;
     /** The visual {@link #driveVariables} was computed for; null variables: its parts need nothing from the server. */

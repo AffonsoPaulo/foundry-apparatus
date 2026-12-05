@@ -167,15 +167,61 @@ class ScalingAndVisualFieldsTest {
                 "the part's model is checked like any other model");
     }
 
-    /** Animated parts work with every drive; skeletal, particles and sounds are still informational. */
+    /** Animated parts, particles and sounds are active; skeletal is still informational. */
     @Test
     void animatedPartsAreActive() {
         ApparatusDefinition def = startup.machine(json(machine(ROTOR.formatted("heat"))), "machines/press.json").orElseThrow().definition();
         List<String> gated = ctx.out().diagnostics().stream().filter(d -> d.code().equals("FA-COMPAT-006"))
                 .map(d -> d.location().fieldPath()).toList();
-        assertEquals(List.of("/visual/skeletal", "/visual/particles", "/visual/sounds"), gated);
+        assertEquals(List.of("/visual/skeletal"), gated);
+        var effects = def.visual().effects();
+        assertEquals(1, effects.particles().size());
+        var smoke = effects.particles().get(0);
+        assertEquals("minecraft:smoke", smoke.particle().toString());
+        assertEquals(java.util.Set.of("running"), smoke.states());
+        assertEquals(1.1, smoke.offsetY(), 1e-9);
+        assertEquals(0.0, smoke.spreadY(), 1e-9);
+        assertEquals(2, smoke.count());
+        assertEquals(5, smoke.intervalTicks());
+        assertEquals("mypack:press_loop", effects.loop().orElseThrow().sound().toString());
+        assertEquals(0.8, effects.loop().orElseThrow().volume(), 1e-9);
+        assertEquals(java.util.Map.of("recipe_completed", "mypack:press_done", "broken", "mypack:press_break"),
+                effects.eventSounds().entrySet().stream().collect(java.util.stream.Collectors.toMap(java.util.Map.Entry::getKey, e -> e.getValue().toString())));
         assertEquals(3, def.visual().animatedParts().get(0).animations().size(), "all three are read into the model");
         assertTrue(def.visual().showsStatus(), "the block carries the status its state drive reads");
+    }
+
+    /** Effects alone give the block its status; defaults fill what is left out; an empty 'states' is refused. */
+    @Test
+    void effectsAloneShowStatusAndTakeDefaults() {
+        ApparatusDefinition def = startup.machine(json(machine("""
+                , "visual": {"particles": [{"particle": "minecraft:flame"}], "sounds": {"loop": {"sound": "minecraft:block.furnace.fire_crackle"}}}""")),
+                "machines/press.json").orElseThrow().definition();
+        assertTrue(def.visual().showsStatus(), "particles and a loop read the status on the client");
+        var flame = def.visual().effects().particles().get(0);
+        assertEquals(java.util.Set.of("running"), flame.states());
+        assertEquals(0.5, flame.offsetX(), 1e-9);
+        assertEquals(1.0, flame.offsetY(), 1e-9);
+        assertEquals(1, flame.count());
+        assertEquals(5, flame.intervalTicks());
+        assertEquals(1.0, def.visual().effects().loop().orElseThrow().pitch(), 1e-9);
+        reset();
+        startup.machine(json(machine("""
+                , "visual": {"particles": [{"particle": "minecraft:flame", "states": []}]}""")), "machines/press.json");
+        assertEquals(List.of("FA-SCH-004 /visual/particles/0/states"), errors());
+        reset();
+        ApparatusDefinition eventsOnly = startup.machine(json(machine("""
+                , "visual": {"sounds": {"events": {"placed": "minecraft:block.anvil.place"}}}""")), "machines/press.json").orElseThrow().definition();
+        assertFalse(eventsOnly.visual().showsStatus(), "event sounds play on the server: no status needed");
+    }
+
+    /** An item machine has no block: its particles and sounds would never play, and the validator says so. */
+    @Test
+    void itemMachinesRefuseEffectsThatCannotPlay() {
+        startup.machine(json(machine("""
+                , "visual": {"particles": [{"particle": "minecraft:flame"}]}""").replace("{\"type\": \"single_block\"}",
+                "{\"type\": \"item\", \"operation_modes\": [\"in_inventory\"]}")), "machines/press.json");
+        assertTrue(errors().contains("FA-SCH-004 /visual"), errors().toString());
     }
 
     @Test
