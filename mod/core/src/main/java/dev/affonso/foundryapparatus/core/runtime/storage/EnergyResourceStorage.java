@@ -76,6 +76,9 @@ public final class EnergyResourceStorage extends ResourceStorage {
         }
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("fe", stored);
+        if (stored > capacity) {
+            payload.put(AmountStorageSupport.OVER_FULL, 1L);
+        }
         return payload;
     }
 
@@ -83,6 +86,11 @@ public final class EnergyResourceStorage extends ResourceStorage {
     public Map<String, Object> loadPayload(Map<String, Object> payload) {
         long saved = asLong(payload.getOrDefault("fe", 0L));
         requirePositive(saved);
+        // Over-full (a capacity upgrade was taken out): it loads whole, nothing set aside, as it was before saving.
+        if (AmountStorageSupport.overFull(payload)) {
+            stored = saved;
+            return null;
+        }
         stored = Math.min(saved, capacity);
         if (saved > capacity) {
             Map<String, Object> overflow = new LinkedHashMap<>();

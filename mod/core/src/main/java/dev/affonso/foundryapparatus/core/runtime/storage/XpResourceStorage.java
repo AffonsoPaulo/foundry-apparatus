@@ -118,6 +118,9 @@ public final class XpResourceStorage extends ResourceStorage {
         if (thousandths != 0) {
             payload.put("thousandths", (long) thousandths);
         }
+        if (points > capacity) {
+            payload.put(AmountStorageSupport.OVER_FULL, 1L);
+        }
         return payload;
     }
 
@@ -127,6 +130,11 @@ public final class XpResourceStorage extends ResourceStorage {
         requirePositive(saved);
         long fraction = asLong(payload.getOrDefault("thousandths", 0L));
         thousandths = (int) Math.max(0, Math.min(999, fraction));
+        // Over-full (a capacity upgrade was taken out): it loads whole, nothing set aside, as it was before saving.
+        if (AmountStorageSupport.overFull(payload)) {
+            points = saved;
+            return null;
+        }
         points = Math.min(saved, capacity);
         if (saved > capacity) {
             Map<String, Object> overflow = new LinkedHashMap<>();

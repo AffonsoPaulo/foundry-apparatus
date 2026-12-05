@@ -285,6 +285,34 @@ class ScalingOverclockParallelismTest {
         assertEquals(1_000, energy.insert(5_000, false), "room again below the capacity");
     }
 
+    /** Over-full after the upgrades came out, saved and loaded: everything stays in the storage, nothing set aside. */
+    @Test
+    void anOverFullStorageLoadsWhole() {
+        ApparatusRuntimeEngine engine = engine();
+        ApparatusInstance furnace = engine.createInstance(machine("example:electric_furnace"), 1, CarrierHostCallbacks.NONE, Optional.empty());
+        EnergyResourceStorage energy = (EnergyResourceStorage) furnace.storage("energy").orElseThrow();
+        furnace.setModifiers(new ScalingProfile(1, 1, 0, 1, 2.0));
+        energy.insert(15_000, false);
+        furnace.setModifiers(ScalingProfile.IDENTITY);
+
+        ApparatusInstance loaded = engine.createInstance(machine("example:electric_furnace"), 1, CarrierHostCallbacks.NONE, Optional.empty());
+        loaded.loadTree(furnace.saveTree(1));
+        EnergyResourceStorage again = (EnergyResourceStorage) loaded.storage("energy").orElseThrow();
+        assertEquals(15_000, again.stored(), "all of it stays in the storage");
+        assertTrue(loaded.preservedStorages().isEmpty(), "nothing set aside: " + loaded.preservedStorages().keySet());
+        assertEquals(0, again.insert(100, false), "and it still refuses more");
+    }
+
+    /** A storage that shrank in the definition is not over-full: its excess still goes to preserved_storages. */
+    @Test
+    void onlyAStorageSavedOverFullSkipsTheOverflow() {
+        EnergyResourceStorage full = new EnergyResourceStorage("e", dev.affonso.foundryapparatus.core.model.StorageSlotSpec.Direction.BOTH, 10_000);
+        full.insert(10_000, false);
+        EnergyResourceStorage smaller = new EnergyResourceStorage("e", dev.affonso.foundryapparatus.core.model.StorageSlotSpec.Direction.BOTH, 4_000);
+        assertEquals(6_000L, smaller.loadPayload(full.toPayload()).get("fe"), "the excess comes back as overflow");
+        assertEquals(4_000, smaller.stored());
+    }
+
     /** A save with capacity upgrades and contents above the base capacity loads whole: upgrades load first. */
     @Test
     void contentsAboveTheBaseCapacityLoadWithTheirUpgrades() {

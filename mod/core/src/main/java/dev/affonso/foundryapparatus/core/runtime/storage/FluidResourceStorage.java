@@ -102,6 +102,9 @@ public final class FluidResourceStorage extends ResourceStorage {
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("fluid", fluid);
         payload.put("droplets", droplets);
+        if (droplets > capacityDroplets) {
+            payload.put(AmountStorageSupport.OVER_FULL, 1L);
+        }
         return payload;
     }
 
@@ -116,6 +119,11 @@ public final class FluidResourceStorage extends ResourceStorage {
             return null;
         }
         fluid = fv;
+        // Over-full (a capacity upgrade was taken out): it loads whole, nothing set aside, as it was before saving.
+        if (AmountStorageSupport.overFull(payload)) {
+            droplets = saved;
+            return null;
+        }
         droplets = Math.min(saved, capacityDroplets);
         if (saved > capacityDroplets) {
             Map<String, Object> overflow = new LinkedHashMap<>();
