@@ -142,5 +142,6 @@
   "foundry_apparatus.tier.unavailable": "The next tier (%s) is not available",
   "foundry_apparatus.tier.protected": "This machine cannot be upgraded here",
   "foundry_apparatus.tier.owner_only": "Only the owner can upgrade this machine",
-  "item.foundry_apparatus.multiblock_capture_wand": "Multiblock Capture Wand"
+  "item.foundry_apparatus.multiblock_capture_wand": "Multiblock Capture Wand",
+  "message.foundry_apparatus.fingerprint_mismatch": "FA-RT-011: your Foundry Apparatus content differs from the server's. Install the same foundry_apparatus folder as the server. (%s)"
 }

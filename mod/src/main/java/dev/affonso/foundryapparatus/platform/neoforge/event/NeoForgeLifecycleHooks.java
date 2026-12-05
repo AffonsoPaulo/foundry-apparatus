@@ -47,6 +47,8 @@ public final class NeoForgeLifecycleHooks {
         modEventBus.addListener(AddPackFindersEvent.class, NeoForgeLifecycleHooks::onAddPackFinders);
         modEventBus.addListener(net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent.class,
                 dev.affonso.foundryapparatus.platform.neoforge.network.NeoForgeNetworkRegistrar::register);
+        modEventBus.addListener(net.neoforged.neoforge.network.event.RegisterConfigurationTasksEvent.class,
+                dev.affonso.foundryapparatus.platform.neoforge.network.NeoForgeNetworkRegistrar::registerTasks);
         modEventBus.addListener(net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent.class,
                 dev.affonso.foundryapparatus.platform.neoforge.capability.CapabilityRegistrar::register);
         NeoForge.EVENT_BUS.addListener(ServerAboutToStartEvent.class, e -> RuntimeSnapshotHolder.onServerAboutToStart(e.getServer()));

@@ -1,6 +1,7 @@
 package dev.affonso.foundryapparatus.platform.neoforge.network;
 
 import dev.affonso.foundryapparatus.mod.menu.MenuPayloads;
+import dev.affonso.foundryapparatus.mod.network.FingerprintPayloads;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
@@ -10,11 +11,31 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
  */
 public final class NeoForgeNetworkRegistrar {
 
+    private static final org.slf4j.Logger LOGGER = org.slf4j.LoggerFactory.getLogger("Foundry Apparatus");
+
     private NeoForgeNetworkRegistrar() {
+    }
+
+    /** Clients that have the mod run the join check; others are already refused by the registry sync. */
+    public static void registerTasks(net.neoforged.neoforge.network.event.RegisterConfigurationTasksEvent event) {
+        if (event.getListener().hasChannel(FingerprintPayloads.Check.TYPE)) {
+            event.register(new FingerprintConfigTask());
+        }
     }
 
     public static void register(RegisterPayloadHandlersEvent event) {
         PayloadRegistrar registrar = event.registrar("1");
+        registrar.configurationToClient(FingerprintPayloads.Check.TYPE, FingerprintPayloads.Check.CODEC,
+                (payload, context) -> context.reply(new FingerprintPayloads.Ack(FingerprintPayloads.local())));
+        registrar.configurationToServer(FingerprintPayloads.Ack.TYPE, FingerprintPayloads.Ack.CODEC, (payload, context) -> {
+            var refusal = FingerprintPayloads.refusal(FingerprintPayloads.local(), payload.fingerprint());
+            if (refusal.isPresent()) {
+                LOGGER.warn("Refused a connection: {}", refusal.get().getString());
+                context.disconnect(refusal.get());
+            } else {
+                context.finishCurrentTask(FingerprintConfigTask.TYPE);
+            }
+        });
         registrar.playToClient(MenuPayloads.FullSync.TYPE, MenuPayloads.FullSync.CODEC,
                 (payload, context) -> ClientPayloadBridge.fullSync(payload));
         registrar.playToClient(MenuPayloads.Delta.TYPE, MenuPayloads.Delta.CODEC,
