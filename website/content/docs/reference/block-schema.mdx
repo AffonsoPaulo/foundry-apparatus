@@ -1,0 +1,21 @@
+---
+title: Block
+description: Every field of a block file (foundry_apparatus/blocks/*.json), read straight from the official schema.
+since: 0.1.0
+---
+
+A block file lives in `foundry_apparatus/blocks/`. Blocks are the parts machines are built from: casings, glass, hatches and anything else your multiblocks need. These tables are generated from the official schema, [`block.schema.json`](/schemas/v1/block.schema.json), so they always match what the validator checks. To see blocks in use, read [Multiblocks](/docs/the-basics/multiblocks).
+
+## Fields every file has
+
+<SchemaFields file="common.schema.json" def="definition_header" />
+
+## Block fields
+
+<SchemaFields file="block.schema.json" />
+
+## Hatches
+
+A block with `"kind": "hatch"` links pipes to one storage of the multiblock it is part of:
+
+<SchemaFields file="block.schema.json" def="hatch" />
