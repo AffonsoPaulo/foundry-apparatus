@@ -34,13 +34,19 @@ public final class RuntimeConfigModel {
     public final IntKey maxPendingScheduledActionsPerMachine;
     public final IntKey maxPendingScheduledActionsGlobal;
 
-    /** Spec 003 logic, auto-builder and widget limits (server overrides of the published defaults). */
+    /** Spec 003 logic, scheduling, auto-builder and widget limits (server overrides of the published defaults). */
     public final List<IntKey> logicKeys;
 
     public RuntimeConfigModel(DefensiveLimits limits) {
         DefensiveLimits.RuntimeDefaults d = limits.runtimeDefaults();
         DefensiveLimits.Logic l = d.logic();
-        logicKeys = List.of(
+        maxDelayTicks = server("logic.max_delay_ticks", d.maxDelayTicks(), 20, 72000,
+                "Longest wait of a delayed logic action, in ticks (pre-flight always uses the published default).");
+        maxPendingScheduledActionsPerMachine = server("logic.max_pending_scheduled_actions_per_machine",
+                d.maxPendingScheduledActionsPerMachine(), 1, 1024, "Delayed logic actions one machine may have waiting (FA-RT-050).");
+        maxPendingScheduledActionsGlobal = server("logic.max_pending_scheduled_actions_global",
+                d.maxPendingScheduledActionsGlobal(), 64, 65536, "Delayed logic actions the whole server may have waiting (FA-RT-050).");
+        logicKeys = List.of(maxDelayTicks, maxPendingScheduledActionsPerMachine, maxPendingScheduledActionsGlobal,
                 server("logic.max_action_radius", l.maxActionRadius(), 1, 32, "Largest radius or offset a logic action, condition or area trigger may reach (FA-RT-054)."),
                 server("logic.min_trigger_cooldown_ticks", l.minTriggerCooldownTicks(), 0, 200, "Floor of every trigger's cooldown_ticks."),
                 server("logic.max_steps_per_tick_per_machine", l.maxLogicStepsPerTickPerMachine(), 1, 512, "Logic steps one machine may run per tick (FA-RT-052)."),
@@ -60,12 +66,6 @@ public final class RuntimeConfigModel {
                 "Allow /foundry commands to write files on a dedicated server (console writes are always allowed).");
         deltaSyncIntervalTicks = new IntKey("network.delta_sync_interval_ticks", Scope.SERVER, 2, 1, 20,
                 "Ticks between coalesced menu delta packets.");
-        maxDelayTicks = new IntKey("runtime.max_delay_ticks", Scope.SERVER, d.maxDelayTicks(), 0, d.maxDelayTicks(),
-                "Maximum delay of a scheduled logic action (pre-flight always uses the published default).");
-        maxPendingScheduledActionsPerMachine = new IntKey("runtime.max_pending_scheduled_actions_per_machine", Scope.SERVER,
-                d.maxPendingScheduledActionsPerMachine(), 1, d.maxPendingScheduledActionsPerMachine() * 16, "Scheduled action queue per machine.");
-        maxPendingScheduledActionsGlobal = new IntKey("runtime.max_pending_scheduled_actions_global", Scope.SERVER,
-                d.maxPendingScheduledActionsGlobal(), 1, d.maxPendingScheduledActionsGlobal() * 16, "Scheduled action queue per server.");
     }
 
     /** A per-world key; a published default outside its range is a broken limits.json and fails loudly. */
@@ -87,8 +87,7 @@ public final class RuntimeConfigModel {
     }
 
     public List<IntKey> intKeys() {
-        List<IntKey> all = new java.util.ArrayList<>(List.of(maxItemStateBytes, deltaSyncIntervalTicks, maxDelayTicks,
-                maxPendingScheduledActionsPerMachine, maxPendingScheduledActionsGlobal));
+        List<IntKey> all = new java.util.ArrayList<>(List.of(maxItemStateBytes, deltaSyncIntervalTicks));
         all.addAll(logicKeys);
         return List.copyOf(all);
     }

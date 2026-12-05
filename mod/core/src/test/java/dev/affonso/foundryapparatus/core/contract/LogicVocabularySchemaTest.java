@@ -6,6 +6,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import dev.affonso.foundryapparatus.core.api.BuiltinVocabulary;
 import dev.affonso.foundryapparatus.core.api.ParameterDescriptor;
 import dev.affonso.foundryapparatus.core.api.ParameterDescriptor.ReferenceKind;
+import dev.affonso.foundryapparatus.core.api.VocabularyDescriptors.ActionDescriptor;
+import dev.affonso.foundryapparatus.core.api.VocabularyDescriptors.Carrier;
+import dev.affonso.foundryapparatus.core.api.VocabularyDescriptors.TriggerDescriptor;
 import dev.affonso.foundryapparatus.core.api.VocabularyDescriptors.VocabularyDescriptor;
 import dev.affonso.foundryapparatus.core.api.VocabularyDescriptors.WidgetDescriptor;
 import dev.affonso.foundryapparatus.core.json.JsonValue;
@@ -82,6 +85,80 @@ class LogicVocabularySchemaTest {
         long nodeBranches = ((JsonArray) ((JsonObject) defs.get("node").orElseThrow()).get("allOf").orElseThrow()).elements().size();
         long builtins = BuiltinVocabulary.descriptors().stream().filter(d -> !(d instanceof WidgetDescriptor)).count();
         assertEquals(builtins, nodeBranches, "every built-in type checks its params inside a node graph");
+    }
+
+    @Test
+    void machineSchemaRejectsTypesAMachineShapeCannotUse() throws IOException {
+        String text = Files.readString(SchemaContractTest.repoRoot().resolve("schemas/v1/machine.schema.json"));
+        JsonObject machine = (JsonObject) JsoncParser.parse("machine.schema.json", text, 64).value().orElseThrow();
+        Map<String, Map<String, Set<String>>> inSchema = new TreeMap<>();
+        for (JsonValue rule : ((JsonArray) machine.get("allOf").orElseThrow()).elements()) {
+            JsonObject r = (JsonObject) rule;
+            if (!(r.get("$comment").orElse(null) instanceof JsonString c) || !c.value().startsWith("logic-carriers (")) {
+                continue;
+            }
+            String carrier = c.value().substring("logic-carriers (".length(), c.value().indexOf(')'));
+            Map<String, Object> then = asMap((JsonObject) r.get("then").orElseThrow());
+            Map<String, Set<String>> found = new TreeMap<>();
+            collectForbidden(then, found, null);
+            inSchema.put(carrier, found);
+            Map<String, Object> cond = asMap((JsonObject) r.get("if").orElseThrow());
+            assertEquals(carrier, ((Map<?, ?>) ((Map<?, ?>) ((Map<?, ?>) ((Map<?, ?>) cond.get("properties")).get("carrier")).get("properties"))
+                    .get("type")).get("const"), "the rule applies to the carrier it names");
+        }
+        Map<String, Map<String, Set<String>>> expected = new TreeMap<>();
+        for (Carrier carrier : Carrier.values()) {
+            Map<String, Set<String>> forbidden = new TreeMap<>();
+            for (VocabularyDescriptor d : BuiltinVocabulary.descriptors()) {
+                Set<Carrier> carriers = switch (d) {
+                    case TriggerDescriptor t -> t.carriers();
+                    case ActionDescriptor a -> a.carriers();
+                    default -> Carrier.ALL;
+                };
+                if (!carriers.contains(carrier)) {
+                    forbidden.computeIfAbsent(d.kindName(), k -> new TreeSet<>()).add(d.id().path());
+                }
+            }
+            if (!forbidden.isEmpty()) {
+                expected.put(carrier.name().toLowerCase(java.util.Locale.ROOT), forbidden);
+            }
+        }
+        assertEquals(expected, inSchema, "carrier rules of machine.schema.json (regenerate with tools/generate_logic_schema.py)");
+    }
+
+    /** Walks a generated carrier rule and gathers the forbidden type names under "trigger" and "action(s)" keys. */
+    @SuppressWarnings("unchecked")
+    private static void collectForbidden(Object node, Map<String, Set<String>> out, String kind) {
+        if (node instanceof Map<?, ?> m) {
+            for (Map.Entry<?, ?> e : m.entrySet()) {
+                String key = (String) e.getKey();
+                String next = switch (key) {
+                    case "trigger" -> "trigger";
+                    case "actions", "else_actions" -> "action";
+                    default -> kind;
+                };
+                if (key.equals("if") && e.getValue() instanceof Map<?, ?> cond && cond.get("properties") instanceof Map<?, ?> props
+                        && props.get("kind") instanceof Map<?, ?> k && k.get("const") instanceof String nodeKind) {
+                    collectForbidden(m.get("then"), out, nodeKind);
+                    continue;
+                }
+                if (key.equals("then") && m.containsKey("if")) {
+                    continue;
+                }
+                if (key.equals("not") && e.getValue() instanceof Map<?, ?> not && not.get("enum") instanceof List<?> names && kind != null) {
+                    for (Object n : names) {
+                        String name = (String) n;
+                        if (!name.contains(":")) {
+                            out.computeIfAbsent(kind, x -> new TreeSet<>()).add(name);
+                        }
+                    }
+                    continue;
+                }
+                collectForbidden(e.getValue(), out, next);
+            }
+        } else if (node instanceof List<?> l) {
+            l.forEach(v -> collectForbidden(v, out, kind));
+        }
     }
 
     /** What the schema must say for one parameter, from the descriptor. */

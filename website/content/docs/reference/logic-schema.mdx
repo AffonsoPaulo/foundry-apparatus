@@ -52,7 +52,7 @@ A logic file has either `rules` or a `node_graph`, never both. Each rule is one 
 
 Each action of `actions` and `else_actions` can also carry two fields next to `type`:
 
-- `delay`: ticks to wait before this action runs. Above `6000` ticks (5 minutes) the validator warns with [`FA-PF-012`](/docs/errors/fa-pf-012), because a server may refuse longer waits.
+- `delay`: ticks to wait before this action runs. Above `6000` ticks (5 minutes) the validator reports the error [`FA-PF-012`](/docs/errors/fa-pf-012).
 - `id`: a name for the action, unique within its list (`a-z`, `0-9` and `_`, up to 32 characters). Give one to every delayed action: if you later reorder the list, a wait that was already running still finds the right action.
 
 ```json
@@ -88,13 +88,13 @@ Each node:
 
 ## Values you will meet
 
-- **Positions** (`offset`) are `[dx, dy, dz]`: whole numbers from `-32` to `32`, counted from the machine and turned with it, so `[0, 0, 1]` is always the block in front. The server may refuse positions farther than its [`logic.max_action_radius`](/docs/digging-deeper/configuration) (8 by default).
+- **Positions** (`offset`) are `[dx, dy, dz]`: whole numbers from `-32` to `32`, counted from the [anchor](#values-you-will-meet) and turned with the machine when it faces another way. The server may refuse positions farther than its [`logic.max_action_radius`](/docs/digging-deeper/configuration) (8 by default).
 - **Areas** (`area`) are a cube around a point:
 
 <SchemaFields file="common.schema.json" def="area" />
 
 - **Comparisons** (`op`) are `eq`, `ne`, `lt`, `le`, `gt` or `ge` (equal, not equal, less than, less or equal, greater than, greater or equal). Only `eq` and `ne` work on `boolean` and `string` variables.
-- **Reading a variable**: most numbers, and the `value` of `set_variable` and `variable_compare`, can be `{"var": "heat"}` instead of a fixed value.
+- **Reading a variable**: these fields can be `{"var": "heat"}` instead of a fixed value: `amount` of `add_variable` and `subtract_variable`, `min` and `max` of `clamp_variable`, and `value` of `set_variable`, `variable_compare` and `variable_changed`.
 - **Anchors** (`anchor`) say what positions are counted from: `machine` (the default), `target` (what the player aimed at) or `holder` (the player carrying an [item machine](/docs/the-basics/item-machines), item machines only).
 
 ## Triggers

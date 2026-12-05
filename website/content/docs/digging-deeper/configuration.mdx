@@ -46,6 +46,9 @@ file, but machines only start running logic in a later release, so changing them
 
 ```toml
 [logic]
+	max_delay_ticks = 6000
+	max_pending_scheduled_actions_per_machine = 64
+	max_pending_scheduled_actions_global = 4096
 	max_action_radius = 8
 	min_trigger_cooldown_ticks = 2
 	max_steps_per_tick_per_machine = 64
@@ -69,6 +72,9 @@ file, but machines only start running logic in a later release, so changing them
 
 | Setting | Default | What it does |
 |---|---|---|
+| `logic.max_delay_ticks` | `6000` | Longest wait, in ticks, of a delayed logic action (`20` to `72000`). The [validator](/docs/digging-deeper/commands#find-and-fix-problems) always checks against `6000`. |
+| `logic.max_pending_scheduled_actions_per_machine` | `64` | Delayed actions one machine may have waiting (`1` to `1024`). More are dropped with [`FA-RT-050`](/docs/errors/fa-rt-050). |
+| `logic.max_pending_scheduled_actions_global` | `4096` | Delayed actions the whole server may have waiting (`64` to `65536`). |
 | `logic.max_action_radius` | `8` | Farthest block, in any direction, that a logic action, check or area may reach (`1` to `32`). Farther actions are refused with [`FA-RT-054`](/docs/errors/fa-rt-054). |
 | `logic.min_trigger_cooldown_ticks` | `2` | Shortest wait between two firings of the same trigger, whatever the pack asks for (`0` to `200`). |
 | `logic.max_steps_per_tick_per_machine` | `64` | Logic steps one machine may run in one tick (`1` to `512`). The rest stops with [`FA-RT-052`](/docs/errors/fa-rt-052). |

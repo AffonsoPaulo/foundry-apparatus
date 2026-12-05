@@ -15,7 +15,11 @@ class LogicLimitKeysTest {
     void logicLimitsComeFromThePublishedDefaults() {
         DefensiveLimits.Logic l = DefensiveLimits.defaults().runtimeDefaults().logic();
         RuntimeConfigModel model = RuntimeConfigModel.defaults();
-        assertEquals(13, model.logicKeys.size());
+        assertEquals(16, model.logicKeys.size());
+        assertEquals(6000, model.logicKey("logic.max_delay_ticks").defaultValue());
+        assertEquals(20, model.logicKey("logic.max_delay_ticks").min());
+        assertEquals(72000, model.logicKey("logic.max_delay_ticks").max());
+        assertEquals(64, model.logicKey("logic.max_pending_scheduled_actions_global").min());
         assertEquals(l.maxActionRadius(), model.logicKey("logic.max_action_radius").defaultValue());
         assertEquals(l.maxLogicStepsPerTickPerMachine(), model.logicKey("logic.max_steps_per_tick_per_machine").defaultValue());
         assertEquals(l.widgetTriggerCooldownTicks(), model.logicKey("gui.widget_trigger_cooldown_ticks").defaultValue());
