@@ -209,8 +209,12 @@ final class MinecraftWorldActionPort implements WorldActionPort {
             }
             case "damage_entities" -> {
                 float amount = (float) number(p, "amount", 1);
+                // magic damage caused by the owner: kill credit, PvP rules and protection mods all see the owner
+                net.minecraft.world.damagesource.DamageSource source = l.damageSources().indirectMagic(actor, actor);
                 for (LivingEntity e : targets(l, at, radius, p)) {
-                    e.hurt(l.damageSources().magic(), amount);
+                    if (mayAffect(l, actor, e, true)) {
+                        e.hurt(source, amount);
+                    }
                 }
             }
             case "apply_effect" -> {
@@ -222,8 +226,11 @@ final class MinecraftWorldActionPort implements WorldActionPort {
                 }
                 int duration = Math.max(1, Math.min(72000, integer(p, "duration_ticks", 100)));
                 int amplifier = Math.max(0, Math.min(9, integer(p, "amplifier", 0)));
+                boolean harmful = effect.get().value().getCategory() == net.minecraft.world.effect.MobEffectCategory.HARMFUL;
                 for (LivingEntity e : targets(l, at, radius, p)) {
-                    e.addEffect(new MobEffectInstance(effect.get(), duration, amplifier));
+                    if (mayAffect(l, actor, e, harmful)) {
+                        e.addEffect(new MobEffectInstance(effect.get(), duration, amplifier), actor);
+                    }
                 }
             }
             case "controlled_explosion" -> {
@@ -266,6 +273,18 @@ final class MinecraftWorldActionPort implements WorldActionPort {
     }
 
     /** Living entities in the area matching {@code entity}, never Creative or Spectator players. */
+    /**
+     * Whether the owner may affect this entity: the owner may interact where it stands (claims checked per target, not
+     * only at the area's center) and, when it hurts, the server's PvP and team rules allow the owner to harm a player.
+     */
+    static boolean mayAffect(ServerLevel l, ServerPlayer actor, LivingEntity target, boolean hurts) {
+        if (!l.mayInteract(actor, target.blockPosition())) {
+            return false;
+        }
+        // asked from the target's side, as the game does when a player takes damage (a fake player always says no for itself)
+        return !hurts || !(target instanceof Player player) || player.canHarmPlayer(actor);
+    }
+
     private static java.util.List<LivingEntity> targets(ServerLevel l, long center, int radius, JsonObject p) {
         String matcher = str(p, "entity");
         return l.getEntitiesOfClass(LivingEntity.class, box(center, radius), e -> e.isAlive()
