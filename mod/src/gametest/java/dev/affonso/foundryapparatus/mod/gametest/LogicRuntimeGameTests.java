@@ -229,4 +229,83 @@ public final class LogicRuntimeGameTests {
             helper.assertTrue(light < 11, "the area went dark again, got " + light);
         });
     }
+
+    private static double number(ApparatusInstance machine, String variable) {
+        return ((Number) machine.variables().value(variable).orElseThrow()).doubleValue();
+    }
+
+    /** A rising redstone signal fires redstone_changed once, at the next tick; loading the machine again is not a change. */
+    @GameTest(template = "empty_3x3x3", timeoutTicks = 60)
+    public static void redstoneRisingEdgesFireOnceAndLoadingIsNotAChange(GameTestHelper helper) {
+        SingleApparatusBlockEntity entity = place(helper, Direction.NORTH);
+        ApparatusInstance machine = entity.instance().orElseThrow();
+        helper.setBlock(POS.west(), Blocks.REDSTONE_BLOCK);
+        helper.assertTrue(number(machine, "pulses") == 0, "rules run at the next tick, not inside the block update");
+        var registries = helper.getLevel().registryAccess();
+        helper.runAfterDelay(3, () -> {
+            helper.assertTrue(number(machine, "pulses") == 1, "one rising edge, got " + number(machine, "pulses"));
+            // unload and load as a chunk does: a fresh block entity from the saved data
+            BlockPos at = helper.absolutePos(POS);
+            CompoundTag saved = entity.saveWithFullMetadata(registries);
+            helper.getLevel().removeBlockEntity(at);
+            var fresh = (SingleApparatusBlockEntity) net.minecraft.world.level.block.entity.BlockEntity.loadStatic(at,
+                    helper.getLevel().getBlockState(at), saved, registries);
+            helper.getLevel().setBlockEntity(fresh);
+            ApparatusInstance reloaded = fresh.instance().orElseThrow();
+            helper.runAfterDelay(5, () -> {
+                helper.assertTrue(number(reloaded, "pulses") == 1, "re-reading the signal after loading is not an edge, got "
+                        + number(reloaded, "pulses"));
+                helper.succeed();
+            });
+        });
+    }
+
+    /** The machine's own signal comes back through adjacent dust as one edge, never a loop. */
+    @GameTest(template = "empty_3x3x3", timeoutTicks = 80)
+    public static void theMachinesOwnSignalEchoesOnceAtMost(GameTestHelper helper) {
+        ApparatusInstance machine = place(helper, Direction.NORTH).instance().orElseThrow();
+        helper.setBlock(POS.east(), Blocks.REDSTONE_WIRE);
+        machine.setVariable("charge", 20.0); // emits 9 for 40 ticks
+        helper.runAfterDelay(60, () -> {
+            double pulses = number(machine, "pulses");
+            helper.assertTrue(pulses <= 1, "at most one echo, got " + pulses);
+            helper.succeed();
+        });
+    }
+
+    /** neighbor_changed checks the turned offset and reads the block after the update. */
+    @GameTest(template = "empty_3x3x3")
+    public static void neighborChangesAreSeenAtTheirOffset(GameTestHelper helper) {
+        ApparatusInstance machine = place(helper, Direction.NORTH).instance().orElseThrow();
+        helper.setBlock(POS.east(), Blocks.GOLD_BLOCK); // a different side: not this rule's
+        helper.runAfterDelay(3, () -> {
+            helper.assertTrue(machine.variables().value("noticed").orElseThrow().equals(false), "only the offset counts");
+            helper.setBlock(POS.above(), Blocks.GOLD_BLOCK);
+            helper.runAfterDelay(3, () -> {
+                helper.assertTrue(machine.variables().value("noticed").orElseThrow().equals(true), "gold above was seen");
+                helper.succeed();
+            });
+        });
+    }
+
+    /** player_interact fires for a click with the matching item only. */
+    @GameTest(template = "empty_3x3x3")
+    public static void clicksWithTheRightItemFirePlayerInteract(GameTestHelper helper) {
+        // a machine without a screen (the mock player cannot receive one): its logic takes the click
+        helper.setBlock(POS, BuiltInRegistries.BLOCK.get(ResourceLocation.parse("fatest:logic_switch")));
+        ApparatusInstance machine = ((SingleApparatusBlockEntity) helper.getBlockEntity(POS)).instance().orElseThrow();
+        var player = helper.makeMockServerPlayerInLevel();
+        BlockPos at = helper.absolutePos(POS.south());
+        player.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5); // within reach of the machine
+        helper.useBlock(POS, player);
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STICK));
+        helper.runAfterDelay(3, () -> {
+            helper.assertTrue(number(machine, "clicks") == 0, "an empty hand does not match, got " + number(machine, "clicks"));
+            helper.useBlock(POS, player);
+            helper.runAfterDelay(3, () -> {
+                helper.assertTrue(number(machine, "clicks") == 1, "the stick click fired, got " + number(machine, "clicks"));
+                helper.succeed();
+            });
+        });
+    }
 }

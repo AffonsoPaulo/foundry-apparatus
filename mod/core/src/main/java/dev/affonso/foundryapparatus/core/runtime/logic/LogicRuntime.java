@@ -165,6 +165,13 @@ public final class LogicRuntime {
         }
     }
 
+    /** A world trigger waiting for the end of the world update that raised it (FR-027); every one runs, in order. */
+    private record WorldEvent(MachineLogic logic, Identifier trigger, Predicate<JsonObject> matches) {
+    }
+
+    /** The most world events kept between ticks; more are dropped (and reported once per tick). */
+    static final int MAX_WORLD_EVENTS = 4096;
+
     /** A firing waiting for the server's budget; {@code key} keeps one per machine and trigger. */
     private record Deferred(MachineLogic logic, String key, Runnable work) {
     }
@@ -174,6 +181,8 @@ public final class LogicRuntime {
     private final Consumer<LogicReport> reports;
     private final ScheduledActionQueue.GlobalCounter global = new ScheduledActionQueue.GlobalCounter();
     private final Deque<Deferred> deferred = new ArrayDeque<>();
+    /** World events raised inside block callbacks and loader events: run at the start of the next tick, never mid-update. */
+    private final Deque<WorldEvent> worldEvents = new ArrayDeque<>();
     private long currentTick;
     private int globalSteps;
     private boolean deferredReported;
@@ -242,6 +251,7 @@ public final class LogicRuntime {
         logic.machine.setScheduledActionsSource(null);
         logic.queue.release();
         deferred.removeIf(d -> d.logic == logic);
+        worldEvents.removeIf(w -> w.logic == logic);
     }
 
     /** After {@code /reload}: the new plan replaces the old; delayed steps that no longer exist are dropped. */
@@ -297,6 +307,74 @@ public final class LogicRuntime {
             d.logic.deferredKeys.remove(d.key);
             d.work.run();
         }
+        drainWorldEvents();
+    }
+
+    /** Runs the world triggers raised since the last tick, oldest first (each under the usual budgets). */
+    public void drainWorldEvents() {
+        int count = worldEvents.size();
+        for (int i = 0; i < count; i++) {
+            WorldEvent w = worldEvents.pollFirst();
+            if (!w.logic.detached) {
+                fire(w.logic, w.trigger, w.matches);
+            }
+        }
+    }
+
+    /** Whether the machine's logic has rules for a trigger (e.g. a click it should take instead of the item). */
+    public boolean subscribes(MachineLogic logic, String trigger) {
+        return logic.plan.stepsByTrigger().containsKey(Identifier.of(NS, trigger));
+    }
+
+    /**
+     * Queues a world trigger for the start of the next tick, so rules never run inside the block update or loader event
+     * that raised it. Machines without rules for the trigger cost nothing.
+     */
+    public void enqueue(MachineLogic logic, String trigger, Predicate<JsonObject> matches) {
+        if (logic.detached || !subscribes(logic, trigger)) {
+            return;
+        }
+        if (worldEvents.size() >= MAX_WORLD_EVENTS) {
+            report("FA-RT-060", logic, "too many world events this tick: " + trigger + " was dropped");
+            return;
+        }
+        worldEvents.addLast(new WorldEvent(logic, Identifier.of(NS, trigger), matches));
+    }
+
+    /** A neighbouring block changed ({@code from}: its position): {@code neighbor_changed} rules check it next tick. */
+    public void neighborChanged(MachineLogic logic, long from) {
+        enqueue(logic, "neighbor_changed", p -> {
+            JsonValue offset = p.get("offset").orElse(null);
+            if (offset != null && offsetPos(logic, offset) != from) {
+                return false;
+            }
+            JsonValue block = p.get("block").orElse(null);
+            return block == null || logic.host.blockMatches(from, block) == Tri.TRUE; // read now, not in the update
+        });
+    }
+
+    /** A player used the machine (one hand, already allowed by its interaction rules). */
+    public void playerInteract(MachineLogic logic, Predicate<JsonValue> itemMatches, boolean sneaking) {
+        enqueue(logic, "player_interact", p -> sneakingMatches(p, sneaking)
+                && p.get("item").map(itemMatches::test).orElse(true));
+    }
+
+    /** The player started using the held item machine. */
+    public void itemUsed(MachineLogic logic, boolean sneaking) {
+        enqueue(logic, "item_used", p -> sneakingMatches(p, sneaking));
+    }
+
+    private static boolean sneakingMatches(JsonObject p, boolean sneaking) {
+        return !(p.get("sneaking").orElse(null) instanceof JsonBoolean b) || b.value() == sneaking;
+    }
+
+    private static boolean redstoneMatches(JsonObject p, int from, int to) {
+        int min = intParam(p, "min", 1);
+        int max = intParam(p, "max", 15);
+        boolean now = to >= min && to <= max;
+        boolean before = from >= min && from <= max;
+        boolean rising = p.get("rising_edge").orElse(null) instanceof JsonBoolean b && b.value();
+        return now && (!rising || !before);
     }
 
     /** One tick of a loaded machine: its delayed steps count down (and run when due) and interval triggers fire. */
@@ -368,6 +446,11 @@ public final class LogicRuntime {
                 fire(logic, Identifier.of(NS, "disassembled"), p -> true);
             }
             case VARIABLE_CHANGED -> fire(logic, Identifier.of(NS, "variable_changed"), p -> variableMatches(logic, p, e.variable()));
+            case REDSTONE_CHANGED -> {
+                int from = Integer.parseInt(e.from());
+                int to = Integer.parseInt(e.to());
+                enqueue(logic, "redstone_changed", p -> redstoneMatches(p, from, to)); // raised inside a neighbour update
+            }
         }
     }
 

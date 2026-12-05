@@ -274,7 +274,10 @@ public class SingleApparatusBlock extends BaseEntityBlock implements MachineBloc
     protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block neighbor, BlockPos from, boolean moving) {
         super.neighborChanged(state, level, pos, neighbor, from, moving);
         if (!level.isClientSide() && level.getBlockEntity(pos) instanceof ApparatusHostBlockEntity entity) {
-            entity.instance().ifPresent(machine -> machine.setRedstonePower(level.getBestNeighborSignal(pos)));
+            entity.instance().ifPresent(machine -> {
+                machine.setRedstonePower(level.getBestNeighborSignal(pos));
+                dev.affonso.foundryapparatus.mod.logic.LogicServer.neighborChanged(machine, from);
+            });
         }
     }
 
@@ -307,7 +310,7 @@ public class SingleApparatusBlock extends BaseEntityBlock implements MachineBloc
         if (!level.isClientSide() && placer instanceof Player player && level.getBlockEntity(pos) instanceof ApparatusHostBlockEntity entity) {
             entity.instance().ifPresent(machine -> {
                 machine.setOwnerUuid(Optional.of(player.getUUID()));
-                machine.setRedstonePower(level.getBestNeighborSignal(pos));
+                machine.setRedstoneBaseline(level.getBestNeighborSignal(pos));
             });
         }
     }
@@ -355,8 +358,22 @@ public class SingleApparatusBlock extends BaseEntityBlock implements MachineBloc
     /** Opens the machine's GUI; a machine without a {@code gui} does nothing on use. */
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
+        if (hasLogic && player instanceof ServerPlayer clicker && !clicker.isSpectator()
+                && level.getBlockEntity(pos) instanceof ApparatusHostBlockEntity clicked) {
+            var machine = clicked.instance().orElse(null);
+            if (machine != null && dev.affonso.foundryapparatus.mod.logic.LogicServer.takesClicks(machine)) {
+                // player_interact rules see every click the machine's interaction rules allow; the screen still opens
+                if (!(dev.affonso.foundryapparatus.mod.menu.MachineAccess.decide(clicker, clicked, pos, false)
+                        instanceof dev.affonso.foundryapparatus.mod.menu.MachineAccess.Decision.Refused)) {
+                    dev.affonso.foundryapparatus.mod.logic.LogicServer.playerInteract(machine, clicker.getMainHandItem(), clicker.isSecondaryUseActive());
+                }
+                if (!hasGui) {
+                    return InteractionResult.SUCCESS; // a machine without a screen takes the click for its logic
+                }
+            }
+        }
         if (!hasGui) {
-            return InteractionResult.PASS;
+            return hasLogic ? InteractionResult.sidedSuccess(level.isClientSide()) : InteractionResult.PASS;
         }
         // how the screen opens is reloadable: read from the running definition on the server (the client claims every
         // click and the server decides; a refused click does nothing else, as on a locked chest)

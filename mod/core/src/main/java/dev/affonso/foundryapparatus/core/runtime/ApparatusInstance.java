@@ -318,6 +318,21 @@ public final class ApparatusInstance {
     /** Received redstone power changed (event-driven, never polled per tick). */
     public void setRedstonePower(int power) {
         if (power != receivedPower) {
+            publish(dev.affonso.foundryapparatus.core.runtime.logic.ApparatusLifecycleEvents.Event.redstone(receivedPower, power));
+        }
+        applyRedstonePower(power);
+    }
+
+    /**
+     * The signal read once after the machine loads (it is not saved): a baseline, not a change, so no
+     * {@code redstone_changed} rule fires for it.
+     */
+    public void setRedstoneBaseline(int power) {
+        applyRedstonePower(power);
+    }
+
+    private void applyRedstonePower(int power) {
+        if (power != receivedPower) {
             boolean before = redstoneAllows();
             receivedPower = power;
             if (before != redstoneAllows()) {

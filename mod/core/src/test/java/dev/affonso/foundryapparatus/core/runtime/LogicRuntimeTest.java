@@ -858,4 +858,34 @@ class LogicRuntimeTest {
         assertEquals(-1, m.logicRedstone());
         assertEquals(-1, m.logicLight());
     }
+
+    @Test
+    void worldTriggersWaitForTheNextTickAndAllRunInOrder() {
+        LogicRuntime rt = runtime(Map.of());
+        ApparatusInstance m = press();
+        MachineLogic logic = rt.attach(m, plan("""
+                [{"id": "a", "trigger": {"type": "redstone_changed", "params": {"min": 5, "rising_edge": true}},
+                  "actions": [{"type": "add_variable", "params": {"variable": "heat", "amount": 1}}]},
+                 {"id": "b", "trigger": {"type": "item_used", "params": {"sneaking": true}},
+                  "actions": [{"type": "add_variable", "params": {"variable": "heat", "amount": 100}}]}]
+                """), new FakeHost()).orElseThrow();
+        rt.beginTick(1);
+        m.setRedstoneBaseline(9); // the reading after loading is a baseline
+        assertEquals(0, heat(m));
+        m.setRedstonePower(0);
+        m.setRedstonePower(7);
+        rt.itemUsed(logic, false);
+        rt.itemUsed(logic, true);
+        assertEquals(0, heat(m), "nothing runs inside the update that raised it");
+        rt.beginTick(10);
+        assertEquals(101, heat(m), "the edge to 7 and the sneaking use ran; the plain use did not match");
+        m.setRedstonePower(8); // already above 5: not a rising edge
+        rt.beginTick(20);
+        assertEquals(101, heat(m));
+        rt.detach(logic);
+        m.setRedstonePower(0);
+        m.setRedstonePower(9);
+        rt.beginTick(30);
+        assertEquals(101, heat(m), "a detached machine's queued events are dropped");
+    }
 }

@@ -14,7 +14,7 @@ public final class ApparatusLifecycleEvents {
     private ApparatusLifecycleEvents() {
     }
 
-    public enum Kind { RECIPE_STARTED, RECIPE_COMPLETED, STATE_CHANGED, STRUCTURE_FORMED, STRUCTURE_DISASSEMBLED, VARIABLE_CHANGED }
+    public enum Kind { RECIPE_STARTED, RECIPE_COMPLETED, STATE_CHANGED, STRUCTURE_FORMED, STRUCTURE_DISASSEMBLED, VARIABLE_CHANGED, REDSTONE_CHANGED }
 
     /**
      * One event. {@code recipe} is set for recipe events, {@code from}/{@code to} (state names) for state changes, and
@@ -32,6 +32,11 @@ public final class ApparatusLifecycleEvents {
 
         public static Event structure(boolean formed) {
             return new Event(formed ? Kind.STRUCTURE_FORMED : Kind.STRUCTURE_DISASSEMBLED, Optional.empty(), "", "", "");
+        }
+
+        /** The received redstone power changed; {@code from}/{@code to} are the levels (0 to 15). */
+        public static Event redstone(int from, int to) {
+            return new Event(Kind.REDSTONE_CHANGED, Optional.empty(), Integer.toString(from), Integer.toString(to), "");
         }
 
         public static Event variable(String name) {

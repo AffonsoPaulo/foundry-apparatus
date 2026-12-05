@@ -73,11 +73,10 @@ public final class LogicServer {
     /** Attaches a just-built machine to its logic plan, if it has one and logic runs. */
     @Nullable
     public static MachineLogic attach(ApparatusInstance machine, RuntimeSnapshotHolder.Active active, LogicRuntime.Host host) {
-        if (runtime == null || !enabled()) {
-            return null;
-        }
-        ExecutableLogicPlan plan = active.snapshot().reloadable().logicPlans().get(machine.definitionId());
+        ExecutableLogicPlan plan = runtime == null || !enabled() ? null : active.snapshot().reloadable().logicPlans().get(machine.definitionId());
         if (plan == null) {
+            // no logic runs this machine (removed while it was unloaded, or logic is off): nothing it once set keeps acting
+            machine.clearLogicOutputs();
             return null;
         }
         Optional<MachineLogic> logic = runtime.attach(machine, plan, host);
@@ -131,6 +130,56 @@ public final class LogicServer {
         if (logic != null && runtime != null) {
             runtime.fireGuiButton(logic, widget);
         }
+    }
+
+    /** A block next to the machine changed: {@code neighbor_changed} rules check it at the start of the next tick. */
+    public static void neighborChanged(ApparatusInstance machine, net.minecraft.core.BlockPos from) {
+        MachineLogic logic = BY_MACHINE.get(machine);
+        if (logic != null && runtime != null) {
+            runtime.neighborChanged(logic, from.asLong());
+        }
+    }
+
+    /** Whether the machine's logic takes clicks ({@code player_interact} rules): a machine without a screen then claims them. */
+    public static boolean takesClicks(ApparatusInstance machine) {
+        MachineLogic logic = BY_MACHINE.get(machine);
+        return logic != null && runtime != null && runtime.subscribes(logic, "player_interact");
+    }
+
+    /** A player used the machine with {@code held} in the hand that clicked. */
+    public static void playerInteract(ApparatusInstance machine, net.minecraft.world.item.ItemStack held, boolean sneaking) {
+        MachineLogic logic = BY_MACHINE.get(machine);
+        if (logic != null && runtime != null) {
+            net.minecraft.world.item.ItemStack copy = held.copy();
+            runtime.playerInteract(logic, matcher -> itemMatches(copy, matcher), sneaking);
+        }
+    }
+
+    /** The player started using a held item machine. */
+    public static void itemUsed(ApparatusInstance machine, boolean sneaking) {
+        MachineLogic logic = BY_MACHINE.get(machine);
+        if (logic != null && runtime != null) {
+            runtime.itemUsed(logic, sneaking);
+        }
+    }
+
+    /** An {@code ItemMatcher}: an item id, {@code #tag}, or {@code {"item"|"tag": ...}}. */
+    static boolean itemMatches(net.minecraft.world.item.ItemStack stack, dev.affonso.foundryapparatus.core.json.JsonValue matcher) {
+        String id = matcher instanceof dev.affonso.foundryapparatus.core.json.JsonValue.JsonString s ? s.value()
+                : matcher instanceof dev.affonso.foundryapparatus.core.json.JsonValue.JsonObject o
+                        ? o.get("tag").map(t -> t instanceof dev.affonso.foundryapparatus.core.json.JsonValue.JsonString ts ? "#" + ts.value() : null)
+                                .orElseGet(() -> o.get("item").orElse(null) instanceof dev.affonso.foundryapparatus.core.json.JsonValue.JsonString is
+                                        ? is.value() : null)
+                        : null;
+        if (id == null) {
+            return false;
+        }
+        if (id.startsWith("#")) {
+            net.minecraft.resources.ResourceLocation tag = net.minecraft.resources.ResourceLocation.tryParse(id.substring(1));
+            return tag != null && stack.is(net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ITEM, tag));
+        }
+        net.minecraft.resources.ResourceLocation item = net.minecraft.resources.ResourceLocation.tryParse(id.contains(":") ? id : "minecraft:" + id);
+        return item != null && net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()).equals(item);
     }
 
     public static Optional<MachineLogic> logicOf(ApparatusInstance machine) {

@@ -112,6 +112,11 @@ public final class ApparatusItem extends Item {
             }
             return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());
         }
+        if (level instanceof ServerLevel server && !player.isSpectator()) {
+            // item_used rules: once per use start (holding the button does not fire it again)
+            ItemMachines.resolve(server, stack, machineId).flatMap(ItemMachine::instance)
+                    .ifPresent(machine -> dev.affonso.foundryapparatus.mod.logic.LogicServer.itemUsed(machine, sneaking));
+        }
         if (carrier.operationModes().contains(ItemOperationMode.ON_USE)) {
             player.startUsingItem(hand);
             return InteractionResultHolder.consume(stack);

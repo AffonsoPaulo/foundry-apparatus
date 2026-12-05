@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "id": "fatest:logic_switch",
+  "display_name": "Logic Switch",
+  "carrier": {
+    "type": "single_block",
+    "rotation": "horizontal"
+  },
+  "storages": [
+    {
+      "id": "input",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "in"
+    },
+    {
+      "id": "output",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "out"
+    }
+  ],
+  "variables": [
+    {
+      "name": "clicks",
+      "type": "number",
+      "min": 0,
+      "max": 1000,
+      "default": 0
+    }
+  ],
+  "logic": {
+    "rules": [
+      {
+        "id": "click",
+        "trigger": {
+          "type": "player_interact",
+          "params": {
+            "item": "minecraft:stick"
+          }
+        },
+        "actions": [
+          {
+            "type": "add_variable",
+            "params": {
+              "variable": "clicks",
+              "amount": 1
+            }
+          }
+        ]
+      }
+    ]
+  }
+}
