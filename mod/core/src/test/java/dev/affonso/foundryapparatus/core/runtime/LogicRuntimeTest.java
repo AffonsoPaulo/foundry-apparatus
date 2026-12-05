@@ -36,6 +36,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.random.RandomGenerator;
+import dev.affonso.foundryapparatus.core.json.JsonValue;
 import org.junit.jupiter.api.Test;
 
 /** Machine logic in a running instance (spec 003 T011, pure core): triggers, conditions, actions, delays, limits. */
@@ -887,5 +888,106 @@ class LogicRuntimeTest {
         m.setRedstonePower(9);
         rt.beginTick(30);
         assertEquals(101, heat(m), "a detached machine's queued events are dropped");
+    }
+
+    @Test
+    void theDayClockCrossingCountsJumpsOnceAndWrapsAtMidnight() {
+        assertTrue(LogicRuntime.crossed(5900, 6010, 6000));
+        assertFalse(LogicRuntime.crossed(6000, 6010, 6000), "already past it");
+        assertTrue(LogicRuntime.crossed(23990, 24010, 0), "midnight");
+        assertTrue(LogicRuntime.crossed(23990, 24010, 23995));
+        assertFalse(LogicRuntime.crossed(23990, 24010, 100));
+        assertTrue(LogicRuntime.crossed(1000, 50000, 500), "a whole day went by");
+        assertTrue(LogicRuntime.crossed(18000, 1000, 0), "set back: forward through midnight");
+        assertFalse(LogicRuntime.crossed(18000, 1000, 12000));
+    }
+
+    @Test
+    void timeWeatherAndAreaTriggersFireOnChangesNeverOnTheFirstLook() {
+        LogicRuntime rt = runtime(Map.of());
+        ApparatusInstance m = press();
+        long[] time = {6100}; // after 6000: a first look counted as a crossing from 0 would fire
+        boolean[] rain = {false};
+        int[] around = {0};
+        FakeHost host = new FakeHost() {
+            @Override
+            public EnvironmentSnapshot environment() {
+                return new EnvironmentSnapshot(Identifier.parse("minecraft:plains"), Identifier.parse("minecraft:overworld"), rain[0],
+                        false, time[0], 15, 0, 0);
+            }
+
+            @Override
+            public int countEntities(long center, int radius, JsonValue matcher) {
+                return around[0];
+            }
+        };
+        MachineLogic logic = rt.attach(m, plan("""
+                [{"id": "t", "trigger": {"type": "time_reached", "params": {"time_of_day": 6000}},
+                  "actions": [{"type": "add_variable", "params": {"variable": "heat", "amount": 1}}]},
+                 {"id": "w", "trigger": {"type": "weather_changed", "params": {"to": "rain"}},
+                  "actions": [{"type": "add_variable", "params": {"variable": "heat", "amount": 10}}]},
+                 {"id": "a", "trigger": {"type": "entity_in_area", "params": {"area": {"center": [0, 0, 0], "radius": 2},
+                    "min_count": 2, "check_interval_ticks": 1}},
+                  "actions": [{"type": "add_variable", "params": {"variable": "heat", "amount": 100}}]}]
+                """), host).orElseThrow();
+        assertTrue(logic.needsTick(), "polled triggers keep the machine ticking");
+        rain[0] = true;
+        around[0] = 5;
+        long tick = 100;
+        for (int i = 0; i < 25; i++) { // first looks only record; the area is checked on its own staggered ticks
+            rt.beginTick(tick++);
+            rt.tick(logic);
+        }
+        assertEquals(0, heat(m), "rain and entities already there when the machine started are not changes");
+        time[0] = 30005; // the next day's 6000 was crossed
+        rain[0] = false;
+        around[0] = 0;
+        for (int i = 0; i < 25; i++) {
+            rt.beginTick(tick++);
+            rt.tick(logic);
+        }
+        assertEquals(1, heat(m), "6000 was crossed; rain stopping is not 'to rain'; leaving is not entering");
+        rain[0] = true;
+        around[0] = 2;
+        for (int i = 0; i < 25; i++) {
+            rt.beginTick(tick++);
+            rt.tick(logic);
+        }
+        assertEquals(111, heat(m), "rain started and two entities entered: each fires once");
+    }
+
+    @Test
+    void thunderIsItsOwnWeather() {
+        LogicRuntime rt = runtime(Map.of());
+        ApparatusInstance m = press();
+        boolean[] storm = {false, false}; // raining, thundering
+        FakeHost host = new FakeHost() {
+            @Override
+            public EnvironmentSnapshot environment() {
+                return new EnvironmentSnapshot(Identifier.parse("minecraft:plains"), Identifier.parse("minecraft:overworld"), storm[0],
+                        storm[1], 1000, 15, 0, 0);
+            }
+        };
+        MachineLogic logic = rt.attach(m, plan("""
+                [{"id": "t", "trigger": {"type": "weather_changed", "params": {"to": "thunder"}},
+                  "actions": [{"type": "add_variable", "params": {"variable": "heat", "amount": 1}}]},
+                 {"id": "c", "trigger": {"type": "weather_changed", "params": {"to": "clear"}},
+                  "actions": [{"type": "add_variable", "params": {"variable": "heat", "amount": 10}}]}]
+                """), host).orElseThrow();
+        long tick = 100;
+        rt.beginTick(tick++);
+        rt.tick(logic);
+        storm[0] = true;
+        rt.beginTick(tick++);
+        rt.tick(logic); // rain: neither rule
+        storm[1] = true;
+        rt.beginTick(tick++);
+        rt.tick(logic); // thunder
+        tick += 5;
+        storm[0] = false;
+        storm[1] = false;
+        rt.beginTick(tick++);
+        rt.tick(logic); // clear
+        assertEquals(11, heat(m));
     }
 }

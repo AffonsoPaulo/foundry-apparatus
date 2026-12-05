@@ -45,6 +45,13 @@
       "name": "noticed",
       "type": "boolean",
       "default": false
+    },
+    {
+      "name": "visitors",
+      "type": "number",
+      "min": 0,
+      "max": 1000,
+      "default": 0
     }
   ],
   "logic": {
@@ -319,6 +326,33 @@
             "params": {
               "variable": "noticed",
               "value": true
+            }
+          }
+        ]
+      },
+      {
+        "id": "visit",
+        "trigger": {
+          "type": "entity_in_area",
+          "params": {
+            "area": {
+              "center": [
+                0,
+                1,
+                0
+              ],
+              "radius": 1
+            },
+            "entity": "minecraft:pig",
+            "check_interval_ticks": 5
+          }
+        },
+        "actions": [
+          {
+            "type": "add_variable",
+            "params": {
+              "variable": "visitors",
+              "amount": 1
             }
           }
         ]

@@ -99,6 +99,31 @@ public final class MachineLogicHost implements LogicRuntime.Host {
     }
 
     @Override
+    public int countEntities(long center, int radius, @Nullable dev.affonso.foundryapparatus.core.json.JsonValue matcher) {
+        if (!(level() instanceof net.minecraft.server.level.ServerLevel l) || !l.isLoaded(BlockPos.of(center))) {
+            return 0;
+        }
+        String wanted = matcher instanceof dev.affonso.foundryapparatus.core.json.JsonValue.JsonString str ? str.value()
+                : matcher instanceof dev.affonso.foundryapparatus.core.json.JsonValue.JsonObject o
+                        ? o.get("tag").map(t -> t instanceof dev.affonso.foundryapparatus.core.json.JsonValue.JsonString ts ? "#" + ts.value() : null)
+                                .orElseGet(() -> o.get("entity").orElse(null) instanceof dev.affonso.foundryapparatus.core.json.JsonValue.JsonString es
+                                        ? es.value() : null)
+                        : null;
+        // getEntitiesOfClass only looks at loaded entity sections: it never loads a chunk
+        return l.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new net.minecraft.world.phys.AABB(BlockPos.of(center)).inflate(radius),
+                e -> e.isAlive() && !e.isSpectator() && (wanted == null || entityIs(e, wanted))).size();
+    }
+
+    private static boolean entityIs(net.minecraft.world.entity.Entity e, String wanted) {
+        if (wanted.startsWith("#")) {
+            var tag = net.minecraft.resources.ResourceLocation.tryParse(wanted.substring(1));
+            return tag != null && e.getType().is(net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ENTITY_TYPE, tag));
+        }
+        var id = net.minecraft.resources.ResourceLocation.tryParse(wanted.contains(":") ? wanted : "minecraft:" + wanted);
+        return id != null && net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).equals(id);
+    }
+
+    @Override
     public boolean hasOwnBlock() {
         return ownBlock;
     }

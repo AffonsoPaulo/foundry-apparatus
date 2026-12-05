@@ -308,4 +308,32 @@ public final class LogicRuntimeGameTests {
             });
         });
     }
+
+    /** entity_in_area fires when a matching entity enters; one already there after loading is not an entry. */
+    @GameTest(template = "empty_3x3x3", timeoutTicks = 160)
+    public static void entitiesEnteringTheAreaFireOnceAndLoadingIsNotAnEntry(GameTestHelper helper) {
+        SingleApparatusBlockEntity entity = place(helper, Direction.NORTH);
+        ApparatusInstance machine = entity.instance().orElseThrow();
+        helper.spawn(net.minecraft.world.entity.EntityType.COW, POS.above()); // not a pig: not this rule's
+        helper.runAfterDelay(30, () -> { // past the first look
+            var pig = helper.spawn(net.minecraft.world.entity.EntityType.PIG, POS.above());
+            pig.setNoAi(true);
+            helper.runAfterDelay(30, () -> {
+                helper.assertTrue(number(machine, "visitors") == 1, "the pig entered once, got " + number(machine, "visitors"));
+                var registries = helper.getLevel().registryAccess();
+                BlockPos at = helper.absolutePos(POS);
+                CompoundTag saved = entity.saveWithFullMetadata(registries);
+                helper.getLevel().removeBlockEntity(at);
+                var fresh = (SingleApparatusBlockEntity) net.minecraft.world.level.block.entity.BlockEntity.loadStatic(at,
+                        helper.getLevel().getBlockState(at), saved, registries);
+                helper.getLevel().setBlockEntity(fresh);
+                ApparatusInstance reloaded = fresh.instance().orElseThrow();
+                helper.runAfterDelay(40, () -> {
+                    helper.assertTrue(number(reloaded, "visitors") == 1, "the pig still there after loading is not an entry, got "
+                            + number(reloaded, "visitors"));
+                    helper.succeed();
+                });
+            });
+        });
+    }
 }
