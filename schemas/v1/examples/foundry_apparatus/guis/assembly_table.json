@@ -1,0 +1,158 @@
+{
+  "schema_version": 1,
+  "id": "example:assembly_table",
+  "width": 176,
+  "height": 166,
+  "widgets": [
+    {
+      "id": "grid_0",
+      "type": "foundry_apparatus:item_slot",
+      "x": 29,
+      "y": 16,
+      "width": 18,
+      "height": 18,
+      "target_binding": "grid",
+      "params": {
+        "slot": 0
+      }
+    },
+    {
+      "id": "grid_1",
+      "type": "foundry_apparatus:item_slot",
+      "x": 47,
+      "y": 16,
+      "width": 18,
+      "height": 18,
+      "target_binding": "grid",
+      "params": {
+        "slot": 1
+      }
+    },
+    {
+      "id": "grid_2",
+      "type": "foundry_apparatus:item_slot",
+      "x": 65,
+      "y": 16,
+      "width": 18,
+      "height": 18,
+      "target_binding": "grid",
+      "params": {
+        "slot": 2
+      }
+    },
+    {
+      "id": "grid_3",
+      "type": "foundry_apparatus:item_slot",
+      "x": 29,
+      "y": 34,
+      "width": 18,
+      "height": 18,
+      "target_binding": "grid",
+      "params": {
+        "slot": 3
+      }
+    },
+    {
+      "id": "grid_4",
+      "type": "foundry_apparatus:item_slot",
+      "x": 47,
+      "y": 34,
+      "width": 18,
+      "height": 18,
+      "target_binding": "grid",
+      "params": {
+        "slot": 4
+      }
+    },
+    {
+      "id": "grid_5",
+      "type": "foundry_apparatus:item_slot",
+      "x": 65,
+      "y": 34,
+      "width": 18,
+      "height": 18,
+      "target_binding": "grid",
+      "params": {
+        "slot": 5
+      }
+    },
+    {
+      "id": "grid_6",
+      "type": "foundry_apparatus:item_slot",
+      "x": 29,
+      "y": 52,
+      "width": 18,
+      "height": 18,
+      "target_binding": "grid",
+      "params": {
+        "slot": 6
+      }
+    },
+    {
+      "id": "grid_7",
+      "type": "foundry_apparatus:item_slot",
+      "x": 47,
+      "y": 52,
+      "width": 18,
+      "height": 18,
+      "target_binding": "grid",
+      "params": {
+        "slot": 7
+      }
+    },
+    {
+      "id": "grid_8",
+      "type": "foundry_apparatus:item_slot",
+      "x": 65,
+      "y": 52,
+      "width": 18,
+      "height": 18,
+      "target_binding": "grid",
+      "params": {
+        "slot": 8
+      }
+    },
+    {
+      "id": "progress",
+      "type": "foundry_apparatus:progress_bar",
+      "x": 90,
+      "y": 35,
+      "width": 24,
+      "height": 16
+    },
+    {
+      "id": "output",
+      "type": "foundry_apparatus:item_slot",
+      "x": 122,
+      "y": 34,
+      "width": 18,
+      "height": 18,
+      "target_binding": "output"
+    },
+    {
+      "id": "energy",
+      "type": "foundry_apparatus:resource_gauge",
+      "x": 152,
+      "y": 16,
+      "width": 16,
+      "height": 54,
+      "target_binding": "energy"
+    },
+    {
+      "id": "status",
+      "type": "foundry_apparatus:status_indicator",
+      "x": 99,
+      "y": 56,
+      "width": 6,
+      "height": 6
+    },
+    {
+      "id": "inventory",
+      "type": "foundry_apparatus:player_inventory",
+      "x": 7,
+      "y": 83,
+      "width": 162,
+      "height": 76
+    }
+  ]
+}

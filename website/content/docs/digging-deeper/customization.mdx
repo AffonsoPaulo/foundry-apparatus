@@ -31,6 +31,7 @@ You only go as deep as you need. The tables below list each part, what you get b
 | When inputs are used | When the recipe finishes, like a furnace | `"consumption": "start"` | `"per_tick"` | [Fluids and energy](/docs/the-basics/recipes#fluids-and-energy) |
 | Output full | Waits until everything fits | `"processing": {"output_full": "void"}` | — | [When a recipe cannot go on](/docs/the-basics/recipes#when-a-recipe-cannot-go-on) |
 | Energy or another per-tick input runs out | Keeps the progress | `"interrupted": "reset"` | `"decay"` with `decay_per_tick` | [When a recipe cannot go on](/docs/the-basics/recipes#when-a-recipe-cannot-go-on) |
+| Item positions | Anywhere in the input storage | A `grid` on the storage and a `shape` on the recipe, mirrored like vanilla | `"mirror": false`, `"consumption": "start"`, grids up to 16 × 16 | [Recipes with a shape](/docs/the-basics/recipes#recipes-with-a-shape) |
 | Recipes of other mods | None | A `recipe_import` of a whole type | `include`, `exclude`, `duration`, extra inputs | [Importing a whole recipe type](/docs/the-basics/recipes#importing-a-whole-recipe-type) |
 
 ## Storages and automation

@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "id": "fatest:grid_crafter",
+  "display_name": "Grid Crafting Test Machine",
+  "carrier": {
+    "type": "single_block"
+  },
+  "storages": [
+    { "id": "grid", "resource_type": "foundry_apparatus:item", "slots": 9, "direction": "in", "grid": { "width": 3, "height": 3 } },
+    { "id": "output", "resource_type": "foundry_apparatus:item", "slots": 1, "direction": "out" }
+  ]
+}

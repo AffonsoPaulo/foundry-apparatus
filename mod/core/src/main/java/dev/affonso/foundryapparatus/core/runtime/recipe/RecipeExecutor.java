@@ -1,5 +1,6 @@
 package dev.affonso.foundryapparatus.core.runtime.recipe;
 
+import dev.affonso.foundryapparatus.core.model.RecipeShape;
 import dev.affonso.foundryapparatus.core.api.ResourceTypeDescriptor;
 import dev.affonso.foundryapparatus.core.model.RecipeDefinition.ConsumptionTiming;
 import dev.affonso.foundryapparatus.core.model.RecipeDefinition.MachineRecipe;
@@ -78,6 +79,7 @@ public final class RecipeExecutor {
         for (ResourceEntry e : recipe.inputs()) {
             ops.add(new Op(e, true, 1.0));
         }
+        recipe.shape().ifPresent(shape -> ops.add(Op.of(shape)));
         if (voidExcess) {
             Attempt result = transaction(storages, ops, modifiers, false);
             if (!result.success() && !primaryInputPresent(storages, recipe, modifiers)) {
@@ -123,6 +125,16 @@ public final class RecipeExecutor {
                 problems.add(new Problem(true, e, a.reason(), a.storageId()));
             }
         }
+        recipe.shape().ifPresent(shape -> {
+            Attempt a = transaction(storages, List.of(Op.of(shape)), modifiers, false);
+            if (!a.success()) {
+                long cells = shape.shapeless() ? shape.ingredients().size()
+                        : shape.pattern().stream().mapToLong(row -> row.chars().filter(c -> c != ' ').count()).sum();
+                ResourceEntry asEntry = new ResourceEntry(ResourceTypeDescriptor.ITEM, Optional.empty(), cells, java.util.OptionalDouble.empty(),
+                        shape.consumption(), Optional.of(shape.storage()), shape.span());
+                problems.add(new Problem(true, asEntry, a.reason(), a.storageId()));
+            }
+        });
         if (!voidExcess) {
             for (ResourceEntry e : recipe.outputs()) {
                 Attempt a = transaction(storages, List.of(new Op(e, false, 1.0)), modifiers, false);
@@ -219,20 +231,35 @@ public final class RecipeExecutor {
                 ops.add(new Op(e, true, 1.0));
             }
         }
+        recipe.shape().filter(shape -> shape.consumption() == timing).ifPresent(shape -> ops.add(Op.of(shape)));
         return ops;
     }
 
     private boolean primaryInputPresent(Map<String, ResourceStorage> storages, MachineRecipe recipe, UpgradeModifiers modifiers) {
+        if (recipe.shape().isPresent()) {
+            return transaction(storages, List.of(Op.of(recipe.shape().get())), modifiers, false).success();
+        }
         if (recipe.inputs().isEmpty()) {
             return true;
         }
         return transaction(storages, List.of(new Op(recipe.inputs().get(0), true, 1.0)), modifiers, false).success();
     }
 
-    /** @param partial an output that may fall short: what does not fit is thrown away */
-    private record Op(ResourceEntry entry, boolean input, double scale, boolean partial) {
+    /**
+     * @param partial an output that may fall short: what does not fit is thrown away
+     * @param shape a shaped recipe's grid (then {@code entry} is null)
+     */
+    private record Op(ResourceEntry entry, boolean input, double scale, boolean partial, RecipeShape shape) {
         Op(ResourceEntry entry, boolean input, double scale) {
-            this(entry, input, scale, false);
+            this(entry, input, scale, false, null);
+        }
+
+        Op(ResourceEntry entry, boolean input, double scale, boolean partial) {
+            this(entry, input, scale, partial, null);
+        }
+
+        static Op of(RecipeShape shape) {
+            return new Op(null, true, 1.0, false, shape);
         }
     }
 
@@ -249,7 +276,7 @@ public final class RecipeExecutor {
         // Consumed inputs first, then catalysts and tools (so a catalyst never counts an item about to be consumed),
         // then outputs. The sort is stable, keeping the declared order within each group.
         List<Op> ordered = new ArrayList<>(ops);
-        ordered.sort(java.util.Comparator.comparingInt(op -> !op.input() ? 2 : op.entry().consumesItems() ? 0 : 1));
+        ordered.sort(java.util.Comparator.comparingInt(op -> !op.input() ? 2 : op.shape() != null || op.entry().consumesItems() ? 0 : 1));
         try {
             for (Op op : ordered) {
                 result = apply(storages, op, modifiers);
@@ -270,6 +297,9 @@ public final class RecipeExecutor {
     }
 
     private Attempt apply(Map<String, ResourceStorage> storages, Op op, UpgradeModifiers modifiers) {
+        if (op.shape() != null) {
+            return applyShape(storages, op.shape());
+        }
         ResourceEntry e = op.entry();
         List<ResourceStorage> targets = candidates(storages, e, op.input());
         String firstId = targets.isEmpty() ? e.storage().orElse(null) : targets.get(0).storageId();
@@ -389,6 +419,125 @@ public final class RecipeExecutor {
             }
             if (remainder.isPresent() && !placeRemainder(storages, t.getKey(), remainder.get(), stack.count())) {
                 return Attempt.fail(StatusReasonCode.OUTPUT_FULL, t.getKey().storageId());
+            }
+        }
+        return Attempt.OK;
+    }
+
+    /**
+     * A shaped recipe's grid: the pattern must sit somewhere in the grid storage (flipped too, when it may be mirrored),
+     * with every pattern symbol on a slot holding a matching item and every other slot empty. One item is taken from each
+     * symbol's slot; crafting remainders (an empty bucket) are placed like other inputs' remainders.
+     */
+    private Attempt applyShape(Map<String, ResourceStorage> storages, RecipeShape shape) {
+        if (!(storages.get(shape.storage()) instanceof ItemResourceStorage grid) || grid.gridWidth() == 0) {
+            return Attempt.fail(StatusReasonCode.INSUFFICIENT_INPUT, shape.storage());
+        }
+        if (shape.shapeless()) {
+            return applyShapeless(storages, grid, shape);
+        }
+        int width = grid.gridWidth();
+        int height = grid.slotCount() / width;
+        for (int oy = 0; oy + shape.height() <= height; oy++) {
+            for (int ox = 0; ox + shape.width() <= width; ox++) {
+                for (boolean mirrored : shape.mirror() ? new boolean[] {false, true} : new boolean[] {false}) {
+                    if (shapeFits(grid, shape, width, ox, oy, mirrored)) {
+                        return takeShape(storages, grid, shape, width, ox, oy, mirrored);
+                    }
+                }
+            }
+        }
+        return Attempt.fail(StatusReasonCode.INSUFFICIENT_INPUT, shape.storage());
+    }
+
+    /** Most ingredients a shapeless grid recipe is matched against (the slot-to-ingredient search is exponential). */
+    private static final int MAX_SHAPELESS = 81;
+
+    /**
+     * A shapeless grid recipe: the occupied slots must be exactly as many as the ingredients and each ingredient gets its
+     * own slot (tags may overlap, so slots are assigned by search).
+     */
+    private Attempt applyShapeless(Map<String, ResourceStorage> storages, ItemResourceStorage grid, RecipeShape shape) {
+        List<Integer> occupied = new ArrayList<>();
+        for (int i = 0; i < grid.slotCount(); i++) {
+            if (grid.slot(i).isPresent()) {
+                occupied.add(i);
+            }
+        }
+        List<StorageSlotSpec.ResourceRef> wanted = shape.ingredients();
+        if (occupied.size() != wanted.size() || wanted.size() > MAX_SHAPELESS) {
+            return Attempt.fail(StatusReasonCode.INSUFFICIENT_INPUT, shape.storage());
+        }
+        int[] assigned = new int[wanted.size()];
+        if (!assign(grid, wanted, occupied, 0, new boolean[occupied.size()], assigned)) {
+            return Attempt.fail(StatusReasonCode.INSUFFICIENT_INPUT, shape.storage());
+        }
+        for (int slot : assigned) {
+            Optional<ItemStackValue> taken = grid.extractFromSlot(slot, 1, false);
+            if (taken.isEmpty()) {
+                return Attempt.fail(StatusReasonCode.INSUFFICIENT_INPUT, shape.storage());
+            }
+            Optional<ItemVariant> remainder = items.craftingRemainder(taken.get().variant());
+            if (remainder.isPresent() && !placeRemainder(storages, grid, remainder.get(), 1)) {
+                return Attempt.fail(StatusReasonCode.OUTPUT_FULL, shape.storage());
+            }
+        }
+        return Attempt.OK;
+    }
+
+    private boolean assign(ItemResourceStorage grid, List<StorageSlotSpec.ResourceRef> wanted, List<Integer> occupied, int next,
+            boolean[] used, int[] assigned) {
+        if (next == wanted.size()) {
+            return true;
+        }
+        for (int s = 0; s < occupied.size(); s++) {
+            if (!used[s] && matcher.matches(grid.slot(occupied.get(s)).orElseThrow().variant(), wanted.get(next))) {
+                used[s] = true;
+                assigned[next] = occupied.get(s);
+                if (assign(grid, wanted, occupied, next + 1, used, assigned)) {
+                    return true;
+                }
+                used[s] = false;
+            }
+        }
+        return false;
+    }
+
+    private boolean shapeFits(ItemResourceStorage grid, RecipeShape shape, int width, int ox, int oy, boolean mirrored) {
+        for (int i = 0; i < grid.slotCount(); i++) {
+            char symbol = symbolAt(shape, i % width - ox, i / width - oy, mirrored);
+            Optional<ItemStackValue> stack = grid.slot(i);
+            if (symbol == ' ') {
+                if (stack.isPresent()) {
+                    return false;
+                }
+            } else if (stack.isEmpty() || !matcher.matches(stack.get().variant(), shape.key().get(symbol))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static char symbolAt(RecipeShape shape, int column, int row, boolean mirrored) {
+        if (column < 0 || row < 0 || column >= shape.width() || row >= shape.height()) {
+            return ' ';
+        }
+        return shape.at(column, row, mirrored);
+    }
+
+    private Attempt takeShape(Map<String, ResourceStorage> storages, ItemResourceStorage grid, RecipeShape shape, int width, int ox, int oy,
+            boolean mirrored) {
+        for (int i = 0; i < grid.slotCount(); i++) {
+            if (symbolAt(shape, i % width - ox, i / width - oy, mirrored) == ' ') {
+                continue;
+            }
+            Optional<ItemStackValue> taken = grid.extractFromSlot(i, 1, false);
+            if (taken.isEmpty()) {
+                return Attempt.fail(StatusReasonCode.INSUFFICIENT_INPUT, shape.storage());
+            }
+            Optional<ItemVariant> remainder = items.craftingRemainder(taken.get().variant());
+            if (remainder.isPresent() && !placeRemainder(storages, grid, remainder.get(), 1)) {
+                return Attempt.fail(StatusReasonCode.OUTPUT_FULL, shape.storage());
             }
         }
         return Attempt.OK;

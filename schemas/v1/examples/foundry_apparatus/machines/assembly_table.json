@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "id": "example:assembly_table",
+  "display_name": "Assembly Table",
+  "carrier": {
+    "type": "single_block"
+  },
+  "storages": [
+    {
+      "id": "grid",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 9,
+      "direction": "in",
+      "grid": {
+        "width": 3,
+        "height": 3
+      }
+    },
+    {
+      "id": "output",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "out"
+    },
+    {
+      "id": "energy",
+      "resource_type": "foundry_apparatus:energy",
+      "capacity": 10000,
+      "direction": "in"
+    }
+  ],
+  "gui": "example:assembly_table"
+}

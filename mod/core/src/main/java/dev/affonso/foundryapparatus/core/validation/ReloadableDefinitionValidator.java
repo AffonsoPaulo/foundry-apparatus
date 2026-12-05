@@ -10,6 +10,7 @@ import dev.affonso.foundryapparatus.core.model.GuiLayoutDefinition;
 import dev.affonso.foundryapparatus.core.model.LogicDefinition;
 import dev.affonso.foundryapparatus.core.model.RecipeDefinition;
 import dev.affonso.foundryapparatus.core.model.RecipeDefinition.AcquisitionCraftingRecipe;
+import dev.affonso.foundryapparatus.core.model.RecipeShape;
 import dev.affonso.foundryapparatus.core.model.RecipeDefinition.ConsumptionTiming;
 import dev.affonso.foundryapparatus.core.model.RecipeDefinition.CraftingKind;
 import dev.affonso.foundryapparatus.core.model.RecipeDefinition.MachineRecipe;
@@ -95,14 +96,15 @@ public final class ReloadableDefinitionValidator {
     }
 
     private RecipeBody machineRecipeBody(ObjectReader r) {
-        r.allow("priority", "machines", "duration", "inputs", "outputs", "conditions");
+        r.allow("priority", "machines", "duration", "inputs", "outputs", "conditions", "shape");
         int priority = (int) r.integer("priority", false, Integer.MIN_VALUE, Integer.MAX_VALUE).orElse(0);
         List<Identifier> machines = r.identifiers("machines", true);
         if (r.raw("machines").orElse(null) instanceof JsonValue.JsonArray a && a.elements().isEmpty()) {
             r.domain("machines", "[]", "at least one machine");
         }
         OptionalLong duration = r.integer("duration", true, 1, Integer.MAX_VALUE);
-        List<ResourceEntry> inputs = resourceEntries(r.objects("inputs", true), false);
+        Optional<RecipeShape> shape = r.object("shape", false).flatMap(o -> recipeShape(r.child(o), r.spanOf("shape")));
+        List<ResourceEntry> inputs = resourceEntries(r.objects("inputs", !r.has("shape")), false);
         List<ResourceEntry> outputs = new ArrayList<>();
         List<OutputGroup> groups = new ArrayList<>();
         for (ObjectReader o : r.objects("outputs", true)) {
@@ -127,7 +129,98 @@ public final class ReloadableDefinitionValidator {
             }
         }
         return (header, enabled) -> new MachineRecipe(header, enabled, priority, machines,
-                (int) duration.orElse(1), inputs, outputs, groups, conditions);
+                (int) duration.orElse(1), inputs, outputs, groups, conditions, shape);
+    }
+
+    /** Most rows and columns a shape may have (a 16 × 16 grid is the largest a storage declares). */
+    static final int MAX_SHAPE_SIZE = 16;
+
+    /**
+     * A machine recipe's {@code shape}: {@code storage} (a grid storage of the machine), {@code pattern} (rows of equal
+     * length, a space for an empty slot), {@code key} ({@code id} or {@code tag} per symbol), {@code mirror} (default
+     * true) and {@code consumption} ({@code end}, the default, or {@code start}).
+     */
+    private Optional<RecipeShape> recipeShape(ObjectReader s, dev.affonso.foundryapparatus.core.json.SourceSpan span) {
+        s.allow("storage", "pattern", "key", "mirror", "consumption", "ingredients");
+        Optional<String> storage = s.localName("storage", true);
+        if (s.has("ingredients")) {
+            for (String field : List.of("pattern", "key", "mirror")) {
+                if (s.has(field)) {
+                    s.domain(field, "present", "either 'pattern' and 'key' or 'ingredients', not both");
+                }
+            }
+            List<ResourceRef> ingredients = new ArrayList<>();
+            for (ObjectReader i : s.objects("ingredients", true)) {
+                i.allow("id", "tag");
+                reader.resourceRef(i).ifPresent(ingredients::add);
+                i.finish();
+            }
+            if (s.raw("ingredients").orElse(null) instanceof JsonValue.JsonArray a && (a.elements().isEmpty() || a.elements().size() > 256)) {
+                s.domain("ingredients", a.elements().size() + " entries", "1 to 256 ingredients");
+            }
+            ConsumptionTiming timing = s.enumValue("consumption", false, List.of("start", "end"))
+                    .map(t -> t.equals("start") ? ConsumptionTiming.START : ConsumptionTiming.END).orElse(ConsumptionTiming.END);
+            s.finish();
+            if (storage.isEmpty() || ingredients.isEmpty()) {
+                return Optional.empty();
+            }
+            return Optional.of(new RecipeShape(storage.get(), List.of(), Map.of(), false, timing, ingredients, span));
+        }
+        List<String> pattern = s.strings("pattern", true);
+        boolean ok = !pattern.isEmpty();
+        if (pattern.size() > MAX_SHAPE_SIZE) {
+            s.domain("pattern", pattern.size() + " rows", "1 to " + MAX_SHAPE_SIZE + " rows");
+            ok = false;
+        }
+        int width = pattern.isEmpty() ? 0 : pattern.get(0).length();
+        for (int i = 0; i < pattern.size(); i++) {
+            String row = pattern.get(i);
+            if (row.isEmpty() || row.length() > MAX_SHAPE_SIZE || row.length() != width) {
+                ctx.out().report(DiagnosticCodes.FA_SCH_004, s.spanOf("pattern").withFieldPath(s.pointer() + "/pattern/" + i),
+                        Map.of("field", "pattern", "value", "'" + row + "'", "constraint", "rows of equal length between 1 and " + MAX_SHAPE_SIZE));
+                ok = false;
+            }
+        }
+        if (ok && pattern.stream().allMatch(row -> row.isBlank())) {
+            s.domain("pattern", "only spaces", "at least one symbol");
+            ok = false;
+        }
+        Map<Character, ResourceRef> key = new LinkedHashMap<>();
+        Optional<JsonObject> keyObject = s.object("key", true);
+        keyObject.ifPresent(k -> {
+            for (JsonObject.Member m : k.members().values()) {
+                if (m.name().length() != 1 || m.name().equals(" ")) {
+                    ctx.out().report(DiagnosticCodes.FA_SCH_004, m.keySpan(), Map.of("field", "key", "value", "'" + m.name() + "'",
+                            "constraint", "a single non-space character"));
+                    continue;
+                }
+                if (!(m.value() instanceof JsonObject o)) {
+                    ctx.out().report(DiagnosticCodes.FA_SCH_002, m.value().span(), Map.of("field", m.name(), "expected", "object"));
+                    continue;
+                }
+                ObjectReader kr = s.child(o).allow("id", "tag");
+                reader.resourceRef(kr).ifPresent(ref -> key.put(m.name().charAt(0), ref));
+                kr.finish();
+            }
+        });
+        for (int i = 0; i < pattern.size(); i++) {
+            for (char c : pattern.get(i).toCharArray()) {
+                if (c != ' ' && !key.containsKey(c) && !(keyObject.orElse(null) instanceof JsonObject ko && ko.has(String.valueOf(c)))) {
+                    ctx.out().report(DiagnosticCodes.FA_SCH_004, s.spanOf("pattern").withFieldPath(s.pointer() + "/pattern/" + i),
+                            Map.of("field", "pattern", "value", "'" + c + "'", "constraint", "every symbol declared in key"));
+                    ok = false;
+                    break;
+                }
+            }
+        }
+        boolean mirror = s.bool("mirror", true);
+        ConsumptionTiming timing = s.enumValue("consumption", false, List.of("start", "end"))
+                .map(t -> t.equals("start") ? ConsumptionTiming.START : ConsumptionTiming.END).orElse(ConsumptionTiming.END);
+        s.finish();
+        if (!ok || storage.isEmpty() || key.isEmpty()) {
+            return Optional.empty();
+        }
+        return Optional.of(new RecipeShape(storage.get(), pattern, key, mirror, timing, span));
     }
 
     /** {@code foundry_apparatus:recipe_import}: which recipe type to read, for which machines, and how to adjust it. */

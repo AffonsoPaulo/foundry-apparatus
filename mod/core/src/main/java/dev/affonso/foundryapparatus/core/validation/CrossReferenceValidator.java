@@ -211,6 +211,38 @@ public final class CrossReferenceValidator {
                     }
                 });
             }
+            mr.shape().ifPresent(shape -> {
+                // A loose item input without its own storage would also draw from the grid and break the shape's "every
+                // other slot empty" rule: item inputs of a shaped recipe name a storage other than the grid.
+                for (int i = 0; i < mr.inputs().size(); i++) {
+                    ResourceEntry in = mr.inputs().get(i);
+                    if (in.type().equals(dev.affonso.foundryapparatus.core.api.ResourceTypeDescriptor.ITEM)
+                            && in.storage().map(shape.storage()::equals).orElse(true)) {
+                        ctx.out().report(DiagnosticCodes.FA_REF_002, child(in.span(), "storage"), Map.of("detail", "an item input of a recipe with a "
+                                + "'shape' must name another storage with \"storage\" (the grid '" + shape.storage() + "' only holds the shape)",
+                                "expected", "storage"));
+                    }
+                }
+                SourceSpan span = child(shape.span(), "storage");
+                for (ApparatusDefinition machine : targets) {
+                    Optional<StorageSlotSpec> storage = machine.storage(shape.storage());
+                    if (storage.isEmpty()) {
+                        vocabulary.reportUnknown("storage", shape.storage(), machine.storages().stream().map(StorageSlotSpec::id).toList(), span);
+                    } else if (storage.get().gridWidth() == 0 || storage.get().direction() == StorageSlotSpec.Direction.OUT) {
+                        ctx.out().report(DiagnosticCodes.FA_REF_002, span, Map.of("detail", "storage '" + shape.storage() + "' of machine '"
+                                + machine.id() + "' is not an item input laid out as a grid (give it \"grid\": {\"width\", \"height\"})",
+                                "expected", "grid"));
+                    } else if (shape.shapeless() && shape.ingredients().size() > storage.get().slots()) {
+                        ctx.out().report(DiagnosticCodes.FA_REF_002, child(shape.span(), "ingredients"), Map.of("detail", shape.ingredients().size()
+                                + " ingredients but the grid '" + shape.storage() + "' of machine '" + machine.id() + "' has "
+                                + storage.get().slots() + " slots", "expected", "grid"));
+                    } else if (!shape.shapeless() && (shape.width() > storage.get().gridWidth() || shape.height() > storage.get().gridHeight())) {
+                        ctx.out().report(DiagnosticCodes.FA_REF_002, child(shape.span(), "pattern"), Map.of("detail", "the pattern is "
+                                + shape.width() + "×" + shape.height() + " but the grid '" + shape.storage() + "' of machine '" + machine.id()
+                                + "' is " + storage.get().gridWidth() + "×" + storage.get().gridHeight(), "expected", "grid"));
+                    }
+                }
+            });
             for (TypedEntry condition : mr.conditions()) {
                 if (targets.isEmpty()) {
                     vocabulary.check(condition, Kind.CONDITION, Optional.empty());

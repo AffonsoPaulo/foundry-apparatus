@@ -33,6 +33,7 @@ class RegistryManifestTest {
         RegistryManifest manifest = RegistryManifest.of(RuntimeTestSupport.EXAMPLES.startupModels());
         assertEquals(List.of(
                 entry("example:advanced_electric_furnace", Kind.SINGLE_BLOCK_MACHINE),
+                entry("example:assembly_table", Kind.SINGLE_BLOCK_MACHINE),
                 entry("example:assembly_wrench", Kind.ASSEMBLY_TOOL),
                 entry("example:blast_furnace", Kind.MULTIBLOCK_CONTROLLER),
                 entry("example:electric_furnace", Kind.SINGLE_BLOCK_MACHINE),

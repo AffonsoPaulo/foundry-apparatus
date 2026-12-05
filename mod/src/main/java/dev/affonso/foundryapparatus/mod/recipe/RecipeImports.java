@@ -203,9 +203,11 @@ public final class RecipeImports {
             cook = OptionalInt.of(cooking.getCookingTime());
             xp = OptionalDouble.of(Double.parseDouble(Float.toString(cooking.getExperience())));
         }
+        // Shaped crafting keeps its positions (row by row, empty cells included) for machines with a grid.
+        int gridWidth = recipe instanceof net.minecraft.world.item.crafting.ShapedRecipe shaped && !custom ? shaped.getWidth() : 0;
         return Optional.of(new RecipeImporter.SourceRecipe(id(holder.id()), ingredients, custom,
                 result.isEmpty() ? Optional.empty() : Optional.of(id(BuiltInRegistries.ITEM.getKey(result.getItem()))), result.getCount(),
-                !result.getComponentsPatch().isEmpty(), cook, xp));
+                !result.getComponentsPatch().isEmpty(), cook, xp, gridWidth));
     }
 
     /** Plain items and tags, also inside a list of ingredients; {@code false} for anything else (never approximated). */

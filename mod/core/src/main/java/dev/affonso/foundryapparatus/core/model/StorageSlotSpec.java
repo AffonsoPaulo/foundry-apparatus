@@ -20,14 +20,31 @@ import java.util.OptionalLong;
  * @param xpFluid experience storages: how pipes see them as a fluid ({@link XpFluidSpec#AUTO} unless declared)
  * @param automation exposure, manual use, throughput and side rules ({@link AutomationSpec#DEFAULT} unless declared)
  * @param experience item outputs: the experience storage whose points a player gets when taking items out by hand
+ * @param gridWidth item storages laid out as a grid for shaped recipes ({@code grid}): its width; 0 without a grid
  */
 public record StorageSlotSpec(String id, Identifier resourceType, long capacity, int slots, OptionalLong slotLimit, Direction direction,
         List<ResourceRef> filter, boolean acceptAnyItem, XpFluidSpec xpFluid, AutomationSpec automation, java.util.Optional<String> experience,
-        SourceSpan span) {
+        int gridWidth, SourceSpan span) {
 
     public StorageSlotSpec(String id, Identifier resourceType, long capacity, int slots, OptionalLong slotLimit, Direction direction,
             List<ResourceRef> filter, boolean acceptAnyItem, XpFluidSpec xpFluid, AutomationSpec automation, SourceSpan span) {
-        this(id, resourceType, capacity, slots, slotLimit, direction, filter, acceptAnyItem, xpFluid, automation, java.util.Optional.empty(), span);
+        this(id, resourceType, capacity, slots, slotLimit, direction, filter, acceptAnyItem, xpFluid, automation, java.util.Optional.empty(), 0, span);
+    }
+
+    public StorageSlotSpec(String id, Identifier resourceType, long capacity, int slots, OptionalLong slotLimit, Direction direction,
+            List<ResourceRef> filter, boolean acceptAnyItem, XpFluidSpec xpFluid, AutomationSpec automation, java.util.Optional<String> experience,
+            SourceSpan span) {
+        this(id, resourceType, capacity, slots, slotLimit, direction, filter, acceptAnyItem, xpFluid, automation, experience, 0, span);
+    }
+
+    /** The grid's height, or 0 without a grid. */
+    public int gridHeight() {
+        return gridWidth > 0 ? slots / gridWidth : 0;
+    }
+
+    /** The same storage laid out as a grid {@code width} slots wide. */
+    public StorageSlotSpec withGridWidth(int width) {
+        return new StorageSlotSpec(id, resourceType, capacity, slots, slotLimit, direction, filter, acceptAnyItem, xpFluid, automation, experience, width, span);
     }
 
     /** Items one slot holds when the definition declares no limit, for estimates (the vanilla stack size). */
@@ -48,17 +65,17 @@ public record StorageSlotSpec(String id, Identifier resourceType, long capacity,
 
     /** The same storage with another experience-fluid setting. */
     public StorageSlotSpec withXpFluid(XpFluidSpec spec) {
-        return new StorageSlotSpec(id, resourceType, capacity, slots, slotLimit, direction, filter, acceptAnyItem, spec, automation, experience, span);
+        return new StorageSlotSpec(id, resourceType, capacity, slots, slotLimit, direction, filter, acceptAnyItem, spec, automation, experience, gridWidth, span);
     }
 
     /** The same storage with other automation rules. */
     public StorageSlotSpec withAutomation(AutomationSpec spec) {
-        return new StorageSlotSpec(id, resourceType, capacity, slots, slotLimit, direction, filter, acceptAnyItem, xpFluid, spec, experience, span);
+        return new StorageSlotSpec(id, resourceType, capacity, slots, slotLimit, direction, filter, acceptAnyItem, xpFluid, spec, experience, gridWidth, span);
     }
 
     /** The same storage handing out the points of another storage when emptied by hand. */
     public StorageSlotSpec withExperience(java.util.Optional<String> storage) {
-        return new StorageSlotSpec(id, resourceType, capacity, slots, slotLimit, direction, filter, acceptAnyItem, xpFluid, automation, storage, span);
+        return new StorageSlotSpec(id, resourceType, capacity, slots, slotLimit, direction, filter, acceptAnyItem, xpFluid, automation, storage, gridWidth, span);
     }
 
     public enum Direction { IN, OUT, BOTH }

@@ -43,6 +43,11 @@ public final class RecipeInputGate {
 
     private boolean compute(Identifier machineId, String storageId, ItemVariant variant) {
         for (SourcedMachineRecipe sourced : index.all(machineId)) {
+            var shape = sourced.recipe().shape();
+            if (shape.isPresent() && shape.get().storage().equals(storageId)
+                    && shape.get().refs().stream().anyMatch(ref -> matcher.matches(variant, ref))) {
+                return true;
+            }
             for (ResourceEntry input : sourced.recipe().inputs()) {
                 if (!input.type().equals(ResourceTypeDescriptor.ITEM)
                         || input.storage().isPresent() && !input.storage().get().equals(storageId)) {

@@ -759,6 +759,27 @@
             }
           },
           "additionalProperties": false
+        },
+        "grid": {
+          "description": "Item storages only: lays the slots out as a grid, row by row, for shaped recipes ('shape' in a machine recipe). width × height must equal 'slots'.",
+          "type": "object",
+          "required": [
+            "width",
+            "height"
+          ],
+          "properties": {
+            "width": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 16
+            },
+            "height": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 16
+            }
+          },
+          "additionalProperties": false
         }
       },
       "if": {

@@ -139,4 +139,72 @@ public final class RecipeImportGameTests {
             helper.assertTrue(output.count(v -> v.id().toString().equals("minecraft:iron_ingot")) == 1, "iron ore smelted into an ingot");
         });
     }
+
+    private static final BlockPos GRID_POS = new BlockPos(1, 1, 1);
+
+    private static ItemResourceStorage gridOf(GameTestHelper helper, String storage) {
+        SingleApparatusBlockEntity entity = (SingleApparatusBlockEntity) helper.getBlockEntity(GRID_POS);
+        return (ItemResourceStorage) entity.instance().orElseThrow().storages().get(storage);
+    }
+
+    private static void place(GameTestHelper helper, int slot, net.minecraft.world.item.Item item) {
+        gridOf(helper, "grid").insertIntoSlot(slot, MinecraftVariants.toVariant(new ItemStack(item), helper.getLevel().registryAccess()), 1, false);
+    }
+
+    @GameTest(template = "empty_3x3x3")
+    public static void shapedCraftingKeepsItsShapeOnAGrid(GameTestHelper helper) {
+        SourcedMachineRecipe chest = imported("import_grid_crafting/minecraft/chest").orElseThrow(() -> new AssertionError("chest not imported"));
+        var shape = chest.recipe().shape().orElseThrow(() -> new AssertionError("a machine with a grid gets the shape"));
+        helper.assertTrue(shape.pattern().equals(List.of("AAA", "A A", "AAA")) && shape.storage().equals("grid"), "pattern: " + shape.pattern());
+        helper.assertTrue(chest.recipe().inputs().isEmpty(), "no loose inputs besides the shape");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty_3x3x3", timeoutTicks = 200)
+    public static void anImportedShapedRecipeRuns(GameTestHelper helper) {
+        helper.setBlock(GRID_POS, BuiltInRegistries.BLOCK.get(ResourceLocation.parse("fatest:grid_crafter")));
+        for (int slot = 0; slot < 9; slot++) {
+            if (slot != 4) {
+                place(helper, slot, Items.OAK_PLANKS);
+            }
+        }
+        helper.succeedWhen(() -> {
+            helper.assertTrue(gridOf(helper, "output").count(v -> v.id().toString().equals("minecraft:chest")) == 1, "a ring of planks makes a chest");
+            helper.assertTrue(gridOf(helper, "grid").count(v -> true) == 0, "one plank used from each cell");
+        });
+    }
+
+    @GameTest(template = "empty_3x3x3", timeoutTicks = 200)
+    public static void aHandWrittenShapeMatchesOnlyItsPositions(GameTestHelper helper) {
+        helper.setBlock(GRID_POS, BuiltInRegistries.BLOCK.get(ResourceLocation.parse("fatest:grid_crafter")));
+        // the mirrored diagonal: not this recipe (mirror false) and nothing else matches
+        place(helper, 1, Items.COBBLESTONE);
+        place(helper, 3, Items.COBBLESTONE);
+        helper.startSequence()
+                .thenIdle(60)
+                .thenExecute(() -> helper.assertTrue(gridOf(helper, "output").count(v -> true) == 0, "the flipped diagonal does not match"))
+                .thenExecute(() -> {
+                    gridOf(helper, "grid").extractFromSlot(1, 1, false);
+                    gridOf(helper, "grid").extractFromSlot(3, 1, false);
+                    place(helper, 4, Items.COBBLESTONE);
+                    place(helper, 8, Items.COBBLESTONE);
+                })
+                .thenWaitUntil(() -> helper.assertTrue(gridOf(helper, "output").count(v -> v.id().toString().equals("minecraft:gravel")) == 1,
+                        "the diagonal in the lower right corner matches"))
+                .thenSucceed();
+    }
+
+    @GameTest(template = "empty_3x3x3", timeoutTicks = 200)
+    public static void aOneItemRecipeNeverShadowsAShapeOnAGrid(GameTestHelper helper) {
+        helper.setBlock(GRID_POS, BuiltInRegistries.BLOCK.get(ResourceLocation.parse("fatest:grid_crafter")));
+        // two planks stacked: sticks on a crafting table. The oak button (one plank, shapeless) sorts first by id.
+        place(helper, 1, Items.OAK_PLANKS);
+        place(helper, 4, Items.OAK_PLANKS);
+        helper.succeedWhen(() -> {
+            ItemResourceStorage output = gridOf(helper, "output");
+            helper.assertTrue(output.count(v -> v.id().toString().equals("minecraft:oak_button")) == 0, "no button from two planks");
+            helper.assertTrue(output.count(v -> v.id().toString().equals("minecraft:stick")) == 4, "two stacked planks make four sticks");
+        });
+    }
 }
+

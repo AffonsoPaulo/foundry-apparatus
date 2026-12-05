@@ -48,7 +48,6 @@
         "type",
         "machines",
         "duration",
-        "inputs",
         "outputs"
       ],
       "properties": {
@@ -72,6 +71,102 @@
           "description": "Duration in ticks.",
           "type": "integer",
           "minimum": 1
+        },
+        "shape": {
+          "description": "Grid input (like a crafting table) on an item storage that declares a 'grid'. Either a 'pattern' with a 'key' (items by position; the pattern may be smaller than the grid and sits anywhere in it) or an 'ingredients' list (exactly these items, one per slot, in any slots). Every other slot must be empty. One item is used from each slot. With a shape, 'inputs' may be left out.",
+          "type": "object",
+          "required": [
+            "storage"
+          ],
+          "properties": {
+            "storage": {
+              "description": "The id of an item input storage of the machine with a 'grid'.",
+              "$ref": "common.schema.json#/$defs/local_name"
+            },
+            "pattern": {
+              "description": "Rows of equal length, top to bottom; a space is an empty slot. At most the grid's width and height.",
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 16,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 16
+              }
+            },
+            "key": {
+              "description": "What each symbol of the pattern means: an item id or a tag.",
+              "type": "object",
+              "minProperties": 1,
+              "propertyNames": {
+                "type": "string",
+                "pattern": "^[^ ]$"
+              },
+              "additionalProperties": {
+                "$ref": "#/$defs/ingredient"
+              }
+            },
+            "mirror": {
+              "description": "Whether the pattern also matches flipped left to right, as vanilla crafting does.",
+              "type": "boolean",
+              "default": true
+            },
+            "consumption": {
+              "description": "When the grid's items are used: at the end of the recipe (like vanilla machines) or when it starts.",
+              "enum": [
+                "end",
+                "start"
+              ],
+              "default": "end"
+            },
+            "ingredients": {
+              "description": "Shapeless instead of 'pattern' and 'key': exactly these items, one per slot, in any slots of the grid.",
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 256,
+              "items": {
+                "$ref": "#/$defs/ingredient"
+              }
+            }
+          },
+          "additionalProperties": false,
+          "oneOf": [
+            {
+              "required": [
+                "pattern",
+                "key"
+              ],
+              "not": {
+                "required": [
+                  "ingredients"
+                ]
+              }
+            },
+            {
+              "required": [
+                "ingredients"
+              ],
+              "not": {
+                "anyOf": [
+                  {
+                    "required": [
+                      "pattern"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "key"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "mirror"
+                    ]
+                  }
+                ]
+              }
+            }
+          ]
         },
         "inputs": {
           "type": "array",
@@ -99,7 +194,19 @@
             "$ref": "common.schema.json#/$defs/typed_entry"
           }
         }
-      }
+      },
+      "anyOf": [
+        {
+          "required": [
+            "inputs"
+          ]
+        },
+        {
+          "required": [
+            "shape"
+          ]
+        }
+      ]
     },
     "output_group": {
       "description": "Exactly one result is picked per completion: each result's 'chance' is an exclusive slice of one roll (percent, decimals allowed); the slices must sum to at most 100 and the remainder produces nothing. An optional group 'chance' first decides whether the group rolls at all.",

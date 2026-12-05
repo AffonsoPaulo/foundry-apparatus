@@ -181,7 +181,7 @@ public final class VirtualPackGameTests {
                     "the default creative tab is titled after the pack: " + lang);
             String modLang = text(files, "assets/foundry_apparatus/lang/en_us.json");
             helper.assertTrue(modLang.contains("Loaded pack: Example Pack, by Foundry Apparatus")
-                    && modLang.contains("example: 8 machines"), "the mod list names the pack and counts its content: " + modLang);
+                    && modLang.contains("example: 9 machines"), "the mod list names the pack and counts its content: " + modLang);
             int[] models = {0};
             pack.listResources(net.minecraft.server.packs.PackType.CLIENT_RESOURCES, "example", "models", (id, stream) -> models[0]++);
             helper.assertTrue(models[0] >= 3, "models must be listed by the pack: " + models[0]);

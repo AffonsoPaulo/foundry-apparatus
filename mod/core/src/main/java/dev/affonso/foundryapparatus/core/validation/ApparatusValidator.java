@@ -456,7 +456,7 @@ public final class ApparatusValidator {
         Map<String, ObjectReader> links = new java.util.LinkedHashMap<>();
         for (ObjectReader s : r.objects("storages", false)) {
             s.allow("id", "resource_type", "capacity", "slots", "slot_limit", "direction", "filter", "accept", "on_break", "fluid", "automation",
-                    "experience");
+                    "experience", "grid");
             Optional<String> id = s.localName("id", true);
             Optional<Identifier> type = s.vocabularyType("resource_type", true);
             boolean items = type.filter(ResourceTypeDescriptor.ITEM::equals).isPresent();
@@ -501,6 +501,7 @@ public final class ApparatusValidator {
             if (experience.isPresent() && id.isPresent()) {
                 links.put(id.get(), s);
             }
+            int gridWidth = grid(s, items, slots);
             XpFluidSpec xpFluid = xpFluid(s, type.filter(ResourceTypeDescriptor.XP::equals).isPresent());
             boolean pipeable = type.filter(t -> t.equals(ResourceTypeDescriptor.ITEM) || t.equals(ResourceTypeDescriptor.FLUID)
                     || t.equals(ResourceTypeDescriptor.ENERGY) || t.equals(ResourceTypeDescriptor.XP)).isPresent();
@@ -525,7 +526,8 @@ public final class ApparatusValidator {
             }
             if (id.isPresent() && items && slots.isPresent()) {
                 result.add(StorageSlotSpec.items(id.get(), (int) slots.getAsLong(), slotLimit, direction, filter,
-                        accept.filter("any"::equals).isPresent(), s.object().span()).withAutomation(automation).withExperience(experience));
+                        accept.filter("any"::equals).isPresent(), s.object().span()).withAutomation(automation).withExperience(experience)
+                        .withGridWidth(gridWidth));
             } else if (id.isPresent() && type.isPresent() && capacity.isPresent()) {
                 result.add(StorageSlotSpec.of(id.get(), type.get(), capacity.getAsLong(), direction, filter, s.object().span())
                         .withXpFluid(xpFluid).withAutomation(automation));
@@ -546,6 +548,33 @@ public final class ApparatusValidator {
             }
         }
         return checked;
+    }
+
+    /**
+     * An item storage's {@code grid} ({@code {"width", "height"}}) for shaped recipes: width × height must equal its
+     * {@code slots}. Returns the width, or 0 without a (valid) grid.
+     */
+    private int grid(ObjectReader s, boolean items, OptionalLong slots) {
+        Optional<JsonObject> raw = s.object("grid", false);
+        if (raw.isEmpty()) {
+            return 0;
+        }
+        if (!items) {
+            s.domain("grid", "{...}", "only item storages have a 'grid'");
+            return 0;
+        }
+        ObjectReader g = s.child(raw.get()).allow("width", "height");
+        OptionalLong width = g.integer("width", true, 1, 16);
+        OptionalLong height = g.integer("height", true, 1, 16);
+        g.finish();
+        if (width.isEmpty() || height.isEmpty() || slots.isEmpty()) {
+            return 0;
+        }
+        if (width.getAsLong() * height.getAsLong() != slots.getAsLong()) {
+            s.domain("grid", width.getAsLong() + "×" + height.getAsLong(), "width × height equal to 'slots' (" + slots.getAsLong() + ")");
+            return 0;
+        }
+        return (int) width.getAsLong();
     }
 
     /**
