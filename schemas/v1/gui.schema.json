@@ -83,6 +83,46 @@
           "type": "boolean",
           "default": true
         },
+        "format": {
+          "description": "How the screen writes numbers and units in tooltips.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "numbers": {
+              "description": "'full' (1,234,567, the default), 'compact' (1.23M, rounded down) or 'plain' (1234567).",
+              "enum": ["full", "compact", "plain"],
+              "default": "full"
+            },
+            "units": {
+              "description": "Unit labels shown after amounts. A missing one uses the translated default (FE, mB, points).",
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "energy": { "type": "string", "maxLength": 32 },
+                "fluid": { "type": "string", "maxLength": 32 },
+                "xp": { "type": "string", "maxLength": 32 }
+              }
+            }
+          }
+        },
+        "sounds": {
+          "description": "What the screen's buttons and side faces sound like. false silences them; an object sets the click.",
+          "oneOf": [
+            { "type": "boolean" },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "click": {
+                  "description": "A sound event id, or 'none'. Default minecraft:ui.button.click.",
+                  "type": "string"
+                },
+                "volume": { "type": "number", "minimum": 0, "maximum": 1, "default": 1 },
+                "pitch": { "type": "number", "minimum": 0.5, "maximum": 2, "default": 1 }
+              }
+            }
+          ]
+        },
         "side_config_group": {
           "description": "How the side configuration groups the machine's storages. 'type' (default): one tab per resource type, and each face picks which storage of that type it exposes (like Mekanism). 'storage': one tab per storage, each face picks input, output, both or blocked (like Industrial Foregoing). 'machine': one tab, each face picks input, output, both or blocked for every storage at once (like Thermal).",
           "enum": [

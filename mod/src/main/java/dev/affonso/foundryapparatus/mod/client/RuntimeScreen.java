@@ -9,7 +9,6 @@ import dev.affonso.foundryapparatus.mod.menu.MenuPayloads;
 import dev.affonso.foundryapparatus.mod.menu.MenuState;
 import dev.affonso.foundryapparatus.mod.menu.RuntimeMenu;
 import dev.affonso.foundryapparatus.mod.menu.RuntimeMenuNumbers;
-import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -809,8 +808,11 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
         return lines;
     }
 
-    private static void sound() {
-        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+    /** The layout's click ({@code sounds}): silent when the author turned it off. */
+    private void sound() {
+        var p = menu.layout().presentation();
+        p.clickSound().map(ResourceLocation::tryParse).ifPresent(id -> Minecraft.getInstance().getSoundManager().play(
+                SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvent.createVariableRangeEvent(id), p.pitch(), p.volume())));
     }
 
     /** Panels lie outside the main panel: clicking them must not drop the cursor stack. */
@@ -1295,8 +1297,15 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
         return spaced.isEmpty() ? spaced : Character.toUpperCase(spaced.charAt(0)) + spaced.substring(1);
     }
 
-    private static String number(long value) {
-        return NumberFormat.getIntegerInstance(Locale.ROOT).format(value);
+    /** {@code value} as the layout writes numbers ({@code format.numbers}). */
+    private String number(long value) {
+        return menu.layout().presentation().format(value);
+    }
+
+    /** The layout's unit label for a resource ({@code format.units}), else the translated default. */
+    private Component unit(String resource) {
+        return menu.layout().presentation().unit(resource).<Component>map(Component::literal)
+                .orElseGet(() -> Component.translatable("gui.foundry_apparatus.unit." + resource));
     }
 
     /** The storage's name (from {@code storage_styles}, else its id), then its contents. */
@@ -1314,7 +1323,7 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
     /** Points stored, then what a click does: levels per click and per shift-click, as the layout sets them. */
     private List<Component> xpLines(MenuState.Gauge g) {
         List<Component> lines = new ArrayList<>();
-        lines.add(Component.translatable("gui.foundry_apparatus.gauge.xp", number(g.amount()), number(g.capacity())));
+        lines.add(Component.translatable("gui.foundry_apparatus.gauge.xp", number(g.amount()), number(g.capacity()), unit("xp")));
         if (menu.getCarried().isEmpty()) {
             MenuLayout.Widget w = widgets().stream()
                     .filter(x -> x.kind() == MenuLayout.Kind.RESOURCE_GAUGE && x.storage().equals(g.storage())).findFirst().orElse(null);
@@ -1341,12 +1350,12 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
                 Optional<Fluid> fluid = g.fluid().map(BuiltInRegistries.FLUID::get).filter(f -> f != Fluids.EMPTY);
                 Component line = fluid.isPresent() && g.amount() > 0
                         ? Component.translatable("gui.foundry_apparatus.gauge.fluid",
-                                fluid.get().defaultFluidState().createLegacyBlock().getBlock().getName(), amount, capacity)
-                        : Component.translatable("gui.foundry_apparatus.gauge.fluid_empty", capacity);
+                                fluid.get().defaultFluidState().createLegacyBlock().getBlock().getName(), amount, capacity, unit("fluid"))
+                        : Component.translatable("gui.foundry_apparatus.gauge.fluid_empty", capacity, unit("fluid"));
                 yield menu.getCarried().isEmpty() ? List.of(line)
                         : List.of(line, Component.translatable("gui.foundry_apparatus.gauge.fluid_hint").withStyle(net.minecraft.ChatFormatting.DARK_GRAY));
             }
-            case ENERGY -> List.of(Component.translatable("gui.foundry_apparatus.gauge.energy", number(g.amount()), number(g.capacity())));
+            case ENERGY -> List.of(Component.translatable("gui.foundry_apparatus.gauge.energy", number(g.amount()), number(g.capacity()), unit("energy")));
             case ITEM -> List.of(Component.translatable("gui.foundry_apparatus.gauge.items", number(g.amount()), number(g.capacity())));
             case XP -> xpLines(g);
         };

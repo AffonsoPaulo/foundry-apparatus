@@ -4,6 +4,8 @@
   "width": 176,
   "height": 166,
   "side_config_group": "storage",
+  "format": { "numbers": "compact" },
+  "sounds": { "pitch": 1.2 },
   "background_texture": "example:gui/fluid_mixer",
   "title": "center",
   "storage_styles": {

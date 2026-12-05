@@ -117,6 +117,29 @@ public final class PanelGameTests {
         helper.succeed();
     }
 
+    /** The number format, unit labels and click sound reach the client unchanged (T046 part B). */
+    @GameTest(template = "empty_3x3x3")
+    public static void numberFormatAndSoundsSurviveThePacket(GameTestHelper helper) {
+        var presentation = new dev.affonso.foundryapparatus.core.model.GuiPresentation("compact",
+                java.util.Map.of("energy", "RF", "fluid", "L"), Optional.of("minecraft:block.note_block.hat"), 0.5f, 1.5f);
+        MenuLayout layout = new MenuLayout(176, 166, Optional.empty(), List.of(), true, List.of(), MenuLayout.Title.CENTER, List.of(),
+                MenuLayout.DEFAULT_THEME, List.of(), java.util.Map.of(), "type", MenuLayout.UpgradeRules.NONE, presentation);
+        io.netty.buffer.ByteBuf raw = Unpooled.buffer();
+        net.minecraft.network.FriendlyByteBuf wire = new net.minecraft.network.FriendlyByteBuf(raw);
+        MenuLayout.CODEC.encode(wire, layout);
+        MenuLayout decoded = MenuLayout.CODEC.decode(wire);
+        var silent = new MenuLayout(176, 166, Optional.empty(), List.of(), true, List.of(), MenuLayout.Title.CENTER, List.of(),
+                MenuLayout.DEFAULT_THEME, List.of(), java.util.Map.of(), "type", MenuLayout.UpgradeRules.NONE,
+                new dev.affonso.foundryapparatus.core.model.GuiPresentation("plain", java.util.Map.of(), Optional.empty(), 1f, 1f));
+        MenuLayout.CODEC.encode(wire, silent);
+        MenuLayout decodedSilent = MenuLayout.CODEC.decode(wire);
+        raw.release();
+        helper.assertTrue(decoded.presentation().equals(presentation), "format and sounds survive: " + decoded.presentation());
+        helper.assertTrue(decodedSilent.presentation().clickSound().isEmpty(), "a silenced screen stays silent");
+        helper.assertTrue(decoded.presentation().format(2_500_000).equals("2.5M"), "compact numbers on the client");
+        helper.succeed();
+    }
+
     /** However large the layout, what is sent fits the menu-opening packet, and both sides build from the trimmed value. */
     @GameTest(template = "empty_3x3x3")
     public static void layoutsAlwaysFitTheOpeningPacket(GameTestHelper helper) {
