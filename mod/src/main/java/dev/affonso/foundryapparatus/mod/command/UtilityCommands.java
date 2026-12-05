@@ -132,7 +132,7 @@ public final class UtilityCommands {
                         tr("copy.hover", "Click to copy:\n%s", snippet).withStyle(ChatFormatting.GRAY))));
     }
 
-    private static MutableComponent title(MutableComponent text) {
+    static MutableComponent title(MutableComponent text) {
         return ChatText.header(text, ChatFormatting.WHITE);
     }
 
@@ -141,13 +141,13 @@ public final class UtilityCommands {
         return Component.literal("\n  ").append(copyable(ChatText.value(value), snippet));
     }
 
-    private static int send(CommandSourceStack source, MutableComponent message, int lines) {
+    static int send(CommandSourceStack source, MutableComponent message, int lines) {
         source.sendSuccess(() -> message, false);
         return Math.max(1, lines);
     }
 
     /** A page of {@code rows} with a footer when there are more; {@code page} counts from 1. */
-    private static MutableComponent paged(MutableComponent header, List<MutableComponent> rows, int page, String command) {
+    static MutableComponent paged(MutableComponent header, List<MutableComponent> rows, int page, String command) {
         int pages = Math.max(1, (rows.size() + PAGE - 1) / PAGE);
         int current = Math.max(1, Math.min(page, pages));
         MutableComponent out = header.copy();
@@ -393,7 +393,7 @@ public final class UtilityCommands {
                 .toList()).orElse(List.of());
     }
 
-    private static int parse(String text) {
+    static int parse(String text) {
         try {
             return Integer.parseInt(text);
         } catch (NumberFormatException e) {
@@ -431,13 +431,13 @@ public final class UtilityCommands {
         return recipe.sourceDescription().map(d -> origin + " (" + d + ")").orElse(origin);
     }
 
-    private static Optional<BlockPos> lookedAt(ServerPlayer player) {
+    static Optional<BlockPos> lookedAt(ServerPlayer player) {
         HitResult hit = player.pick(REACH, 1.0f, false);
         return hit instanceof BlockHitResult block && hit.getType() == HitResult.Type.BLOCK ? Optional.of(block.getBlockPos()) : Optional.empty();
     }
 
     /** The machine the player looks at: a single block, a multiblock controller, or any block of a formed structure. */
-    private static Optional<ApparatusInstance> machineAt(ServerPlayer player, BlockPos pos) {
+    static Optional<ApparatusInstance> machineAt(ServerPlayer player, BlockPos pos) {
         if (player.level().getBlockEntity(pos) instanceof ApparatusHostBlockEntity host) {
             return host.instance();
         }
@@ -499,7 +499,7 @@ public final class UtilityCommands {
         return send(source, out, why.problems().size());
     }
 
-    private static MutableComponent line(MutableComponent text) {
+    static MutableComponent line(MutableComponent text) {
         return Component.literal("\n  ").append(text.withStyle(ChatFormatting.GRAY));
     }
 

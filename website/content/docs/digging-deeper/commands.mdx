@@ -122,9 +122,59 @@ This writes `exports/items-mekanism-<version>.json`. Press Tab after the list na
 /foundry export items mekanism overwrite
 ```
 
-## `/reload`
+## Find and fix problems
 
-`/reload` is a vanilla command, and Foundry Apparatus takes part in it: it reloads your recipes and screens, and sends operators a summary of what changed and of any problems. See [Restart or /reload?](/docs/getting-started/the-pack-folder#restart-or-reload) for what it can and cannot apply.
+When the validator finds something wrong in your files, it records a **diagnostic**: a code like `FA-SCH-004`, where it is, and how to fix it. Operators who join a world with errors or warnings see the first three in chat, with a **show all** link.
+
+### `/foundry report`
+
+Lists every diagnostic, errors first:
+
+```text
+/foundry report
+```
+
+Each line shows the code, the file with line and column, the field, and the message. Hover the message to see how to fix it; click the code to open its [page](/docs/errors). Long reports come in pages (`/foundry report 2`).
+
+To keep the report, or to share it, write it as JSON:
+
+```text
+/foundry report write
+```
+
+It writes `exports/report.json` in your `foundry_apparatus` folder, replacing the previous one.
+
+### `/foundry validate`
+
+Checks your whole `foundry_apparatus` folder without applying anything:
+
+```text
+/foundry validate
+```
+
+It reads every file in the background, so the game does not freeze, and then prints how many errors and warnings it found. Until the next reload, `/foundry report` shows this result. It is the quickest way to check a change to a machine or a block, which only take effect after a restart.
+
+### `/foundry reload`
+
+The same as the game's `/reload`, followed by the Foundry summary: how many recipes were loaded, how many machines picked up the change, and the first problems found. See [Restart or /reload?](/docs/getting-started/the-pack-folder#restart-or-reload) for what a reload can and cannot apply.
+
+## Look inside a machine
+
+Look at a machine and type:
+
+```text
+/foundry machine inspect
+```
+
+(`/foundry debug` does the same.) You see what the machine is doing and why: its state (`running`, `idle`, `paused` and the reason), whether a multiblock is formed, the recipe in progress with its ticks, what every storage holds (items, mB, FE, experience points, redstone signal), [upgrade](/docs/the-basics/machines#upgrades) multipliers and the owner. Any block of a multiblock works.
+
+## Give a machine
+
+```text
+/foundry give mypack:electric_furnace
+```
+
+Gives you the machine's item. It needs permission level 4, like the vanilla `/give`, and only accepts machines of your pack (press Tab for the list).
 
 ## `/foundry purge-missing`
 

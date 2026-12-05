@@ -60,6 +60,10 @@ public final class ReloadSummary {
                 .append(ChatText.count(errors, ChatText.tr("unit.errors", "errors")).withStyle(errors > 0 ? ChatFormatting.RED : ChatFormatting.WHITE))
                 .append(ChatText.separator())
                 .append(ChatText.count(warnings, ChatText.tr("unit.warnings", "warnings"))));
+        List<ValidationDiagnostic> serious = diagnostics.stream().filter(d -> d.severity() != DiagnosticSeverity.INFO).toList();
+        if (!serious.isEmpty()) {
+            DiagnosticNotifications.appendFirst(message, serious);
+        }
         if (restart) {
             message.append(Component.literal("\n  ").append(ChatText.tr("reload.restart",
                     "Some startup definitions changed (machines, blocks or items); restart the game or server to apply them.")

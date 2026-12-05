@@ -1,0 +1,308 @@
+package dev.affonso.foundryapparatus.mod.command;
+
+import static dev.affonso.foundryapparatus.mod.command.ChatText.tr;
+
+import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import dev.affonso.foundryapparatus.core.api.Identifier;
+import dev.affonso.foundryapparatus.core.loader.FoundryPackLoader;
+import dev.affonso.foundryapparatus.core.model.LoadSnapshot;
+import dev.affonso.foundryapparatus.core.runtime.ApparatusInstance;
+import dev.affonso.foundryapparatus.core.runtime.storage.EnergyResourceStorage;
+import dev.affonso.foundryapparatus.core.runtime.storage.FluidResourceStorage;
+import dev.affonso.foundryapparatus.core.runtime.storage.FluidUnits;
+import dev.affonso.foundryapparatus.core.runtime.storage.ItemResourceStorage;
+import dev.affonso.foundryapparatus.core.runtime.storage.RedstoneResourceStorage;
+import dev.affonso.foundryapparatus.core.runtime.storage.ResourceStorage;
+import dev.affonso.foundryapparatus.core.runtime.storage.XpResourceStorage;
+import dev.affonso.foundryapparatus.core.tooling.SafePackFileWriter;
+import dev.affonso.foundryapparatus.core.loader.DefensiveLimits;
+import dev.affonso.foundryapparatus.core.validation.DiagnosticReportFormatter;
+import dev.affonso.foundryapparatus.core.validation.DiagnosticSeverity;
+import dev.affonso.foundryapparatus.core.validation.ValidationDiagnostic;
+import dev.affonso.foundryapparatus.mod.registry.RuntimeSnapshotHolder;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+import net.minecraft.ChatFormatting;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.ClickEvent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.HoverEvent;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.commands.ReloadCommand;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * Authoring and diagnostics commands (contract §1): reload with a report, the current diagnostics in chat or as JSON,
+ * a dry-run validation of the pack folder, what a machine is doing, and giving machine items.
+ */
+public final class AuthoringCommands {
+
+    private static final Logger AUDIT = LoggerFactory.getLogger("Foundry Apparatus/writes");
+    public static final String REPORT_FILE = "exports/report.json";
+
+    /** The last {@code /foundry validate} result and the reload generation it was made against. */
+    private record Validation(List<ValidationDiagnostic> diagnostics, long generation) {
+    }
+
+    private static volatile Validation lastValidation;
+
+    private AuthoringCommands() {
+    }
+
+    public static void addTo(LiteralArgumentBuilder<CommandSourceStack> root) {
+        root.then(Commands.literal("reload").requires(s -> s.hasPermission(2)).executes(c -> reload(c.getSource())));
+        root.then(Commands.literal("report").requires(s -> s.hasPermission(2))
+                .executes(c -> report(c.getSource(), 1))
+                .then(Commands.argument("page", IntegerArgumentType.integer(1)).executes(c -> report(c.getSource(), IntegerArgumentType.getInteger(c, "page"))))
+                .then(Commands.literal("write").executes(c -> reportWrite(c.getSource()))));
+        root.then(Commands.literal("validate").requires(s -> s.hasPermission(2)).executes(c -> validate(c.getSource())));
+        for (String name : List.of("machine", "debug")) {
+            var node = Commands.literal(name).requires(s -> s.hasPermission(2));
+            if (name.equals("machine")) {
+                node.then(Commands.literal("inspect").executes(c -> inspect(c.getSource())));
+            } else {
+                node.executes(c -> inspect(c.getSource()));
+            }
+            root.then(node);
+        }
+        root.then(Commands.literal("give").requires(s -> s.hasPermission(4))
+                .then(Commands.argument("machine", StringArgumentType.greedyString())
+                        .suggests((c, b) -> SharedSuggestionProvider.suggest(RuntimeSnapshotHolder.active().map(a -> a.snapshot().startupModels()
+                                .machines().keySet().stream().map(Identifier::toString).toList()).orElse(List.of()), b))
+                        .executes(c -> give(c.getSource(), StringArgumentType.getString(c, "machine")))));
+    }
+
+    // ------------------------------------------------------------------------------------------ diagnostics
+
+    /** What {@code /foundry report} shows: a validation made since the last reload, or the loaded definitions plus runtime problems. */
+    static List<ValidationDiagnostic> current() {
+        Optional<RuntimeSnapshotHolder.Active> active = RuntimeSnapshotHolder.active();
+        Validation validation = lastValidation;
+        if (validation != null && active.map(a -> a.generation() == validation.generation()).orElse(true)) {
+            return validation.diagnostics();
+        }
+        List<ValidationDiagnostic> loaded = active.map(a -> a.snapshot().diagnostics())
+                .or(() -> RuntimeSnapshotHolder.startup().map(LoadSnapshot::diagnostics)).orElse(List.of());
+        return RuntimeSnapshotHolder.runtimeDiagnostics().mergeWith(loaded);
+    }
+
+    static int reload(CommandSourceStack source) {
+        // The game's own reload, with the same pack selection; the Foundry report follows when the reload commits.
+        ReloadCommand.reloadPacks(source.getServer().getPackRepository().getSelectedIds(), source);
+        return 1;
+    }
+
+    static int report(CommandSourceStack source, int page) {
+        List<ValidationDiagnostic> diagnostics = sorted(current());
+        MutableComponent header = UtilityCommands.title(tr("report.title", "Diagnostics")).append(counts(diagnostics))
+                .append(Component.literal(" ")).append(ChatText.action(tr("report.write", "write JSON"), ClickEvent.Action.RUN_COMMAND,
+                        "/foundry report write", tr("report.write.hover", "Write the report to %s", REPORT_FILE)));
+        if (diagnostics.isEmpty()) {
+            return UtilityCommands.send(source, header.append(UtilityCommands.line(tr("report.clean", "No problems found."))), 1);
+        }
+        List<MutableComponent> rows = diagnostics.stream().map(AuthoringCommands::row).toList();
+        return UtilityCommands.send(source, UtilityCommands.paged(header, rows, page, "/foundry report"), rows.size());
+    }
+
+    private static List<ValidationDiagnostic> sorted(List<ValidationDiagnostic> diagnostics) {
+        List<ValidationDiagnostic> out = new ArrayList<>(diagnostics);
+        out.sort((a, b) -> Integer.compare(rank(a.severity()), rank(b.severity())));
+        return out;
+    }
+
+    private static int rank(DiagnosticSeverity severity) {
+        return switch (severity) {
+            case ERROR -> 0;
+            case WARNING -> 1;
+            default -> 2;
+        };
+    }
+
+    static MutableComponent counts(List<ValidationDiagnostic> diagnostics) {
+        long errors = diagnostics.stream().filter(d -> d.severity() == DiagnosticSeverity.ERROR).count();
+        long warnings = diagnostics.stream().filter(d -> d.severity() == DiagnosticSeverity.WARNING).count();
+        long info = diagnostics.size() - errors - warnings;
+        return Component.literal(" ").append(ChatText.count(errors, tr("unit.errors", "errors")).withStyle(errors > 0 ? ChatFormatting.RED : ChatFormatting.WHITE))
+                .append(ChatText.separator()).append(ChatText.count(warnings, tr("unit.warnings", "warnings"))
+                        .withStyle(warnings > 0 ? ChatFormatting.YELLOW : ChatFormatting.WHITE))
+                .append(ChatText.separator()).append(ChatText.count(info, tr("unit.info", "info")));
+    }
+
+    private static MutableComponent row(ValidationDiagnostic d) {
+        ChatFormatting color = switch (d.severity()) {
+            case ERROR -> ChatFormatting.RED;
+            case WARNING -> ChatFormatting.YELLOW;
+            default -> ChatFormatting.AQUA;
+        };
+        var at = d.location();
+        StringBuilder where = new StringBuilder(at.relativePath());
+        if (at.line() > 0) {
+            where.append(':').append(at.line()).append(':').append(at.column());
+        }
+        if (at.fieldPath() != null && !at.fieldPath().isEmpty()) {
+            where.append(' ').append(at.fieldPath());
+        }
+        d.origin().ifPresent(o -> where.append(" (").append(o.name().toLowerCase(Locale.ROOT).replace('_', ' ')).append(')'));
+        MutableComponent code = Component.literal(d.code()).withStyle(style -> style.withColor(color).withUnderlined(true)
+                .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/foundry docs " + d.code()))
+                .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, tr("report.docs", "Open the page about %s", d.code()))));
+        MutableComponent message = Component.literal(" " + d.message()).withStyle(ChatFormatting.WHITE);
+        d.suggestion().ifPresent(s -> message.withStyle(style -> style.withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT,
+                tr("report.fix", "How to fix: %s", s)))));
+        return Component.literal("\n  ").append(code).append(Component.literal(" " + where).withStyle(ChatFormatting.GRAY)).append(message);
+    }
+
+    static int reportWrite(CommandSourceStack source) {
+        Path root = RuntimeSnapshotHolder.packRoot();
+        if (root == null) {
+            source.sendFailure(tr("export.no_pack", "Foundry Apparatus definitions were not loaded; there is no pack folder to write to."));
+            return 0;
+        }
+        MinecraftServer server = source.getServer();
+        List<ValidationDiagnostic> diagnostics = current();
+        SafePackFileWriter.Result result = new SafePackFileWriter(root, AUDIT::info).write(REPORT_FILE,
+                DiagnosticReportFormatter.formatJsonReport(diagnostics), true,
+                new SafePackFileWriter.Requester(source.getTextName(), source.isPlayer(), server.isDedicatedServer(),
+                        dev.affonso.foundryapparatus.platform.PlatformServices.get().settings().serverWriteEnabled()));
+        switch (result.outcome()) {
+            case WRITTEN -> {
+                MutableComponent message = UtilityCommands.title(tr("report.written", "Report written")).append(counts(diagnostics))
+                        .append(UtilityCommands.line(tr("report.file", "%s", root.relativize(result.path()).toString().replace('\\', '/'))));
+                source.sendSuccess(() -> message, true);
+                return 1;
+            }
+            case REJECTED_DEDICATED_SERVER_DISABLED -> source.sendFailure(tr("export.dedicated",
+                    "Players cannot write files on a dedicated server. Run the command from the server console."));
+            default -> source.sendFailure(tr("export.failed", "The file could not be written: %s", result.detail()));
+        }
+        return 0;
+    }
+
+    /** Reads and validates the whole pack folder off the server thread, applying nothing; the result feeds {@code /foundry report}. */
+    static int validate(CommandSourceStack source) {
+        Path root = RuntimeSnapshotHolder.packRoot();
+        var environment = RuntimeSnapshotHolder.startupEnvironment();
+        if (root == null || environment.isEmpty()) {
+            source.sendFailure(tr("export.no_pack", "Foundry Apparatus definitions were not loaded; there is no pack folder to write to."));
+            return 0;
+        }
+        MinecraftServer server = source.getServer();
+        long generation = RuntimeSnapshotHolder.active().map(RuntimeSnapshotHolder.Active::generation).orElse(-1L);
+        source.sendSuccess(() -> UtilityCommands.title(tr("validate.started", "Validating the pack folder...")), false);
+        CompletableFuture.supplyAsync(() -> new FoundryPackLoader().loadStartup(root, environment.get(), DefensiveLimits.defaults()))
+                .whenComplete((snapshot, error) -> server.execute(() -> {
+                    if (error != null) {
+                        source.sendFailure(tr("validate.failed", "Validation failed: %s", String.valueOf(error.getMessage())));
+                        return;
+                    }
+                    lastValidation = new Validation(List.copyOf(snapshot.diagnostics()), generation);
+                    MutableComponent message = UtilityCommands.title(tr("validate.done", "Validation finished")).append(counts(snapshot.diagnostics()))
+                            .append(UtilityCommands.line(tr("validate.detail", "%s definitions and %s recipes read in %s ms. Nothing was applied.",
+                                    snapshot.startup().entries().size(), snapshot.reloadable().recipes().size(), snapshot.metrics().durationMillis())))
+                            .append(Component.literal("\n  ")).append(ChatText.action(tr("validate.report", "show report"), ClickEvent.Action.RUN_COMMAND,
+                                    "/foundry report", tr("validate.report.hover", "List every diagnostic")));
+                    source.sendSuccess(() -> message, false);
+                }));
+        return 1;
+    }
+
+    // ------------------------------------------------------------------------------------------ machines
+
+    static int inspect(CommandSourceStack source) throws CommandSyntaxException {
+        ServerPlayer player = source.getPlayerOrException();
+        Optional<BlockPos> pos = UtilityCommands.lookedAt(player);
+        Optional<ApparatusInstance> found = pos.flatMap(p -> UtilityCommands.machineAt(player, p));
+        if (found.isEmpty()) {
+            if (pos.isPresent() && player.level().getBlockState(pos.get()).getBlock() instanceof dev.affonso.foundryapparatus.mod.lifecycle.PlaceholderBlock) {
+                source.sendFailure(tr("inspect.placeholder", "FA-RT-001: this is a placeholder kept for content whose definition is gone. See /foundry purge-missing."));
+                return 0;
+            }
+            source.sendFailure(tr("recipe_why.no_machine", "Look at a machine first."));
+            return 0;
+        }
+        ApparatusInstance m = found.get();
+        MutableComponent out = UtilityCommands.title(Component.literal(m.definitionId().toString()));
+        out.append(ChatText.line(tr("inspect.state", "State:")).append(ChatText.value(m.state().name().toLowerCase(Locale.ROOT)
+                + (m.reasonCode().name().equals("NONE") ? "" : " · " + m.reasonCode().name().toLowerCase(Locale.ROOT).replace('_', ' '))
+                + m.reasonStorageId().map(s -> " [" + s + "]").orElse("")
+                + (m.isDormant() ? " · dormant" : "")
+                + (m.definition().carrier() instanceof dev.affonso.foundryapparatus.core.model.CarrierDefinition.MultiblockCarrier
+                        ? (m.isFormed() ? " · formed" : " · not formed") : ""))));
+        m.activeRecipe().ifPresent(r -> out.append(ChatText.line(tr("inspect.recipe", "Recipe:")).append(ChatText.value(r.recipeId()
+                + " · " + r.elapsed() + " / " + r.duration() + " ticks"))));
+        for (ResourceStorage storage : m.storages().values()) {
+            out.append(ChatText.line(Component.literal(storage.storageId() + ":")).append(ChatText.value(balance(storage))));
+        }
+        m.preservedStorages().keySet().forEach(id -> out.append(ChatText.line(tr("inspect.preserved", "Preserved:"))
+                .append(ChatText.value(id + " (kept from an earlier definition)"))));
+        var mods = m.modifiers();
+        if (mods.speedMultiplier() != 1.0 || mods.energyMultiplier() != 1.0) {
+            out.append(ChatText.line(tr("inspect.upgrades", "Upgrades:")).append(ChatText.value(String.format(Locale.ROOT,
+                    "speed ×%.2f · energy ×%.2f", mods.speedMultiplier(), mods.energyMultiplier()))));
+        }
+        out.append(ChatText.line(tr("inspect.owner", "Owner:")).append(ChatText.value(m.ownerUuid().map(uuid -> {
+            var profile = source.getServer().getProfileCache() == null ? Optional.<com.mojang.authlib.GameProfile>empty()
+                    : source.getServer().getProfileCache().get(uuid);
+            return profile.map(com.mojang.authlib.GameProfile::getName).orElse(uuid.toString());
+        }).orElse("none"))));
+        if (m.isReadOnlyProtected()) {
+            out.append(Component.literal("\n  ").append(tr("inspect.protected",
+                    "Protected: saved by a newer version of the mod, so it is kept read-only and cannot be broken.").withStyle(ChatFormatting.YELLOW)));
+        }
+        return UtilityCommands.send(source, out, 1);
+    }
+
+    private static String balance(ResourceStorage storage) {
+        return switch (storage) {
+            case ItemResourceStorage items -> {
+                List<String> stacks = new ArrayList<>();
+                for (int i = 0; i < items.slotCount(); i++) {
+                    items.slot(i).ifPresent(s -> stacks.add(s.count() + " × " + s.variant().id()));
+                }
+                yield stacks.isEmpty() ? "empty" : String.join(", ", stacks);
+            }
+            case FluidResourceStorage fluid -> fluid.fluid().map(f -> f.id() + " ").orElse("") + fluid.droplets() / FluidUnits.DROPLETS_PER_MB
+                    + " / " + fluid.capacityDroplets() / FluidUnits.DROPLETS_PER_MB + " mB";
+            case EnergyResourceStorage energy -> String.format(Locale.ROOT, "%,d / %,d FE", energy.stored(), energy.capacity());
+            case XpResourceStorage xp -> String.format(Locale.ROOT, "%,d / %,d points", xp.points(), xp.capacity());
+            case RedstoneResourceStorage redstone -> "receives " + redstone.receivedPower() + " · emits " + redstone.emittedPower();
+            default -> storage.isEmpty() ? "empty" : "holds something";
+        };
+    }
+
+    static int give(CommandSourceStack source, String raw) throws CommandSyntaxException {
+        ServerPlayer player = source.getPlayerOrException();
+        ResourceLocation id = ResourceLocation.tryParse(raw.trim());
+        Item item = id == null ? Items.AIR : BuiltInRegistries.ITEM.get(id);
+        boolean machine = id != null && RuntimeSnapshotHolder.active().flatMap(a -> a.machine(Identifier.of(id.getNamespace(), id.getPath()))).isPresent();
+        if (!machine || item == Items.AIR) {
+            source.sendFailure(tr("give.unknown", "Not a loaded machine with an item: %s", raw.trim()));
+            return 0;
+        }
+        ItemStack stack = new ItemStack(item);
+        Component name = stack.getHoverName();
+        if (!player.getInventory().add(stack)) {
+            player.drop(stack, false);
+        }
+        source.sendSuccess(() -> UtilityCommands.title(tr("give.done", "Gave %s", name)), true);
+        return 1;
+    }
+}
