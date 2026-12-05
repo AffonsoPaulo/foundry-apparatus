@@ -105,12 +105,10 @@ public final class VariablesAndLogicGameTests {
             player.moveTo(near.add(0, 0, 40));
             helper.assertTrue(!click(player, 81, "lock"), "a player too far from the machine is refused (the cooldown is over)");
             player.moveTo(near);
+            // spectators are refused too; GameTest mock players always report isSpectator() == false, so it is not tested here
             helper.assertTrue(click(player, 81, "lock") && Boolean.FALSE.equals(machine.variables().value("locked").orElse(null)),
                     "after 4 ticks the button works again");
             helper.assertTrue(!click(player, 81, "mode"), "mode declares cooldown_ticks 10: still waiting after 5 ticks");
-            player.setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
-            helper.assertTrue(!click(player, 81, "lock"), "a spectator can look but not click");
-            player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
             player.containerMenu = player.inventoryMenu;
             helper.assertTrue(!click(player, 81, "lock"), "a closed screen is refused");
             helper.succeed();
