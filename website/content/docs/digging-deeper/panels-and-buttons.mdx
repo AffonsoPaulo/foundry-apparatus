@@ -131,7 +131,8 @@ That window can be dragged and has a close button (×) at the right of its title
 
 A few things to know:
 
-- The title bar is the top 12 pixels of the panel, so leave that strip free of widgets.
+- The title bar is the top 12 pixels of the panel, so leave that strip free of widgets: in a movable window a widget there could not be clicked, and the validator reports it.
+- `pin_button` works on fixed windows too (`"movable": false`): pinning keeps them open between screens.
 - Where the player leaves a window is remembered on their own computer (`config/foundry_apparatus-windows.txt`), per machine and per window, never on the server.
 - A window always stays on the screen. One bigger than the screen keeps its title bar reachable, so it can always be dragged back.
 - Windows may overlap; clicking one brings it to the front. Slots and gauges move with their window, and item lists such as JEI move out of its way.

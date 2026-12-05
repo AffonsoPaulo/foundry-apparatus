@@ -115,4 +115,16 @@ class WindowsTest {
         assertEquals(WindowMemory.MAX_ENTRIES, full.size(), "the oldest entries are dropped");
         assertTrue(full.get("m#0").isEmpty());
     }
+
+    @Test
+    void aFixedWindowCanBePinnedButKeepsItsPlace() {
+        PanelState s = state();
+        s.open(3);
+        s.setPinned(3, true);
+        assertTrue(s.pinned(3), "pinning does not need a movable window");
+        PanelState again = state();
+        again.restore(3, new PanelState.Memory(50, 50, true, true));
+        assertTrue(again.isOpen(3) && again.pinned(3), "a pinned fixed window opens again");
+        assertEquals(new Rect(-30, 0, 28, 60), again.rect(3), "and stays where the layout puts it");
+    }
 }

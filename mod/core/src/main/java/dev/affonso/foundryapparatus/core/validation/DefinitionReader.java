@@ -729,6 +729,14 @@ public final class DefinitionReader {
         Optional<WidgetStyle> style = p.object("style", false).map(o -> widgetStyle(o, "panel"));
         List<GuiWidgetDefinition> widgets = guiWidgets(p, widgetIds, false);
         Optional<GuiPanelDefinition.Window> window = panelWindow(p, show);
+        if (window.filter(GuiPanelDefinition.Window::movable).isPresent()) {
+            for (GuiWidgetDefinition wd : widgets) {
+                if (wd.y() < 12) {
+                    p.domain("window", "'" + wd.id() + "' at y " + wd.y(), "widgets below the title bar (y 12 or more): the top 12 pixels of a "
+                            + "movable window drag it, so a widget there cannot be clicked");
+                }
+            }
+        }
         if (window.isPresent() && style.flatMap(WidgetStyle::depth).map(d -> d.name().equals("BELOW")).orElse(false)) {
             p.domain("window", "a window", "no window on a panel drawn under the main panel (style.depth 'below'): it could not be grabbed");
         }

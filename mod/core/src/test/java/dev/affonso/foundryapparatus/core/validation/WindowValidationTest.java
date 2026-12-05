@@ -82,4 +82,15 @@ class WindowValidationTest {
                 {"id": "w", "placement": "right", "width": 60, "height": 60, "window": {"draggable": true}}"""));
         assertEquals(1, unknown.size(), unknown.toString());
     }
+
+    @Test
+    void widgetsUnderTheTitleBarOfAMovableWindowAreReported() throws IOException {
+        List<String> bar = messages(load("""
+                {"id": "w", "placement": "right", "width": 60, "height": 60, "window": true,
+                 "widgets": [{"id": "s", "type": "foundry_apparatus:status_indicator", "x": 4, "y": 2, "width": 8, "height": 8}]}"""));
+        assertTrue(bar.size() == 1 && bar.get(0).contains("title bar"), bar.toString());
+        assertEquals(List.of(), messages(load("""
+                {"id": "w", "placement": "right", "width": 60, "height": 60, "window": {"movable": false},
+                 "widgets": [{"id": "s", "type": "foundry_apparatus:status_indicator", "x": 4, "y": 2, "width": 8, "height": 8}]}""")));
+    }
 }

@@ -139,7 +139,7 @@ public final class PanelState {
 
     /** A pinned window stays open when another opens over it and is open again the next time the screen opens. */
     public void setPinned(int index, boolean pin) {
-        if (movable(index)) {
+        if (index >= 0 && index < pinned.length) {
             pinned[index] = pin;
         }
     }
@@ -160,11 +160,13 @@ public final class PanelState {
 
     /** Puts a window back where it was left; a pinned window that was open opens again. Clamp afterwards. */
     public void restore(int index, Memory m) {
-        if (!movable(index)) {
+        if (index < 0 || index >= panels.size()) {
             return;
         }
-        dx[index] = m.dx();
-        dy[index] = m.dy();
+        if (movable(index)) { // only a window the player can drag has a position of its own
+            dx[index] = m.dx();
+            dy[index] = m.dy();
+        }
         pinned[index] = m.pinned();
         if (m.pinned() && m.open() && panels.get(index).toggle()) {
             open[index] = true;
@@ -216,7 +218,7 @@ public final class PanelState {
         Rect rect = rect(index);
         for (int i = 0; i < open.length; i++) {
             // windows may overlap; a pinned one never closes because another opened
-            if (i != index && open[i] && !movable(i) && !movable(index) && rect(i).intersects(rect)) {
+            if (i != index && open[i] && !movable(i) && !movable(index) && !pinned[i] && rect(i).intersects(rect)) {
                 open[i] = false;
             }
         }
