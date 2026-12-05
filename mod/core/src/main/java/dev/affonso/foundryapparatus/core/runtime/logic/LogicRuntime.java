@@ -34,6 +34,7 @@ import java.util.ArrayList;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.List;
+import java.util.HashSet;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
@@ -107,6 +108,11 @@ public final class LogicRuntime {
             return false;
         }
 
+        /** Dropped items in a box, matching an {@code ItemMatcher} and lying in a {@code FluidMatcher}'s fluid (null: any), by entity id. */
+        default List<Integer> itemsInArea(long center, int radius, JsonValue item, JsonValue fluid) {
+            return List.of();
+        }
+
         /** Entities of any kind (mobs, players, dropped items...) in a box, not spectators, matching an {@code EntityMatcher} (null: any); never loads chunks. */
         default int countEntities(long center, int radius, JsonValue matcher) {
             return world().countEntitiesInBox(center, radius);
@@ -140,6 +146,8 @@ public final class LogicRuntime {
         private long lastDayTime = -1;
         private String lastWeather;
         private final Map<String, Boolean> areaInside = new HashMap<>();
+        /** Thrown items already seen in each rule's area (bounded by the host's item cap). */
+        private final Map<String, Set<Integer>> itemsSeen = new HashMap<>();
         private final ExecutionTraceRingBuffer trace = new ExecutionTraceRingBuffer();
         private long ticksAlive;
         /** Detached (unloaded, replaced, reloaded away): a run in progress stops at its next step. */
@@ -175,7 +183,10 @@ public final class LogicRuntime {
     }
 
     /** Triggers checked while the machine ticks (each only while some rule uses it). */
-    static final List<String> POLLED = List.of("interval", "time_reached", "weather_changed", "entity_in_area");
+    static final List<String> POLLED = List.of("interval", "time_reached", "weather_changed", "entity_in_area", "item_thrown_in_area");
+
+    /** Triggers raised by world events around a placed machine (explosions, lightning, landing blocks). */
+    public static final List<String> WORLD_EVENTS = List.of("explosion_nearby", "lightning_struck", "falling_block_landed");
 
     /** A world trigger waiting for the end of the world update that raised it (FR-027); every one runs, in order. */
     private record WorldEvent(MachineLogic logic, Identifier trigger, Predicate<JsonObject> matches) {
@@ -345,7 +356,8 @@ public final class LogicRuntime {
         List<CompiledTrigger> times = by.getOrDefault(Identifier.of(NS, "time_reached"), List.of());
         List<CompiledTrigger> weathers = by.getOrDefault(Identifier.of(NS, "weather_changed"), List.of());
         List<CompiledTrigger> areas = by.getOrDefault(Identifier.of(NS, "entity_in_area"), List.of());
-        if (times.isEmpty() && weathers.isEmpty() && areas.isEmpty()) {
+        List<CompiledTrigger> thrown = by.getOrDefault(Identifier.of(NS, "item_thrown_in_area"), List.of());
+        if (times.isEmpty() && weathers.isEmpty() && areas.isEmpty() && thrown.isEmpty()) {
             return;
         }
         EnvironmentSnapshot env = logic.host.environment();
@@ -399,6 +411,54 @@ public final class LogicRuntime {
                 fireOne(logic, t, 0); // something entered (use the entity_count condition for "while present")
             }
         }
+        for (CompiledTrigger t : thrown) {
+            JsonObject p = t.trigger().params();
+            int interval = Math.max(intParam(p, "check_interval_ticks", 10), limits.minAreaCheckIntervalTicks());
+            if (Math.floorMod(logic.ticksAlive + t.stepId().hashCode() + Long.hashCode(logic.host.anchorPos()) * 31L, interval) != 0) {
+                continue;
+            }
+            JsonObject area = p.get("area").orElse(null) instanceof JsonObject a ? a : null;
+            if (area == null) {
+                continue;
+            }
+            if (!areaWithin(area)) {
+                report("FA-RT-054", logic, "item_thrown_in_area area reaches beyond the server's limit " + limits.maxActionRadius());
+                continue;
+            }
+            if (!spend(logic)) {
+                continue;
+            }
+            Set<Integer> now = new HashSet<>(logic.host.itemsInArea(offsetPos(logic, area.get("center").orElse(null)), intParam(area, "radius", 0),
+                    p.get("item").orElse(null), p.get("fluid").orElse(null)));
+            Set<Integer> before = logic.itemsSeen.put(t.stepId(), now);
+            if (before != null && !before.containsAll(now)) {
+                fireOne(logic, t, 0); // a new item arrived (items there at the first look were already there)
+            }
+        }
+    }
+
+    /**
+     * A world event at {@code pos} ({@code explosion_nearby}, {@code lightning_struck}, {@code falling_block_landed}):
+     * rules whose range covers it check {@code extra} at the start of the next tick.
+     */
+    public void worldEvent(MachineLogic logic, String trigger, long pos, Predicate<JsonObject> extra) {
+        enqueue(logic, trigger, p -> {
+            if (p.get("area").orElse(null) instanceof JsonObject area) {
+                if (!areaWithin(area) || !withinBox(offsetPos(logic, area.get("center").orElse(null)), pos, intParam(area, "radius", 0))) {
+                    return false;
+                }
+            } else if (!withinBox(logic.host.anchorPos(), pos, intParam(p, "radius", 0))) {
+                return false;
+            }
+            return extra.test(p);
+        });
+    }
+
+    /** A cube of {@code radius} blocks around {@code center} (the same shape as an {@code Area}). */
+    static boolean withinBox(long center, long pos, int radius) {
+        return Math.abs(WorldActionPort.x(pos) - WorldActionPort.x(center)) <= radius
+                && Math.abs(WorldActionPort.y(pos) - WorldActionPort.y(center)) <= radius
+                && Math.abs(WorldActionPort.z(pos) - WorldActionPort.z(center)) <= radius;
     }
 
     /** Whether the day clock passed {@code target} going from {@code before} to {@code now} (jumps count once). */

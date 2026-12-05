@@ -88,8 +88,62 @@ public final class MachineLogicHost implements LogicRuntime.Host {
     }
 
     @Nullable
-    private Level level() {
+    Level level() {
         return level.get();
+    }
+
+    /** Where the machine is now (null while it has no place, as an item machine in a chest). */
+    @Nullable
+    BlockPos anchor() {
+        return spatialAvailable() ? anchor.get() : null;
+    }
+
+    static boolean blockIs(BlockState state, JsonValue matcher) {
+        return matches(state, matcher) == Tri.TRUE;
+    }
+
+    /** Most items one check looks at (a pile of thousands costs no more). */
+    static final int MAX_ITEMS_CHECKED = 256;
+
+    @Override
+    public java.util.List<Integer> itemsInArea(long center, int radius, @Nullable JsonValue item, @Nullable JsonValue fluid) {
+        if (!(level() instanceof net.minecraft.server.level.ServerLevel l) || !l.isLoaded(BlockPos.of(center))) {
+            return java.util.List.of();
+        }
+        java.util.List<Integer> ids = new java.util.ArrayList<>();
+        for (net.minecraft.world.entity.item.ItemEntity e : l.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
+                new net.minecraft.world.phys.AABB(BlockPos.of(center)).inflate(radius), net.minecraft.world.entity.Entity::isAlive)) {
+            if (ids.size() >= MAX_ITEMS_CHECKED) {
+                break;
+            }
+            if ((item == null || LogicServer.itemMatches(e.getItem(), item)) && (fluid == null || fluidIs(e.level().getFluidState(e.blockPosition()), fluid))) {
+                ids.add(e.getId());
+            }
+        }
+        return ids;
+    }
+
+    /** A {@code FluidMatcher}: a fluid id or {@code #tag} (flowing water counts as water). */
+    private static boolean fluidIs(net.minecraft.world.level.material.FluidState state, JsonValue matcher) {
+        if (state.isEmpty()) {
+            return false;
+        }
+        String ref = matcher instanceof JsonString s ? s.value()
+                : matcher instanceof JsonObject o ? o.get("tag").map(t -> t instanceof JsonString ts ? "#" + ts.value() : null)
+                        .orElseGet(() -> o.get("fluid").orElse(null) instanceof JsonString fs ? fs.value() : null) : null;
+        if (ref == null) {
+            return false;
+        }
+        if (ref.startsWith("#")) {
+            var tag = net.minecraft.resources.ResourceLocation.tryParse(ref.substring(1));
+            return tag != null && state.is(net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.FLUID, tag));
+        }
+        var id = net.minecraft.resources.ResourceLocation.tryParse(ref.contains(":") ? ref : "minecraft:" + ref);
+        if (id == null) {
+            return false;
+        }
+        var wanted = net.minecraft.core.registries.BuiltInRegistries.FLUID.get(id);
+        return state.getType().isSame(wanted);
     }
 
     /** The machine is a block of its own (block machines, controllers): it can emit redstone and light. */

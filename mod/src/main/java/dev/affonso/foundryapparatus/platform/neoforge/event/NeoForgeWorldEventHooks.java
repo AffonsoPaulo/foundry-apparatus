@@ -27,6 +27,24 @@ public final class NeoForgeWorldEventHooks {
     }
 
     public static void register() {
+        // world triggers of machine logic: handlers only queue, the rules run at the start of the next tick
+        NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.level.ExplosionEvent.Detonate.class, e -> {
+            if (e.getLevel() instanceof ServerLevel level) {
+                dev.affonso.foundryapparatus.mod.logic.LogicServer.explosion(level, e.getExplosion().center(), e.getExplosion().radius());
+            }
+        });
+        NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.entity.EntityJoinLevelEvent.class, e -> {
+            if (e.getLevel() instanceof ServerLevel level && !e.loadedFromDisk() && e.getEntity() instanceof net.minecraft.world.entity.LightningBolt bolt) {
+                dev.affonso.foundryapparatus.mod.logic.LogicServer.lightning(level, bolt.blockPosition());
+            }
+        });
+        NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent.class, e -> {
+            // landing, breaking into an item and timing out all discard the entity; unloading does not count
+            if (e.getLevel() instanceof ServerLevel level && e.getEntity() instanceof net.minecraft.world.entity.item.FallingBlockEntity falling
+                    && falling.getRemovalReason() == net.minecraft.world.entity.Entity.RemovalReason.DISCARDED) {
+                dev.affonso.foundryapparatus.mod.logic.LogicServer.fallingBlockStopped(level, falling.blockPosition(), falling.getBlockState());
+            }
+        });
         NeoForge.EVENT_BUS.addListener(BlockEvent.NeighborNotifyEvent.class, e -> {
             if (e.getLevel() instanceof ServerLevel level) {
                 MultiblockWorlds.onBlockChanged(level, e.getPos());

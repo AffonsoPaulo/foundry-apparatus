@@ -336,4 +336,84 @@ public final class LogicRuntimeGameTests {
             });
         });
     }
+
+    /** explosion_nearby honours its radius and min_power; lightning_struck hears a bolt in range. */
+    @GameTest(template = "empty_3x3x3", timeoutTicks = 120)
+    public static void explosionsAndLightningInRangeFireTheirRules(GameTestHelper helper) {
+        ApparatusInstance machine = place(helper, Direction.NORTH).instance().orElseThrow();
+        var level = helper.getLevel();
+        helper.runAfterDelay(5, () -> {
+            var near = net.minecraft.world.phys.Vec3.atCenterOf(helper.absolutePos(POS.above(2)));
+            // no blocks broken, too weak to reach anything else
+            level.explode(null, near.x, near.y, near.z, 0.3f, net.minecraft.world.level.Level.ExplosionInteraction.NONE); // below min_power
+            var far = net.minecraft.world.phys.Vec3.atCenterOf(helper.absolutePos(POS.above(5)));
+            level.explode(null, far.x, far.y, far.z, 1.0f, net.minecraft.world.level.Level.ExplosionInteraction.NONE); // out of range
+            helper.runAfterDelay(5, () -> {
+                level.explode(null, near.x, near.y, near.z, 1.0f, net.minecraft.world.level.Level.ExplosionInteraction.NONE);
+                var bolt = net.minecraft.world.entity.EntityType.LIGHTNING_BOLT.create(level);
+                bolt.setVisualOnly(true); // no fire, no damage to the neighbours
+                bolt.moveTo(near);
+                level.addFreshEntity(bolt);
+                helper.runAfterDelay(10, () -> {
+                    helper.assertTrue(number(machine, "booms") == 1, "only the strong, near explosion counts, got " + number(machine, "booms"));
+                    helper.assertTrue(number(machine, "bolts") == 1, "the bolt in range, got " + number(machine, "bolts"));
+                    helper.succeed();
+                });
+            });
+        });
+    }
+
+    /** A falling block landing in the area fires once; an item thrown in from outside fires, another item does not. */
+    @GameTest(template = "empty_12x3x12", timeoutTicks = 200)
+    public static void landingBlocksAndThrownItemsFireTheirRules(GameTestHelper helper) {
+        ApparatusInstance machine = place(helper, Direction.NORTH).instance().orElseThrow();
+        helper.runAfterDelay(20, () -> { // past the first look of the item area
+            helper.setBlock(POS.above(2), net.minecraft.world.level.block.Blocks.SAND); // under the test's roof
+            // the test world runs neither the sand's block tick nor entity ticks (no player nearby): do what they do
+            var sand = net.minecraft.world.entity.item.FallingBlockEntity.fall(helper.getLevel(), helper.absolutePos(POS.above(2)),
+                    net.minecraft.world.level.block.Blocks.SAND.defaultBlockState());
+            var diamond = new net.minecraft.world.entity.item.ItemEntity(helper.getLevel(), helper.absolutePos(POS).getX() + 0.5,
+                    helper.absolutePos(POS).getY() + 2.4, helper.absolutePos(POS).getZ() + 2.8, new net.minecraft.world.item.ItemStack(
+                            net.minecraft.world.item.Items.DIAMOND)); // thrown from outside the area (south of it), flying in
+            diamond.setDeltaMovement(0, 0.1, -0.22);
+            diamond.setPickUpDelay(32767);
+            helper.getLevel().addFreshEntity(diamond);
+            tickEntities(helper, 50, sand, diamond); // the sand lands: places the block and is discarded, as in a ticking chunk
+            helper.runAfterDelay(60, () -> {
+                helper.assertTrue(helper.getBlockState(POS.above()).is(net.minecraft.world.level.block.Blocks.SAND), "the sand fell onto the machine");
+                helper.assertTrue(number(machine, "landed") == 1, "the sand landed once, got " + number(machine, "landed"));
+                helper.assertTrue(number(machine, "thrown") == 1, "the diamond came in, got " + number(machine, "thrown") + " at "
+                        + diamond.position().subtract(net.minecraft.world.phys.Vec3.atLowerCornerOf(helper.absolutePos(POS))) + " removed " + diamond.isRemoved());
+                var stick = new net.minecraft.world.entity.item.ItemEntity(helper.getLevel(), helper.absolutePos(POS).getX() + 0.5,
+                        helper.absolutePos(POS).getY() + 1.2, helper.absolutePos(POS).getZ() + 0.5,
+                        new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STICK));
+                stick.setPickUpDelay(32767);
+                helper.getLevel().addFreshEntity(stick);
+                // a falling block that vanishes without landing (broken, timed out) left no block: not a landing
+                helper.setBlock(POS.east().above(2), net.minecraft.world.level.block.Blocks.SAND);
+                net.minecraft.world.entity.item.FallingBlockEntity.fall(helper.getLevel(), helper.absolutePos(POS.east().above(2)),
+                        net.minecraft.world.level.block.Blocks.SAND.defaultBlockState()).discard();
+                helper.runAfterDelay(30, () -> {
+                    helper.assertTrue(number(machine, "thrown") == 1, "a stick is not a diamond, got " + number(machine, "thrown"));
+                    helper.assertTrue(number(machine, "landed_any") == 1, "a block that vanished did not land, got " + number(machine, "landed_any"));
+                    helper.succeed();
+                });
+            });
+        });
+    }
+
+    /** Ticks entities once per game tick for {@code ticks} ticks (the test world does not tick them without a player). */
+    private static void tickEntities(GameTestHelper helper, int ticks, net.minecraft.world.entity.Entity... entities) {
+        if (ticks <= 0) {
+            return;
+        }
+        helper.runAfterDelay(1, () -> {
+            for (var e : entities) {
+                if (!e.isRemoved()) {
+                    e.tick();
+                }
+            }
+            tickEntities(helper, ticks - 1, entities);
+        });
+    }
 }

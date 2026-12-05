@@ -52,6 +52,41 @@
       "min": 0,
       "max": 1000,
       "default": 0
+    },
+    {
+      "name": "booms",
+      "type": "number",
+      "min": 0,
+      "max": 1000,
+      "default": 0
+    },
+    {
+      "name": "bolts",
+      "type": "number",
+      "min": 0,
+      "max": 1000,
+      "default": 0
+    },
+    {
+      "name": "landed",
+      "type": "number",
+      "min": 0,
+      "max": 1000,
+      "default": 0
+    },
+    {
+      "name": "thrown",
+      "type": "number",
+      "min": 0,
+      "max": 1000,
+      "default": 0
+    },
+    {
+      "name": "landed_any",
+      "type": "number",
+      "min": 0,
+      "max": 1000,
+      "default": 0
     }
   ],
   "logic": {
@@ -352,6 +387,121 @@
             "type": "add_variable",
             "params": {
               "variable": "visitors",
+              "amount": 1
+            }
+          }
+        ]
+      },
+      {
+        "id": "boom",
+        "trigger": {
+          "type": "explosion_nearby",
+          "params": {
+            "radius": 2,
+            "min_power": 0.5
+          }
+        },
+        "actions": [
+          {
+            "type": "add_variable",
+            "params": {
+              "variable": "booms",
+              "amount": 1
+            }
+          }
+        ]
+      },
+      {
+        "id": "bolt",
+        "trigger": {
+          "type": "lightning_struck",
+          "params": {
+            "radius": 2
+          }
+        },
+        "actions": [
+          {
+            "type": "add_variable",
+            "params": {
+              "variable": "bolts",
+              "amount": 1
+            }
+          }
+        ]
+      },
+      {
+        "id": "land",
+        "trigger": {
+          "type": "falling_block_landed",
+          "params": {
+            "area": {
+              "center": [
+                0,
+                1,
+                0
+              ],
+              "radius": 1
+            },
+            "block": "minecraft:sand"
+          }
+        },
+        "actions": [
+          {
+            "type": "add_variable",
+            "params": {
+              "variable": "landed",
+              "amount": 1
+            }
+          }
+        ]
+      },
+      {
+        "id": "throw",
+        "trigger": {
+          "type": "item_thrown_in_area",
+          "params": {
+            "area": {
+              "center": [
+                0,
+                0,
+                0
+              ],
+              "radius": 1
+            },
+            "item": "minecraft:diamond",
+            "check_interval_ticks": 5
+          }
+        },
+        "actions": [
+          {
+            "type": "add_variable",
+            "params": {
+              "variable": "thrown",
+              "amount": 1
+            }
+          }
+        ]
+      },
+      {
+        "id": "land_any",
+        "trigger": {
+          "type": "falling_block_landed",
+          "params": {
+            "area": {
+              "center": [
+                0,
+                1,
+                0
+              ],
+              "radius": 1
+            }
+          }
+        },
+        "actions": [
+          {
+            "type": "add_variable",
+            "params": {
+              "variable": "landed_any",
               "amount": 1
             }
           }

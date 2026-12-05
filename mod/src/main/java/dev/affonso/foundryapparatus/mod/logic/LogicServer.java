@@ -35,6 +35,10 @@ public final class LogicServer {
     private static LogicRuntime runtime;
     private static final Map<ApparatusInstance, MachineLogic> BY_MACHINE = new IdentityHashMap<>();
     private static final Map<String, long[]> LAST_REPORT = new HashMap<>();
+    /** Machines with explosion, lightning or landing rules, with their host (where they are): only these hear world events. */
+    private static final Map<MachineLogic, LogicRuntime.Host> EVENT_LISTENERS = new IdentityHashMap<>();
+    /** World events reach no rule farther than this from the machine (largest radius plus the largest area offset). */
+    static final int EVENT_REACH = 32 + 64;
     private static long tick;
 
     private LogicServer() {
@@ -47,6 +51,7 @@ public final class LogicServer {
 
     public static synchronized void start() {
         BY_MACHINE.clear();
+        EVENT_LISTENERS.clear();
         LAST_REPORT.clear();
         runtime = new LogicRuntime(LogicSafetyLimits.of(PlatformServices.get().settings().logicLimits()), RandomGenerator.getDefault(),
                 LogicServer::log, (machine, storage, entry, insert) -> RuntimeSnapshotHolder.active()
@@ -55,6 +60,7 @@ public final class LogicServer {
 
     public static synchronized void stop() {
         BY_MACHINE.clear();
+        EVENT_LISTENERS.clear();
         runtime = null;
     }
 
@@ -80,7 +86,10 @@ public final class LogicServer {
             return null;
         }
         Optional<MachineLogic> logic = runtime.attach(machine, plan, host);
-        logic.ifPresent(l -> BY_MACHINE.put(machine, l));
+        logic.ifPresent(l -> {
+            BY_MACHINE.put(machine, l);
+            listen(l, host);
+        });
         return logic.orElse(null);
     }
 
@@ -89,6 +98,7 @@ public final class LogicServer {
         if (logic != null && runtime != null) {
             runtime.detach(logic);
             BY_MACHINE.remove(logic.machine());
+            EVENT_LISTENERS.remove(logic);
         }
     }
 
@@ -114,6 +124,8 @@ public final class LogicServer {
         }
         MachineLogic fresh = runtime.rebind(old, plan);
         BY_MACHINE.put(machine, fresh);
+        EVENT_LISTENERS.remove(old);
+        listen(fresh, host);
         return fresh;
     }
 
@@ -121,6 +133,54 @@ public final class LogicServer {
     public static void tick(@Nullable MachineLogic logic) {
         if (logic != null && runtime != null && logic.needsTick()) {
             runtime.tick(logic);
+        }
+    }
+
+    private static void listen(MachineLogic logic, LogicRuntime.Host host) {
+        if (host instanceof MachineLogicHost && LogicRuntime.WORLD_EVENTS.stream().anyMatch(t -> runtime.subscribes(logic, t))) {
+            EVENT_LISTENERS.put(logic, host);
+        }
+    }
+
+    /** An explosion went off at {@code center} with this power (its radius): {@code explosion_nearby} rules in range. */
+    public static void explosion(net.minecraft.server.level.ServerLevel level, net.minecraft.world.phys.Vec3 center, float power) {
+        net.minecraft.core.BlockPos at = net.minecraft.core.BlockPos.containing(center);
+        worldEvent(level, "explosion_nearby", at, p -> !(p.get("min_power").orElse(null) instanceof dev.affonso.foundryapparatus.core.json.JsonValue.JsonNumber n)
+                || power >= n.value().doubleValue());
+    }
+
+    /** A lightning bolt struck at {@code at}: {@code lightning_struck} rules in range. */
+    public static void lightning(net.minecraft.server.level.ServerLevel level, net.minecraft.core.BlockPos at) {
+        worldEvent(level, "lightning_struck", at, p -> true);
+    }
+
+    /**
+     * A falling block stopped at {@code at}: it counts as landed only if, when the rule runs, the block it carried is there
+     * (a block that broke into an item or timed out left nothing).
+     */
+    public static void fallingBlockStopped(net.minecraft.server.level.ServerLevel level, net.minecraft.core.BlockPos at,
+            net.minecraft.world.level.block.state.BlockState carried) {
+        worldEvent(level, "falling_block_landed", at, p -> {
+            net.minecraft.world.level.block.state.BlockState there = level.isLoaded(at) ? level.getBlockState(at) : null;
+            if (there == null || !there.is(carried.getBlock())) {
+                return false;
+            }
+            return !(p.get("block").orElse(null) instanceof dev.affonso.foundryapparatus.core.json.JsonValue matcher)
+                    || MachineLogicHost.blockIs(there, matcher);
+        });
+    }
+
+    private static void worldEvent(net.minecraft.server.level.ServerLevel level, String trigger, net.minecraft.core.BlockPos at,
+            java.util.function.Predicate<dev.affonso.foundryapparatus.core.json.JsonValue.JsonObject> extra) {
+        if (runtime == null || EVENT_LISTENERS.isEmpty()) {
+            return;
+        }
+        for (Map.Entry<MachineLogic, LogicRuntime.Host> e : EVENT_LISTENERS.entrySet()) {
+            MachineLogicHost host = (MachineLogicHost) e.getValue();
+            net.minecraft.core.BlockPos anchor = host.anchor();
+            if (host.level() == level && anchor != null && anchor.closerThan(at, EVENT_REACH) && runtime.subscribes(e.getKey(), trigger)) {
+                runtime.worldEvent(e.getKey(), trigger, at.asLong(), extra);
+            }
         }
     }
 
