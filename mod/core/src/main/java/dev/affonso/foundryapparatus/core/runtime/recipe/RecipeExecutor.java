@@ -147,6 +147,15 @@ public final class RecipeExecutor {
     }
 
     /** Consumes the {@code START} inputs (call after {@link #canStart}). */
+    /**
+     * Inserts ({@code input == false}) or extracts ({@code input == true}) one resource entry, all or nothing, with the
+     * same matching and capacity rules as recipe inputs and outputs (machine logic's {@code insert_resource} and
+     * {@code extract_resource}).
+     */
+    public Attempt applyOne(Map<String, ResourceStorage> storages, ResourceEntry entry, boolean input) {
+        return transaction(storages, List.of(new Op(entry, input, 1.0)), UpgradeModifiers.NONE, true);
+    }
+
     public Attempt start(Map<String, ResourceStorage> storages, MachineRecipe recipe, UpgradeModifiers modifiers) {
         return transaction(storages, inputs(recipe, ConsumptionTiming.START), modifiers, true);
     }

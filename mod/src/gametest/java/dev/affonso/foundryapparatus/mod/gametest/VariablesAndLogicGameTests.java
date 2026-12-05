@@ -94,8 +94,10 @@ public final class VariablesAndLogicGameTests {
         helper.assertTrue(!click(player, 999, "lock"), "another container id is refused");
         helper.assertTrue(!click(player, 81, "nope"), "a widget that is not a button of the layout is refused");
         helper.assertTrue(!click(player, 81, "heat_bar"), "a widget without an operation is refused");
-        helper.assertTrue(!click(player, 81, "vent") && machine.variables().value("locked").orElse(null).equals(false),
-                "fire_trigger does nothing until logic runs");
+        machine.setVariable("heat", 500.0);
+        helper.assertTrue(click(player, 81, "vent") && machine.variables().value("heat").orElse(null).equals(0.0),
+                "fire_trigger fires the logic's gui_button rule (the press vents its heat)");
+        helper.assertTrue(machine.variables().value("locked").orElse(null).equals(false), "a trigger button writes no variable itself");
         helper.assertTrue(click(player, 81, "lock") && Boolean.TRUE.equals(machine.variables().value("locked").orElse(null)), "toggled on");
         helper.assertTrue(!click(player, 81, "lock") && Boolean.TRUE.equals(machine.variables().value("locked").orElse(null)),
                 "a second click in the same tick waits for the cooldown");

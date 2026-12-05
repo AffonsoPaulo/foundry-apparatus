@@ -1,5 +1,8 @@
 package dev.affonso.foundryapparatus.core.runtime.logic;
 
+import dev.affonso.foundryapparatus.core.model.RecipeDefinition;
+import dev.affonso.foundryapparatus.core.model.StorageSlotSpec;
+import dev.affonso.foundryapparatus.core.json.SourceSpan;
 import dev.affonso.foundryapparatus.core.api.Identifier;
 import dev.affonso.foundryapparatus.core.json.JsonValue;
 import dev.affonso.foundryapparatus.core.json.JsonValue.JsonArray;
@@ -57,8 +60,7 @@ public final class LogicRuntime {
     private static final String NS = "foundry_apparatus";
 
     /** Built-in types this runtime does not execute yet; they do nothing (traced) until their executor exists. */
-    public static final Set<String> NOT_EXECUTED_YET = Set.of("insert_resource", "extract_resource", "set_redstone_output",
-            "set_light_level", "block_at");
+    public static final Set<String> NOT_EXECUTED_YET = Set.of("set_redstone_output", "set_light_level");
 
     /** Triggers this runtime fires itself (machine lifecycle, intervals, buttons, custom events). */
     public static final Set<String> CORE_TRIGGERS = Set.of("recipe_started", "recipe_completed", "state_changed", "formed", "disassembled",
@@ -91,6 +93,28 @@ public final class LogicRuntime {
         default Optional<HolderAnchor> holderAnchor() {
             return Optional.empty();
         }
+
+        /**
+         * The block at an offset from the anchor, rotated with the machine's facing (the contract's {@code RelPos}); the
+         * default does not rotate.
+         */
+        default long offset(int dx, int dy, int dz) {
+            long a = anchorPos();
+            return WorldActionPort.pack(WorldActionPort.x(a) + dx, WorldActionPort.y(a) + dy, WorldActionPort.z(a) + dz);
+        }
+
+        /** Whether the block at {@code pos} matches a {@code BlockMatcher}; unknown when it cannot be read (unloaded). */
+        default Tri blockMatches(long pos, JsonValue matcher) {
+            return Tri.UNKNOWN;
+        }
+    }
+
+    /** Puts a resource into a machine's storage or takes it out, all or nothing (the engine's recipe rules). */
+    @FunctionalInterface
+    public interface ResourceTransfer {
+        boolean transfer(ApparatusInstance machine, String storage, RecipeDefinition.ResourceEntry entry, boolean insert);
+
+        ResourceTransfer NONE = (m, s, e, i) -> false;
     }
 
     /** One attached machine: its plan, delay queue, cooldowns and trace. */
@@ -105,6 +129,8 @@ public final class LogicRuntime {
         private final Map<String, Long> nextInterval = new HashMap<>();
         private final ExecutionTraceRingBuffer trace = new ExecutionTraceRingBuffer();
         private long ticksAlive;
+        /** Detached (unloaded, replaced, reloaded away): a run in progress stops at its next step. */
+        private boolean detached;
         private long stepsTick = Long.MIN_VALUE;
         private int stepsUsed;
         private int depth;
@@ -148,10 +174,23 @@ public final class LogicRuntime {
     private int globalSteps;
     private boolean deferredReported;
 
+    private final ResourceTransfer transfer;
+    private int attached;
+
     public LogicRuntime(LogicSafetyLimits limits, RandomGenerator random, Consumer<LogicReport> reports) {
+        this(limits, random, reports, ResourceTransfer.NONE);
+    }
+
+    public LogicRuntime(LogicSafetyLimits limits, RandomGenerator random, Consumer<LogicReport> reports, ResourceTransfer transfer) {
         this.limits = limits;
         this.random = random;
         this.reports = reports;
+        this.transfer = transfer;
+    }
+
+    /** How many machines are attached (tests: every unload path must detach). */
+    public int attachedCount() {
+        return attached;
     }
 
     public LogicSafetyLimits limits() {
@@ -184,11 +223,17 @@ public final class LogicRuntime {
         }
         machine.setScheduledActionsSource(logic.queue::encode);
         machine.setLifecycleListener((m, e) -> onEvent(logic, e));
+        attached++;
         return Optional.of(logic);
     }
 
     /** The machine unloaded or its state is being replaced: stops listening and frees its share of the global cap. */
     public void detach(MachineLogic logic) {
+        if (logic.detached) {
+            return;
+        }
+        logic.detached = true;
+        attached--;
         logic.machine.setLifecycleListener(null);
         logic.machine.setScheduledActionsSource(null);
         logic.queue.release();
@@ -212,6 +257,7 @@ public final class LogicRuntime {
         fresh.nextInterval.putAll(old.nextInterval); // a reload keeps interval timers running
         old.machine.setScheduledActionsSource(fresh.queue::encode);
         old.machine.setLifecycleListener((m, e) -> onEvent(fresh, e));
+        attached++;
         return fresh;
     }
 
@@ -403,7 +449,7 @@ public final class LogicRuntime {
 
     private void execute(MachineLogic logic, List<PlanNode> nodes, List<ConditionOutcome> conditions, List<ActionOutcome> actions) {
         for (PlanNode node : nodes) {
-            if (!spend(logic)) {
+            if (logic.detached || !spend(logic)) {
                 return;
             }
             switch (node) {
@@ -488,6 +534,19 @@ public final class LogicRuntime {
             }
 
             @Override
+            public Tri blockAt(JsonObject params) {
+                if (!logic.host.spatialAvailable() || !params.has("block")) {
+                    return Tri.UNKNOWN;
+                }
+                JsonValue offset = params.get("offset").orElse(null);
+                if (offset != null && !withinRadius(offset)) {
+                    report("FA-RT-054", logic, "block_at reaches beyond the server's limit " + limits.maxActionRadius());
+                    return Tri.UNKNOWN;
+                }
+                return logic.host.blockMatches(offsetPos(logic, offset), params.get("block").orElseThrow());
+            }
+
+            @Override
             public OptionalInt entityCount(JsonObject area, Optional<String> entity) {
                 if (!logic.host.spatialAvailable()) {
                     return OptionalInt.empty();
@@ -537,6 +596,12 @@ public final class LogicRuntime {
                     String event = str(p, "event");
                     fire(logic, Identifier.of(NS, "custom_event"), q -> event != null && event.equals(str(q, "event")));
                     applied = true;
+                }
+                case "insert_resource", "extract_resource" -> {
+                    applied = resource(logic, p, type.path().startsWith("insert"));
+                    if (!applied) {
+                        blocked = "refused";
+                    }
                 }
                 case "place_block", "break_block", "transform_block" -> blocked = block(logic, type, p);
                 case "drop_item", "spawn_entity", "damage_entities", "apply_effect", "controlled_explosion" -> blocked = entity(logic, type, p);
@@ -665,15 +730,39 @@ public final class LogicRuntime {
     }
 
     private static long offsetPos(MachineLogic logic, JsonValue offset) {
-        long anchor = logic.host.anchorPos();
         if (!(offset instanceof JsonArray a) || a.elements().size() != 3) {
-            return anchor;
+            return logic.host.anchorPos();
         }
         int[] d = new int[3];
         for (int i = 0; i < 3; i++) {
             d[i] = a.elements().get(i) instanceof JsonNumber n ? (int) n.doubleValue() : 0;
         }
-        return WorldActionPort.pack(WorldActionPort.x(anchor) + d[0], WorldActionPort.y(anchor) + d[1], WorldActionPort.z(anchor) + d[2]);
+        return logic.host.offset(d[0], d[1], d[2]);
+    }
+
+    /** {@code insert_resource} / {@code extract_resource}: one {@code ResourceAmount}, all or nothing. */
+    private boolean resource(MachineLogic logic, JsonObject p, boolean insert) {
+        String storage = str(p, "storage");
+        if (storage == null || !(p.get("resource").orElse(null) instanceof JsonObject r)) {
+            return false;
+        }
+        String type = str(r, "type");
+        String id = str(r, "id");
+        String tag = str(r, "tag");
+        if (type == null || !(r.get("amount").orElse(null) instanceof JsonNumber amount) || amount.doubleValue() < 1) {
+            return false;
+        }
+        Optional<Identifier> typeId = Identifier.tryParse(type.contains(":") ? type : NS + ":" + type);
+        Optional<Identifier> ref = id != null ? Identifier.tryParse(id.contains(":") ? id : "minecraft:" + id)
+                : tag != null ? Identifier.tryParse(tag.startsWith("#") ? tag.substring(1) : tag) : Optional.empty();
+        if (typeId.isEmpty() || (id != null || tag != null) && ref.isEmpty()) {
+            return false;
+        }
+        SourceSpan span = SourceSpan.file("logic");
+        Optional<StorageSlotSpec.ResourceRef> resource = ref.map(x -> new StorageSlotSpec.ResourceRef(x, id == null, span));
+        RecipeDefinition.ResourceEntry entry = new RecipeDefinition.ResourceEntry(typeId.get(), resource, (long) amount.doubleValue(),
+                OptionalDouble.empty(), RecipeDefinition.ConsumptionTiming.END, Optional.of(storage), span);
+        return transfer.transfer(logic.machine, storage, entry, insert);
     }
 
     // ------------------------------------------------------------------------------------------ params

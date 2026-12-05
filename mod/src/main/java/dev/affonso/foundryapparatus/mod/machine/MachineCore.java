@@ -50,11 +50,20 @@ public final class MachineCore {
         /** The instance was just built (from scratch or from the saved envelope). */
         default void onBuilt(ApparatusInstance created) {
         }
+
+        /** Where the machine's logic sees the world from; null: the machine runs no logic. */
+        @Nullable
+        default dev.affonso.foundryapparatus.core.runtime.logic.LogicRuntime.Host logicHost() {
+            return null;
+        }
     }
 
     private final Owner owner;
     private ApparatusInstance instance;
     private CompoundTag pendingEnvelope;
+    /** The machine's logic, while it runs (spec 003). */
+    @Nullable
+    private dev.affonso.foundryapparatus.core.runtime.logic.LogicRuntime.MachineLogic logic;
 
     public MachineCore(Owner owner) {
         this.owner = owner;
@@ -109,6 +118,10 @@ public final class MachineCore {
         instance = created;
         RuntimeSnapshotHolder.track(owner);
         owner.onBuilt(created);
+        var host = owner.logicHost();
+        if (host != null) {
+            logic = dev.affonso.foundryapparatus.mod.logic.LogicServer.attach(created, active.get(), host);
+        }
         if (resetVariables) {
             owner.callbacks().onPersistDirty(); // again now the instance is in place: the reset is saved, reported only once
         }
@@ -124,6 +137,8 @@ public final class MachineCore {
         boolean had = instance != null;
         if (had) {
             RuntimeSnapshotHolder.untrack(owner);
+            dev.affonso.foundryapparatus.mod.logic.LogicServer.detach(logic); // its saved steps go with the replaced state
+            logic = null;
         }
         pendingEnvelope = envelope.copy();
         instance = null;
@@ -141,6 +156,13 @@ public final class MachineCore {
     /** The machine is gone: reloads stop reaching it. */
     public void release() {
         RuntimeSnapshotHolder.untrack(owner);
+        dev.affonso.foundryapparatus.mod.logic.LogicServer.detach(logic);
+        logic = null;
+    }
+
+    /** One tick of the machine's logic: delayed steps and intervals (also while recipes sleep). */
+    public void logicTick() {
+        dev.affonso.foundryapparatus.mod.logic.LogicServer.tick(logic);
     }
 
     /** Follows a reload commit: same definition, new generation and recipe index; a removed active recipe is cancelled. */
@@ -154,8 +176,21 @@ public final class MachineCore {
             return Optional.empty();
         }
         Optional<Identifier> running = instance.activeRecipe().map(r -> r.recipeId());
-        boolean cancelled = active.engine().rebindSnapshot(instance, definition.get(), active.generation(), active.index(),
-                previous.map(RuntimeSnapshotHolder.Active::index)).recipeCancelled();
+        // events wait until the machine and its logic both follow the reload: listeners see the new plan
+        boolean[] rebound = {false};
+        ApparatusInstance machine = instance;
+        machine.runHoldingEvents(() -> {
+            rebound[0] = active.engine().rebindSnapshot(machine, definition.get(), active.generation(), active.index(),
+                    previous.map(RuntimeSnapshotHolder.Active::index)).recipeCancelled();
+            var host = owner.logicHost();
+            if (host == null) {
+                dev.affonso.foundryapparatus.mod.logic.LogicServer.detach(logic);
+                logic = null;
+            } else {
+                logic = dev.affonso.foundryapparatus.mod.logic.LogicServer.rebind(machine, logic, active, host);
+            }
+        });
+        boolean cancelled = rebound[0];
         if (!cancelled || running.isEmpty()) {
             return Optional.empty();
         }

@@ -64,6 +64,11 @@ public final class ConditionEvaluator {
         default OptionalInt entityCount(JsonObject area, Optional<String> entity) {
             return OptionalInt.empty();
         }
+
+        /** {@code block_at}: whether the block at the params' offset matches; unknown where the world is not visible. */
+        default Tri blockAt(JsonObject params) {
+            return Tri.UNKNOWN;
+        }
     }
 
     /** A context with variables only (recipe conditions). */
@@ -123,7 +128,8 @@ public final class ConditionEvaluator {
                 yield r;
             }
             case "not" -> params.get("condition").map(n -> evaluate(n, ctx).not()).orElse(Tri.UNKNOWN);
-            default -> Tri.UNKNOWN; // block_at and add-on types: not evaluated here
+            case "block_at" -> ctx.blockAt(params);
+            default -> Tri.UNKNOWN; // add-on types: not evaluated here
         };
     }
 

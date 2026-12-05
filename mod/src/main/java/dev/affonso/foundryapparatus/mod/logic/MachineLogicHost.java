@@ -1,0 +1,183 @@
+package dev.affonso.foundryapparatus.mod.logic;
+
+import dev.affonso.foundryapparatus.core.json.JsonValue;
+import dev.affonso.foundryapparatus.core.json.JsonValue.JsonObject;
+import dev.affonso.foundryapparatus.core.json.JsonValue.JsonString;
+import dev.affonso.foundryapparatus.core.runtime.logic.LogicRuntime;
+import dev.affonso.foundryapparatus.core.runtime.logic.WorldActionPort;
+import dev.affonso.foundryapparatus.core.runtime.port.EnvironmentSnapshot;
+import dev.affonso.foundryapparatus.core.runtime.variables.ConditionEvaluator.Tri;
+import java.util.List;
+import java.util.function.Supplier;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LightLayer;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.Property;
+import org.jetbrains.annotations.Nullable;
+
+/**
+ * Where a machine's logic sees the world from: its anchor block, the rotation its offsets turn with (the contract's
+ * {@code RelPos} is relative to the machine's facing), the environment (read at most once per tick) and block reads that
+ * never load a chunk.
+ */
+public final class MachineLogicHost implements LogicRuntime.Host {
+
+    /** Turns a machine-local offset into a world delta. */
+    @FunctionalInterface
+    public interface Rotation {
+        int[] apply(int dx, int dy, int dz);
+
+        Rotation NONE = (x, y, z) -> new int[] {x, y, z};
+    }
+
+    private final Supplier<Level> level;
+    private final Supplier<BlockPos> anchor;
+    private final Supplier<Rotation> rotation;
+    private final Supplier<Boolean> spatial;
+    private final WorldActionPort world;
+    private EnvironmentSnapshot environment;
+    private long environmentTick = Long.MIN_VALUE;
+
+    public MachineLogicHost(Supplier<Level> level, Supplier<BlockPos> anchor, Supplier<Rotation> rotation, Supplier<Boolean> spatial) {
+        this.level = level;
+        this.anchor = anchor;
+        this.rotation = rotation;
+        this.spatial = spatial;
+        this.world = new MinecraftWorldActionPort(level);
+    }
+
+    /** Offsets of a block machine turn with its front (north is the unrotated frame, like vanilla). */
+    public static Rotation facing(Direction front) {
+        return switch (front) {
+            case NORTH -> Rotation.NONE;
+            case SOUTH -> (x, y, z) -> new int[] {-x, y, -z};
+            case EAST -> (x, y, z) -> new int[] {-z, y, x};
+            case WEST -> (x, y, z) -> new int[] {z, y, -x};
+            case UP -> (x, y, z) -> new int[] {x, -z, y};
+            case DOWN -> (x, y, z) -> new int[] {x, z, -y};
+        };
+    }
+
+    /** Offsets of a structure turn with the orientation it was built in (row-major orientation matrix). */
+    public static Rotation matrix(List<Integer> m) {
+        return (x, y, z) -> new int[] {
+                m.get(0) * x + m.get(1) * y + m.get(2) * z,
+                m.get(3) * x + m.get(4) * y + m.get(5) * z,
+                m.get(6) * x + m.get(7) * y + m.get(8) * z};
+    }
+
+    @Nullable
+    private Level level() {
+        return level.get();
+    }
+
+    @Override
+    public long anchorPos() {
+        BlockPos pos = anchor.get();
+        return pos == null ? 0 : pos.asLong();
+    }
+
+    @Override
+    public long offset(int dx, int dy, int dz) {
+        int[] d = rotation.get().apply(dx, dy, dz);
+        BlockPos pos = anchor.get();
+        return pos == null ? 0 : pos.offset(d[0], d[1], d[2]).asLong();
+    }
+
+    @Override
+    public EnvironmentSnapshot environment() {
+        Level l = level();
+        BlockPos pos = anchor.get();
+        if (l == null || pos == null) {
+            return EnvironmentSnapshot.NONE;
+        }
+        if (environment == null || environmentTick != l.getGameTime()) {
+            environmentTick = l.getGameTime();
+            var biome = l.getBiome(pos).unwrapKey().map(k -> LogicServer.id(k.location())).orElse(EnvironmentSnapshot.NONE.biome());
+            environment = new EnvironmentSnapshot(biome, LogicServer.id(l.dimension().location()), l.isRaining(), l.isThundering(),
+                    l.getDayTime(), l.getBrightness(LightLayer.SKY, pos), l.getBrightness(LightLayer.BLOCK, pos), l.getBestNeighborSignal(pos));
+        }
+        return environment;
+    }
+
+    @Override
+    public WorldActionPort world() {
+        return world;
+    }
+
+    @Override
+    public boolean spatialAvailable() {
+        return level() != null && anchor.get() != null && spatial.get();
+    }
+
+    @Override
+    public Tri blockMatches(long packed, JsonValue matcher) {
+        Level l = level();
+        BlockPos pos = BlockPos.of(packed);
+        if (l == null || !l.isLoaded(pos)) {
+            return Tri.UNKNOWN;
+        }
+        return matches(l.getBlockState(pos), matcher);
+    }
+
+    /** A {@code BlockMatcher}: {@code "id"}, {@code "#tag"}, or {@code {"block"|"tag", "properties"}}. */
+    static Tri matches(BlockState state, JsonValue matcher) {
+        String ref;
+        JsonObject properties = null;
+        if (matcher instanceof JsonString s) {
+            ref = s.value();
+        } else if (matcher instanceof JsonObject o) {
+            if (o.get("block").orElse(null) instanceof JsonString b) {
+                ref = b.value();
+            } else if (o.get("tag").orElse(null) instanceof JsonString t) {
+                ref = t.value().startsWith("#") ? t.value() : "#" + t.value();
+            } else {
+                ref = null;
+            }
+            properties = o.get("properties").orElse(null) instanceof JsonObject p ? p : null;
+        } else {
+            return Tri.UNKNOWN;
+        }
+        if (ref == null) {
+            return Tri.UNKNOWN;
+        }
+        boolean kind;
+        if (ref.startsWith("#")) {
+            ResourceLocation tag = ResourceLocation.tryParse(ref.substring(1));
+            if (tag == null) {
+                return Tri.UNKNOWN;
+            }
+            kind = state.is(TagKey.create(Registries.BLOCK, tag));
+        } else {
+            ResourceLocation id = ResourceLocation.tryParse(ref.contains(":") ? ref : "minecraft:" + ref);
+            if (id == null) {
+                return Tri.UNKNOWN;
+            }
+            kind = BuiltInRegistries.BLOCK.getKey(state.getBlock()).equals(id);
+        }
+        if (!kind || properties == null) {
+            return kind ? Tri.TRUE : Tri.FALSE;
+        }
+        for (var e : properties.members().entrySet()) {
+            Property<?> property = state.getBlock().getStateDefinition().getProperty(e.getKey());
+            JsonValue v = e.getValue().value();
+            String wanted = v instanceof JsonString s ? s.value()
+                    : v instanceof JsonValue.JsonBoolean bool ? String.valueOf(bool.value())
+                    : v instanceof JsonValue.JsonNumber n ? Long.toString((long) n.doubleValue()) : "";
+            if (property == null || !name(state, property).equals(wanted)) {
+                return Tri.FALSE;
+            }
+        }
+        return Tri.TRUE;
+    }
+
+    private static <T extends Comparable<T>> String name(BlockState state, Property<T> property) {
+        return property.getName(state.getValue(property));
+    }
+}

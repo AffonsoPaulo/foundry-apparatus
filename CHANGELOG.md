@@ -7,6 +7,7 @@ before 1.0.0, any release may change the pack format without a migration.
 
 ### Added
 
+- Machine logic is wired into block, structure and item machines (still off for players until the world triggers and world actions land): delayed steps survive saving and reloads, `fire_trigger` buttons fire `gui_button` rules, offsets turn with the machine's facing, and `insert_resource`, `extract_resource` and `block_at` work.
 - Machine logic engine in the core (not active in game yet): triggers, conditions, variable/event/delay/world/cosmetic actions under the server's limits (cooldown, per-machine and server step budgets with deferral, recursion depth, radius, entity cap, owner checks).
 - Groundwork for machine logic (not active yet): delayed-step queue with saved game steps, execution trace, lifecycle events and world-action port. Saved `scheduled_actions` are now read as typed values, and step ids follow the published formula (`<logic_id>|<step path>`, with `rule/`, `node/` and `@<id>` paths).
 - Variable buttons (`foundry_apparatus:button_toggle`) work: toggle, cycle, add, subtract or set a machine variable,

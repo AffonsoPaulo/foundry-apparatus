@@ -81,6 +81,8 @@ neoForge {
             gameDirectory = file("../../run/gametest/")
             systemProperty("neoforge.enabledGameTestNamespaces", sc.properties["mod.id"])
             systemProperty("foundryapparatus.catalogs", vanillaCatalogDir.absolutePath)
+            // machine logic runs in GameTests before the logic_runtime feature is active for players
+            systemProperty("foundryapparatus.logicRuntime", "true")
         }
         // Generation of the bundled vanilla catalog (see generateVanillaCatalog), from a clean game directory.
         register("vanillaCatalog") {
