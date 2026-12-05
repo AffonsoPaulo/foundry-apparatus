@@ -38,6 +38,15 @@ public record ResourceTypeDescriptor(
     public static final Identifier XP = Identifier.of("foundry_apparatus", "xp");
     public static final Identifier REDSTONE = Identifier.of("foundry_apparatus", "redstone");
 
+    /**
+     * Foundry's optional native resource types (spec 004) and the mod each needs: they exist only while that mod is
+     * installed, so without it a definition using one is disabled with {@code FA-COMPAT-001} naming the mod, never
+     * reported as an unknown type.
+     */
+    public static final java.util.Map<Identifier, String> OPTIONAL_NATIVE_TYPES = java.util.Map.of(
+            Identifier.of("foundry_apparatus", "chemical"), "mekanism",
+            Identifier.of("foundry_apparatus", "source"), "ars_nouveau");
+
     /** The five base resource types shipped by Foundry Apparatus. */
     public static List<ResourceTypeDescriptor> baseTypes() {
         return List.of(

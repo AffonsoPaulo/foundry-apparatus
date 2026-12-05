@@ -21,7 +21,7 @@
       "storage": "lava_in"
     },
     {
-      "type": "mekanism:chemical",
+      "type": "foundry_apparatus:chemical",
       "id": "mekanism:oxygen",
       "amount": 100
     }

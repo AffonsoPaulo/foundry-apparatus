@@ -192,6 +192,18 @@ class PreFlightCheckerTest {
         assertFalse(has(ok, "FA-PF-012"));
     }
 
+    /** Foundry's own optional types (spec 004): without their mod, FA-COMPAT-001 names the mod, not an unknown type. */
+    @Test
+    void compat001OptionalNativeTypeNamesItsMod() throws IOException {
+        String withChem = MACHINE.replace("\"storages\": [", "\"storages\": [{\"id\": \"gas\", \"resource_type\": \"foundry_apparatus:chemical\", \"capacity\": 1000},");
+        LoadSnapshot absent = load("machines/press.json", withChem, "recipes/r.json", recipe("r", ONE_IRON, 0));
+        assertEquals(List.of("machines/press.json#/storages/0/resource_type"), pointers(absent, "FA-COMPAT-001"));
+        assertFalse(has(absent, "FA-REF-001"));
+        assertTrue(absent.diagnostics().stream().anyMatch(d -> d.code().equals("FA-COMPAT-001") && d.message().contains("mekanism")),
+                absent.diagnostics()::toString);
+        assertTrue(absent.disabledElements().contains("machine:mypack:press/storage:gas"));
+    }
+
     @Test
     void compat001OptionalModResource() throws IOException {
         String withChem = MACHINE.replace("\"storages\": [", "\"storages\": [{\"id\": \"gas\", \"resource_type\": \"mekanism:chemical\", \"capacity\": 1000},");

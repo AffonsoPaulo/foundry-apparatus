@@ -330,6 +330,11 @@ public final class CrossReferenceValidator {
         if (ctx.environment().resourceTypes().find(type).isPresent()) {
             return true;
         }
+        String nativeMod = dev.affonso.foundryapparatus.core.api.ResourceTypeDescriptor.OPTIONAL_NATIVE_TYPES.get(type);
+        if (nativeMod != null) { // Foundry's own optional type: its mod is missing, or its integration did not start
+            ctx.out().report(DiagnosticCodes.FA_COMPAT_001, span, Map.of("value", type, "mod", nativeMod));
+            return false;
+        }
         if (ctx.environment().resourceTypes().unavailableNamespaces().contains(type.namespace())
                 || !BUILTIN_NAMESPACES.contains(type.namespace()) && !ctx.environment().loadedModIds().contains(type.namespace())) {
             ctx.out().report(DiagnosticCodes.FA_COMPAT_001, span, Map.of("value", type, "mod", type.namespace()));

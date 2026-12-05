@@ -1,0 +1,63 @@
+package dev.affonso.foundryapparatus.mod.gametest;
+
+import java.util.Arrays;
+import java.util.List;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.neoforged.fml.ModList;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+/**
+ * Spec 004 T009a: the GameTest server runs in profiles. The default one has no optional mods and runs every Foundry test
+ * (namespace {@code foundry_apparatus}); one started with {@code -Pfoundry.gametest.mods=...} loads those mods and runs
+ * only their tests (namespace {@code foundry_apparatus_wave1}). These guard the profile itself: no optional mod sneaks
+ * into the default run, and every mod a profile names really loaded, or its tests would pass by not existing.
+ */
+@GameTestHolder("foundry_apparatus")
+@PrefixGameTestTemplate(false)
+public final class GameTestProfileGameTest {
+
+    private GameTestProfileGameTest() {
+    }
+
+    /** The optional mods this run was started with (empty in the default profile). */
+    public static List<String> profileMods() {
+        return Arrays.stream(System.getProperty("foundryapparatus.gametest.mods", "").split(","))
+                .map(String::trim).filter(s -> !s.isEmpty()).toList();
+    }
+
+    /** Whether this run's profile loads {@code modId}: the profile names it and the game has it. */
+    public static boolean profileHas(String modId) {
+        return profileMods().contains(modId) && ModList.get().isLoaded(modId);
+    }
+
+    /** The optional mods a profile may load. */
+    static final List<String> OPTIONAL_MODS = List.of("mekanism", "ars_nouveau", "jei", "emi", "jade", "kubejs", "crafttweaker");
+
+    @GameTest(template = "empty_3x3x3")
+    public static void theDefaultProfileHasNoOptionalMod(GameTestHelper helper) {
+        List<String> loaded = OPTIONAL_MODS.stream().filter(m -> ModList.get().isLoaded(m)).toList();
+        helper.assertTrue(loaded.isEmpty(), "optional mods loaded in the default profile: " + loaded);
+        helper.succeed();
+    }
+
+    /** Runs in the profiles with optional mods. */
+    @GameTestHolder("foundry_apparatus_wave1")
+    @PrefixGameTestTemplate(false)
+    public static final class WithMods {
+
+        private WithMods() {
+        }
+
+        @GameTest(template = "empty_3x3x3")
+        public static void everyModOfTheProfileIsLoaded(GameTestHelper helper) {
+            helper.assertTrue(!profileMods().isEmpty(), "a profile with optional mods names them");
+            List<String> missing = profileMods().stream().filter(m -> !ModList.get().isLoaded(m)).toList();
+            helper.assertTrue(missing.isEmpty(), "the profile names mods that did not load: " + missing);
+            List<String> extra = OPTIONAL_MODS.stream().filter(m -> ModList.get().isLoaded(m) && !profileMods().contains(m)).toList();
+            helper.assertTrue(extra.isEmpty(), "mods loaded that the profile doesn't name: " + extra);
+            helper.succeed();
+        }
+    }
+}
