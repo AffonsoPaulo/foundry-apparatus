@@ -1,0 +1,9 @@
+{
+  "$schema": "../../expected-diagnostics.schema.json",
+  "description": "A logic area radius and a nested condition offset beyond the default maximum action radius of 8.",
+  "applicability": ["fs", "zip", "browser"],
+  "diagnostics": [
+    {"code": "FA-PF-013", "file": "machines/beacon.json", "fieldPath": "/logic/rules/0/trigger/params/area/radius", "suggestion": "Use a radius of at most 8."},
+    {"code": "FA-PF-013", "file": "machines/beacon.json", "fieldPath": "/logic/rules/0/conditions/0/params/conditions/0/params/offset/1", "suggestion": "Use a radius of at most 8."}
+  ]
+}

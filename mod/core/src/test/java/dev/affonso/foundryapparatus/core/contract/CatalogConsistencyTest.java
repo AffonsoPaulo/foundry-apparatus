@@ -30,7 +30,7 @@ class CatalogConsistencyTest {
      * Shared codes that cannot have a corpus case yet: owned by specs not implemented (006, 003, 002), or unreachable
      * with the v1 shapes (FA-SCH-008). Each owner removes its codes when it ships their cases; this list only shrinks.
      */
-    static final Set<String> CORPUS_ALLOWLIST = Set.of("FA-COMPAT-030", "FA-COMPAT-031", "FA-PF-013", "FA-SCH-008");
+    static final Set<String> CORPUS_ALLOWLIST = Set.of("FA-COMPAT-030", "FA-COMPAT-031", "FA-SCH-008");
 
     private static final Pattern CODE = Pattern.compile("FA-[A-Z]+-\\d{3}");
     private static final Pattern CONSTANT = Pattern.compile("DiagnosticCodes\\.(FA_[A-Z]+_\\d{3})");
