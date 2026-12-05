@@ -57,6 +57,7 @@ file, but machines only start running logic in a later release, so changing them
 	max_recursion_depth = 8
 	min_area_check_interval_ticks = 10
 	trace_buffer_capacity = 32
+	max_cosmetic_effects_per_machine_per_tick = 8
 
 [auto_build]
 	max_blocks_per_tick = 16
@@ -83,6 +84,7 @@ file, but machines only start running logic in a later release, so changing them
 | `logic.max_recursion_depth` | `8` | How many custom events may set each other off in a chain (`1` to `32`). |
 | `logic.min_area_check_interval_ticks` | `10` | Shortest time between two checks of an area trigger (`5` to `200`). |
 | `logic.trace_buffer_capacity` | `32` | Steps remembered per machine while you trace its logic (`8` to `256`). |
+| `logic.max_cosmetic_effects_per_machine_per_tick` | `8` | Particle, sound and animation actions one machine sends in a tick. The same effect twice in one tick is sent once (`1` to `64`). |
 | `auto_build.max_blocks_per_tick` | `16` | Blocks the multiblock auto-builder places per tick (`1` to `64`). |
 | `auto_build.cooldown_ticks` | `20` | Wait between two auto-builds by the same player (`0` to `200`). |
 | `auto_build.max_reach` | `8` | How far from the player the auto-builder may place blocks (`4` to `16`). |

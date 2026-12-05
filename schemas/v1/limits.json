@@ -28,6 +28,7 @@
     "maxAutoBuildReach": 8,
     "widgetTriggerCooldownTicks": 4,
     "traceBufferCapacity": 32,
+    "maxCosmeticEffectsPerMachinePerTick": 8,
     "maxMismatchesPerDiagnostic": 64
   }
 }

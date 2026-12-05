@@ -111,7 +111,7 @@ public final class TraceCommand {
             lines.add("tick " + e.gameTick() + " · " + e.sourceRuleOrNodeId() + (e.triggerIndex() > 1 ? " (raised by another rule, " + (e.triggerIndex() - 1) + " deep)" : "")
                     + " · " + String.format(java.util.Locale.ROOT, "%.1f µs", e.durationNanos() / 1000.0));
             for (ConditionOutcome c : e.conditionOutcomes()) {
-                lines.add("  if " + shortType(c.type()) + ": " + (c.passed() ? "yes" : "no"));
+                lines.add("  if " + shortType(c.type()) + ": " + (!c.evaluated() ? "could not check (rule stopped)" : c.passed() ? "yes" : "no"));
             }
             for (ActionOutcome a : e.actionOutcomes()) {
                 lines.add("  do " + shortType(a.type()) + ": " + (a.applied() ? "done" : "blocked" + (a.blockedCode() == null || a.blockedCode().isEmpty()

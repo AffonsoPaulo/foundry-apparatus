@@ -59,6 +59,8 @@ public final class RuntimeConfigModel {
                 server("auto_build.max_reach", l.maxAutoBuildReach(), 4, 16, "Distance from the player the auto-builder may place blocks."),
                 server("gui.widget_trigger_cooldown_ticks", l.widgetTriggerCooldownTicks(), 2, 200, "Floor of the cooldown between two clicks on a logic button (FA-RT-058)."),
                 server("logic.trace_buffer_capacity", l.traceBufferCapacity(), 8, 256, "Entries kept per machine while logic tracing is on."),
+                server("logic.max_cosmetic_effects_per_machine_per_tick", l.maxCosmeticEffectsPerMachinePerTick(), 1, 64,
+                        "Particle, sound and animation actions one machine may send per tick; repeats of the same one in a tick are sent once."),
                 server("multiblock.max_mismatches_per_diagnostic", l.maxMismatchesPerDiagnostic(), 8, 512, "Wrong blocks one structure diagnostic sends to the client."));
         maxItemStateBytes = new IntKey("item_state.max_bytes", Scope.STARTUP, d.maxItemStateBytes(), 4096, 1 << 20,
                 "Maximum serialized size of an item apparatus state (including nested contents).");

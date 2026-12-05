@@ -11,8 +11,14 @@ public final class ExecutionTraceRingBuffer {
 
     public static final long AUTO_OFF_TICKS = 12_000;
 
-    /** One condition's result in a trace. */
-    public record ConditionOutcome(String type, boolean passed) {
+    /**
+     * One condition's result in a trace. {@code evaluated} is false when it could not be checked (a block in an unloaded
+     * chunk, a missing storage): the rule then stopped there, taking neither branch.
+     */
+    public record ConditionOutcome(String type, boolean passed, boolean evaluated) {
+        public ConditionOutcome(String type, boolean passed) {
+            this(type, passed, true);
+        }
     }
 
     /** One action's result in a trace: applied, or blocked with a diagnostic code. */
