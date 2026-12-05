@@ -368,17 +368,14 @@ public final class LogicRuntimeGameTests {
     public static void landingBlocksAndThrownItemsFireTheirRules(GameTestHelper helper) {
         ApparatusInstance machine = place(helper, Direction.NORTH).instance().orElseThrow();
         helper.runAfterDelay(20, () -> { // past the first look of the item area
-            helper.setBlock(POS.above(2), net.minecraft.world.level.block.Blocks.SAND); // under the test's roof
-            // the test world runs neither the sand's block tick nor entity ticks (no player nearby): do what they do
-            var sand = net.minecraft.world.entity.item.FallingBlockEntity.fall(helper.getLevel(), helper.absolutePos(POS.above(2)),
-                    net.minecraft.world.level.block.Blocks.SAND.defaultBlockState());
+            // under the test's barrier roof (sand placed higher lands on the roof); it falls onto the machine by itself
+            helper.setBlock(POS.above(2), net.minecraft.world.level.block.Blocks.SAND);
             var diamond = new net.minecraft.world.entity.item.ItemEntity(helper.getLevel(), helper.absolutePos(POS).getX() + 0.5,
                     helper.absolutePos(POS).getY() + 2.4, helper.absolutePos(POS).getZ() + 2.8, new net.minecraft.world.item.ItemStack(
                             net.minecraft.world.item.Items.DIAMOND)); // thrown from outside the area (south of it), flying in
             diamond.setDeltaMovement(0, 0.1, -0.22);
             diamond.setPickUpDelay(32767);
             helper.getLevel().addFreshEntity(diamond);
-            tickEntities(helper, 50, sand, diamond); // the sand lands: places the block and is discarded, as in a ticking chunk
             helper.runAfterDelay(60, () -> {
                 helper.assertTrue(helper.getBlockState(POS.above()).is(net.minecraft.world.level.block.Blocks.SAND), "the sand fell onto the machine");
                 helper.assertTrue(number(machine, "landed") == 1, "the sand landed once, got " + number(machine, "landed"));
@@ -421,18 +418,4 @@ public final class LogicRuntimeGameTests {
         });
     }
 
-    /** Ticks entities once per game tick for {@code ticks} ticks (the test world does not tick them without a player). */
-    private static void tickEntities(GameTestHelper helper, int ticks, net.minecraft.world.entity.Entity... entities) {
-        if (ticks <= 0) {
-            return;
-        }
-        helper.runAfterDelay(1, () -> {
-            for (var e : entities) {
-                if (!e.isRemoved()) {
-                    e.tick();
-                }
-            }
-            tickEntities(helper, ticks - 1, entities);
-        });
-    }
 }

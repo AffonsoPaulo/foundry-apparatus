@@ -678,6 +678,14 @@ public final class LogicRuntime {
         return currentTick;
     }
 
+    /**
+     * The farthest a world event can be from a machine, on each axis, and still reach one of its rules: an area's every
+     * point stays within the server's action radius, and a {@code radius} parameter is at most 32.
+     */
+    public int worldEventReach() {
+        return Math.max(limits.maxActionRadius(), 32);
+    }
+
     /** How many entries a machine's trace keeps (the server's {@code trace_buffer_capacity}). */
     public int traceCapacity() {
         return limits.traceBufferCapacity();

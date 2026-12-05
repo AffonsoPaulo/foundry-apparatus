@@ -1013,4 +1013,28 @@ class LogicRuntimeTest {
         event(rt, after, "go");
         assertEquals(List.of("a", "a"), after.trace().last(10).stream().map(e -> e.sourceRuleOrNodeId()).toList());
     }
+
+    @Test
+    void physicalInteractionsAreDescribedInAStableOrder() {
+        ExecutableLogicPlan p = plan("""
+                [{"id": "tick", "trigger": {"type": "interval", "params": {"period_ticks": 20}},
+                  "actions": [{"type": "add_variable", "params": {"variable": "heat", "amount": 1}}]},
+                 {"id": "bolt", "trigger": {"type": "lightning_struck", "params": {"radius": 4}},
+                  "actions": [{"type": "set_variable", "params": {"variable": "heat", "value": 100}}]},
+                 {"id": "feed", "trigger": {"type": "player_interact", "params": {"item": "minecraft:coal"}},
+                  "conditions": [{"type": "variable_compare", "params": {"variable": "heat", "comparison": "<", "value": 50}}],
+                  "actions": [{"type": "add_variable", "params": {"variable": "heat", "amount": 5}}],
+                  "else_actions": [{"type": "emit_event", "params": {"event": "full"}}]}]
+                """);
+        var view = (dev.affonso.foundryapparatus.core.runtime.logic.WorldInteractionExporter.LogicMetadataView)
+                () -> new java.util.TreeMap<>(Map.of(Identifier.parse("example:thermal_press"), p));
+        var found = dev.affonso.foundryapparatus.core.runtime.logic.WorldInteractionExporter.extractInteractions(view);
+        assertEquals(List.of("feed", "bolt"), found.stream().map(d -> d.sourceId()).toList(), "physical triggers only, clicks first");
+        var feed = found.get(0);
+        assertEquals("minecraft:coal", ((dev.affonso.foundryapparatus.core.json.JsonValue.JsonString) feed.triggerParams().get("item").orElseThrow()).value());
+        assertEquals(List.of(Identifier.parse("foundry_apparatus:variable_compare")), feed.conditions());
+        assertEquals(List.of("foundry_apparatus:add_variable", "foundry_apparatus:emit_event"),
+                feed.actions().stream().map(a -> a.type().toString()).toList(), "both branches, in order");
+        assertEquals(found, dev.affonso.foundryapparatus.core.runtime.logic.WorldInteractionExporter.extractInteractions(view), "same every run");
+    }
 }
