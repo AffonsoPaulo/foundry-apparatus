@@ -22,6 +22,9 @@ function describeType(node: Json): string {
   if (typeof node.type === 'string') {
     return node.type;
   }
+  if (Array.isArray(node.type)) {
+    return node.type.join(' | ');
+  }
   return 'value';
 }
 
@@ -38,11 +41,17 @@ function limits(node: Json): string {
  * The fields of a schema object, read from `schemas/v1/<file>` at build time: `def` names an entry of `$defs`
  * (omit it for the file's top level).
  */
-export function SchemaFields({ file, def }: { file: string; def?: string }) {
+export function SchemaFields({ file, def, params }: { file: string; def?: string; params?: boolean }) {
   const schema = readSchema(file);
-  const target = (def ? (schema.$defs as Record<string, Json>)[def] : schema) as Json | undefined;
+  let target = (def ? (schema.$defs as Record<string, Json>)[def] : schema) as Json | undefined;
+  if (params && target?.properties) {
+    target = (target.properties as Record<string, Json>).params;
+  }
   if (!target || !target.properties) {
     throw new Error(`No properties at ${file}${def ? `#/$defs/${def}` : ''}`);
+  }
+  if (Object.keys(target.properties as Json).length === 0) {
+    return <p>No parameters.</p>;
   }
   const required = new Set((target.required as string[] | undefined) ?? []);
   const type: Record<string, TypeNode> = {};

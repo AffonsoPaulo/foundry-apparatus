@@ -39,4 +39,54 @@ Kept inside each world's folder, and read when the world loads.
 | `commands.server_write_enabled` | `false` | Lets players with permission run [commands](/docs/digging-deeper/commands) that write files on a dedicated server. The console can always write. |
 | `network.delta_sync_interval_ticks` | `2` | How often, in ticks, an open machine screen sends its gauges to the player (`1` to `20`). Higher values send less. |
 
+### Machine logic limits
+
+These settings keep [machine logic](/docs/reference/logic-schema) from slowing a server down. They are already in the
+file, but machines only start running logic in a later release, so changing them has no effect yet.
+
+```toml
+[logic]
+	max_delay_ticks = 6000
+	max_pending_scheduled_actions_per_machine = 64
+	max_pending_scheduled_actions_global = 4096
+	max_action_radius = 8
+	min_trigger_cooldown_ticks = 2
+	max_steps_per_tick_per_machine = 64
+	max_global_steps_per_tick = 1024
+	max_spawned_entities_in_area = 16
+	max_recursion_depth = 8
+	min_area_check_interval_ticks = 10
+	trace_buffer_capacity = 32
+
+[auto_build]
+	max_blocks_per_tick = 16
+	cooldown_ticks = 20
+	max_reach = 8
+
+[gui]
+	widget_trigger_cooldown_ticks = 4
+
+[multiblock]
+	max_mismatches_per_diagnostic = 64
+```
+
+| Setting | Default | What it does |
+|---|---|---|
+| `logic.max_delay_ticks` | `6000` | Longest wait, in ticks, of a delayed logic action (`20` to `72000`). The [validator](/docs/digging-deeper/commands#find-and-fix-problems) always checks against `6000`. |
+| `logic.max_pending_scheduled_actions_per_machine` | `64` | Delayed actions one machine may have waiting (`1` to `1024`). More are dropped with [`FA-RT-050`](/docs/errors/fa-rt-050). |
+| `logic.max_pending_scheduled_actions_global` | `4096` | Delayed actions the whole server may have waiting (`64` to `65536`). |
+| `logic.max_action_radius` | `8` | Farthest block, in any direction, that a logic action, check or area may reach (`1` to `32`). Farther actions are refused with [`FA-RT-054`](/docs/errors/fa-rt-054). |
+| `logic.min_trigger_cooldown_ticks` | `2` | Shortest wait between two firings of the same trigger, whatever the pack asks for (`0` to `200`). |
+| `logic.max_steps_per_tick_per_machine` | `64` | Logic steps one machine may run in one tick (`1` to `512`). The rest stops with [`FA-RT-052`](/docs/errors/fa-rt-052). |
+| `logic.max_global_steps_per_tick` | `1024` | Logic steps the whole server may run in one tick (`32` to `16384`). The rest waits for the next tick ([`FA-RT-060`](/docs/errors/fa-rt-060)). |
+| `logic.max_spawned_entities_in_area` | `16` | Most entities that logic may leave around one machine (`0` to `128`). |
+| `logic.max_recursion_depth` | `8` | How many custom events may set each other off in a chain (`1` to `32`). |
+| `logic.min_area_check_interval_ticks` | `10` | Shortest time between two checks of an area trigger (`5` to `200`). |
+| `logic.trace_buffer_capacity` | `32` | Steps remembered per machine while you trace its logic (`8` to `256`). |
+| `auto_build.max_blocks_per_tick` | `16` | Blocks the multiblock auto-builder places per tick (`1` to `64`). |
+| `auto_build.cooldown_ticks` | `20` | Wait between two auto-builds by the same player (`0` to `200`). |
+| `auto_build.max_reach` | `8` | How far from the player the auto-builder may place blocks (`4` to `16`). |
+| `gui.widget_trigger_cooldown_ticks` | `4` | Shortest wait between two clicks on a logic button by the same player (`2` to `200`). |
+| `multiblock.max_mismatches_per_diagnostic` | `64` | Most wrong blocks one structure report lists (`8` to `512`). |
+
 To use the same server settings in every new world, put the file in `defaultconfigs/` of your modpack.

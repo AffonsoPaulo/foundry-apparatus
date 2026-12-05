@@ -34,20 +34,52 @@ public final class RuntimeConfigModel {
     public final IntKey maxPendingScheduledActionsPerMachine;
     public final IntKey maxPendingScheduledActionsGlobal;
 
+    /** Spec 003 logic, scheduling, auto-builder and widget limits (server overrides of the published defaults). */
+    public final List<IntKey> logicKeys;
+
     public RuntimeConfigModel(DefensiveLimits limits) {
         DefensiveLimits.RuntimeDefaults d = limits.runtimeDefaults();
+        DefensiveLimits.Logic l = d.logic();
+        maxDelayTicks = server("logic.max_delay_ticks", d.maxDelayTicks(), 20, 72000,
+                "Longest wait of a delayed logic action, in ticks (pre-flight always uses the published default).");
+        maxPendingScheduledActionsPerMachine = server("logic.max_pending_scheduled_actions_per_machine",
+                d.maxPendingScheduledActionsPerMachine(), 1, 1024, "Delayed logic actions one machine may have waiting (FA-RT-050).");
+        maxPendingScheduledActionsGlobal = server("logic.max_pending_scheduled_actions_global",
+                d.maxPendingScheduledActionsGlobal(), 64, 65536, "Delayed logic actions the whole server may have waiting (FA-RT-050).");
+        logicKeys = List.of(maxDelayTicks, maxPendingScheduledActionsPerMachine, maxPendingScheduledActionsGlobal,
+                server("logic.max_action_radius", l.maxActionRadius(), 1, 32, "Largest radius or offset a logic action, condition or area trigger may reach (FA-RT-054)."),
+                server("logic.min_trigger_cooldown_ticks", l.minTriggerCooldownTicks(), 0, 200, "Floor of every trigger's cooldown_ticks."),
+                server("logic.max_steps_per_tick_per_machine", l.maxLogicStepsPerTickPerMachine(), 1, 512, "Logic steps one machine may run per tick (FA-RT-052)."),
+                server("logic.max_global_steps_per_tick", l.maxGlobalLogicStepsPerTick(), 32, 16384, "Logic steps the whole server may run per tick (FA-RT-060)."),
+                server("logic.max_spawned_entities_in_area", l.maxSpawnedEntitiesInArea(), 0, 128, "Entities spawn_entity may leave around a machine (FA-RT-055)."),
+                server("logic.max_recursion_depth", l.maxLogicRecursionDepth(), 1, 32, "Nested custom events one trigger may cause (FA-RT-053)."),
+                server("logic.min_area_check_interval_ticks", l.minAreaCheckIntervalTicks(), 5, 200, "Floor of the polling interval of area triggers."),
+                server("auto_build.max_blocks_per_tick", l.maxAutoBuildBlocksPerTick(), 1, 64, "Blocks the auto-builder places per tick."),
+                server("auto_build.cooldown_ticks", l.autoBuildCooldownTicks(), 0, 200, "Ticks between two auto-build requests of one player."),
+                server("auto_build.max_reach", l.maxAutoBuildReach(), 4, 16, "Distance from the player the auto-builder may place blocks."),
+                server("gui.widget_trigger_cooldown_ticks", l.widgetTriggerCooldownTicks(), 2, 200, "Floor of the cooldown between two clicks on a logic button (FA-RT-058)."),
+                server("logic.trace_buffer_capacity", l.traceBufferCapacity(), 8, 256, "Entries kept per machine while logic tracing is on."),
+                server("multiblock.max_mismatches_per_diagnostic", l.maxMismatchesPerDiagnostic(), 8, 512, "Wrong blocks one structure diagnostic sends to the client."));
         maxItemStateBytes = new IntKey("item_state.max_bytes", Scope.STARTUP, d.maxItemStateBytes(), 4096, 1 << 20,
                 "Maximum serialized size of an item apparatus state (including nested contents).");
         commandsServerWriteEnabled = new BoolKey("commands.server_write_enabled", Scope.SERVER, false,
                 "Allow /foundry commands to write files on a dedicated server (console writes are always allowed).");
         deltaSyncIntervalTicks = new IntKey("network.delta_sync_interval_ticks", Scope.SERVER, 2, 1, 20,
                 "Ticks between coalesced menu delta packets.");
-        maxDelayTicks = new IntKey("runtime.max_delay_ticks", Scope.SERVER, d.maxDelayTicks(), 0, d.maxDelayTicks(),
-                "Maximum delay of a scheduled logic action (pre-flight always uses the published default).");
-        maxPendingScheduledActionsPerMachine = new IntKey("runtime.max_pending_scheduled_actions_per_machine", Scope.SERVER,
-                d.maxPendingScheduledActionsPerMachine(), 1, d.maxPendingScheduledActionsPerMachine() * 16, "Scheduled action queue per machine.");
-        maxPendingScheduledActionsGlobal = new IntKey("runtime.max_pending_scheduled_actions_global", Scope.SERVER,
-                d.maxPendingScheduledActionsGlobal(), 1, d.maxPendingScheduledActionsGlobal() * 16, "Scheduled action queue per server.");
+    }
+
+    /** A per-world key; a published default outside its range is a broken limits.json and fails loudly. */
+    private static IntKey server(String path, int defaultValue, int min, int max, String comment) {
+        if (defaultValue < min || defaultValue > max) {
+            throw new IllegalArgumentException("limits.json: the default of '" + path + "' (" + defaultValue + ") is outside " + min + ".." + max);
+        }
+        return new IntKey(path, Scope.SERVER, defaultValue, min, max, comment);
+    }
+
+    /** A logic key by path. */
+    public IntKey logicKey(String path) {
+        return logicKeys.stream().filter(k -> k.path().equals(path)).findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("unknown key " + path));
     }
 
     public static RuntimeConfigModel defaults() {
@@ -55,7 +87,8 @@ public final class RuntimeConfigModel {
     }
 
     public List<IntKey> intKeys() {
-        return List.of(maxItemStateBytes, deltaSyncIntervalTicks, maxDelayTicks,
-                maxPendingScheduledActionsPerMachine, maxPendingScheduledActionsGlobal);
+        List<IntKey> all = new java.util.ArrayList<>(List.of(maxItemStateBytes, deltaSyncIntervalTicks));
+        all.addAll(logicKeys);
+        return List.copyOf(all);
     }
 }

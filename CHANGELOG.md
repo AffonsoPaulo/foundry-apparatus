@@ -20,3 +20,15 @@ before 1.0.0, any release may change the pack format without a migration.
   (`shape` with a `pattern`) or exactly one item per slot (`ingredients`); imported crafting recipes keep their shape.
 - Authoring commands: `/foundry reload`, `report`, `validate`, `machine inspect`, `give [filled]`, `capture` and
   `purge-missing`.
+- The full machine logic vocabulary (20 triggers, 14 conditions, 23 actions) in `logic.schema.json`, validated in game
+  and offline: which machine shapes each trigger and action works on, positions and areas, values read from variables
+  (`{"var": ...}`), per-action `id` and `delay`, trigger `cooldown_ticks` and the `delay` node of node graphs. Machines
+  start running logic in a later release.
+- Logic buttons: `button_toggle` takes an `operation` (`toggle_variable`, `cycle_variable`, `add_variable`,
+  `subtract_variable`, `set_variable` or `fire_trigger`), a `cooldown_ticks` and an `icon`.
+- Server settings for logic, the multiblock auto-builder and logic buttons in `foundry_apparatus-server.toml`.
+
+### Changed
+
+- Logic comparisons use `op` with `eq`, `ne`, `lt`, `le`, `gt` or `ge` (was `operator` with `==`, `<`…), and
+  `state_changed` uses `from`/`to` (was `state`). Old files are reported with `FA-SCH-011` and `FA-SCH-002`.

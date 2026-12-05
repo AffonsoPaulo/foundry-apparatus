@@ -41,7 +41,25 @@ public record DefensiveLimits(
             int maxDelayTicks,
             int maxPendingScheduledActionsPerMachine,
             int maxPendingScheduledActionsGlobal,
-            int maxItemStateBytes) {
+            int maxItemStateBytes,
+            Logic logic) {
+    }
+
+    /** Spec 003 logic, auto-builder and widget limits (contract runtime-diagnostics-and-limits §2). */
+    public record Logic(
+            int maxActionRadius,
+            int minTriggerCooldownTicks,
+            int maxLogicStepsPerTickPerMachine,
+            int maxGlobalLogicStepsPerTick,
+            int maxSpawnedEntitiesInArea,
+            int maxLogicRecursionDepth,
+            int minAreaCheckIntervalTicks,
+            int maxAutoBuildBlocksPerTick,
+            int autoBuildCooldownTicks,
+            int maxAutoBuildReach,
+            int widgetTriggerCooldownTicks,
+            int traceBufferCapacity,
+            int maxMismatchesPerDiagnostic) {
     }
 
     private static volatile DefensiveLimits defaults;
@@ -93,7 +111,28 @@ public record DefensiveLimits(
                         intNumber(r, "maxDelayTicks"),
                         intNumber(r, "maxPendingScheduledActionsPerMachine"),
                         intNumber(r, "maxPendingScheduledActionsGlobal"),
-                        intNumber(r, "maxItemStateBytes")));
+                        intNumber(r, "maxItemStateBytes"),
+                        new Logic(
+                                intNumber(r, "maxActionRadius"),
+                                nonNegative(r, "minTriggerCooldownTicks"),
+                                intNumber(r, "maxLogicStepsPerTickPerMachine"),
+                                intNumber(r, "maxGlobalLogicStepsPerTick"),
+                                nonNegative(r, "maxSpawnedEntitiesInArea"),
+                                intNumber(r, "maxLogicRecursionDepth"),
+                                intNumber(r, "minAreaCheckIntervalTicks"),
+                                intNumber(r, "maxAutoBuildBlocksPerTick"),
+                                nonNegative(r, "autoBuildCooldownTicks"),
+                                intNumber(r, "maxAutoBuildReach"),
+                                intNumber(r, "widgetTriggerCooldownTicks"),
+                                intNumber(r, "traceBufferCapacity"),
+                                intNumber(r, "maxMismatchesPerDiagnostic"))));
+    }
+
+    private static int nonNegative(JsonObject o, String name) {
+        if (o.get(name).orElse(null) instanceof JsonNumber n && n.isLong() && n.longValue() >= 0 && n.longValue() <= Integer.MAX_VALUE) {
+            return (int) n.longValue();
+        }
+        throw new IllegalArgumentException("limits.json: '" + name + "' must be a non-negative integer");
     }
 
     private static JsonObject object(JsonValue value, String name) {

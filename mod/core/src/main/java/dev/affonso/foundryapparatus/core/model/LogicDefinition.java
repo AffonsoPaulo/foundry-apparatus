@@ -17,7 +17,7 @@ public sealed interface LogicDefinition permits LogicDefinition.StructuredRuleSe
 
     /** When → If → Do rule. */
     record StructuredRule(String id, TypedEntry trigger, List<TypedEntry> conditions, List<TypedEntry> actions,
-            List<TypedEntry> elseActions, int delayTicks, double chance, SourceSpan span) {
+            List<TypedEntry> elseActions, int delayTicks, double chance, java.util.OptionalInt cooldownTicks, SourceSpan span) {
         public StructuredRule {
             conditions = List.copyOf(conditions);
             actions = List.copyOf(actions);
@@ -34,7 +34,12 @@ public sealed interface LogicDefinition permits LogicDefinition.StructuredRuleSe
 
     enum NodeKind { TRIGGER, CONDITION, ACTION }
 
-    record LogicNodeSpec(String id, NodeKind kind, TypedEntry entry, SourceSpan span) {
+    /** @param cooldownTicks trigger nodes only: minimum ticks between two firings (empty = the server floor) */
+    record LogicNodeSpec(String id, NodeKind kind, TypedEntry entry, java.util.OptionalInt cooldownTicks, SourceSpan span) {
+
+        public LogicNodeSpec(String id, NodeKind kind, TypedEntry entry, SourceSpan span) {
+            this(id, kind, entry, java.util.OptionalInt.empty(), span);
+        }
     }
 
     record LogicEdgeSpec(String from, String fromPort, String to, String toPort, SourceSpan span) {

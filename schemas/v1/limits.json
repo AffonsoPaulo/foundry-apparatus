@@ -15,6 +15,19 @@
     "maxDelayTicks": 6000,
     "maxPendingScheduledActionsPerMachine": 64,
     "maxPendingScheduledActionsGlobal": 4096,
-    "maxItemStateBytes": 65536
+    "maxItemStateBytes": 65536,
+    "maxActionRadius": 8,
+    "minTriggerCooldownTicks": 2,
+    "maxLogicStepsPerTickPerMachine": 64,
+    "maxGlobalLogicStepsPerTick": 1024,
+    "maxSpawnedEntitiesInArea": 16,
+    "maxLogicRecursionDepth": 8,
+    "minAreaCheckIntervalTicks": 10,
+    "maxAutoBuildBlocksPerTick": 16,
+    "autoBuildCooldownTicks": 20,
+    "maxAutoBuildReach": 8,
+    "widgetTriggerCooldownTicks": 4,
+    "traceBufferCapacity": 32,
+    "maxMismatchesPerDiagnostic": 64
   }
 }
