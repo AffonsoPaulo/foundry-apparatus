@@ -33,10 +33,10 @@ public final class McExtensionBindings {
     }
 
     /**
-     * Runs one mod's extension with a registrar for that mod. A throw discards what it bound in this call
-     * ({@code FA-API-009} through {@code faults}).
+     * Runs one mod's extension with a registrar for that mod. A throw discards everything it bound in this call and is
+     * reported as {@code FA-API-006}, like a declarative extension that throws; the mod's resource types stay registered.
      */
-    public void run(String owner, FoundryMcExtension extension, Consumer<ExtensionDispatch.Fault> faults) {
+    public void run(String owner, FoundryMcExtension extension) {
         List<Runnable> stagedTasks = new ArrayList<>();
         List<Identifier> boundPresentations = new ArrayList<>();
         List<Identifier> boundConnectors = new ArrayList<>();
@@ -78,8 +78,7 @@ public final class McExtensionBindings {
         } catch (Exception | LinkageError e) {
             boundPresentations.forEach(presentations::remove); // nothing this extension bound is kept
             boundConnectors.forEach(connectors::remove);
-            faults.accept(new ExtensionDispatch.Fault(owner, Identifier.of(owner, "mc_extension"),
-                    "registering bindings: " + e.getClass().getSimpleName() + (e.getMessage() == null ? "" : ": " + e.getMessage())));
+            presentations.reportCrash(owner, e.getClass().getSimpleName() + (e.getMessage() == null ? "" : ": " + e.getMessage()));
             return;
         } finally {
             open[0] = false;
@@ -101,7 +100,7 @@ public final class McExtensionBindings {
         return connectors.get(resourceType);
     }
 
-    /** Runs the client-only tasks, each wrapped; call once, on the physical client only. */
+    /** Runs the client-only tasks, each wrapped ({@code FA-API-009} through {@code faults}); call once, on the physical client only. */
     public void runClientTasks(Consumer<ExtensionDispatch.Fault> faults) {
         for (Map.Entry<String, Runnable> task : clientTasks) {
             try {

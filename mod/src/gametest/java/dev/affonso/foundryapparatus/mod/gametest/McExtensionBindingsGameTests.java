@@ -107,8 +107,8 @@ public final class McExtensionBindingsGameTests {
         McExtensionBindings bindings = new McExtensionBindings(registry());
         List<RegistrationResult> results = new ArrayList<>();
         List<ExtensionDispatch.Fault> faults = new ArrayList<>();
-        bindings.run("manamod", r -> results.add(r.bindPresentation(MANA, BLUE)), faults::add);
-        bindings.run("othermod", r -> results.add(r.bindPresentation(SPIRIT, BLUE)), faults::add);
+        bindings.run("manamod", r -> results.add(r.bindPresentation(MANA, BLUE)));
+        bindings.run("othermod", r -> results.add(r.bindPresentation(SPIRIT, BLUE)));
         helper.assertTrue(results.get(0).accepted(), "the owner binds its own type");
         helper.assertTrue(results.get(1).code().equals(Optional.of("FA-API-010")), "another mod is refused: " + results.get(1));
         helper.assertTrue(bindings.presentation(MANA).isPresent() && bindings.presentation(SPIRIT).isEmpty(), "only the owner's binding is kept");
@@ -126,12 +126,13 @@ public final class McExtensionBindingsGameTests {
             r.bindPresentation(MANA, BLUE);
             r.onClient(() -> ran[0] = true);
             throw new IllegalStateException("boom");
-        }, faults::add);
+        });
         helper.assertTrue(bindings.presentation(MANA).isEmpty(), "the binding made before the throw is dropped");
-        helper.assertTrue(faults.size() == 1 && faults.get(0).detail().contains("boom"), "the throw is reported once: " + faults);
+        helper.assertTrue(bindings.diagnostics().stream().anyMatch(d -> d.code().equals("FA-API-006") && d.message().contains("boom")),
+                "the throw is FA-API-006 in the report: " + bindings.diagnostics());
         bindings.runClientTasks(faults::add);
         helper.assertTrue(!ran[0], "its client task is dropped too");
-        bindings.run("manamod", r -> r.bindPresentation(MANA, BLUE), faults::add);
+        bindings.run("manamod", r -> r.bindPresentation(MANA, BLUE));
         helper.assertTrue(bindings.presentation(MANA).isPresent(), "a later, healthy call may bind the type");
         helper.succeed();
     }
@@ -145,15 +146,33 @@ public final class McExtensionBindingsGameTests {
         bindings.run("manamod", r -> {
             kept.set(r);
             r.onClient(() -> ran[0] = true);
-        }, faults::add);
+        });
         RegistrationResult late = kept.get().bindPresentation(MANA, BLUE);
         helper.assertTrue(late.code().equals(Optional.of("FA-API-004")), "a bind after the call returned is late: " + late);
         helper.assertTrue(bindings.presentation(MANA).isEmpty(), "the late binding is ignored");
         bindings.runClientTasks(faults::add);
         helper.assertTrue(ran[0], "the client task registered during the call runs");
         bindings.close();
-        bindings.run("manamod", r -> r.bindConnector(SPIRIT, connections -> null), faults::add);
+        bindings.run("manamod", r -> r.bindConnector(SPIRIT, connections -> null));
         helper.assertTrue(bindings.connector(SPIRIT).isEmpty(), "nothing binds after the window closes");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty_3x3x3")
+    public static void compactAmountsCarryIntoTheNextUnit(GameTestHelper helper) {
+        java.util.Map<Long, String> expected = new java.util.LinkedHashMap<>();
+        expected.put(999L, "999");
+        expected.put(1_500L, "1.5k");
+        expected.put(9_950L, "10k");
+        expected.put(12_345L, "12k");
+        expected.put(999_499L, "999k");
+        expected.put(999_950L, "1.0M");
+        expected.put(Long.MAX_VALUE, "9.2E");
+        expected.forEach((amount, text) -> {
+            String shown = BLUE.compactAmount(amount).getString();
+            helper.assertTrue(shown.equals(text), amount + " shows as " + shown + ", expected " + text);
+        });
+        helper.assertTrue(BLUE.exactAmount(1_500).getString().equals("1,500"), "exact amounts are grouped");
         helper.succeed();
     }
 }

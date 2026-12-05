@@ -77,6 +77,15 @@ public final class ExtensionBindings<T> {
         return RegistrationResult.ACCEPTED;
     }
 
+    /**
+     * Reports that {@code owner}'s binding extension threw ({@code FA-API-006}, as for a declarative extension); the caller
+     * drops what that call bound.
+     */
+    public void reportCrash(String owner, String detail) {
+        diagnostics.add(DiagnosticCatalog.bundled().create(DiagnosticCodes.FA_API_006, ExtensionRegistry.LOCATION,
+                Map.of("mod", owner, "detail", detail)));
+    }
+
     /** Rejects a bind made after its registrar's call returned ({@code FA-API-004}). */
     public RegistrationResult rejectLate(Identifier type) {
         return reject(DiagnosticCodes.FA_API_004, Map.of("id", kind + " binding for " + type));

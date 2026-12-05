@@ -4,7 +4,6 @@ import dev.affonso.foundryapparatus.core.api.Identifier;
 import java.util.Locale;
 import java.util.Optional;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 
 /**
  * How an addon resource type looks wherever Foundry shows it: machine gauges, recipe viewers (JEI/EMI), the inspection HUD
@@ -31,7 +30,13 @@ public interface ResourcePresentationAdapter {
             value /= 1_000;
             unit++;
         }
-        return Component.literal(String.format(Locale.ROOT, value < 10 ? "%.1f%s" : "%.0f%s", value, units[unit]));
+        // round first, then carry: 999,950 is "1.0M", not "1000k"
+        double shown = value < 10 ? Math.round(value * 10) / 10.0 : Math.round(value);
+        if (shown >= 1_000 && unit < units.length - 1) {
+            shown = Math.round(shown / 1_000 * 10) / 10.0;
+            unit++;
+        }
+        return Component.literal(String.format(Locale.ROOT, shown < 10 ? "%.1f%s" : "%.0f%s", shown, units[unit]));
     }
 
     /** The exact amount for tooltips, e.g. "1,500 mB". */
@@ -39,8 +44,11 @@ public interface ResourcePresentationAdapter {
         return Component.literal(String.format(Locale.ROOT, "%,d", amount));
     }
 
-    /** The sprite a gauge fills with; empty for Foundry's generic bar (which a GUI layout can still replace). */
-    default Optional<ResourceLocation> fillSprite(Optional<Identifier> substance) {
+    /**
+     * The GUI sprite a gauge fills with (a sprite id such as {@code manamod:gauge/mana}); empty for Foundry's generic bar,
+     * which a GUI layout can still replace.
+     */
+    default Optional<Identifier> fillSprite(Optional<Identifier> substance) {
         return Optional.empty();
     }
 
