@@ -12,6 +12,7 @@ import dev.affonso.foundryapparatus.core.validation.DiagnosticCollector;
 import dev.affonso.foundryapparatus.mod.persistence.EnvelopeNbt;
 import dev.affonso.foundryapparatus.mod.persistence.MinecraftVariants;
 import dev.affonso.foundryapparatus.mod.registry.RuntimeSnapshotHolder;
+import java.util.List;
 import java.util.Optional;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
@@ -217,10 +218,36 @@ public final class MachineCore {
      * @return whether anything dropped (the owner saves)
      */
     public static boolean dropPreservedUpgrades(ApparatusInstance instance, Level level, BlockPos pos) {
+        boolean dropped = dropPreservedOverflow(instance, level, pos);
         if (!instance.hasPreservedUpgrades()) {
+            return dropped;
+        }
+        drop(instance.takePreservedUpgrades(), level, pos);
+        return true;
+    }
+
+    /**
+     * Preserved contents over the save budget ({@code maxItemStateBytes}) drop their excess items at {@code pos}
+     * ({@code FA-RT-005}); checked once per built machine.
+     */
+    private static boolean dropPreservedOverflow(ApparatusInstance instance, Level level, BlockPos pos) {
+        if (!instance.needsPreservedBudgetCheck()) {
             return false;
         }
-        for (var stack : instance.takePreservedUpgrades()) {
+        int limit = dev.affonso.foundryapparatus.platform.PlatformServices.get().settings().maxItemStateBytes();
+        var taken = instance.trimPreservedItems(payload -> dev.affonso.foundryapparatus.mod.persistence.EnvelopeNbt
+                .encode(payload, level.registryAccess()).sizeInBytes(), limit);
+        if (taken.isEmpty()) {
+            return false;
+        }
+        LOGGER.warn("[FA-RT-005] Preserved storages of {} at {} exceed {} bytes; {} stack(s) of excess items were dropped in the world",
+                instance.definitionId(), pos, limit, taken.size());
+        drop(taken, level, pos);
+        return true;
+    }
+
+    private static void drop(List<dev.affonso.foundryapparatus.core.runtime.storage.ItemStackValue> stacks, Level level, BlockPos pos) {
+        for (var stack : stacks) {
             long left = stack.count();
             while (left > 0) {
                 int count = (int) Math.min(left, stack.variant().maxStackSize());
@@ -229,7 +256,6 @@ public final class MachineCore {
                 left -= count;
             }
         }
-        return true;
     }
 
     /** Runs the machine for one tick (recipes, consumption), seeing the world from {@code pos}. */
