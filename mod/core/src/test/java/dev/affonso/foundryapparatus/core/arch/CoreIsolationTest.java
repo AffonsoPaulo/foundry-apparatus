@@ -21,6 +21,10 @@ class CoreIsolationTest {
     private static final Pattern VERSIONED_COMMENT_PATTERN = Pattern.compile("//\\?|/\\*\\?");
     private static final String VERSION_ADAPTER_PACKAGE = "dev/affonso/foundryapparatus/mod/version/";
 
+    static Path repoRootForTests() {
+        return repoRoot();
+    }
+
     private static Path repoRoot() {
         return Path.of(System.getProperty("foundry.repoRoot", "../..")).toAbsolutePath().normalize();
     }
