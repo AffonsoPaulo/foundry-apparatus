@@ -63,8 +63,13 @@ public final class MekanismGameTests {
         helper.assertTrue(live.resourceTypeDefinition(MekanismChemicalType.ID).isPresent(), "foundry_apparatus:chemical is registered");
         var snapshot = dev.affonso.foundryapparatus.mod.registry.RuntimeSnapshotHolder.active().orElseThrow().snapshot();
         var reported = snapshot.diagnostics().stream()
-                .filter(d -> d.location().relativePath().contains("chem_press") || d.location().relativePath().contains("infused_obsidian")).toList();
-        helper.assertTrue(reported.isEmpty(), "nothing reported about the chemical machine and recipe: " + reported);
+                .filter(d -> d.location().relativePath().contains("chem_") || d.location().relativePath().contains("chemical_infuser")
+                        || d.location().relativePath().contains("infused_obsidian"))
+                // the inlet only exists to test face rules, so it has no recipe on purpose
+                .filter(d -> !(d.code().equals("FA-PF-003") && d.location().relativePath().contains("chem_inlet"))).toList();
+        helper.assertTrue(reported.isEmpty(), "nothing reported about the chemical machines, GUIs and recipes: " + reported);
+        helper.assertTrue(BuiltInRegistries.BLOCK.get(ResourceLocation.parse("example:chemical_infuser")) != net.minecraft.world.level.block.Blocks.AIR,
+                "the example's chemical infuser is registered");
         helper.succeed();
     }
 
@@ -77,6 +82,55 @@ public final class MekanismGameTests {
         ApparatusInstance machine = place(helper).instance().orElseThrow();
         String problem = MekanismProbe.fillAndDrain(helper, helper.absolutePos(POS), Direction.UP, storage(machine, "gas"), storage(machine, "sealed"));
         helper.assertTrue(problem.isEmpty(), problem);
+        helper.succeed();
+    }
+
+    /** A recipe that needs oxygen never runs on another chemical. */
+    @GameTest(template = "empty_3x3x3", timeoutTicks = 100)
+    public static void aRecipeNeverRunsOnTheWrongChemical(GameTestHelper helper) {
+        if (skip(helper)) {
+            return;
+        }
+        ApparatusInstance machine = place(helper).instance().orElseThrow();
+        storage(machine, "gas").insert(Optional.of(Identifier.of("mekanism", "hydrogen")), 250, false);
+        ((ItemResourceStorage) machine.storage("input").orElseThrow())
+                .insert(MinecraftVariants.toVariant(new ItemStack(Items.COBBLESTONE), helper.getLevel().registryAccess()), 1, false);
+        machine.wake();
+        helper.runAfterDelay(25, () -> {
+            helper.assertTrue(storage(machine, "gas").amount() == 250, "hydrogen untouched: " + storage(machine, "gas").amount());
+            helper.assertTrue(((ItemResourceStorage) machine.storage("output").orElseThrow()).isEmpty(), "no output");
+            helper.succeed();
+        });
+    }
+
+    /** A face set to none offers nothing; an input-only storage gives nothing out; the per-tick limit caps what goes in. */
+    @GameTest(template = "empty_3x3x3")
+    public static void theFaceRulesApplyToMekanism(GameTestHelper helper) {
+        if (skip(helper)) {
+            return;
+        }
+        helper.setBlock(POS, BuiltInRegistries.BLOCK.get(ResourceLocation.parse("fatest:chem_inlet")));
+        ApparatusInstance machine = ((SingleApparatusBlockEntity) helper.getBlockEntity(POS)).instance().orElseThrow();
+        String problem = MekanismProbe.faceRules(helper, helper.absolutePos(POS), storage(machine, "gas"));
+        helper.assertTrue(problem.isEmpty(), problem);
+        helper.succeed();
+    }
+
+    /** A filled chemical tank comes back from the block entity's real save, kind and amount. */
+    @GameTest(template = "empty_3x3x3")
+    public static void aChemicalTankSurvivesSaveAndLoad(GameTestHelper helper) {
+        if (skip(helper)) {
+            return;
+        }
+        var registries = helper.getLevel().registryAccess();
+        storage(place(helper).instance().orElseThrow(), "gas").insert(OXYGEN, 300, false);
+        var tag = helper.getBlockEntity(POS).saveWithFullMetadata(registries);
+        helper.setBlock(POS, net.minecraft.world.level.block.Blocks.AIR);
+        SingleApparatusBlockEntity fresh = place(helper);
+        helper.assertTrue(storage(fresh.instance().orElseThrow(), "gas").amount() == 0, "a new machine starts empty");
+        fresh.loadWithComponents(tag, registries);
+        ExtensionResourceStorage gas = storage(((SingleApparatusBlockEntity) helper.getBlockEntity(POS)).instance().orElseThrow(), "gas");
+        helper.assertTrue(gas.amount() == 300 && gas.substance().equals(OXYGEN), "300 mB of oxygen back: " + gas.amount() + " " + gas.substance());
         helper.succeed();
     }
 

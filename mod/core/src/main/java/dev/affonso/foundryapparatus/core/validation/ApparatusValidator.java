@@ -414,7 +414,7 @@ public final class ApparatusValidator {
             }
         }
         if (exposed && !pipeable) {
-            a.domain("exposed", "true", "only item, fluid, energy and experience storages can be exposed to automation");
+            a.domain("exposed", "true", "redstone storages can't be exposed to automation");
             exposed = false;
         }
         if (!exposed) {
@@ -509,8 +509,8 @@ public final class ApparatusValidator {
             }
             int gridWidth = grid(s, items, slots);
             XpFluidSpec xpFluid = xpFluid(s, type.filter(ResourceTypeDescriptor.XP::equals).isPresent());
-            boolean pipeable = type.filter(t -> t.equals(ResourceTypeDescriptor.ITEM) || t.equals(ResourceTypeDescriptor.FLUID)
-                    || t.equals(ResourceTypeDescriptor.ENERGY) || t.equals(ResourceTypeDescriptor.XP)).isPresent();
+            // every type but redstone can meet automation: addon types (Mekanism chemicals...) through their connector
+            boolean pipeable = type.filter(t -> !t.equals(ResourceTypeDescriptor.REDSTONE)).isPresent();
             AutomationSpec automation = automation(s, direction, pipeable || type.isEmpty(), type.filter(ResourceTypeDescriptor.XP::equals).isPresent());
             List<StorageSlotSpec.ResourceRef> filter = new ArrayList<>();
             for (ObjectReader f : s.objects("filter", false)) {

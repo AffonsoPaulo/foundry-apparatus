@@ -47,8 +47,8 @@ final class MekanismProbe {
             return "drains 400: " + gas.amount();
         }
         ChemicalStack hydrogen = h.insertChemical(0, stack("hydrogen", 100), Action.EXECUTE);
-        if (hydrogen.getAmount() != 100 || h.isValid(0, stack("hydrogen", 1))) {
-            return "a second chemical is refused while oxygen is in: " + hydrogen;
+        if (hydrogen.getAmount() != 100 || !h.isValid(0, stack("hydrogen", 1))) {
+            return "a second chemical is refused while oxygen is in, though the tank could hold it once empty: " + hydrogen;
         }
         if (sealed.amount() != 0) {
             return "the sealed storage was never touched: " + sealed.amount();
@@ -56,6 +56,25 @@ final class MekanismProbe {
         h.setChemicalInTank(0, ChemicalStack.EMPTY);
         if (gas.amount() != 600) {
             return "a direct set is refused: " + gas.amount();
+        }
+        return "";
+    }
+
+    static String faceRules(GameTestHelper helper, BlockPos pos, ExtensionResourceStorage gas) {
+        if (handler(helper, pos, Direction.UP) != null) {
+            return "the top face is set to none, so it offers no chemical handler";
+        }
+        IChemicalHandler h = handler(helper, pos, Direction.NORTH);
+        if (h == null) {
+            return "no chemical handler on north";
+        }
+        ChemicalStack left = h.insertChemical(0, stack("oxygen", 500), Action.EXECUTE);
+        ChemicalStack again = h.insertChemical(0, stack("oxygen", 500), Action.EXECUTE);
+        if (gas.amount() != 100 || left.getAmount() != 400 || again.getAmount() != 500) {
+            return "100 mB per tick go in: stored " + gas.amount() + ", left " + left.getAmount() + " then " + again.getAmount();
+        }
+        if (!h.extractChemical(0, 50, Action.EXECUTE).isEmpty() || gas.amount() != 100) {
+            return "an input-only storage gives nothing out: " + gas.amount();
         }
         return "";
     }

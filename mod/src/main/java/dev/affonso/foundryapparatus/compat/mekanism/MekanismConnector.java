@@ -82,11 +82,10 @@ public final class MekanismConnector implements FoundryMcExtension {
             return tank == null ? 0 : tank.capacity();
         }
 
+        /** Like Mekanism's own tanks, whether the tank could ever take this chemical, whatever it holds now. */
         @Override
         public boolean isValid(int index, ChemicalStack stack) {
-            ExtensionStorage tank = tank(index);
-            return tank != null && !stack.isEmpty() && tanks.get(index).canInsert()
-                    && (tank.amount() == 0 || tank.substance().equals(idOf(stack)));
+            return tank(index) != null && !stack.isEmpty() && tanks.get(index).canInsert();
         }
 
         @Override
@@ -105,9 +104,12 @@ public final class MekanismConnector implements FoundryMcExtension {
             if (tank == null || amount <= 0) {
                 return ChemicalStack.EMPTY;
             }
-            Optional<Identifier> substance = tank.substance();
+            ChemicalStack kind = stackOf(tank.substance(), 1);
+            if (kind.isEmpty()) {
+                return ChemicalStack.EMPTY; // a chemical Mekanism no longer knows stays in the tank, never destroyed
+            }
             long removed = tank.extract(amount, action.simulate());
-            return stackOf(substance, removed);
+            return removed <= 0 ? ChemicalStack.EMPTY : kind.copyWithAmount(removed);
         }
     }
 }
