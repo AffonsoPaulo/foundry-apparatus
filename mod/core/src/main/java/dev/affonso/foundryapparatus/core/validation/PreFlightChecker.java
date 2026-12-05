@@ -118,6 +118,9 @@ public final class PreFlightChecker {
             machine.logic().ifPresent(this::checkLogic);
         }
         guis.values().forEach(this::checkGui);
+        for (ApparatusDefinition machine : machines.values()) {
+            checkRedstoneButton(machine, machine.guiRef().map(guis::get).orElse(null));
+        }
         logics.values().forEach(this::checkLogic);
         return new Result(disabledRecipes, disabled);
     }
@@ -196,6 +199,31 @@ public final class PreFlightChecker {
      * interactive widgets must not overlap others of the same panel. Panels covering each other is intended (an overlay
      * hides what is under it while it is open), so widgets of different panels are never compared.
      */
+    private static final Identifier REDSTONE_BUTTON = Identifier.of("foundry_apparatus", "redstone_button");
+    private static final Identifier SIDE_CONFIG_PANEL = Identifier.of("foundry_apparatus", "side_config_panel");
+
+    /**
+     * {@code FA-PF-016}: players may pick a redstone mode, but nothing on the screen lets them: the layout has its own side
+     * configuration (the automatic redstone tab would cover its tabs, so it is not added) or turns the automatic tabs off,
+     * and places no {@code redstone_button} itself.
+     */
+    private void checkRedstoneButton(ApparatusDefinition machine, GuiLayoutDefinition gui) {
+        boolean hears = machine.carrier() instanceof dev.affonso.foundryapparatus.core.model.CarrierDefinition.SingleBlockCarrier
+                || machine.carrier() instanceof MultiblockCarrier m && m.mode() == FormationMode.CONTROLLER;
+        if (gui == null || !hears || !machine.processing().redstone().choosable()
+                || gui.allWidgets().stream().anyMatch(w -> REDSTONE_BUTTON.equals(w.type()))) {
+            return;
+        }
+        boolean ownSides = gui.allWidgets().stream().anyMatch(w -> SIDE_CONFIG_PANEL.equals(w.type()));
+        if (!ownSides && gui.autoSideConfig()) {
+            return; // the automatic redstone tab is added
+        }
+        String detail = ownSides ? "the screen has its own side configuration, so no automatic redstone tab is added"
+                : "the screen turns the automatic tabs off (auto_side_config: false)";
+        ctx.out().report(DiagnosticCodes.FA_PF_016, at(machine.header().source(), "gui"),
+                Map.of("machine", machine.id(), "gui", machine.guiRef().orElseThrow(), "detail", detail));
+    }
+
     private void checkGui(GuiLayoutDefinition gui) {
         checkWidgets(gui.widgets(), gui.width(), gui.height());
         List<GuiGeometry.PlacedPanel> placed = GuiGeometry.place(gui);

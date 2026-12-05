@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "id": "case:press",
+  "display_name": "Press",
+  "gui": "case:press",
+  "carrier": {
+    "type": "single_block"
+  },
+  "storages": [
+    {
+      "id": "input",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "in"
+    }
+  ]
+}

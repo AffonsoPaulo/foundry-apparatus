@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "id": "case:press",
+  "width": 176,
+  "height": 166,
+  "widgets": [
+    {
+      "id": "inventory",
+      "type": "foundry_apparatus:player_inventory",
+      "x": 7,
+      "y": 83,
+      "width": 162,
+      "height": 76
+    },
+    {
+      "id": "input",
+      "type": "foundry_apparatus:item_slot",
+      "x": 56,
+      "y": 34,
+      "width": 18,
+      "height": 18,
+      "target_binding": "input"
+    }
+  ],
+  "auto_side_config": false
+}

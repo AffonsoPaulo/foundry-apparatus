@@ -1,0 +1,48 @@
+---
+title: "FA-PF-016"
+description: "Machine '…' lets players choose a redstone mode, but its screen '…' has no redstone button: …."
+since: "0.1.0"
+---
+
+<DiagnosticFacts code="FA-PF-016" />
+
+## Why this happens
+
+By default players can choose a machine's [redstone mode](/docs/the-basics/machines#redstone-control): ignore redstone, run only with a signal, or run only without one. The screen offers that choice with a redstone button. Usually the mod adds it by itself, as a tab on the right edge of the screen.
+
+The mod leaves that automatic tab out in two cases:
+
+- **the screen has its own side configuration** (a `foundry_apparatus:side_config_panel`), because an extra tab would cover your own buttons;
+- **the screen turns the automatic tabs off** with `"auto_side_config": false`.
+
+If the screen also places no `foundry_apparatus:redstone_button` itself, players can't change the mode at all. The machine still works on its default mode.
+
+## How to fix
+
+1. **Players should choose:** add a redstone button somewhere on the screen:
+
+    ```json
+    {
+      "id": "redstone",
+      "type": "foundry_apparatus:redstone_button",
+      "x": 152,
+      "y": 4,
+      "width": 18,
+      "height": 18
+    }
+    ```
+
+2. **Players should not choose:** lock the mode in the machine file, and the warning goes away:
+
+    ```json
+    {
+      "processing": {
+        "redstone": {
+          "default": "high",
+          "player_editable": false
+        }
+      }
+    }
+    ```
+
+Then save the files and run `/reload` in game.

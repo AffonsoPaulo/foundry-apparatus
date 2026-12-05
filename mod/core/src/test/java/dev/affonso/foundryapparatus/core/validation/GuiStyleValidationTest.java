@@ -85,7 +85,8 @@ class GuiStyleValidationTest {
     @Test
     void stylesAndThemeAreReadAndActive() throws IOException {
         LoadSnapshot s = load(gui("\"theme\": \"mypack:steel\",", SLOT), SPRITES);
-        assertTrue(s.diagnostics().stream().filter(d -> !d.code().equals("FA-PF-003")) // the machine has no recipes: beside the point
+        // no recipes (FA-PF-003) and no redstone button beside its own side panel (FA-PF-016): beside the point
+        assertTrue(s.diagnostics().stream().filter(d -> !d.code().equals("FA-PF-003") && !d.code().equals("FA-PF-016"))
                 .noneMatch(d -> d.severity().name().equals("ERROR") || d.severity().name().equals("WARNING")), () -> s.diagnostics().toString());
         assertTrue(pointers(s, "FA-COMPAT-006").isEmpty(), "styles take effect, so they are not reported as inactive");
         GuiLayoutDefinition g = s.reloadable().guis().get(Identifier.parse("mypack:mixer"));

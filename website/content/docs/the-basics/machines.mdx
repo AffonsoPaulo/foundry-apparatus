@@ -192,7 +192,7 @@ Choose the starting mode, which modes players may pick, and whether they may pic
 While redstone holds a machine, a running recipe keeps its progress, and the status light on the screen says why it stopped.
 
 The button is added to the [automatic tabs](/docs/digging-deeper/panels-and-buttons#the-automatic-side-buttons) at the
-right edge of the screen. If your screen has its own side configuration, the automatic tab is left out so it never covers your buttons: place the button yourself. To place it yourself, add a `foundry_apparatus:redstone_button` widget anywhere in your
+right edge of the screen. If your screen has its own side configuration, the automatic tab is left out so it never covers your buttons: place the button yourself. If you forget, the validator warns with [FA-PF-016](/docs/errors/fa-pf-016), because players would have no way to change the mode. To place it yourself, add a `foundry_apparatus:redstone_button` widget anywhere in your
 screen; it takes the same [button styles](/docs/digging-deeper/styles-and-themes#buttons-and-tabs) as the other buttons.
 
 Item machines and machines without a controller never receive a signal, so the validator reports
