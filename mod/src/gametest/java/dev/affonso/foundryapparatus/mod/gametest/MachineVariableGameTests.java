@@ -141,23 +141,7 @@ public final class MachineVariableGameTests {
             + "ScheduledAction[stepId=fedcba9876543210, remainingTicks=7, game=true, depth=2, anchor=Optional[HolderAnchor[holder=" + HOLDER
             + ", dimension=minecraft:overworld, itemSessionToken=" + SESSION + "]]]]";
 
-    /** Saved delayed steps go through the real NBT path of a block machine and read back as the same typed steps (T010a). */
-    @GameTest(template = "empty_3x3x3")
-    public static void blockMachineScheduledStepsSurviveTheRealSavePath(GameTestHelper helper) {
-        helper.setBlock(POS, BuiltInRegistries.BLOCK.get(ResourceLocation.parse("example:thermal_press")));
-        SingleApparatusBlockEntity entity = (SingleApparatusBlockEntity) helper.getBlockEntity(POS);
-        var registries = helper.getLevel().registryAccess();
-        entity.instance().orElseThrow();
-        CompoundTag saved = entity.saveWithFullMetadata(registries);
-        saved.getCompound("envelope").put("scheduled_actions", savedSteps());
-        entity.loadWithComponents(saved, registries);
-        entity.instance().orElseThrow();
-        String read = readSteps(entity.saveWithFullMetadata(registries).getCompound("envelope"), registries);
-        helper.assertTrue(read.equals(EXPECTED_STEPS), "the steps come back exactly: " + read);
-        helper.succeed();
-    }
-
-    /** The same on an item machine: the steps live in the stack's saved state. */
+    /** An item machine without logic keeps saved steps as they are, in the stack's saved state (a block machine with logic: LogicRuntimeGameTests). */
     @GameTest(template = "empty_3x3x3")
     public static void itemMachineScheduledStepsSurviveTheRealSavePath(GameTestHelper helper) {
         var registries = helper.getLevel().registryAccess();

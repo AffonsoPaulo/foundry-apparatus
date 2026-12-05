@@ -113,6 +113,11 @@ public abstract class ApparatusHostBlockEntity extends BlockEntity
     }
 
     @Override
+    public dev.affonso.foundryapparatus.core.runtime.logic.LogicRuntime.Host logicHost() {
+        return new dev.affonso.foundryapparatus.mod.logic.MachineLogicHost(() -> level, this::getBlockPos, () -> dev.affonso.foundryapparatus.mod.logic.MachineLogicHost.facing(front()), () -> true);
+    }
+
+    @Override
     public String where() {
         return level == null ? worldPosition.toShortString() : level.dimension().location() + " " + worldPosition.toShortString();
     }
@@ -564,6 +569,9 @@ public abstract class ApparatusHostBlockEntity extends BlockEntity
             if (entity instanceof MultiblockHostBlockEntity multiblock && !instance.get().isReadOnlyProtected()) {
                 multiblock.hatchAutoTransfer(server);
             }
+        }
+        if (instance.isPresent() && !instance.get().isReadOnlyProtected()) {
+            entity.core.logicTick(); // delayed steps and intervals run even while recipes sleep
         }
         if (instance.isEmpty() || instance.get().isDormant() || !entity.running()) {
             return; // no environment lookups for idle machines (or an unformed multiblock)

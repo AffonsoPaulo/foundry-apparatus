@@ -370,6 +370,9 @@ public final class StructureMachines extends SavedData {
             if (MachineCore.dropPreservedUpgrades(instance.get(), level, pos.above())) {
                 setDirty();
             }
+            if (!instance.get().isReadOnlyProtected()) {
+                machine.core().logicTick();
+            }
             if (!instance.get().isDormant()) {
                 MachineCore.tick(instance.get(), level, pos);
             }

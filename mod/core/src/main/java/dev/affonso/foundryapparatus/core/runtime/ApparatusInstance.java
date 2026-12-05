@@ -248,6 +248,23 @@ public final class ApparatusInstance {
         }
     }
 
+    /**
+     * Runs {@code work} with lifecycle events held, then delivers them (a reload rebinds the machine and its logic first,
+     * so listeners see the new definition and plan). Inside an outer hold the events wait for the outer delivery.
+     */
+    public void runHoldingEvents(Runnable work) {
+        if (heldEvents != null) {
+            work.run();
+            return;
+        }
+        holdEvents();
+        try {
+            work.run();
+        } finally {
+            deliverHeldEvents();
+        }
+    }
+
     /** From now on events wait until {@link #deliverHeldEvents()} (the engine holds them during a tick). */
     void holdEvents() {
         if (heldEvents == null) {

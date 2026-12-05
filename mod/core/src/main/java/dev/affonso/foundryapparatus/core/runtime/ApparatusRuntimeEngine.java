@@ -296,6 +296,25 @@ public final class ApparatusRuntimeEngine {
      * Rebinds an instance to a new snapshot generation (reload commit, server thread, between ticks). The active recipe
      * is cancelled when it was removed, disabled or no longer targets this machine (storages kept, {@code FA-RT-006}).
      */
+    /**
+     * Puts one resource into ({@code insert}) or takes it out of a storage of {@code instance}, all or nothing (machine
+     * logic's resource actions). A read-only machine or an unknown storage refuses.
+     */
+    public boolean transferResource(ApparatusInstance instance, String storageId, dev.affonso.foundryapparatus.core.model.RecipeDefinition.ResourceEntry entry, boolean insert) {
+        if (instance.isReadOnlyProtected()) {
+            return false;
+        }
+        Optional<ResourceStorage> storage = instance.storage(storageId);
+        if (storage.isEmpty()) {
+            return false;
+        }
+        boolean done = executor.applyOne(java.util.Map.of(storageId, storage.get()), entry, !insert).success();
+        if (done) {
+            instance.wake();
+        }
+        return done;
+    }
+
     public RebindResult rebindSnapshot(ApparatusInstance instance, ApparatusDefinition newDefinition, long generation,
             MachineRecipeIndex newIndex) {
         return rebindSnapshot(instance, newDefinition, generation, newIndex, Optional.empty());

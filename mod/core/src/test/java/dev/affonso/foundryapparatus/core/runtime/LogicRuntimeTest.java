@@ -46,7 +46,7 @@ class LogicRuntimeTest {
     private final ValidationContext ctx = ValidationContext.create(LoadEnvironment.defaults(), DefensiveLimits.defaults());
 
     /** Records what logic asks of the world; answers with {@link #answer}. */
-    static final class FakeWorld implements WorldActionPort {
+    static class FakeWorld implements WorldActionPort {
         final List<String> calls = new ArrayList<>();
         WorldActionOutcome answer = WorldActionOutcome.ALLOWED;
         int entities;
@@ -85,7 +85,7 @@ class LogicRuntimeTest {
         }
     }
 
-    static final class FakeHost implements LogicRuntime.Host {
+    static class FakeHost implements LogicRuntime.Host {
         final FakeWorld world = new FakeWorld();
         EnvironmentSnapshot env = EnvironmentSnapshot.NONE;
         boolean spatial = true;
@@ -138,7 +138,8 @@ class LogicRuntimeTest {
     }
 
     private static void event(LogicRuntime rt, MachineLogic logic, String name) {
-        rt.fire(logic, Identifier.parse("foundry_apparatus:custom_event"), p -> p.get("event").map(v -> v.toString().contains(name)).orElse(false));
+        rt.fire(logic, Identifier.parse("foundry_apparatus:custom_event"), p -> p.get("event").map(v -> v instanceof dev.affonso.foundryapparatus.core.json.JsonValue.JsonString str
+                && str.value().equals(name)).orElse(false));
     }
 
     @Test
@@ -604,6 +605,113 @@ class LogicRuntimeTest {
         int after = dirty[0];
         rt.tick(logic);
         assertEquals(after, dirty[0], "nothing saved is waiting any more");
+    }
+
+    @Test
+    void resourceActionsUseTheEngineTransactionAllOrNothing() {
+        LogicRuntime rt = new LogicRuntime(LogicSafetyLimits.defaults(), RandomGenerator.of("L64X128MixRandom"), reports::add,
+                engine::transferResource);
+        ApparatusInstance m = press();
+        MachineLogic logic = rt.attach(m, plan("""
+                [{"id": "a", "trigger": {"type": "custom_event", "params": {"event": "in"}},
+                  "actions": [{"type": "insert_resource", "params": {"storage": "energy",
+                    "resource": {"type": "foundry_apparatus:energy", "amount": 3000}}}]},
+                 {"id": "b", "trigger": {"type": "custom_event", "params": {"event": "out"}},
+                  "actions": [{"type": "extract_resource", "params": {"storage": "energy",
+                    "resource": {"type": "foundry_apparatus:energy", "amount": 5000}}},
+                              {"type": "extract_resource", "params": {"storage": "energy",
+                    "resource": {"type": "foundry_apparatus:energy", "amount": 2000}}}]}]
+                """), new FakeHost()).orElseThrow();
+        var energy = (dev.affonso.foundryapparatus.core.runtime.storage.EnergyResourceStorage) m.storage("energy").orElseThrow();
+        rt.beginTick(1);
+        event(rt, logic, "in");
+        assertEquals(3000, energy.stored());
+        rt.beginTick(10);
+        event(rt, logic, "out");
+        assertEquals(1000, energy.stored(), "taking 5000 of 3000 takes nothing; then 2000 are taken");
+    }
+
+    @Test
+    void offsetsAndBlockChecksGoThroughTheHost() {
+        LogicRuntime rt = runtime(Map.of());
+        List<Long> asked = new ArrayList<>();
+        FakeHost host = new FakeHost() {
+            @Override
+            public long offset(int dx, int dy, int dz) {
+                return WorldActionPort.pack(10 - dz, 64 + dy, -5 + dx); // an east-facing machine
+            }
+
+            @Override
+            public dev.affonso.foundryapparatus.core.runtime.variables.ConditionEvaluator.Tri blockMatches(long pos,
+                    dev.affonso.foundryapparatus.core.json.JsonValue matcher) {
+                asked.add(pos);
+                return dev.affonso.foundryapparatus.core.runtime.variables.ConditionEvaluator.Tri.TRUE;
+            }
+        };
+        ApparatusInstance m = press();
+        MachineLogic logic = rt.attach(m, plan("""
+                [{"id": "a", "trigger": {"type": "custom_event", "params": {"event": "go"}},
+                  "conditions": [{"type": "block_at", "params": {"offset": [0, 0, -1], "block": "minecraft:gold_block"}}],
+                  "actions": [{"type": "place_block", "params": {"offset": [0, 0, -2], "block": {"block": "minecraft:stone"}}}]}]
+                """), host).orElseThrow();
+        rt.beginTick(1);
+        event(rt, logic, "go");
+        assertEquals(List.of(WorldActionPort.pack(11, 64, -5)), asked);
+        assertEquals(List.of("place_block@12,64,-5 owner=false"), host.world.calls, "both use the host's rotated offset");
+    }
+
+    @Test
+    void aRunStopsWhenItsMachineIsDetachedMidway() {
+        LogicRuntime rt = runtime(Map.of());
+        ApparatusInstance m = press();
+        MachineLogic[] holder = new MachineLogic[1];
+        FakeHost host = new FakeHost();
+        host.world.answer = WorldActionPort.WorldActionOutcome.ALLOWED;
+        FakeWorld breaker = new FakeWorld() {
+            @Override
+            public WorldActionOutcome mutateBlock(long packedPos, BlockMutationSpec spec, Optional<UUID> owner) {
+                rt.detach(holder[0]); // the change broke the machine itself
+                return WorldActionOutcome.ALLOWED;
+            }
+        };
+        FakeHost breaking = new FakeHost() {
+            @Override
+            public WorldActionPort world() {
+                return breaker;
+            }
+        };
+        holder[0] = rt.attach(m, plan("""
+                [{"id": "a", "trigger": {"type": "custom_event", "params": {"event": "go"}},
+                  "actions": [{"type": "break_block", "params": {"offset": [0, -1, 0]}},
+                              {"type": "add_variable", "params": {"variable": "heat", "amount": 1}}]}]
+                """), breaking).orElseThrow();
+        assertEquals(1, rt.attachedCount());
+        rt.beginTick(1);
+        event(rt, holder[0], "go");
+        assertEquals(0, heat(m), "nothing runs for a machine that is gone");
+        assertEquals(0, rt.attachedCount());
+        rt.detach(holder[0]);
+        assertEquals(0, rt.attachedCount(), "detaching twice counts once");
+    }
+
+    @Test
+    void eventsHeldAroundAReloadReachTheNewPlan() {
+        LogicRuntime rt = runtime(Map.of());
+        ApparatusInstance m = press();
+        MachineLogic old = rt.attach(m, plan("""
+                [{"id": "a", "trigger": {"type": "variable_changed", "params": {"variable": "locked"}},
+                  "actions": [{"type": "add_variable", "params": {"variable": "heat", "amount": 1}}]}]
+                """), new FakeHost()).orElseThrow();
+        rt.beginTick(1);
+        MachineLogic[] fresh = new MachineLogic[1];
+        m.runHoldingEvents(() -> {
+            m.setVariable("locked", true); // as a reload cancelling a recipe would publish mid-rebind
+            fresh[0] = rt.rebind(old, plan("""
+                    [{"id": "a", "trigger": {"type": "variable_changed", "params": {"variable": "locked"}},
+                      "actions": [{"type": "add_variable", "params": {"variable": "heat", "amount": 100}}]}]
+                    """));
+        });
+        assertEquals(100, heat(m), "delivered after the rebind, to the new plan");
     }
 
     @Test

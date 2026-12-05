@@ -37,6 +37,9 @@ public final class ItemMachine implements MachineCore.Owner {
     @Nullable private CompoundTag lastWritten;
     private boolean dirty;
     private long lastTick = Long.MIN_VALUE;
+    /** Where the holder was on the last tick (the item machine's logic anchor). */
+    @Nullable
+    private BlockPos holderPos;
     long lastTouched;
     /** Its state could not be built (no active snapshot, disabled definition, unreadable data): kept untouched. */
     boolean broken;
@@ -82,8 +85,10 @@ public final class ItemMachine implements MachineCore.Owner {
             return;
         }
         lastTick = now;
+        holderPos = pos.immutable();
         core.instance().ifPresent(machine -> {
             if (!machine.isReadOnlyProtected()) {
+                core.logicTick();
                 MachineCore.tick(machine, level, pos);
             }
         });
@@ -141,6 +146,13 @@ public final class ItemMachine implements MachineCore.Owner {
     @Override
     public Level coreLevel() {
         return level;
+    }
+
+    @Override
+    public dev.affonso.foundryapparatus.core.runtime.logic.LogicRuntime.Host logicHost() {
+        // spatial only while a player carries it this tick (the stack in a chest is not ticked at all)
+        return new dev.affonso.foundryapparatus.mod.logic.MachineLogicHost(() -> level, () -> holderPos, () -> dev.affonso.foundryapparatus.mod.logic.MachineLogicHost.Rotation.NONE,
+                () -> level != null && holderPos != null && level.getGameTime() - lastTick <= 1);
     }
 
     @Override

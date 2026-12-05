@@ -889,6 +889,13 @@ public final class RuntimeMenu extends AbstractContainerMenu {
             return reject(player, verdict == dev.affonso.foundryapparatus.core.runtime.variables.WidgetTriggerLimiter.Verdict.COOLDOWN
                     ? "button '" + widgetId + "' is cooling down" : "too many clicks");
         }
+        if (operation.get().kind() == dev.affonso.foundryapparatus.core.runtime.variables.ButtonOperation.Kind.FIRE_TRIGGER) {
+            // gui_button triggers of the machine's logic (nothing happens when the machine runs no logic)
+            dev.affonso.foundryapparatus.mod.logic.LogicServer.fireGuiButton(running.get(), widgetId);
+            entity.markChanged();
+            broadcastChanges();
+            return true;
+        }
         boolean changed = operation.get().apply(running.get());
         if (changed) {
             entity.markChanged();
