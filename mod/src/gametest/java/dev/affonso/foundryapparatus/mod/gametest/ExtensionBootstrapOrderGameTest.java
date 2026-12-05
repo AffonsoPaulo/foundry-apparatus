@@ -141,6 +141,15 @@ public final class ExtensionBootstrapOrderGameTest {
             helper.assertTrue(gauge.kind() == MenuState.GaugeKind.ADDON && gauge.amount() == 150 && gauge.capacity() == 1000,
                     "the screen shows the mana: " + gauge);
             helper.assertTrue(gauge.fluid().map(ResourceLocation::toString).equals(Optional.of("fa_test_addon:mana")), "and what it is: " + gauge);
+            // the client decodes the same gauge from the screen packet
+            net.minecraft.network.FriendlyByteBuf buffer = new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
+            try {
+                MenuState.CODEC.encode(buffer, menu.snapshot());
+                MenuState decoded = MenuState.CODEC.decode(buffer);
+                helper.assertTrue(decoded.gauges().contains(gauge), "the client reads the same mana gauge: " + decoded.gauges());
+            } finally {
+                buffer.release();
+            }
 
             helper.getLevel().destroyBlock(helper.absolutePos(POS), true);
             List<ItemEntity> drops = helper.getLevel().getEntitiesOfClass(ItemEntity.class, new AABB(helper.absolutePos(POS)).inflate(4));
@@ -197,8 +206,9 @@ public final class ExtensionBootstrapOrderGameTest {
         });
         helper.runAfterDelay(110, () -> {
             System.clearProperty(GATE_PROPERTY);
-            helper.assertTrue(count(block, "output") == 1, "the block ran once the gate opened");
-            helper.assertTrue(count(structureMachine, "output") == 1, "the structure ran once the gate opened");
+            String counts = "block " + count(block, "output") + ", structure " + count(structureMachine, "output") + ", item ";
+            helper.assertTrue(count(block, "output") == 1, "the block ran once the gate opened (" + counts + ")");
+            helper.assertTrue(count(structureMachine, "output") == 1, "the structure ran once the gate opened (" + counts + ")");
             ItemMachine live = ItemMachines.resolve(helper.getLevel(), pocket, Identifier.parse("fatest:gated_pocket")).orElseThrow();
             helper.assertTrue(count(live.instance().orElseThrow(), "output") == 1, "the item machine ran once the gate opened");
             helper.succeed();

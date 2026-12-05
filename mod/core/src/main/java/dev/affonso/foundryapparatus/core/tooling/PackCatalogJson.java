@@ -343,8 +343,8 @@ public final class PackCatalogJson {
                 continue;
             }
             Optional<Identifier> id = string(o, "id").flatMap(Identifier::tryParse);
-            if (id.isEmpty() || baseTypes.find(id.get()).isPresent()) {
-                continue;
+            if (id.isEmpty() || types.stream().anyMatch(t -> t.id().equals(id.get()))) {
+                continue; // a base type, or listed twice in a hand-edited catalog
             }
             noteInactive(o, id.get(), inactive);
             types.add(new ResourceTypeDescriptor(id.get(), string(o, "authoring_unit").orElse("units"), bool(o, "supports_tags"),
@@ -371,10 +371,11 @@ public final class PackCatalogJson {
     private static void readWords(JsonObject root, String section, java.util.Set<Identifier> known, java.util.Set<String> inactive,
             List<VocabularyDescriptors.VocabularyDescriptor> words,
             java.util.function.BiFunction<Identifier, List<ParameterDescriptor>, VocabularyDescriptors.VocabularyDescriptor> make) {
+        java.util.Set<Identifier> added = new java.util.HashSet<>();
         for (JsonValue v : array(root, section)) {
             if (v instanceof JsonObject o) {
                 Optional<Identifier> id = string(o, "id").flatMap(Identifier::tryParse);
-                if (id.isPresent() && !known.contains(id.get())) {
+                if (id.isPresent() && !known.contains(id.get()) && added.add(id.get())) {
                     noteInactive(o, id.get(), inactive);
                     words.add(make.apply(id.get(), readParameters(o)));
                 }
@@ -383,7 +384,9 @@ public final class PackCatalogJson {
     }
 
     private static void noteInactive(JsonObject o, Identifier id, java.util.Set<String> inactive) {
-        if (o.get("active").orElse(null) instanceof JsonBoolean b && !b.value()) {
+        // Foundry's and Minecraft's namespaces hold the base types and built-ins: one inactive entry never disables them
+        if (!"foundry_apparatus".equals(id.namespace()) && !"minecraft".equals(id.namespace())
+                && o.get("active").orElse(null) instanceof JsonBoolean b && !b.value()) {
             inactive.add(id.namespace());
         }
     }
@@ -406,7 +409,11 @@ public final class PackCatalogJson {
                 case "tag" -> Optional.of(ParameterDescriptor.ReferenceKind.TAG);
                 default -> type.endsWith("_ref") ? enumValue(ParameterDescriptor.ReferenceKind.class, type.substring(0, type.length() - 4)) : Optional.empty();
             };
-            ParameterDescriptor.ValueType valueType = ref.isPresent() ? ParameterDescriptor.ValueType.IDENTIFIER
+            // like the built-ins: storage, variable, slot, gui and logic references hold plain names; external ids and tags are ids
+            ParameterDescriptor.ValueType valueType = ref.isPresent() ? (switch (ref.get()) {
+                        case EXTERNAL_BLOCK, EXTERNAL_ITEM, EXTERNAL_FLUID, TAG -> ParameterDescriptor.ValueType.IDENTIFIER;
+                        default -> ParameterDescriptor.ValueType.STRING;
+                    })
                     : enumValue(ParameterDescriptor.ValueType.class, type).orElse(ParameterDescriptor.ValueType.SCALAR);
             List<String> allowed = new ArrayList<>();
             array(p, "enum").forEach(e -> {

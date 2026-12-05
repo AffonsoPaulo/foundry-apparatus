@@ -46,7 +46,8 @@ class CatalogExtensionsTest {
         builtin.triggerIds().forEach(id -> builtin.findTrigger(id).ifPresent(words::add));
         builtin.actionIds().forEach(id -> builtin.findAction(id).ifPresent(words::add));
         builtin.widgetIds().forEach(id -> builtin.findWidget(id).ifPresent(words::add));
-        words.add(new ConditionDescriptor(FULL, List.of()));
+        words.add(new ConditionDescriptor(FULL, List.of(new ParameterDescriptor("storage", ParameterDescriptor.ValueType.STRING, true,
+                Optional.empty(), Optional.empty(), List.of(), Optional.of(ParameterDescriptor.ReferenceKind.STORAGE), Optional.empty(), ""))));
         LoadEnvironment d = LoadEnvironment.defaults();
         return new LoadEnvironment(d.mcVersion(), d.platform(), d.loadedModIds(), d.activeFeatures(),
                 ResourceTypeRegistry.of(types).withUnavailableNamespaces(Set.of("brokenmod")),
@@ -70,6 +71,23 @@ class CatalogExtensionsTest {
         assertTrue(read.resourceTypes().unavailableNamespaces().contains("brokenmod"), "an inactive entry is unavailable, not unknown");
         assertTrue(read.resourceTypes().find(Identifier.parse("foundry_apparatus:energy")).isPresent(), "base types stay");
         assertEquals(d.vocabulary().conditionIds().size() + 1, read.vocabulary().conditionIds().size(), "built-ins are not duplicated");
+        ParameterDescriptor storage = read.vocabulary().findCondition(FULL).orElseThrow().parameterSchema().get(0);
+        assertEquals(ParameterDescriptor.ValueType.STRING, storage.valueType(), "a storage reference holds a plain name, not an id");
+        assertEquals(Optional.of(ParameterDescriptor.ReferenceKind.STORAGE), storage.referenceKind());
+    }
+
+    @Test
+    void anInactiveEntryNeverDisablesFoundryAndDuplicatesAreReadOnce() {
+        String json = "{\"resource_types\": [{\"id\": \"foundry_apparatus:steam\", \"owner\": \"foundry_apparatus\", \"active\": false, \"parameters\": []},"
+                + " {\"id\": \"manamod:mana\", \"owner\": \"manamod\", \"active\": true, \"parameters\": []},"
+                + " {\"id\": \"manamod:mana\", \"owner\": \"manamod\", \"active\": true, \"parameters\": []}],"
+                + " \"conditions\": [{\"id\": \"manamod:full\", \"active\": true, \"parameters\": []}, {\"id\": \"manamod:full\", \"active\": true, \"parameters\": []}]}";
+        LoadEnvironment d = LoadEnvironment.defaults();
+        PackCatalogJson.Extensions read = PackCatalogJson.readExtensions("catalog.json", json.getBytes(StandardCharsets.UTF_8),
+                d.resourceTypes(), d.vocabulary()).orElseThrow();
+        assertTrue(read.resourceTypes().unavailableNamespaces().isEmpty(), read.resourceTypes().unavailableNamespaces()::toString);
+        assertTrue(read.resourceTypes().find(Identifier.parse("manamod:mana")).isPresent());
+        assertTrue(read.vocabulary().findCondition(Identifier.parse("manamod:full")).isPresent());
     }
 
     @Test
