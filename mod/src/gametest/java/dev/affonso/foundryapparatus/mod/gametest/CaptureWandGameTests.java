@@ -99,4 +99,45 @@ public final class CaptureWandGameTests {
         }
         helper.succeed();
     }
+
+    private static dev.affonso.foundryapparatus.core.model.ApparatusDefinition loadMachine(Path root, String id) {
+        var snapshot = new dev.affonso.foundryapparatus.core.loader.FoundryPackLoader().loadStartup(root,
+                dev.affonso.foundryapparatus.core.loader.LoadEnvironment.defaults(), dev.affonso.foundryapparatus.core.loader.DefensiveLimits.defaults());
+        return snapshot.startupModels().machines().get(dev.affonso.foundryapparatus.core.api.Identifier.parse(id));
+    }
+
+    /**
+     * {@code capture export <registered id> overwrite} rewrites only the structure pattern of the machine's own file: every
+     * other field stays, and the startup fingerprint is unchanged, so {@code /reload} applies it without FA-COMPAT-003.
+     */
+    @GameTest(template = "empty_3x3x3")
+    public static void overwriteReplacesOnlyThePattern(GameTestHelper helper) throws IOException {
+        Path root = RuntimeSnapshotHolder.packRoot();
+        Path file = root.resolve("machines/mini_press.json");
+        byte[] original = Files.readAllBytes(file);
+        var before = loadMachine(root, "fatest:mini_press");
+        helper.setBlock(new BlockPos(0, 1, 1), Blocks.GOLD_BLOCK);
+        helper.setBlock(new BlockPos(1, 1, 1), Blocks.FURNACE);
+        helper.setBlock(new BlockPos(2, 1, 1), Blocks.IRON_BLOCK);
+        ServerPlayer player = UtilityCommandGameTests.player(helper);
+        ItemStack wand = new ItemStack(DynamicContentRegistrar.CAPTURE_WAND);
+        MultiblockCaptureWandItem.setSelection(wand, new Selection(Optional.of(helper.absolutePos(new BlockPos(0, 1, 1))),
+                Optional.of(helper.absolutePos(new BlockPos(2, 1, 1))), Optional.of(helper.absolutePos(new BlockPos(1, 1, 1)))));
+        player.setItemInHand(InteractionHand.MAIN_HAND, wand);
+        UtilityCommandGameTests.Capture out = new UtilityCommandGameTests.Capture();
+        try {
+            UtilityCommandGameTests.run(helper, player, 2, out, "foundry capture export fatest:mini_press overwrite");
+            helper.assertTrue(out.text().contains("/reload"), "a registered machine only needs /reload: " + out.text());
+            String json = Files.readString(file);
+            helper.assertTrue(json.contains("minecraft:gold_block") && json.contains("\"display_name\": \"Mini Press Test Multiblock\"")
+                    && json.contains("controller_properties") && json.contains("\"storages\""), "only the pattern changed: " + json);
+            var after = loadMachine(root, "fatest:mini_press");
+            helper.assertTrue(after != null && !after.carrier().equals(before.carrier()), "the new pattern is read");
+            helper.assertTrue(after.startupFieldsDigest().equals(before.startupFieldsDigest()),
+                    "same startup fingerprint, so a reload applies it without FA-COMPAT-003");
+        } finally {
+            Files.write(file, original); // the pack is shared with every other test
+        }
+        helper.succeed();
+    }
 }
