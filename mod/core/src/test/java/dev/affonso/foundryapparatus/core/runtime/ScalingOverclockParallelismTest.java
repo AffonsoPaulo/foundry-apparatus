@@ -269,6 +269,41 @@ class ScalingOverclockParallelismTest {
                 List.of(Map.entry(tank, 10L))).capacity(), 1e-9, "the pack's own cap");
     }
 
+    // ------------------------------------------------------------------------------------------ silence and variables
+
+    private static UpgradeModifierSpec silenceAndHeat(double silence, double heat) {
+        return new UpgradeModifierSpec(OptionalDouble.empty(), OptionalDouble.empty(), OptionalDouble.empty(), OptionalDouble.empty(),
+                OptionalInt.empty(), OptionalDouble.of(silence), Map.of("heat", heat));
+    }
+
+    @Test
+    void silenceAddsUpToMuteAndVariablesSum() {
+        UpgradeConfig defaults = config(1, UpgradeConfig.EffectLimits.DEFAULT);
+        ScalingProfile two = ScalingProfileCalculator.compute(defaults, List.of(Map.entry(silenceAndHeat(0.25, 50), 2L)));
+        assertEquals(0.5, two.volume(), 1e-9);
+        assertEquals(Map.of("heat", 100.0), two.variableBonus());
+        assertEquals(0.0, ScalingProfileCalculator.compute(defaults, List.of(Map.entry(silenceAndHeat(0.25, 0), 9L))).volume(), 1e-9,
+                "never below silent");
+        assertEquals(1.0, ScalingProfileCalculator.compute(defaults, List.of()).volume(), 1e-9);
+    }
+
+    /** A variable upgrade sets the variable to default + bonus when upgrades change; removing them puts the default back. */
+    @Test
+    void variableUpgradesRaiseTheVariableWhileInstalled() {
+        ApparatusInstance mixer = engine().createInstance(machine("example:fluid_mixer"), 1, CarrierHostCallbacks.NONE, Optional.empty());
+        UpgradeConfig defaults = config(1, UpgradeConfig.EffectLimits.DEFAULT);
+        mixer.setModifiers(ScalingProfileCalculator.compute(defaults, List.of(Map.entry(silenceAndHeat(0, 300), 2L))));
+        assertEquals(600.0, mixer.variables().number(mixer.variables().schema().indexOf("heat").getAsInt()), 1e-9);
+        mixer.setVariable("heat", 650.0); // logic moves it in between
+        mixer.setModifiers(ScalingProfileCalculator.compute(defaults, List.of(Map.entry(silenceAndHeat(0.1, 300), 2L))));
+        assertEquals(650.0, mixer.variables().number(mixer.variables().schema().indexOf("heat").getAsInt()), 1e-9,
+                "the heat bonus did not change: the variable is left alone");
+        mixer.setModifiers(ScalingProfileCalculator.compute(defaults, List.of(Map.entry(silenceAndHeat(0, 300), 5L))));
+        assertEquals(1000.0, mixer.variables().number(mixer.variables().schema().indexOf("heat").getAsInt()), 1e-9, "clamped to max");
+        mixer.setModifiers(ScalingProfile.IDENTITY);
+        assertEquals(0.0, mixer.variables().number(mixer.variables().schema().indexOf("heat").getAsInt()), 1e-9, "back to the default");
+    }
+
     /** Taking a capacity upgrade out never destroys anything: the storage stays over-full and only refuses more. */
     @Test
     void aSmallerCapacityKeepsWhatIsAlreadyStored() {

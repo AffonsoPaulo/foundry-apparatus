@@ -18,7 +18,7 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * The machine's one-shot event sounds ({@code visual.sounds.events}, FR-029), played by the server at the machine's block
- * to the players who can hear it. The same event sound plays at most once every {@link #COOLDOWN_TICKS} per machine, so a
+ * to the players who can hear it, quieter with silencing upgrades (and not at all once fully silenced). The same event sound plays at most once every {@link #COOLDOWN_TICKS} per machine, so a
  * machine finishing a recipe every tick does not send a sound every tick.
  */
 public final class EventSounds {
@@ -52,7 +52,8 @@ public final class EventSounds {
     /** Plays {@code event}'s sound, if the machine declares one and the sound exists. Returns whether it played. */
     public static boolean play(Level level, BlockPos pos, ApparatusInstance machine, String event) {
         Identifier id = machine.definition().visual().effects().eventSounds().get(event);
-        if (id == null || level.isClientSide()) {
+        float volume = (float) machine.modifiers().volume(); // silencing upgrades
+        if (id == null || level.isClientSide() || volume <= 0) {
             return false;
         }
         ResourceLocation key = ResourceLocation.tryParse(id.toString());
@@ -64,7 +65,7 @@ public final class EventSounds {
                 .getHolder(ResourceKey.create(Registries.SOUND_EVENT, key))
                 .<net.minecraft.core.Holder<net.minecraft.sounds.SoundEvent>>map(h -> h)
                 .orElseGet(() -> net.minecraft.core.Holder.direct(net.minecraft.sounds.SoundEvent.createVariableRangeEvent(key)));
-        level.playSeededSound(null, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, sound, SoundSource.BLOCKS, 1.0f, 1.0f,
+        level.playSeededSound(null, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, sound, SoundSource.BLOCKS, volume, 1.0f,
                 level.getRandom().nextLong());
         if (level instanceof ServerLevel && PLAYED != null) {
             PLAYED.accept(pos.immutable(), event);

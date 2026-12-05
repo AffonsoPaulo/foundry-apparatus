@@ -9,6 +9,9 @@
     { "id": "input", "resource_type": "foundry_apparatus:item", "slots": 1, "direction": "in" },
     { "id": "output", "resource_type": "foundry_apparatus:item", "slots": 1, "direction": "out" }
   ],
+  "upgrades": {
+    "slots": 1
+  },
   "visual": {
     "particles": [
       { "particle": "minecraft:smoke" }

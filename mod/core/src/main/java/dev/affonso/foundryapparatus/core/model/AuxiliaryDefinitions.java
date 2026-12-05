@@ -88,10 +88,25 @@ public final class AuxiliaryDefinitions {
         }
     }
 
+    /**
+     * What one upgrade item adds per item installed.
+     *
+     * @param silence share of the machine's sound volume taken off (0.25: four of them silence it)
+     * @param variables how much each named machine number variable is raised above its default
+     */
     public record UpgradeModifierSpec(OptionalDouble speed, OptionalDouble efficiency, OptionalDouble bonusChance,
-            OptionalDouble capacity, OptionalInt parallelism) {
+            OptionalDouble capacity, OptionalInt parallelism, OptionalDouble silence, java.util.Map<String, Double> variables) {
         public static final UpgradeModifierSpec NONE = new UpgradeModifierSpec(OptionalDouble.empty(), OptionalDouble.empty(),
                 OptionalDouble.empty(), OptionalDouble.empty(), OptionalInt.empty());
+
+        public UpgradeModifierSpec {
+            variables = java.util.Map.copyOf(variables);
+        }
+
+        public UpgradeModifierSpec(OptionalDouble speed, OptionalDouble efficiency, OptionalDouble bonusChance, OptionalDouble capacity,
+                OptionalInt parallelism) {
+            this(speed, efficiency, bonusChance, capacity, parallelism, OptionalDouble.empty(), java.util.Map.of());
+        }
     }
 
     public record AuxiliaryItemDefinition(DefinitionHeader header, List<Identifier> previousIds, String displayName,

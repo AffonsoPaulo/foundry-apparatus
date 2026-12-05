@@ -518,6 +518,28 @@ In an upgrade item, `bonus_chance` adds percentage points to every chance output
 - Pipes, cables and the screen see the bigger capacity right away.
 - Taking the upgrades out **never destroys anything**: a storage holding more than its normal capacity keeps it all, and only refuses more until it drops below. That holds across saves too: leaving and rejoining the world keeps it all in the storage. Pipes see a capacity never smaller than what the storage holds, so they never read negative room.
 
+### Quieter machines and upgrades that change variables
+
+Two more effects an upgrade item can have:
+
+```json
+{
+  "schema_version": 1,
+  "id": "mypack:muffler_upgrade",
+  "display_name": "Muffler Upgrade",
+  "kind": "upgrade",
+  "upgrade": {
+    "silence": 0.25,
+    "variables": {
+      "heat_limit": 100
+    }
+  }
+}
+```
+
+- **`silence`** takes a share of the machine's [sound](#moving-parts-particles-and-sounds) volume off per item, from `0` to `1`. With `0.25`, four of them silence the machine completely, like the muffling upgrades of other tech mods. It quiets both the looping sound and the event sounds; a fully silenced machine plays none.
+- **`variables`** raises machine number [variables](#variables) while the upgrade is installed. Each time the installed upgrades change, the variable is set to its `default` plus the total of every installed upgrade, kept within its `min` and `max`. Taking the upgrades out puts the default back. Between two changes of the upgrades, the machine's logic can still move the variable freely. A machine without a variable of that name simply ignores it.
+
 ## Tier upgrades
 
 Some mods let players turn a machine into a better version of itself without breaking it: a Basic machine becomes Advanced, then Elite. You can build the same thing. Each tier is its own machine, with its own storages, screen and look, and an item turns one tier into the next.
