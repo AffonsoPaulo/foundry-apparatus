@@ -22,10 +22,12 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Tick budget with 100 working machines (T035a, M7): the server's average tick time over 100 ticks with an empty area,
- * then with 100 electric furnaces smelting. Runs alone in its own batch so other tests do not add noise. Informative:
- * it logs both numbers and fails only on a gross regression (more than 5 ms per tick added). Comparing against the
- * previous release's number (the M7 +10% alert) needs a stored baseline and is still pending.
+ * Tick budget (T035a, M7): the server's average tick time over 100 ticks with an empty area, then with a base's worth
+ * of machines: 100 electric furnaces smelting, 10 formed but idle multiblocks, and 10 item machines carried in players'
+ * inventories. Runs alone in its own batch so other tests do not add noise. It logs both numbers, writes them to
+ * {@code tick-budget.json} in the game directory (for CI to keep), and fails on a gross regression (more than 5 ms per
+ * tick added). When {@code FA_TICK_BASELINE_MS} holds the previous release's added time, it also fails when this run
+ * adds more than 10% over it (the M7 alert).
  */
 @GameTestHolder(FoundryApparatusNeoForge.MOD_ID)
 @PrefixGameTestTemplate(false)
@@ -46,8 +48,21 @@ public final class TickBudgetGameTests {
     public static void hundredWorkingFurnacesFitTheTickBudget(GameTestHelper helper) {
         List<ApparatusInstance> machines = new ArrayList<>();
         double[] baseline = new double[1];
+        List<net.minecraft.server.level.ServerPlayer> carriers = new ArrayList<>();
         helper.runAfterDelay(WINDOW + 5, () -> {
             baseline[0] = averageMs(helper);
+            var press = BuiltInRegistries.BLOCK.get(ResourceLocation.parse("fatest:mini_press"));
+            for (int z = 1; z <= 10; z++) { // formed multiblocks with nothing to do, on top of the furnaces
+                helper.setBlock(new BlockPos(1, 2, z), net.minecraft.world.level.block.Blocks.IRON_BLOCK);
+                helper.setBlock(new BlockPos(2, 2, z), press);
+                helper.setBlock(new BlockPos(3, 2, z), net.minecraft.world.level.block.Blocks.IRON_BLOCK);
+            }
+            var pocket = BuiltInRegistries.ITEM.get(ResourceLocation.parse("fatest:pocket_press"));
+            for (int i = 0; i < 10; i++) { // item machines carried in inventories (looked up every tick)
+                var player = helper.makeMockServerPlayerInLevel();
+                player.getInventory().setItem(0, new ItemStack(pocket));
+                carriers.add(player);
+            }
             var furnace = BuiltInRegistries.BLOCK.get(ResourceLocation.parse("example:electric_furnace"));
             for (int x = 1; x <= 10; x++) {
                 for (int z = 1; z <= 10; z++) {
@@ -61,15 +76,37 @@ public final class TickBudgetGameTests {
             }
         });
         // a cable keeps every buffer topped up, as in a real base
-        helper.onEachTick(() -> machines.forEach(m -> ((EnergyResourceStorage) m.storages().get("energy")).insert(100, false)));
+        helper.onEachTick(() -> {
+            machines.forEach(m -> ((EnergyResourceStorage) m.storages().get("energy")).insert(100, false));
+            carriers.forEach(p -> p.getInventory().tick()); // what the player's own tick does for its inventory
+        });
         helper.runAfterDelay(2L * WINDOW + 20, () -> {
             double loaded = averageMs(helper);
             long working = machines.stream().filter(m -> m.state() == ApparatusOperationalState.RUNNING).count();
             double added = loaded - baseline[0];
-            LOGGER.info("Tick budget: {} ms per tick without machines, {} ms with {} working furnaces ({} ms added)",
+            LOGGER.info("Tick budget: {} ms per tick without machines, {} ms with {} working furnaces, idle multiblocks and item machines ({} ms added)",
                     String.format("%.3f", baseline[0]), String.format("%.3f", loaded), working, String.format("%.3f", added));
             helper.assertTrue(machines.size() == 100 && working == 100, "every furnace is working: " + working);
-            helper.assertTrue(added < MAX_ADDED_MS, "100 furnaces added " + added + " ms per tick");
+            for (int z = 1; z <= 10; z++) {
+                var host = (dev.affonso.foundryapparatus.mod.block.MultiblockHostBlockEntity) helper.getBlockEntity(new BlockPos(2, 2, z));
+                helper.assertTrue(host.isFormed(), "every multiblock is formed");
+            }
+            helper.assertTrue(added < MAX_ADDED_MS, "the scene added " + added + " ms per tick");
+            String json = String.format(java.util.Locale.ROOT, "{\"baseline_ms\": %.3f, \"loaded_ms\": %.3f, \"added_ms\": %.3f}%n",
+                    baseline[0], loaded, added);
+            try {
+                java.nio.file.Files.writeString(helper.getLevel().getServer().getServerDirectory().resolve("tick-budget.json"), json);
+            } catch (java.io.IOException e) {
+                LOGGER.warn("Could not write tick-budget.json: {}", e.toString());
+            }
+            String previous = System.getenv("FA_TICK_BASELINE_MS");
+            if (previous != null && !previous.isBlank()) {
+                double limit = Double.parseDouble(previous.trim()) * 1.10;
+                helper.assertTrue(added <= limit, String.format(java.util.Locale.ROOT,
+                        "the scene added %.3f ms per tick, more than 10%% over the previous release's %s ms", added, previous.trim()));
+            } else {
+                LOGGER.info("Tick budget: no FA_TICK_BASELINE_MS, so no comparison with the previous release");
+            }
             helper.succeed();
         });
     }

@@ -53,6 +53,15 @@ jobs:
       - name: Run GameTests (1.21.1-neoforge)
         run: ./gradlew ":1.21.1-neoforge:runGameTestServer" --console=plain
 
+      # The tick budget scene's numbers, kept so a release can compare against the previous one (FA_TICK_BASELINE_MS).
+      - name: Keep the tick budget result
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: tick-budget
+          path: mod/run/gametest/tick-budget.json
+          if-no-files-found: ignore
+
   docs:
     name: Docs portal
     runs-on: ubuntu-latest
