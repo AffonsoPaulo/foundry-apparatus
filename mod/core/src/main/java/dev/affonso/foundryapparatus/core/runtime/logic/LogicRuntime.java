@@ -155,6 +155,9 @@ public final class LogicRuntime {
         private long ticksAlive;
         /** Detached (unloaded, replaced, reloaded away): a run in progress stops at its next step. */
         private boolean detached;
+        /** Effects sent this tick ({@code cosmeticTick}), by type and parameters. */
+        private long cosmeticTick = Long.MIN_VALUE;
+        private final java.util.Set<String> cosmeticSent = new java.util.HashSet<>();
         /** Running a released machine's last event (see {@code WorldEvent#lastWords}). */
         private boolean lastWordsRunning;
         private long stepsTick = Long.MIN_VALUE;
@@ -735,7 +738,7 @@ public final class LogicRuntime {
                 case ConditionStep c -> {
                     Tri result = ConditionEvaluator.evaluate(c.condition().type(), c.condition().params(), context(logic));
                     if (conditions != null) {
-                        conditions.add(new ConditionOutcome(c.condition().type().toString(), result == Tri.TRUE));
+                        conditions.add(new ConditionOutcome(c.condition().type().toString(), result == Tri.TRUE, result != Tri.UNKNOWN));
                     }
                     if (result == Tri.TRUE) {
                         execute(logic, c.whenTrue(), conditions, actions);
@@ -886,11 +889,24 @@ public final class LogicRuntime {
                 case "place_block", "break_block", "transform_block" -> blocked = block(logic, type, p);
                 case "drop_item", "spawn_entity", "damage_entities", "apply_effect", "controlled_explosion" -> blocked = entity(logic, type, p);
                 case "spawn_particles", "play_sound", "play_animation" -> {
-                    if (logic.host.spatialAvailable()) {
-                        logic.host.world().emitCosmetic(logic.host.anchorPos(), new WorldActionPort.EffectEmissionSpec(type, p));
-                        applied = true;
-                    } else {
+                    if (!logic.host.spatialAvailable()) {
                         blocked = "FA-RT-057";
+                    } else {
+                        // coalesced per machine per tick: a repeat of the same effect is one; past the cap the rest are dropped
+                        if (logic.cosmeticTick != currentTick) {
+                            logic.cosmeticTick = currentTick;
+                            logic.cosmeticSent.clear();
+                        }
+                        String key = type.path() + dev.affonso.foundryapparatus.core.json.StrictJsonWriter.write(p);
+                        if (logic.cosmeticSent.contains(key)) {
+                            applied = true; // already on its way this tick
+                        } else if (logic.cosmeticSent.size() >= limits.maxCosmeticPerMachinePerTick()) {
+                            blocked = "cosmetic-cap";
+                        } else {
+                            logic.cosmeticSent.add(key);
+                            logic.host.world().emitCosmetic(logic.host.anchorPos(), new WorldActionPort.EffectEmissionSpec(type, p));
+                            applied = true;
+                        }
                     }
                 }
                 case "set_redstone_output", "set_light_level" -> {

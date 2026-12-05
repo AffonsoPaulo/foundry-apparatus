@@ -59,6 +59,7 @@ public record DefensiveLimits(
             int maxAutoBuildReach,
             int widgetTriggerCooldownTicks,
             int traceBufferCapacity,
+            int maxCosmeticEffectsPerMachinePerTick,
             int maxMismatchesPerDiagnostic) {
     }
 
@@ -125,6 +126,7 @@ public record DefensiveLimits(
                                 intNumber(r, "maxAutoBuildReach"),
                                 intNumber(r, "widgetTriggerCooldownTicks"),
                                 intNumber(r, "traceBufferCapacity"),
+                                intNumber(r, "maxCosmeticEffectsPerMachinePerTick"),
                                 intNumber(r, "maxMismatchesPerDiagnostic"))));
     }
 

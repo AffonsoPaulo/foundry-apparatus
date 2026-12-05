@@ -11,7 +11,7 @@ import java.util.Map;
  */
 public record LogicSafetyLimits(int maxDelayTicks, int maxPendingPerMachine, int maxPendingGlobal, int maxActionRadius,
         int minTriggerCooldownTicks, int maxStepsPerTickPerMachine, int maxGlobalStepsPerTick, int maxSpawnedEntitiesInArea,
-        int maxRecursionDepth, int minAreaCheckIntervalTicks, int traceBufferCapacity) {
+        int maxRecursionDepth, int minAreaCheckIntervalTicks, int traceBufferCapacity, int maxCosmeticPerMachinePerTick) {
 
     public static LogicSafetyLimits defaults() {
         Map<String, Integer> values = new HashMap<>();
@@ -28,6 +28,7 @@ public record LogicSafetyLimits(int maxDelayTicks, int maxPendingPerMachine, int
                 d.get("logic.max_pending_scheduled_actions_global"), d.get("logic.max_action_radius"),
                 d.get("logic.min_trigger_cooldown_ticks"), d.get("logic.max_steps_per_tick_per_machine"),
                 d.get("logic.max_global_steps_per_tick"), d.get("logic.max_spawned_entities_in_area"),
-                d.get("logic.max_recursion_depth"), d.get("logic.min_area_check_interval_ticks"), d.get("logic.trace_buffer_capacity"));
+                d.get("logic.max_recursion_depth"), d.get("logic.min_area_check_interval_ticks"), d.get("logic.trace_buffer_capacity"),
+                d.get("logic.max_cosmetic_effects_per_machine_per_tick"));
     }
 }

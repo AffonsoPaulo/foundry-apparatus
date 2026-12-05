@@ -292,6 +292,7 @@ public final class LogicServer {
     }
 
     private static void log(LogicReport report) {
+        tellTracers(report); // its own limit per traced machine: another machine of the same type never hides it
         String key = report.code() + "|" + report.machine();
         long[] last = LAST_REPORT.computeIfAbsent(key, k -> new long[] {Long.MIN_VALUE, 0});
         if (tick - last[0] < REPORT_INTERVAL_TICKS) {
@@ -302,11 +303,16 @@ public final class LogicServer {
         last[0] = tick;
         last[1] = 0;
         LOGGER.warn("[{}] {}: {}{}", report.code(), report.machine(), report.detail(), repeated);
-        tellTracers(report, repeated);
     }
 
-    /** The same rate-limited line, in chat, to the operators tracing that machine (with a link to the code's page). */
-    private static void tellTracers(LogicReport report, String repeated) {
+    /** The most often one traced machine tells its tracers about the same code (one line a second, with a count). */
+    static final int TRACER_INTERVAL_TICKS = 20;
+
+    /** When each traced machine last told its tracers about each code, and how many were held back since. */
+    private static final Map<MachineLogic, Map<String, long[]>> LAST_TOLD = new java.util.WeakHashMap<>();
+
+    /** The report, in chat, to the operators tracing that machine (with a link to the code's page), at most once a second. */
+    private static void tellTracers(LogicReport report) {
         if (report.source() == null || server == null || runtime == null) {
             return;
         }
@@ -314,6 +320,15 @@ public final class LogicServer {
         if (tracers == null || !report.source().trace().enabled(runtime.currentTick())) {
             return;
         }
+        long[] last = LAST_TOLD.computeIfAbsent(report.source(), k -> new HashMap<>())
+                .computeIfAbsent(report.code(), k -> new long[] {Long.MIN_VALUE, 0});
+        if (tick - last[0] < TRACER_INTERVAL_TICKS) {
+            last[1]++;
+            return;
+        }
+        String repeated = last[1] > 0 ? " (" + last[1] + " more since the last line)" : "";
+        last[0] = tick;
+        last[1] = 0;
         net.minecraft.network.chat.MutableComponent line = net.minecraft.network.chat.Component.literal("[" + report.code() + "] ")
                 .withStyle(s -> s.withColor(net.minecraft.ChatFormatting.YELLOW).withClickEvent(new net.minecraft.network.chat.ClickEvent(
                         net.minecraft.network.chat.ClickEvent.Action.RUN_COMMAND, "/foundry docs " + report.code())))

@@ -7,6 +7,9 @@ before 1.0.0, any release may change the pack format without a migration.
 
 ### Added
 
+- Particles, sounds and animations from machine logic are coalesced per machine per tick (the same effect twice is sent once), up to `logic.max_cosmetic_effects_per_machine_per_tick` (default 8) in `foundry_apparatus-server.toml`.
+- `/foundry trace` shows a condition that could not be checked (such as a block in an unloaded chunk) as "could not check", and operators get each traced machine's warnings at most once a second, no longer hidden by other machines of the same type.
+
 - New warning `FA-PF-018`: a `player_interact` rule that wants an item in hand while sneaking. A sneaking player holding an item uses the item instead of clicking the machine, so the rule does not fire.
 - Redstone and neighbour triggers, and the `set_redstone_output` and `set_light_level` actions, are refused (`FA-SCH-002`) on multiblocks without a controller: they have no block of their own for a signal to reach or leave.
 - `formed` and `disassembled` rules run at the start of the tick after the structure changes, never in the middle of the block change that caused it.

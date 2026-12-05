@@ -1060,4 +1060,44 @@ class LogicRuntimeTest {
         assertEquals(16, found.get(0).actions().size());
         assertTrue(found.get(0).truncated());
     }
+
+    @Test
+    void aConditionThatCannotBeCheckedIsTracedAsSuch() {
+        LogicRuntime rt = runtime(Map.of());
+        ApparatusInstance m = press();
+        MachineLogic logic = rt.attach(m, plan("""
+                [{"id": "look", "trigger": {"type": "custom_event", "params": {"event": "go"}},
+                  "conditions": [{"type": "block_at", "params": {"offset": [0, 1, 0], "block": "minecraft:stone"}},
+                                 {"type": "variable_compare", "params": {"variable": "heat", "op": "ge", "value": 0}}],
+                  "actions": [{"type": "add_variable", "params": {"variable": "heat", "amount": 1}}]}]
+                """), new FakeHost()).orElseThrow();
+        rt.beginTick(1);
+        logic.trace().enable(rt.traceCapacity(), rt.currentTick());
+        event(rt, logic, "go"); // the fake host answers no block question: unknown
+        var entry = logic.trace().last(1).get(0);
+        assertEquals(1, entry.conditionOutcomes().size(), "the rule stopped at the condition it could not check");
+        assertFalse(entry.conditionOutcomes().get(0).evaluated());
+        assertEquals(0, heat(m));
+    }
+
+    @Test
+    void cosmeticEffectsAreCoalescedAndCappedPerMachinePerTick() {
+        LogicRuntime rt = runtime(Map.of("logic.max_cosmetic_effects_per_machine_per_tick", 2, "logic.min_trigger_cooldown_ticks", 0));
+        ApparatusInstance m = press();
+        FakeHost host = new FakeHost();
+        MachineLogic logic = rt.attach(m, plan("""
+                [{"id": "a", "trigger": {"type": "custom_event", "params": {"event": "go"}},
+                  "actions": [{"type": "play_sound", "params": {"sound": "minecraft:block.anvil.land"}},
+                              {"type": "play_sound", "params": {"sound": "minecraft:block.anvil.land"}},
+                              {"type": "spawn_particles", "params": {"particle": "minecraft:flame"}},
+                              {"type": "spawn_particles", "params": {"particle": "minecraft:smoke"}}]}]
+                """), host).orElseThrow();
+        rt.beginTick(1);
+        event(rt, logic, "go");
+        assertEquals(List.of("cosmetic:play_sound", "cosmetic:spawn_particles"), host.world.calls,
+                "the same sound twice is sent once; past the cap of 2 the smoke is dropped");
+        rt.beginTick(2);
+        event(rt, logic, "go");
+        assertEquals(4, host.world.calls.size(), "a new tick starts a new count");
+    }
 }
