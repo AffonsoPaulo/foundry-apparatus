@@ -172,6 +172,28 @@ Look at a machine and type:
 
 To look inside an [item machine](/docs/the-basics/item-machines), hold it in your main hand and type the same command while you're not looking at a machine.
 
+## Change a machine's variables
+
+`/foundry machine set-var <name> <value>` sets one of the [variables](/docs/the-basics/machines#variables) of the
+machine you look at, or of the item machine in your hand. It needs permission level 4, so only server owners can use it.
+It is the quickest way to test a screen or a [recipe that waits for a variable](/docs/the-basics/recipes#recipes-that-wait-for-a-variable):
+
+```text
+/foundry machine set-var heat 900
+/foundry machine set-var locked true
+/foundry machine set-var mode hard
+```
+
+- The value is read by the variable's type: `true` or `false`, a number, or one of the `allowed_values` of a string.
+- A number outside the range is kept at the nearest end, and the reply tells you the value it got.
+- A misspelled name gets a suggestion: "Did you mean 'heat'?".
+- Placeholders of missing machines ([`FA-RT-001`](/docs/errors/fa-rt-001)) and read-only machines
+  ([`FA-RT-002`](/docs/errors/fa-rt-002)) are refused.
+- Every change is written to the server log as an audit line, with the machine, its position, the old and new value,
+  and who changed it.
+- Click the reply to copy the same change as a `set_variable` action, ready to paste into machine
+  [logic](/docs/reference/logic-schema).
+
 ## Give a machine
 
 ```text
