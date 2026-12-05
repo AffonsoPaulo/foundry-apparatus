@@ -39,4 +39,26 @@ public final class ExtensionDiscoveryGameTests {
         helper.assertTrue(addon.get().requiredApiVersion() != null, "the provider can be instantiated");
         helper.succeed();
     }
+
+    /**
+     * Spec 004 T006: the extension window found the test addon on its own, ran it after Foundry's built-in extension, and
+     * attributed what it registered to it; its Minecraft-facing binding was made too, and nothing was reported.
+     */
+    @GameTest(template = "empty_3x3x3")
+    public static void theWindowRunsDiscoveredAddonsAndMakesTheirBindings(GameTestHelper helper) {
+        var registry = dev.affonso.foundryapparatus.platform.neoforge.event.NeoForgeLifecycleHooks.extensions();
+        var mana = dev.affonso.foundryapparatus.core.api.Identifier.of("fa_test_addon", "mana");
+        var gate = dev.affonso.foundryapparatus.core.api.Identifier.of("fa_test_addon", "gate");
+        helper.assertTrue(registry.diagnostics().isEmpty(), "no extension findings: " + registry.problems());
+        helper.assertTrue(registry.resourceTypes().find(mana).isPresent(), "the addon's resource type is registered");
+        helper.assertTrue(registry.owner(mana).equals(java.util.Optional.of("fa_test_addon")), "owned by the addon: " + registry.owner(mana));
+        helper.assertTrue(registry.customCondition(gate).isPresent(), "the addon's condition is registered");
+        helper.assertTrue(registry.owner(dev.affonso.foundryapparatus.core.api.Identifier.of("foundry_apparatus", "energy"))
+                .equals(java.util.Optional.of("foundry_apparatus")), "the built-in types stay Foundry's");
+        var bindings = dev.affonso.foundryapparatus.platform.neoforge.event.NeoForgeLifecycleHooks.bindings();
+        helper.assertTrue(bindings.diagnostics().isEmpty(), "no binding findings: " + bindings.diagnostics());
+        helper.assertTrue(bindings.presentation(mana).map(p -> p.name(java.util.Optional.empty()).getString()).equals(java.util.Optional.of("Mana")),
+                "the addon's presentation binding was made");
+        helper.succeed();
+    }
 }

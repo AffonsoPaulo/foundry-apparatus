@@ -86,6 +86,12 @@ public final class ExtensionBindings<T> {
                 Map.of("mod", owner, "detail", detail)));
     }
 
+    /** Reports a binding extension whose owner could not be told ({@code FA-API-005}); it is never run. */
+    public void reportOrphan(String providerClassName) {
+        diagnostics.add(DiagnosticCatalog.bundled().create(DiagnosticCodes.FA_API_005, ExtensionRegistry.LOCATION,
+                Map.of("provider", providerClassName)));
+    }
+
     /** Rejects a bind made after its registrar's call returned ({@code FA-API-004}). */
     public RegistrationResult rejectLate(Identifier type) {
         return reject(DiagnosticCodes.FA_API_004, Map.of("id", kind + " binding for " + type));

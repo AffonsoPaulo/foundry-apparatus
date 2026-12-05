@@ -43,6 +43,8 @@ public final class NeoForgeLifecycleHooks {
     }
 
     public static void register(IEventBus modEventBus) {
+        // the extension window opens once, before any registry fills (spec 004 T006: the first RegisterEvent, whatever registry)
+        modEventBus.addListener(net.neoforged.bus.api.EventPriority.HIGHEST, RegisterEvent.class, event -> extensions());
         modEventBus.addListener(RegisterEvent.class, NeoForgeLifecycleHooks::onRegister);
         modEventBus.addListener(AddPackFindersEvent.class, NeoForgeLifecycleHooks::onAddPackFinders);
         modEventBus.addListener(net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent.class,
@@ -145,20 +147,39 @@ public final class NeoForgeLifecycleHooks {
     }
 
     private static dev.affonso.foundryapparatus.core.integration.ExtensionRegistry extensions;
+    private static dev.affonso.foundryapparatus.mod.registry.McExtensionBindings bindings;
 
     /**
-     * The extension registry: its window opens once, on the first block registration (before validation pass 1 of the
-     * startup load), runs every extension and freezes. Built-in content only until addon discovery (spec 004 T006) lands.
+     * The extension registry: its window opens once, on the first registry event (before validation pass 1 of the startup
+     * load), finds every addon extension, runs them after Foundry's own and freezes (spec 004 T006).
      */
     public static synchronized dev.affonso.foundryapparatus.core.integration.ExtensionRegistry extensions() {
         if (extensions == null) {
-            extensions = dev.affonso.foundryapparatus.core.integration.ExtensionRegistry.builtIn();
-            extensions.problems().forEach(p -> org.slf4j.LoggerFactory.getLogger("Foundry Apparatus").error("Foundry Apparatus extension: {}", p));
-            RuntimeSnapshotHolder.extensionFindings(extensions::diagnostics);
+            dev.affonso.foundryapparatus.platform.neoforge.FoundryExtensionBootstrap.Result window =
+                    dev.affonso.foundryapparatus.platform.neoforge.FoundryExtensionBootstrap.open();
+            extensions = window.registry();
+            bindings = window.bindings();
+            org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger("Foundry Apparatus");
+            extensions.problems().forEach(p -> log.error("Foundry Apparatus extension: {}", p));
+            bindings.diagnostics().forEach(d -> log.error("Foundry Apparatus extension binding: {} {}", d.code(), d.message()));
+            dev.affonso.foundryapparatus.core.integration.ExtensionRegistry registry = extensions;
+            dev.affonso.foundryapparatus.mod.registry.McExtensionBindings made = bindings;
+            RuntimeSnapshotHolder.extensionFindings(() -> {
+                java.util.List<dev.affonso.foundryapparatus.core.validation.ValidationDiagnostic> all = new java.util.ArrayList<>(registry.diagnostics());
+                all.addAll(made.diagnostics());
+                dev.affonso.foundryapparatus.mod.compat.OptionalIntegrationBootstrap.descriptors().forEach(m -> all.addAll(m.diagnostics()));
+                return all;
+            });
             dev.affonso.foundryapparatus.core.integration.ExtensionDispatch.install(extensions);
             dev.affonso.foundryapparatus.core.integration.ExtensionDispatch.defaultFaultSink(
                     dev.affonso.foundryapparatus.mod.registry.ExtensionFaultLog::log);
         }
         return extensions;
+    }
+
+    /** The Minecraft-facing bindings made in the window (presentation, connectors, client tasks). */
+    public static synchronized dev.affonso.foundryapparatus.mod.registry.McExtensionBindings bindings() {
+        extensions();
+        return bindings;
     }
 }
