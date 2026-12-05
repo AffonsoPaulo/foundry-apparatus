@@ -152,4 +152,68 @@ public final class WorldActionPortGameTests {
         helper.assertBlockPresent(Blocks.AIR, cell);
         helper.succeed();
     }
+
+    /**
+     * Damage and harmful effects act as the owner: with PvP off a player is spared (a mob is not), with PvP on the player
+     * is hurt; a helpful effect reaches the player either way.
+     */
+    @GameTest(template = "empty_3x3x3")
+    public static void damageAndEffectsFollowTheServersPvpRule(GameTestHelper helper) {
+        BlockPos target = new BlockPos(1, 1, 1);
+        WorldActionPort port = host(helper, target, p -> false).world();
+        long pos = helper.absolutePos(target).asLong();
+        var server = helper.getLevel().getServer();
+        boolean pvpBefore = server.isPvpAllowed();
+        net.minecraft.server.level.ServerPlayer player = survivalPlayer(helper);
+        player.moveTo(helper.absoluteVec(net.minecraft.world.phys.Vec3.atBottomCenterOf(target)));
+        var zombie = helper.spawnWithNoFreeWill(net.minecraft.world.entity.EntityType.ZOMBIE, target);
+        try {
+            server.setPvpAllowed(false);
+            float full = player.getHealth();
+            run(port, "damage_entities", pos, "{\"area\": {\"center\": [0, 0, 0], \"radius\": 1}, \"amount\": 4}");
+            helper.assertTrue(player.getHealth() == full, "PvP off: the player is spared, health " + player.getHealth());
+            helper.assertTrue(zombie.getHealth() < zombie.getMaxHealth(), "a mob is hurt");
+            run(port, "apply_effect", pos, "{\"area\": {\"center\": [0, 0, 0], \"radius\": 1}, \"effect\": \"minecraft:poison\", \"duration_ticks\": 40}");
+            helper.assertTrue(!player.hasEffect(net.minecraft.world.effect.MobEffects.POISON), "PvP off: no harmful effect on a player");
+            run(port, "apply_effect", pos, "{\"area\": {\"center\": [0, 0, 0], \"radius\": 1}, \"effect\": \"minecraft:speed\", \"duration_ticks\": 40}");
+            helper.assertTrue(player.hasEffect(net.minecraft.world.effect.MobEffects.MOVEMENT_SPEED), "a helpful effect still applies");
+            server.setPvpAllowed(true);
+            player.invulnerableTime = 0;
+            run(port, "damage_entities", pos, "{\"area\": {\"center\": [0, 0, 0], \"radius\": 1}, \"amount\": 4}");
+            helper.assertTrue(player.getHealth() < full, "PvP on: the player is hurt, health " + player.getHealth());
+        } finally {
+            server.setPvpAllowed(pvpBefore);
+        }
+        helper.succeed();
+    }
+
+    /** Like the helper's mock player, but in survival (the helper's always reports creative, which actions skip). */
+    private static net.minecraft.server.level.ServerPlayer survivalPlayer(GameTestHelper helper) {
+        var cookie = net.minecraft.server.network.CommonListenerCookie.createInitial(
+                new com.mojang.authlib.GameProfile(UUID.randomUUID(), "test-survivor"), false);
+        var player = new net.minecraft.server.level.ServerPlayer(helper.getLevel().getServer(), helper.getLevel(), cookie.gameProfile(),
+                cookie.clientInformation()) {
+            @Override
+            public boolean isSpectator() {
+                return false;
+            }
+
+            @Override
+            public boolean isCreative() {
+                return false;
+            }
+        };
+        var connection = new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND);
+        new io.netty.channel.embedded.EmbeddedChannel(connection);
+        helper.getLevel().getServer().getPlayerList().placeNewPlayer(connection, player, cookie);
+        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        try { // a fresh player is safe for its first 60 ticks: end that, so only the rules under test decide
+            var field = net.minecraft.server.level.ServerPlayer.class.getDeclaredField("spawnInvulnerableTime");
+            field.setAccessible(true);
+            field.setInt(player, 0);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+        return player;
+    }
 }

@@ -7,6 +7,8 @@ before 1.0.0, any release may change the pack format without a migration.
 
 ### Added
 
+- Machine logic's `damage_entities` and `apply_effect` act as the machine's owner: the damage is credited to the owner, each target is checked against protection where it stands (not only at the area's center), and with PvP off (or between players on the same team that can't hurt each other) players are spared from damage and harmful effects. Helpful effects still apply.
+
 - Particles, sounds and animations from machine logic are coalesced per machine per tick (the same effect twice is sent once), up to `logic.max_cosmetic_effects_per_machine_per_tick` (default 8) in `foundry_apparatus-server.toml`.
 - `/foundry trace` shows a condition that could not be checked (such as a block in an unloaded chunk) as "could not check", and operators get each traced machine's warnings at most once a second, no longer hidden by other machines of the same type.
 
