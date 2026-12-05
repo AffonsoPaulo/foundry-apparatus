@@ -1,0 +1,39 @@
+// The next tier of the Electric Furnace: a Furnace Tier Installer turns one into this, keeping what it holds.
+// Same storage ids, so the contents move over; bigger input and energy, and two upgrade slots.
+{
+  "schema_version": 1,
+  "id": "example:advanced_electric_furnace",
+  "display_name": "Advanced Electric Furnace",
+  "carrier": {
+    "type": "single_block"
+  },
+  "storages": [
+    {
+      "id": "input",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "slot_limit": 512,
+      "direction": "in"
+    },
+    {
+      "id": "output",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "out"
+    },
+    {
+      "id": "energy",
+      "resource_type": "foundry_apparatus:energy",
+      "capacity": 40000,
+      "direction": "in"
+    }
+  ],
+  "gui": "example:electric_furnace",
+  "visual": {
+    "states": {
+      "running": {
+        "light_level": 15
+      }
+    }
+  }
+}

@@ -337,6 +337,84 @@ To show the slots, add [upgrade slots](/docs/the-basics/screens#upgrade-slot) to
 
 `bonus_chance`, `capacity` and `parallelism` are accepted in the `upgrade` block, but they don't do anything yet. The validator tells you so.
 
+## Tier upgrades
+
+Some mods let players turn a machine into a better version of itself without breaking it: a Basic machine becomes Advanced, then Elite. You can build the same thing. Each tier is its own machine, with its own storages, screen and look, and an item turns one tier into the next.
+
+First, tell each machine which tier comes after it with `tier.next`:
+
+```json title="foundry_apparatus/machines/electric_furnace.json"
+{
+  "schema_version": 1,
+  "id": "mypack:electric_furnace",
+  "display_name": "Electric Furnace",
+  "carrier": {
+    "type": "single_block"
+  },
+  "tier": {
+    "next": "mypack:advanced_electric_furnace"
+  }
+}
+```
+
+Then make the item that does the upgrade. It's an item of kind `tier_upgrade`, and `applies_to` lists the machines it works on:
+
+```json title="foundry_apparatus/items/furnace_tier_installer.json"
+{
+  "schema_version": 1,
+  "id": "mypack:furnace_tier_installer",
+  "display_name": "Furnace Tier Installer",
+  "kind": "tier_upgrade",
+  "tier_upgrade": {
+    "applies_to": [
+      "mypack:electric_furnace"
+    ]
+  }
+}
+```
+
+That's all. A player right-clicks an Electric Furnace with the installer, and it becomes an Advanced Electric Furnace on the spot.
+
+What the machine keeps:
+
+- **Its contents**, matched by [storage](/docs/the-basics/storages) id. Give the same ids to storages that should carry over (`input`, `output`, `energy`...). What the new tier can't hold, or a storage it doesn't have, is kept in the save, like after a [renamed storage](/docs/digging-deeper/renaming-and-removing), never dropped or deleted.
+- **Its rotation, owner, [side configuration](/docs/the-basics/sides-and-automation) and redstone mode.**
+- **Its upgrades.** Upgrades the new tier doesn't accept, or over its limits, drop next to the machine.
+- **The recipe in progress**, when the new tier runs that recipe too: list both machines in the recipe's `machines`. Otherwise it's cancelled and its inputs stay in the storages.
+
+Anyone with the machine's screen open sees it close, and pipes reconnect to the new tier right away.
+
+### More options
+
+Every field in `tier_upgrade` besides `applies_to` is optional:
+
+```json
+"tier_upgrade": {
+  "applies_to": [
+    "mypack:electric_furnace"
+  ],
+  "target": "mypack:elite_electric_furnace",
+  "consume": false,
+  "require_sneak": true,
+  "owner_only": true,
+  "sound": "minecraft:block.anvil.use"
+}
+```
+
+- `target` turns the machine straight into that tier, skipping the ones in between. The target has to be further down the machine's `tier.next` chain.
+- `consume` (default `true`) uses up one item per upgrade. Players in creative never use it up.
+- `require_sneak` (default `false`) makes players sneak to upgrade. Without sneaking, the click opens the machine as usual.
+- `owner_only` (default `false`) lets only the machine's owner upgrade it.
+- `sound` is played when the upgrade works. The default is the smithing table sound.
+
+The upgrade is also refused, with a message, on a machine that's protected (by a claim mod or spawn protection) or that this version of the mod can't read.
+
+### What the validator checks
+
+- `tier.next` must be a single-block machine of your pack. Multiblocks and [item machines](/docs/the-basics/item-machines) have no tiers.
+- A chain that loops back (`a` → `b` → `a`) is reported as [`FA-SCH-008`](/docs/errors/fa-sch-008).
+- Every machine in `applies_to` must have somewhere to go: a `tier.next`, or the `target` further down its chain. Otherwise the item would never work on it.
+
 ## Rotation
 
 By default a machine faces the player who places it, like a furnace. `rotation` changes that:

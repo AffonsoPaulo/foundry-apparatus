@@ -53,7 +53,23 @@ public final class AuxiliaryDefinitions {
         }
     }
 
-    public enum AuxiliaryItemKind { ASSEMBLY_TOOL, UPGRADE }
+    public enum AuxiliaryItemKind { ASSEMBLY_TOOL, UPGRADE, TIER_UPGRADE }
+
+    /**
+     * A tier upgrade item (like Mekanism's Tier Installer): used on one of {@code appliesTo}, it turns the machine into
+     * {@code target}, or, without a target, into that machine's {@code tier.next}.
+     *
+     * @param consume whether one item is used up per upgrade (never in creative)
+     * @param requireSneak whether the player must sneak to apply it
+     * @param ownerOnly whether only the machine's owner (or anyone, for a machine without owner) may apply it
+     * @param sound the sound played on success; empty plays the default smithing sound
+     */
+    public record TierUpgradeSpec(List<Identifier> appliesTo, Optional<Identifier> target, boolean consume, boolean requireSneak,
+            boolean ownerOnly, Optional<Identifier> sound, SourceSpan span) {
+        public TierUpgradeSpec {
+            appliesTo = List.copyOf(appliesTo);
+        }
+    }
 
     public record UpgradeModifierSpec(OptionalDouble speed, OptionalDouble efficiency, OptionalDouble bonusChance,
             OptionalDouble capacity, OptionalInt parallelism) {
@@ -63,7 +79,13 @@ public final class AuxiliaryDefinitions {
 
     public record AuxiliaryItemDefinition(DefinitionHeader header, List<Identifier> previousIds, String displayName,
             AuxiliaryItemKind kind, int maxStackSize, int maxDurability, Optional<UpgradeModifierSpec> upgrade,
-            VisualDefinition visual, ItemPresentation presentation) {
+            VisualDefinition visual, ItemPresentation presentation, Optional<TierUpgradeSpec> tierUpgrade) {
+        public AuxiliaryItemDefinition(DefinitionHeader header, List<Identifier> previousIds, String displayName,
+                AuxiliaryItemKind kind, int maxStackSize, int maxDurability, Optional<UpgradeModifierSpec> upgrade, VisualDefinition visual,
+                ItemPresentation presentation) {
+            this(header, previousIds, displayName, kind, maxStackSize, maxDurability, upgrade, visual, presentation, Optional.empty());
+        }
+
         public AuxiliaryItemDefinition(DefinitionHeader header, List<Identifier> previousIds, String displayName,
                 AuxiliaryItemKind kind, int maxStackSize, int maxDurability, Optional<UpgradeModifierSpec> upgrade, VisualDefinition visual) {
             this(header, previousIds, displayName, kind, maxStackSize, maxDurability, upgrade, visual, ItemPresentation.DEFAULT);

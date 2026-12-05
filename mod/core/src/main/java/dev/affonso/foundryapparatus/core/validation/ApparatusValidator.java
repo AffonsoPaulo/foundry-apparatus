@@ -92,7 +92,7 @@ public final class ApparatusValidator {
         }
         Optional<DefinitionReader.HeaderParts> parts = reader.header(r);
         r.allow("previous_ids", "display_name", "tooltip", "rarity", "name_color", "carrier", "storages", "on_break", "variables", "gui", "logic",
-                "logic_refs", "visual", "upgrades", "processing");
+                "logic_refs", "visual", "upgrades", "processing", "tier");
         List<IdentityValidator.PreviousId> previous = List.of();
         if (parts.isPresent()) {
             identity.checkDeclaration(parts.get().id(), root, relativePath);
@@ -144,6 +144,15 @@ public final class ApparatusValidator {
         VisualDefinition visual = reader.visual(r);
         dev.affonso.foundryapparatus.core.model.ItemPresentation presentation = reader.presentation(r);
         UpgradeConfig upgrades = upgrades(r);
+        Optional<JsonObject> tierObject = r.object("tier", false);
+        if (tierObject.isPresent()) {
+            ObjectReader t = r.child(tierObject.get()).allow("next");
+            upgrades = upgrades.withTierNext(t.identifier("next", true));
+            t.finish();
+            if (carrier.isPresent() && !(carrier.get() instanceof CarrierDefinition.SingleBlockCarrier)) {
+                r.domain("tier", "'tier'", "tier upgrades turn single-block machines into another tier: multiblocks and item machines have no tiers");
+            }
+        }
         ProcessingRules processing = processing(r);
         if (carrier.isPresent() && !processing.redstone().equals(ProcessingRules.RedstoneControl.DEFAULT)
                 && (carrier.get() instanceof ItemCarrier || carrier.get() instanceof CarrierDefinition.MultiblockCarrier mb
@@ -1079,7 +1088,8 @@ public final class ApparatusValidator {
             return Optional.empty();
         }
         Optional<DefinitionReader.HeaderParts> parts = reader.header(r);
-        r.allow("previous_ids", "display_name", "tooltip", "rarity", "name_color", "kind", "max_stack_size", "max_durability", "upgrade", "visual");
+        r.allow("previous_ids", "display_name", "tooltip", "rarity", "name_color", "kind", "max_stack_size", "max_durability", "upgrade", "visual",
+                "tier_upgrade");
         List<IdentityValidator.PreviousId> previous = List.of();
         if (parts.isPresent()) {
             identity.checkDeclaration(parts.get().id(), root, relativePath);
@@ -1087,7 +1097,7 @@ public final class ApparatusValidator {
         }
         List<Identifier> previousIds = reader.previousIds(r);
         Optional<String> displayName = r.nonEmptyString("display_name", true);
-        Optional<AuxiliaryItemKind> kind = r.enumValue("kind", true, List.of("assembly_tool", "upgrade"))
+        Optional<AuxiliaryItemKind> kind = r.enumValue("kind", true, List.of("assembly_tool", "upgrade", "tier_upgrade"))
                 .map(k -> AuxiliaryItemKind.valueOf(k.toUpperCase(Locale.ROOT)));
         int stack = r.integer("max_stack_size", 1, 99, 64);
         int durability = r.integer("max_durability", 0, Integer.MAX_VALUE, 0);
@@ -1117,6 +1127,24 @@ public final class ApparatusValidator {
                 u.finish();
             }
         }
+        Optional<dev.affonso.foundryapparatus.core.model.AuxiliaryDefinitions.TierUpgradeSpec> tierUpgrade = Optional.empty();
+        Optional<JsonObject> tierObject = r.object("tier_upgrade", kind.isPresent() && kind.get() == AuxiliaryItemKind.TIER_UPGRADE);
+        if (tierObject.isPresent()) {
+            if (kind.isPresent() && kind.get() != AuxiliaryItemKind.TIER_UPGRADE) {
+                ctx.out().report(DiagnosticCodes.FA_SCH_002, r.spanOf("tier_upgrade"),
+                        Map.of("field", "tier_upgrade", "expected", "nothing ('tier_upgrade' is only allowed when kind is 'tier_upgrade')"));
+            } else {
+                ObjectReader t = r.child(tierObject.get()).allow("applies_to", "target", "consume", "require_sneak", "owner_only", "sound");
+                List<Identifier> appliesTo = t.identifiers("applies_to", true);
+                if (t.has("applies_to") && appliesTo.isEmpty()) {
+                    t.domain("applies_to", "[]", "at least one machine");
+                }
+                tierUpgrade = Optional.of(new dev.affonso.foundryapparatus.core.model.AuxiliaryDefinitions.TierUpgradeSpec(appliesTo,
+                        t.identifier("target", false), t.bool("consume", true), t.bool("require_sneak", false), t.bool("owner_only", false),
+                        t.identifier("sound", false), r.spanOf("tier_upgrade")));
+                t.finish();
+            }
+        }
         VisualDefinition visual = reader.visual(r);
         dev.affonso.foundryapparatus.core.model.ItemPresentation presentation = reader.presentation(r);
         Optional<DefinitionHeader> header = parts.map(pp -> reader.finishHeader(pp, r));
@@ -1127,7 +1155,7 @@ public final class ApparatusValidator {
             return Optional.empty();
         }
         AuxiliaryItemDefinition def = new AuxiliaryItemDefinition(header.get(), previousIds, displayName.get(), kind.get(),
-                stack, durability, upgrade, visual, presentation);
+                stack, durability, upgrade, visual, presentation, tierUpgrade);
         return Optional.of(new Parsed<>(def, new IdentityValidator.IdentityEntry(header.get().id(), previous)));
     }
 

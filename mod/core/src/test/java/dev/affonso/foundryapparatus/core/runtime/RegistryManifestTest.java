@@ -32,11 +32,13 @@ class RegistryManifestTest {
     void manifestOfTheExamplesListsEveryRegisteredId() {
         RegistryManifest manifest = RegistryManifest.of(RuntimeTestSupport.EXAMPLES.startupModels());
         assertEquals(List.of(
+                entry("example:advanced_electric_furnace", Kind.SINGLE_BLOCK_MACHINE),
                 entry("example:assembly_wrench", Kind.ASSEMBLY_TOOL),
                 entry("example:blast_furnace", Kind.MULTIBLOCK_CONTROLLER),
                 entry("example:electric_furnace", Kind.SINGLE_BLOCK_MACHINE),
                 entry("example:fluid_input_hatch", Kind.HATCH),
                 entry("example:fluid_mixer", Kind.SINGLE_BLOCK_MACHINE),
+                entry("example:furnace_tier_installer", Kind.TIER_UPGRADE),
                 entry("example:hand_grinder", Kind.ITEM_MACHINE),
                 entry("example:pocket_furnace", Kind.ITEM_MACHINE),
                 entry("example:portable_charger", Kind.ITEM_MACHINE),

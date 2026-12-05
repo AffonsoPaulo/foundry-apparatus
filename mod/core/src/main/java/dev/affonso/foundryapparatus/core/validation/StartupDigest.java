@@ -89,6 +89,9 @@ public final class StartupDigest {
         sb.append("presentation|").append(i.presentation().digest()).append('\n');
         sb.append(i.kind()).append('|').append(i.maxStackSize()).append('|').append(i.maxDurability()).append('|')
                 .append(i.upgrade()).append('\n');
+        i.tierUpgrade().ifPresent(t -> sb.append("tier_upgrade|").append(t.appliesTo()).append('|').append(t.target()).append('|')
+                .append(t.consume()).append('|').append(t.requireSneak()).append('|').append(t.ownerOnly()).append('|').append(t.sound())
+                .append('\n'));
         assets(sb, i.visual());
         return sha256(sb.toString());
     }

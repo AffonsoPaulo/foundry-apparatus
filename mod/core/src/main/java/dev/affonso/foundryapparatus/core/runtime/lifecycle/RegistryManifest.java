@@ -21,7 +21,8 @@ public record RegistryManifest(int manifestVersion, List<Entry> entries) {
     /** Registered content kinds. */
     public enum Kind {
         SINGLE_BLOCK_MACHINE("single_block_machine"), MULTIBLOCK_CONTROLLER("multiblock_controller"), ITEM_MACHINE("item_machine"),
-        CASING("casing"), HATCH("hatch"), ASSEMBLY_TOOL("assembly_tool"), UPGRADE("upgrade");
+        CASING("casing"), HATCH("hatch"), ASSEMBLY_TOOL("assembly_tool"), UPGRADE("upgrade"),
+        TIER_UPGRADE("tier_upgrade");
 
         private final String jsonName;
 
@@ -35,7 +36,7 @@ public record RegistryManifest(int manifestVersion, List<Entry> entries) {
 
         /** Whether the kind registers a block (and therefore a block placeholder). */
         public boolean hasBlock() {
-            return this != ITEM_MACHINE && this != ASSEMBLY_TOOL && this != UPGRADE;
+            return this != ITEM_MACHINE && this != ASSEMBLY_TOOL && this != UPGRADE && this != TIER_UPGRADE;
         }
 
         /** Whether the kind registers a block entity. */
@@ -80,7 +81,11 @@ public record RegistryManifest(int manifestVersion, List<Entry> entries) {
         models.blocks().values().forEach(b -> entries.add(new Entry(b.header().id(),
                 b.kind() == AuxiliaryBlockKind.HATCH ? Kind.HATCH : Kind.CASING)));
         models.items().values().forEach(i -> entries.add(new Entry(i.header().id(),
-                i.kind() == AuxiliaryItemKind.UPGRADE ? Kind.UPGRADE : Kind.ASSEMBLY_TOOL)));
+                switch (i.kind()) {
+                    case UPGRADE -> Kind.UPGRADE;
+                    case TIER_UPGRADE -> Kind.TIER_UPGRADE;
+                    case ASSEMBLY_TOOL -> Kind.ASSEMBLY_TOOL;
+                })));
         return new RegistryManifest(VERSION, entries);
     }
 }

@@ -131,6 +131,19 @@
     "upgrades": {
       "$ref": "#/$defs/upgrades"
     },
+    "tier": {
+      "description": "Tier upgrades: the machine a tier_upgrade item turns this one into. Single-block machines only.",
+      "type": "object",
+      "required": [
+        "next"
+      ],
+      "properties": {
+        "next": {
+          "$ref": "common.schema.json#/$defs/identifier"
+        }
+      },
+      "additionalProperties": false
+    },
     "processing": {
       "description": "What the machine does when a recipe cannot go on. Every field is optional; the defaults behave like the vanilla furnace, Mekanism and Thermal.",
       "type": "object",

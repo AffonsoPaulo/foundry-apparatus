@@ -7,6 +7,7 @@
   "contents": [
     "example:assembly_wrench",
     "example:speed_upgrade",
+    "example:furnace_tier_installer",
     "example:pocket_furnace",
     "example:hand_grinder",
     "minecraft:redstone"
