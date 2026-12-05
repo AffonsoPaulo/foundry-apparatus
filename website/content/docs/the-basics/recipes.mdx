@@ -259,6 +259,45 @@ A machine can be set up to [overclock or run several batches at once](/docs/the-
 
 Both default to `true`. Like overclock itself, they are checked now and take effect in a later release.
 
+## Recipes that wait for a variable
+
+A recipe can wait until one of the machine's [variables](/docs/the-basics/machines#variables) allows it. Add
+`conditions` with a `variable_compare`:
+
+```json
+{
+  "schema_version": 1,
+  "type": "foundry_apparatus:machine_recipe",
+  "id": "mypack:thermal_pressing",
+  "machines": ["mypack:thermal_press"],
+  "duration": 60,
+  "inputs": [
+    { "type": "foundry_apparatus:item", "id": "minecraft:iron_ingot", "amount": 1 }
+  ],
+  "outputs": [
+    { "type": "foundry_apparatus:item", "id": "minecraft:heavy_weighted_pressure_plate", "amount": 1 }
+  ],
+  "conditions": [
+    {
+      "type": "foundry_apparatus:variable_compare",
+      "params": { "variable": "heat", "op": "lt", "value": 800 }
+    }
+  ]
+}
+```
+
+- `op` is `eq`, `ne`, `lt`, `le`, `gt` or `ge`. `boolean` and `string` variables only use `eq` and `ne`.
+- `value` can also be another variable: `{"var": "max_heat"}`.
+- Group conditions with `all`, `any` and `not`, as in [logic](/docs/reference/logic-schema).
+- The condition is checked when the recipe is about to start. While it is not met, the machine waits with the status
+  "Waiting for the right conditions", and checks again as soon as a variable changes. A recipe that already started finishes even if
+  the condition stops holding.
+- Other condition types (weather, time of day, blocks around the machine) are accepted but not checked yet; they start
+  working together with machine logic. Until then they never hold a recipe back, not even inside a `not`.
+- A misspelled variable, a `value` of the wrong type or `lt` on a `boolean` is reported when the pack loads, and the
+  recipe does not load. Use [`/foundry recipe why`](/docs/digging-deeper/commands) to see when a condition is what is
+  holding a recipe.
+
 ## When a recipe cannot go on
 
 Two things can stop a recipe: there is no room for what it makes, or it runs out of something it uses

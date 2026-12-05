@@ -686,7 +686,24 @@ public final class DefinitionReader {
                     default -> {
                         Optional<String> def = r.string("default", true);
                         List<String> allowed = r.strings("allowed_values", false);
-                        if (def.isPresent() && !allowed.isEmpty() && !allowed.contains(def.get())) {
+                        int max = dev.affonso.foundryapparatus.core.runtime.variables.VariableStore.MAX_STRING_LENGTH;
+                        boolean tooLong = false;
+                        if (def.isPresent() && def.get().length() > max) {
+                            r.domain("default", def.get().length() + " characters", "at most " + max + " characters");
+                            tooLong = true;
+                        }
+                        for (int ai = 0; ai < allowed.size(); ai++) {
+                            if (allowed.get(ai).length() > max) {
+                                r.out().report(DiagnosticCodes.FA_SCH_004, r.spanOf("allowed_values").withFieldPath(
+                                        dev.affonso.foundryapparatus.core.json.JsonPointer.child(r.spanOf("allowed_values").fieldPath(), ai)),
+                                        Map.of("field", "allowed_values", "value", allowed.get(ai).length() + " characters",
+                                                "constraint", "at most " + max + " characters"));
+                                tooLong = true;
+                            }
+                        }
+                        if (tooLong) {
+                            // reported above
+                        } else if (def.isPresent() && !allowed.isEmpty() && !allowed.contains(def.get())) {
                             r.domain("default", "'" + def.get() + "'", "one of allowed_values");
                         } else if (name.isPresent() && def.isPresent()) {
                             variable = Optional.of(new VariableDefinition.StringVariable(name.get(), def.get(), allowed, hud, r.object().span()));

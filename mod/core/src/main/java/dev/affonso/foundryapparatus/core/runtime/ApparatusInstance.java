@@ -1,5 +1,8 @@
 package dev.affonso.foundryapparatus.core.runtime;
 
+import dev.affonso.foundryapparatus.core.runtime.variables.CompiledVariableSchema;
+import dev.affonso.foundryapparatus.core.runtime.variables.VariableStore;
+
 import dev.affonso.foundryapparatus.core.api.Identifier;
 import dev.affonso.foundryapparatus.core.model.ApparatusDefinition;
 import dev.affonso.foundryapparatus.core.runtime.persistence.EnvelopeCodec;
@@ -50,7 +53,7 @@ public final class ApparatusInstance {
     private UpgradeCatalog catalog = UpgradeCatalog.EMPTY;
     private Optional<ActiveRecipeState> activeRecipe = Optional.empty();
     private Optional<Identifier> lastMatchedRecipeId = Optional.empty();
-    private Map<String, Object> variables = new LinkedHashMap<>();
+    private VariableStore variables;
     private List<Object> scheduledActions = new ArrayList<>();
     private Map<String, Object> unknownEnvelopeKeys = new LinkedHashMap<>();
 
@@ -61,6 +64,7 @@ public final class ApparatusInstance {
         this.callbacks = callbacks;
         this.ownerUuid = ownerUuid;
         this.storages = Collections.unmodifiableMap(new LinkedHashMap<>(storages));
+        this.variables = VariableStore.defaults(CompiledVariableSchema.of(definition.variables()));
         for (ResourceStorage s : storages.values()) {
             s.setMutationListener(() -> onStorageChanged(s.storageId()));
         }
@@ -157,8 +161,41 @@ public final class ApparatusInstance {
         return syncTracker;
     }
 
-    public Map<String, Object> variables() {
-        return Collections.unmodifiableMap(variables);
+    /** The machine's typed variables (read-only view; change them with {@link #setVariable}). */
+    public VariableStore variables() {
+        return variables;
+    }
+
+    /**
+     * Sets a variable from a JSON-like value ({@code Number}, {@code Boolean} or {@code String}), applying the store's
+     * rules (clamping, allowed values). A change wakes the machine (recipe conditions may now hold) and marks it for
+     * saving.
+     *
+     * @return {@code false} when the name is unknown or the value does not suit the variable's type
+     */
+    public boolean setVariable(String name, Object value) {
+        java.util.OptionalInt index = variables.schema().indexOf(name);
+        if (index.isEmpty() || readOnlyProtected) {
+            return false;
+        }
+        long before = variables.revision();
+        int i = index.getAsInt();
+        boolean ok = switch (value) {
+            case Boolean b -> variables.setBoolean(i, b);
+            case String str -> variables.setString(i, str);
+            case Number n -> variables.setNumber(i, n.doubleValue());
+            case null, default -> false;
+        };
+        if (variables.revision() != before) {
+            onVariablesChanged();
+        }
+        return ok;
+    }
+
+    /** Runs after any variable changed: wake for recipe conditions and save. */
+    public void onVariablesChanged() {
+        wake();
+        callbacks.onPersistDirty();
     }
 
     // ------------------------------------------------------------------------------------------ host events
@@ -392,7 +429,7 @@ public final class ApparatusInstance {
             }
         }
         VersionedSaveEnvelope envelope = new VersionedSaveEnvelope(VersionedSaveEnvelope.SUPPORTED_VERSION, dataVersion,
-                definition.id(), ownerUuid, payloads, variables, activeRecipe, scheduledActions, preservedStorages, unknownEnvelopeKeys);
+                definition.id(), ownerUuid, payloads, variables.encode(), activeRecipe, scheduledActions, preservedStorages, unknownEnvelopeKeys);
         return EnvelopeCodec.encode(envelope);
     }
 
@@ -430,7 +467,14 @@ public final class ApparatusInstance {
 
     private void restore(VersionedSaveEnvelope e, List<RuntimeEvent> events) {
         ownerUuid = e.ownerUuid().isPresent() ? e.ownerUuid() : ownerUuid;
-        variables = new LinkedHashMap<>(e.variables());
+        VariableStore.Decoded vars = VariableStore.decode(CompiledVariableSchema.of(definition.variables()), e.variables());
+        variables = vars.store();
+        for (String reset : vars.resetToDefault()) {
+            events.add(RuntimeEvent.of(DiagnosticCodes.FA_RT_059, reset));
+        }
+        if (!vars.resetToDefault().isEmpty()) {
+            callbacks.onPersistDirty(); // save the reset now, so it is reported only once
+        }
         scheduledActions = new ArrayList<>(e.scheduledActions());
         unknownEnvelopeKeys = new LinkedHashMap<>(e.unknownKeys());
         activeRecipe = e.activeRecipe();

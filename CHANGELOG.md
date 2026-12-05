@@ -7,6 +7,10 @@ before 1.0.0, any release may change the pack format without a migration.
 
 ### Added
 
+- Machine variables are kept by the running machine: numbers stay in their range, strings within their allowed values,
+  only non-default values are saved, and pack updates migrate saved values (`FA-RT-059` when one is reset).
+- Recipe `conditions` with `variable_compare` (and `all`, `any`, `not` around it) now hold a recipe until the machine's
+  variables allow it; a variable change wakes the machine.
 - A client config, `config/foundry_apparatus-client.toml`, where each player tunes machine animations, particles, the
   build preview and one-shot sounds for their own computer. The visuals that read it arrive in a later release.
 - `FA-PF-013` warns when a logic radius, area center or offset goes beyond the server's default maximum action radius

@@ -486,6 +486,10 @@ public final class UtilityCommands {
             out.append(line(tr("recipe_why.can_start", "Everything is there: the recipe starts on the machine's next check, unless another recipe comes first.")));
             return send(source, out, 1);
         }
+        if (why.reason() == dev.affonso.foundryapparatus.core.runtime.StatusReasonCode.ENVIRONMENT_CONDITION_NOT_MET && why.problems().isEmpty()) {
+            out.append(line(tr("recipe_why.condition", "Everything is there, but a condition of the recipe is not met (check the machine's variables).")));
+            return send(source, out, 1);
+        }
         for (RecipeExecutor.Problem problem : why.problems()) {
             String what = describe(problem.entry());
             String storage = problem.storageId().map(s -> " [" + s + "]").orElse("");

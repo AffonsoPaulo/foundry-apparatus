@@ -72,6 +72,7 @@
   "command.foundry_apparatus.page.next": "next",
   "command.foundry_apparatus.page.next.hover": "Show the next page",
   "command.foundry_apparatus.recipe_why.can_start": "Everything is there: the recipe starts on the machine's next check, unless another recipe comes first.",
+  "command.foundry_apparatus.recipe_why.condition": "Everything is there, but a condition of the recipe is not met (check the machine's variables).",
   "command.foundry_apparatus.recipe_why.input": "Missing input%s: %s (%s)",
   "command.foundry_apparatus.recipe_why.no_machine": "Look at a machine first.",
   "command.foundry_apparatus.recipe_why.not_loaded": "This recipe is not loaded. It may have been disabled: see /foundry report.",

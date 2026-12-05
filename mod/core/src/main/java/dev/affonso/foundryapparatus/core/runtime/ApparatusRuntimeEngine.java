@@ -177,6 +177,9 @@ public final class ApparatusRuntimeEngine {
     /** Explains why a recipe does or does not start in a machine, for {@code /foundry recipe why}. */
     public Explanation explain(ApparatusInstance instance, dev.affonso.foundryapparatus.core.model.RecipeDefinition.MachineRecipe recipe) {
         Attempt check = executor.canStart(instance.storages(), recipe, instance.modifiers(), voids(instance));
+        if (check.success() && !dev.affonso.foundryapparatus.core.runtime.variables.RecipeConditions.hold(recipe.conditions(), instance.variables())) {
+            return new Explanation(false, StatusReasonCode.ENVIRONMENT_CONDITION_NOT_MET, List.of());
+        }
         return new Explanation(check.success(), check.reason(),
                 check.success() ? List.of() : executor.explain(instance.storages(), recipe, instance.modifiers(), voids(instance)));
     }
@@ -191,6 +194,11 @@ public final class ApparatusRuntimeEngine {
         Attempt best = null;
         for (SourcedMachineRecipe candidate : ordered) {
             Attempt check = executor.canStart(instance.storages(), candidate.recipe(), instance.modifiers(), voids(instance));
+            if (check.success() && !dev.affonso.foundryapparatus.core.runtime.variables.RecipeConditions.hold(
+                    candidate.recipe().conditions(), instance.variables())) {
+                // Everything is there, but a variable condition is not met: the machine waits (a variable change wakes it).
+                check = new Attempt(false, StatusReasonCode.ENVIRONMENT_CONDITION_NOT_MET, Optional.empty());
+            }
             if (check.success()) {
                 Attempt started = executor.start(instance.storages(), candidate.recipe(), instance.modifiers());
                 if (!started.success()) {
@@ -219,7 +227,7 @@ public final class ApparatusRuntimeEngine {
     private static int rank(Attempt a) {
         return switch (a.reason()) {
             case OUTPUT_FULL -> 3;
-            case INSUFFICIENT_INPUT, REDSTONE_DISABLED -> 2;
+            case INSUFFICIENT_INPUT, REDSTONE_DISABLED, ENVIRONMENT_CONDITION_NOT_MET -> 2;
             default -> 1;
         };
     }
