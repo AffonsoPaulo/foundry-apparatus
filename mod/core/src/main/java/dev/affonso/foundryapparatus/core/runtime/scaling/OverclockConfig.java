@@ -31,6 +31,6 @@ public record OverclockConfig(double speedPerTier, double costPerTier, int maxTi
             return profile;
         }
         return new ScalingProfile(profile.speed() * Math.pow(speedPerTier, tier), profile.energy() * Math.pow(costPerTier, tier),
-                profile.bonusChance(), profile.maxParallelism());
+                profile.bonusChance(), profile.maxParallelism(), profile.capacity());
     }
 }

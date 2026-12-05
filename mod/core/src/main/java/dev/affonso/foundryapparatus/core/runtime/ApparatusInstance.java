@@ -315,9 +315,22 @@ public final class ApparatusInstance {
 
     /** Upgrade items changed; recomputed by the host through {@code UpgradeModifierAggregator}. */
     public void setModifiers(ScalingProfile newModifiers) {
+        applyCapacity(newModifiers.capacity());
         if (!modifiers.equals(newModifiers)) {
             modifiers = newModifiers;
             wake();
+        }
+    }
+
+    /** Capacity upgrades scale every energy, fluid and experience storage (items keep their slot limits). */
+    private void applyCapacity(double multiplier) {
+        for (ResourceStorage s : storages.values()) {
+            switch (s) {
+                case dev.affonso.foundryapparatus.core.runtime.storage.EnergyResourceStorage e -> e.setCapacityMultiplier(multiplier);
+                case dev.affonso.foundryapparatus.core.runtime.storage.FluidResourceStorage f -> f.setCapacityMultiplier(multiplier);
+                case dev.affonso.foundryapparatus.core.runtime.storage.XpResourceStorage x -> x.setCapacityMultiplier(multiplier);
+                default -> { }
+            }
         }
     }
 
@@ -695,8 +708,16 @@ public final class ApparatusInstance {
                 preserve(p.getKey(), p.getValue().type(), p.getValue().reason(), p.getValue().payload());
             }
         }
-        for (Map.Entry<String, Map<String, Object>> saved : e.storages().entrySet()) {
+        // Upgrades load first: a capacity upgrade must already apply when the other storages load their contents.
+        java.util.List<Map.Entry<String, Map<String, Object>>> order = new java.util.ArrayList<>(e.storages().entrySet());
+        order.sort(java.util.Comparator.comparing(entry -> !UPGRADES.equals(entry.getKey())));
+        boolean upgradesLoaded = false;
+        for (Map.Entry<String, Map<String, Object>> saved : order) {
             String id = saved.getKey();
+            if (!upgradesLoaded && !UPGRADES.equals(id)) {
+                upgradesLoaded = true;
+                recomputeModifiers();
+            }
             ResourceStorage target = storage(id).orElse(null);
             if (target == null && UPGRADES.equals(id)) {
                 // the machine no longer has upgrade slots: keep the upgrades for when they come back

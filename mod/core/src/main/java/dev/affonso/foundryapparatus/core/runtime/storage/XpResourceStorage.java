@@ -8,7 +8,8 @@ import java.util.Map;
 /** Experience in points ({@code long}). External exposure only through a configured fluid adapter (FA-RT-012). */
 public final class XpResourceStorage extends ResourceStorage {
 
-    private final long capacity;
+    private final long baseCapacity;
+    private long capacity;
     private final dev.affonso.foundryapparatus.core.model.XpFluidSpec fluid;
     private long points;
     /** The fraction of a point beyond {@link #points}, in thousandths (0..999): fractional recipe experience, kept whole. */
@@ -22,6 +23,7 @@ public final class XpResourceStorage extends ResourceStorage {
             dev.affonso.foundryapparatus.core.model.XpFluidSpec fluid) {
         super(storageId, ResourceTypeDescriptor.XP, direction);
         requirePositive(capacity);
+        this.baseCapacity = capacity;
         this.capacity = capacity;
         this.fluid = fluid;
     }
@@ -82,6 +84,23 @@ public final class XpResourceStorage extends ResourceStorage {
             mutated();
         }
         return true;
+    }
+
+    /**
+     * Capacity upgrades (spec 003 US4): the capacity becomes the declared one times {@code multiplier} (at least the
+     * declared one). Lowering it never removes anything: contents above it stay, and nothing more goes in until they drop.
+     */
+    public void setCapacityMultiplier(double multiplier) {
+        long next = AmountStorageSupport.scaledCapacity(baseCapacity, multiplier);
+        if (next != capacity) {
+            capacity = next;
+            mutated();
+        }
+    }
+
+    /** The capacity declared by the machine, before upgrades. */
+    public long baseCapacity() {
+        return baseCapacity;
     }
 
     @Override

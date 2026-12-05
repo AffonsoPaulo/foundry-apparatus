@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "id": "example:capacity_upgrade",
+  "display_name": "Capacity Upgrade",
+  "tooltip": [
+    "Doubles a machine's tanks, energy and experience",
+    "storage per upgrade (up to 4 times)."
+  ],
+  "rarity": "uncommon",
+  "kind": "upgrade",
+  "max_stack_size": 3,
+  "upgrade": {
+    "capacity": 1.0
+  }
+}

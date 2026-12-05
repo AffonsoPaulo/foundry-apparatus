@@ -69,7 +69,7 @@
         "capacity": {
           "type": "number",
           "minimum": 0,
-          "description": "Added to the storage capacity per item: 0.5 adds half the base capacity per upgrade (not active yet)."
+          "description": "Added to the storage capacity per item: 0.5 adds half the base capacity per upgrade. It grows the energy, fluid and experience storages, capped by the machine's upgrades.limits.max_capacity."
         },
         "parallelism": {
           "type": "integer",

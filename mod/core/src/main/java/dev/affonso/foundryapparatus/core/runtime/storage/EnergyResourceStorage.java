@@ -8,12 +8,14 @@ import java.util.Map;
 /** Energy in FE ({@code long}). */
 public final class EnergyResourceStorage extends ResourceStorage {
 
-    private final long capacity;
+    private final long baseCapacity;
+    private long capacity;
     private long stored;
 
     public EnergyResourceStorage(String storageId, StorageSlotSpec.Direction direction, long capacity) {
         super(storageId, ResourceTypeDescriptor.ENERGY, direction);
         requirePositive(capacity);
+        this.baseCapacity = capacity;
         this.capacity = capacity;
     }
 
@@ -43,6 +45,23 @@ public final class EnergyResourceStorage extends ResourceStorage {
             mutated();
         }
         return taken;
+    }
+
+    /**
+     * Capacity upgrades (spec 003 US4): the capacity becomes the declared one times {@code multiplier} (at least the
+     * declared one). Lowering it never removes anything: contents above it stay, and nothing more goes in until they drop.
+     */
+    public void setCapacityMultiplier(double multiplier) {
+        long next = AmountStorageSupport.scaledCapacity(baseCapacity, multiplier);
+        if (next != capacity) {
+            capacity = next;
+            mutated();
+        }
+    }
+
+    /** The capacity declared by the machine, before upgrades. */
+    public long baseCapacity() {
+        return baseCapacity;
     }
 
     @Override

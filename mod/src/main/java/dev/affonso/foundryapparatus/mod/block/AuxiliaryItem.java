@@ -38,6 +38,7 @@ public final class AuxiliaryItem extends Item {
             spec.bonusChance().ifPresent(v -> lines.add(Component.translatable("item.foundry_apparatus.upgrade.bonus_chance",
                     (v >= 0 ? "+" : "-") + dev.affonso.foundryapparatus.mod.menu.RuntimeMenuNumbers.plain(Math.abs(v)))
                     .withStyle(v >= 0 ? net.minecraft.ChatFormatting.GREEN : net.minecraft.ChatFormatting.RED)));
+            spec.capacity().ifPresent(v -> lines.add(effect("capacity", v)));
             spec.parallelism().ifPresent(v -> lines.add(Component.translatable("item.foundry_apparatus.upgrade.parallelism", "+" + v)
                     .withStyle(net.minecraft.ChatFormatting.GREEN)));
         });
@@ -46,7 +47,7 @@ public final class AuxiliaryItem extends Item {
     /** "+25% speed" or "-10% energy use", green when it helps and red when it hurts. */
     private static Component effect(String key, double change) {
         String percent = (change >= 0 ? "+" : "-") + dev.affonso.foundryapparatus.mod.menu.RuntimeMenuNumbers.plain(Math.abs(change) * 100);
-        boolean good = key.equals("speed") ? change >= 0 : change <= 0;
+        boolean good = key.equals("efficiency") ? change <= 0 : change >= 0;
         return Component.translatable("item.foundry_apparatus.upgrade." + key, percent)
                 .withStyle(good ? net.minecraft.ChatFormatting.GREEN : net.minecraft.ChatFormatting.RED);
     }

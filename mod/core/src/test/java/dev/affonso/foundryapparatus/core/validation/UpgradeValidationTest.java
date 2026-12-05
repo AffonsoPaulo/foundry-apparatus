@@ -72,11 +72,11 @@ class UpgradeValidationTest {
     }
 
     @Test
-    void upgradeFieldsWithoutAnEffectYetAreReportedAsInactive() throws IOException {
+    void everyUpgradeEffectIsActive() throws IOException {
         LoadSnapshot s = load("items/turbo.json", """
                 {"schema_version": 1, "id": "mypack:turbo", "display_name": "Turbo", "kind": "upgrade",
                  "upgrade": {"speed": 0.5, "efficiency": 0.1, "bonus_chance": 0.1, "capacity": 2, "parallelism": 2}}
                 """);
-        assertEquals(List.of("/upgrade/capacity"), pointers(s, "FA-COMPAT-006"), "bonus chance and parallelism work; capacity waits");
+        assertEquals(List.of(), pointers(s, "FA-COMPAT-006"), "speed, efficiency, bonus chance, capacity and parallelism all work");
     }
 }

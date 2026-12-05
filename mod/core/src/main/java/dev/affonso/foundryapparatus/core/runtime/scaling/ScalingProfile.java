@@ -8,11 +8,17 @@ package dev.affonso.foundryapparatus.core.runtime.scaling;
  * @param energy energy multiplier applied to energy inputs ({@code ceil(base * energy)})
  * @param bonusChance percentage points added to each chance output's chance
  * @param maxParallelism most batches of one recipe run at once (1..256)
+ * @param capacity multiplier of the energy, fluid and experience storages' capacity (1 up to {@code limits.max_capacity})
  */
-public record ScalingProfile(double speed, double energy, double bonusChance, int maxParallelism) {
+public record ScalingProfile(double speed, double energy, double bonusChance, int maxParallelism, double capacity) {
 
     /** No upgrade, no extra batch: recipes run exactly as declared. */
-    public static final ScalingProfile IDENTITY = new ScalingProfile(1.0, 1.0, 0.0, 1);
+    public static final ScalingProfile IDENTITY = new ScalingProfile(1.0, 1.0, 0.0, 1, 1.0);
+
+    /** Without a capacity effect. */
+    public ScalingProfile(double speed, double energy, double bonusChance, int maxParallelism) {
+        this(speed, energy, bonusChance, maxParallelism, 1.0);
+    }
 
     /** Speed and energy only (one batch, no bonus chance). */
     public ScalingProfile(double speed, double energy) {

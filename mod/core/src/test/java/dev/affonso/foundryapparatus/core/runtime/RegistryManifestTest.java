@@ -38,6 +38,7 @@ class RegistryManifestTest {
                 entry("example:assembly_wrench", Kind.ASSEMBLY_TOOL),
                 entry("example:batch_upgrade", Kind.UPGRADE),
                 entry("example:blast_furnace", Kind.MULTIBLOCK_CONTROLLER),
+                entry("example:capacity_upgrade", Kind.UPGRADE),
                 entry("example:electric_furnace", Kind.SINGLE_BLOCK_MACHINE),
                 entry("example:fluid_input_hatch", Kind.HATCH),
                 entry("example:fluid_mixer", Kind.SINGLE_BLOCK_MACHINE),

@@ -10,7 +10,8 @@ import java.util.function.Predicate;
 /** One fluid tank in droplets ({@code long}; 81 per mB). Holds a single fluid variant at a time. */
 public final class FluidResourceStorage extends ResourceStorage {
 
-    private final long capacityDroplets;
+    private final long baseCapacityDroplets;
+    private long capacityDroplets;
     private final Predicate<FluidVariant> filter;
     private FluidVariant fluid;
     private long droplets;
@@ -18,6 +19,7 @@ public final class FluidResourceStorage extends ResourceStorage {
     public FluidResourceStorage(String storageId, StorageSlotSpec.Direction direction, long capacityDroplets, Predicate<FluidVariant> filter) {
         super(storageId, ResourceTypeDescriptor.FLUID, direction);
         requirePositive(capacityDroplets);
+        this.baseCapacityDroplets = capacityDroplets;
         this.capacityDroplets = capacityDroplets;
         this.filter = filter;
     }
@@ -68,6 +70,23 @@ public final class FluidResourceStorage extends ResourceStorage {
             mutated();
         }
         return taken;
+    }
+
+    /**
+     * Capacity upgrades (spec 003 US4): the capacity becomes the declared one times {@code multiplier} (at least the
+     * declared one). Lowering it never removes anything: contents above it stay, and nothing more goes in until they drop.
+     */
+    public void setCapacityMultiplier(double multiplier) {
+        long next = AmountStorageSupport.scaledCapacity(baseCapacityDroplets, multiplier);
+        if (next != capacityDroplets) {
+            capacityDroplets = next;
+            mutated();
+        }
+    }
+
+    /** The capacity declared by the machine, before upgrades. */
+    public long baseCapacityDroplets() {
+        return baseCapacityDroplets;
     }
 
     @Override

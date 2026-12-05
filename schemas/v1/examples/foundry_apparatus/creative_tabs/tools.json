@@ -8,6 +8,7 @@
     "example:assembly_wrench",
     "example:speed_upgrade",
     "example:batch_upgrade",
+    "example:capacity_upgrade",
     "example:furnace_tier_installer",
     "example:pocket_furnace",
     "example:hand_grinder",
