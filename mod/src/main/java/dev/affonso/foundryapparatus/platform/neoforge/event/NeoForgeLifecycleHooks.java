@@ -148,12 +148,13 @@ public final class NeoForgeLifecycleHooks {
 
     /**
      * The extension registry: its window opens once, on the first block registration (before validation pass 1 of the
-     * startup load), runs every extension and freezes. Built-in content only until spec 004 adds addon discovery.
+     * startup load), runs every extension and freezes. Built-in content only until addon discovery (spec 004 T006) lands.
      */
     public static synchronized dev.affonso.foundryapparatus.core.integration.ExtensionRegistry extensions() {
         if (extensions == null) {
             extensions = dev.affonso.foundryapparatus.core.integration.ExtensionRegistry.builtIn();
             extensions.problems().forEach(p -> org.slf4j.LoggerFactory.getLogger("Foundry Apparatus").error("Foundry Apparatus extension: {}", p));
+            RuntimeSnapshotHolder.extensionFindings(extensions::diagnostics);
         }
         return extensions;
     }

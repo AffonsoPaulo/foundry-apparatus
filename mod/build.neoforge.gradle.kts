@@ -29,7 +29,33 @@ repositories {
     // Just Enough Items (compile-only API).
     maven("https://modmaven.dev/") {
         name = "ModMaven"
-        content { includeGroup("mezz.jei") }
+        content {
+            includeGroup("mezz.jei")
+            includeGroup("mekanism")
+        }
+    }
+    // Ars Nouveau and CraftTweaker (compile-only).
+    maven("https://maven.blamejared.com/") {
+        name = "BlameJared"
+        content {
+            includeGroup("com.hollingsworth.ars_nouveau")
+            includeGroup("com.blamejared.crafttweaker")
+        }
+    }
+    // EMI (compile-only API).
+    maven("https://maven.terraformersmc.com/releases/") {
+        name = "TerraformersMC"
+        content { includeGroup("dev.emi") }
+    }
+    // KubeJS and Rhino (compile-only).
+    maven("https://maven.latvian.dev/releases/") {
+        name = "LatvianDev"
+        content { includeGroup("dev.latvian.mods") }
+    }
+    // Jade (compile-only), published on Modrinth's Maven.
+    maven("https://api.modrinth.com/maven") {
+        name = "Modrinth"
+        content { includeGroup("maven.modrinth") }
     }
     // GeckoLib (compile-only, optional bridge).
     maven("https://dl.cloudsmith.io/public/geckolib3/geckolib/maven/") {
@@ -44,6 +70,14 @@ dependencies {
     compileOnly("mezz.jei:jei-${sc.current.version}-common-api:${sc.properties["deps.jei"]}")
     compileOnly("mezz.jei:jei-${sc.current.version}-neoforge-api:${sc.properties["deps.jei"]}")
     compileOnly("software.bernie.geckolib:geckolib-neoforge-${sc.current.version}:${sc.properties["deps.geckolib"]}") { isTransitive = false }
+    // Spec 004 wave 1 (T001): every integration is compile-only and optional; nothing here is bundled or required.
+    compileOnly("mekanism:Mekanism:${sc.current.version}-${sc.properties["deps.mekanism"]}:api") { isTransitive = false }
+    compileOnly("com.hollingsworth.ars_nouveau:ars_nouveau-${sc.current.version}:${sc.properties["deps.ars_nouveau"]}") { isTransitive = false }
+    compileOnly("dev.emi:emi-neoforge:${sc.properties["deps.emi"]}+${sc.current.version}:api") { isTransitive = false }
+    compileOnly("maven.modrinth:jade:${sc.properties["deps.jade"]}+neoforge") { isTransitive = false }
+    compileOnly("dev.latvian.mods:kubejs-neoforge:${sc.properties["deps.kubejs"]}") { isTransitive = false }
+    compileOnly("dev.latvian.mods:rhino:${sc.properties["deps.rhino"]}") { isTransitive = false }
+    compileOnly("com.blamejared.crafttweaker:CraftTweaker-neoforge-${sc.current.version}:${sc.properties["deps.crafttweaker"]}") { isTransitive = false }
 }
 
 // Platform classes of other loaders are filtered out by path, never by versioned comments (ADR 0006).

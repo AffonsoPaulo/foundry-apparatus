@@ -90,8 +90,9 @@ class CatalogConsistencyTest {
         Path coreSources = repo().resolve("mod/core/src/main/java");
         try (Stream<Path> s = Files.walk(coreSources)) {
             for (Path f : s.filter(p -> p.toString().endsWith(".java")).toList()) {
-                boolean runtime = coreSources.relativize(f).toString().replace('\\', '/')
-                        .startsWith("dev/affonso/foundryapparatus/core/runtime/");
+                String rel = coreSources.relativize(f).toString().replace('\\', '/');
+                boolean runtime = rel.startsWith("dev/affonso/foundryapparatus/core/runtime/")
+                        || rel.startsWith("dev/affonso/foundryapparatus/core/integration/");
                 Matcher m = CONSTANT.matcher(Files.readString(f));
                 while (m.find()) {
                     (runtime ? runtimeUsed : used).add(m.group(1).replace('_', '-'));
@@ -102,8 +103,8 @@ class CatalogConsistencyTest {
         unknown.addAll(runtimeUsed);
         unknown.removeAll(DiagnosticCatalog.bundled().entries().keySet());
         assertTrue(unknown.isEmpty(), "codes missing from codes.json: " + unknown);
-        // The pure validator (everything outside core.runtime) emits shared codes only; the runtime (spec 002+)
-        // may also emit mod-scoped codes (FA-RT-*), never tooling-scoped ones.
+        // The pure validator (everything outside core.runtime and core.integration) emits shared codes only; the runtime
+        // (spec 002+) and the extension registry (spec 004) may also emit mod-scoped codes, never tooling-scoped ones.
         for (String code : used) {
             assertEquals("shared", DiagnosticCatalog.bundled().find(code).orElseThrow().scope(), code + " is emitted by the validator");
         }
