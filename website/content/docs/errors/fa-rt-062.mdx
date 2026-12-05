@@ -17,17 +17,31 @@ The machine still loads and works. Only that particle is skipped; the machine's 
 
 ## Wrong
 
+`machines/particle_press.json`:
+
 ```json
-"particles": [
-  { "particle": "minecraft:smoke" },
-  { "particle": "minecraft:dust" }
-]
+{
+  "schema_version": 1,
+  "id": "mypack:particle_press",
+  "display_name": "Particle Press",
+  "carrier": {
+    "type": "single_block"
+  },
+  "visual": {
+    "particles": [
+      { "particle": "minecraft:smoke" },
+      { "particle": "minecraft:dust" },
+      { "particle": "minecraft:no_such_particle" }
+    ]
+  }
+}
 ```
 
 The game log, when it starts:
 
 ```text
-machines/press.json:11:21 /visual/particles/1/particle [FA-RT-062] Particle 'minecraft:dust' needs extra data (such as a colour or a block); it is not shown.
+machines/particle_press.json:11:21 /visual/particles/1/particle [FA-RT-062] Particle 'minecraft:dust' needs extra data (such as a colour or a block); it is not shown.
+machines/particle_press.json:12:21 /visual/particles/2/particle [FA-RT-062] Particle 'minecraft:no_such_particle' is not a particle the game knows; it is not shown.
 ```
 
 ## Fixed
