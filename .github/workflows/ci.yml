@@ -53,6 +53,10 @@ jobs:
       - name: Run GameTests (1.21.1-neoforge)
         run: ./gradlew ":1.21.1-neoforge:runGameTestServer" --console=plain
 
+      # Second profile (spec 004): Mekanism loaded, running only the tests of the optional integrations.
+      - name: Run GameTests with Mekanism (1.21.1-neoforge)
+        run: ./gradlew ":1.21.1-neoforge:runGameTestServer" -Pfoundry.gametest.mods=mekanism --console=plain
+
       # The tick budget scene's numbers, kept so a release can compare against the previous one (FA_TICK_BASELINE_MS).
       - name: Keep the tick budget result
         if: always()

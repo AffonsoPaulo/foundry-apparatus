@@ -64,6 +64,9 @@ repositories {
     }
 }
 
+/** Optional mods the GameTest server loads, from -Pfoundry.gametest.mods (comma separated); none by default. */
+val gametestMods: List<String> = (findProperty("foundry.gametest.mods") as String? ?: "").split(",").map { it.trim() }.filter { it.isNotEmpty() }
+
 dependencies {
     implementation(project(":core"))
     // Optional integrations: compiled against, never bundled; their code only runs when the mod is installed.
@@ -102,6 +105,15 @@ val testaddon: SourceSet = sourceSets.create("testaddon") {
     runtimeClasspath += sourceSets.main.get().output + coreMain.output
 }
 
+dependencies {
+    // GameTest profiles (spec 004 T009a): -Pfoundry.gametest.mods=mekanism loads those optional mods in the GameTest server;
+    // without it the server runs with none of them, so both "mod present" and "mod absent" are tested.
+    if ("mekanism" in gametestMods) {
+        "gametestRuntimeOnly"("mekanism:Mekanism:${sc.current.version}-${sc.properties["deps.mekanism"]}")
+    }
+    "gametestCompileOnly"("mekanism:Mekanism:${sc.current.version}-${sc.properties["deps.mekanism"]}:api") { isTransitive = false }
+}
+
 neoForge {
     version = sc.properties["deps.neo_loader"]
     addModdingDependenciesTo(gametest)
@@ -134,8 +146,12 @@ neoForge {
             type = "gameTestServer"
             sourceSet = gametest
             gameDirectory = file("../../run/gametest/")
-            systemProperty("neoforge.enabledGameTestNamespaces", sc.properties["mod.id"])
+            // the default profile runs every Foundry test; a profile with optional mods runs only their tests
+            // (namespace foundry_apparatus_wave1): their mods send packets the mock players of the others can't take
+            systemProperty("neoforge.enabledGameTestNamespaces",
+                    if (gametestMods.isEmpty()) sc.properties["mod.id"]!! else "foundry_apparatus_wave1")
             systemProperty("foundryapparatus.catalogs", vanillaCatalogDir.absolutePath)
+            systemProperty("foundryapparatus.gametest.mods", gametestMods.joinToString(","))
         }
         // Generation of the bundled vanilla catalog (see generateVanillaCatalog), from a clean game directory.
         register("vanillaCatalog") {
