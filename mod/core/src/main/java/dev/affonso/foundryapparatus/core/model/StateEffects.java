@@ -40,10 +40,18 @@ public record StateEffects(List<Emitter> particles, Optional<Loop> loop, Map<Str
      * One particle emitter: every {@code intervalTicks}, {@code count} particles at {@code offset} (blocks from the
      * block's corner, turned with the block's facing), spread up to {@code spread} blocks around it.
      */
+    /** @param particleSpan where {@code particle} is written, for diagnostics only (no digest or fingerprint reads it) */
     public record Emitter(Identifier particle, Set<String> states, double offsetX, double offsetY, double offsetZ,
-            double spreadX, double spreadY, double spreadZ, double speed, int count, int intervalTicks) {
+            double spreadX, double spreadY, double spreadZ, double speed, int count, int intervalTicks,
+            dev.affonso.foundryapparatus.core.json.SourceSpan particleSpan) {
         public Emitter {
             states = Set.copyOf(states);
+        }
+
+        public Emitter(Identifier particle, Set<String> states, double offsetX, double offsetY, double offsetZ,
+                double spreadX, double spreadY, double spreadZ, double speed, int count, int intervalTicks) {
+            this(particle, states, offsetX, offsetY, offsetZ, spreadX, spreadY, spreadZ, speed, count, intervalTicks,
+                    dev.affonso.foundryapparatus.core.json.SourceSpan.file(""));
         }
     }
 

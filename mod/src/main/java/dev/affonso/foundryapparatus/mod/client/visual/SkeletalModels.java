@@ -24,11 +24,12 @@ public final class SkeletalModels {
     public interface Bridge {
         /**
          * Draws the model of {@code machine} for its current {@code status}, turned to {@code facing} the way GeckoLib turns
-         * its own blocks, starting the animations named for the {@code events} that just arrived. Returns {@code false} when it cannot (the model is not loaded), so the caller
+         * its own blocks, starting the animations named for the {@code events} that just arrived. With {@code animate} off
+         * (the player's options), the model is drawn holding its current pose. Returns {@code false} when it cannot (the model is not loaded), so the caller
          * draws the fallback instead.
          */
         boolean render(BlockEntity machine, VisualDefinition.Skeletal skeletal, String status, Set<String> events, Direction facing,
-                PoseStack pose, MultiBufferSource buffers, int light, int overlay, float partialTick);
+                boolean animate, PoseStack pose, MultiBufferSource buffers, int light, int overlay, float partialTick);
     }
 
     private static volatile Optional<Bridge> bridge = Optional.empty();

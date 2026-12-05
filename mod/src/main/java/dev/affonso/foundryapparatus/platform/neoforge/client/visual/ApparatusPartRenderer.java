@@ -84,7 +84,12 @@ public final class ApparatusPartRenderer<T extends ApparatusHostBlockEntity> imp
                 Direction facing = blockState.hasProperty(BlockStateProperties.HORIZONTAL_FACING) ? blockState.getValue(BlockStateProperties.HORIZONTAL_FACING)
                         : blockState.hasProperty(BlockStateProperties.FACING) ? blockState.getValue(BlockStateProperties.FACING) : Direction.NORTH;
                 Set<String> events = entity.driveReceiver().takeEvents(entity.getLevel().getGameTime());
-                if (bridge.get().render(entity, skeletal.get(), status, events, facing, pose, buffers, light, overlay, partialTick)) {
+                var settings = ClientVisualSettings.get();
+                // The player's options hold GeckoLib models still too: animations off, or the machine past the cull distance.
+                boolean animate = settings.enableDecorativeAnimations() && Vec3.atCenterOf(entity.getBlockPos())
+                        .closerThan(Minecraft.getInstance().gameRenderer.getMainCamera().getPosition(), settings.animationCullDistance());
+                if (bridge.get().render(entity, skeletal.get(), status, animate ? events : Set.of(), facing, animate, pose, buffers, light,
+                        overlay, partialTick)) {
                     return; // drawn by the provider: no parts on top
                 }
                 // The provider's files are not loaded, and the chunk no longer draws the block model (the render shape
