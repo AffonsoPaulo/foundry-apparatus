@@ -1,12 +1,84 @@
 ---
 title: Commands
-description: The /foundry command. Export your modpack's catalog of blocks, items, fluids, tags and assets so the validator can check ids from other mods.
+description: The /foundry command. Look up ids, tags and data components as ready-to-paste JSON, and export your modpack's catalog so the validator can check ids from other mods.
 since: 0.1.0
 ---
 
-Foundry Apparatus adds one command, `/foundry`. It also answers to `/fa`, `/apparatus` and `/foundryapparatus`, so use whichever you like. It needs operator permission (level 2), because it writes files.
+Foundry Apparatus adds one command, `/foundry`. It also answers to `/fa`, `/apparatus` and `/foundryapparatus`, so use whichever you like.
+
+Some subcommands only look at what you are holding, so every player can use them. The ones that read the world, the pack or write files need operator permission (level 2).
+
+## Look things up while you write
+
+Writing a recipe means typing a lot of ids. Instead of guessing them, hold the item and ask:
+
+```text
+/foundry hand
+```
+
+The chat shows the item and its count. **Click the line** and the game copies a JSON entry you can paste straight into a [recipe's](/docs/the-basics/recipes) `inputs` or `outputs`:
+
+```json
+{
+    "type": "foundry_apparatus:item",
+    "id": "minecraft:iron_ingot",
+    "amount": 3
+}
+```
+
+(The copy is on one line; it is shown indented here so it is easy to read.)
+
+Every line with data works the same way: hover it to see what it copies, click it to copy.
+
+### Commands every player can use
+
+| Command | What it shows | What a click copies |
+| :--- | :--- | :--- |
+| `/foundry hand` | The held item and its count | An item entry |
+| `/foundry hand tags` | Every tag of the held item, one per line | A tag entry, so any item of that tag counts |
+| `/foundry hand components` | The data components that make the held item special (enchantments, damage, a custom name) | An item entry with those components |
+| `/foundry inventory` | Everything in your inventory, merged by item | One entry per line, or **copy all** for a whole `inputs` array |
+| `/foundry fluid` | The fluid in the held bucket or tank, in mB | A fluid entry |
+| `/foundry where` | Your dimension, biome and position | `{"dimension": ..., "biome": ..., "pos": [x, y, z]}` |
+| `/foundry docs <code>` | A link to the page about a [diagnostic code](/docs/errors) | (opens the page) |
+
+### Commands for operators
+
+| Command | What it shows | What a click copies |
+| :--- | :--- | :--- |
+| `/foundry look` (or `/foundry block`) | The block you are looking at: its id, its state properties, its tags, its fluid and its block entity data | A [structure pattern](/docs/the-basics/multiblocks) entry with the exact state, one property, a tag, or the raw data |
+| `/foundry entity` | The entity you are looking at and its tags | `{"entity": ..., "tags": [...]}` |
+| `/foundry tag <item\|block\|fluid\|entity_type> <tag>` | Everything in a tag | One entry per member |
+| `/foundry recipes <machine>` | Every recipe of a machine, and where it came from (pack folder, datapack, KubeJS or CraftTweaker) | The recipe id |
+| `/foundry recipe why <recipe>` | Why a recipe does not run in the machine you are looking at: each missing input and each output that does not fit, with the storage it belongs to | — |
+| `/foundry structure check` | Every wrong or missing block of the multiblock whose controller you are looking at, with its position, what it expects and what it found | The position |
+| `/foundry find <id>` | Every place in your pack folder that uses an id: the file and the exact field | `file#/path/to/field` |
+
+Long lists come in pages of 10 lines. Click **next** at the bottom, or add the page number at the end, for example `/foundry tag item c:ingots 2`.
+
+### When a machine does nothing
+
+Look at the machine and ask why a recipe does not start:
+
+```text
+/foundry recipe why mypack:smelt_iron
+```
+
+The chat lists each [input](/docs/the-basics/recipes) that is missing and each output that has no room, for example `Missing input [energy]: 20 × energy (insufficient input)`. If the recipe is not for this machine, it says which machines it runs in. If it was disabled because of a problem in its file, run `/foundry report` to see why.
+
+For a [multiblock](/docs/the-basics/multiblocks) that does not form, look at its controller:
+
+```text
+/foundry structure check
+```
+
+It lists every block that is wrong, not just the first one, for the orientation that is closest to complete. Checking never forms the structure, so you can run it as often as you like while you build.
+
+`find` is handy before renaming something: it lists every file you need to change. To keep old worlds working after a rename, see [Renaming and Removing Content](/docs/digging-deeper/renaming-and-removing).
 
 ## Why export a catalog?
+
+Exporting needs operator permission (level 2), because it writes files.
 
 When the validator checks your files, it knows every block, item, fluid and tag of vanilla Minecraft. It does not know the ones added by the other mods in your pack, so it cannot tell whether `mekanism:ingot_osmium` exists. An exported **catalog** is a list of everything your modpack has, which gives the validator that knowledge.
 

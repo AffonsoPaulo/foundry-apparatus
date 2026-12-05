@@ -83,4 +83,13 @@ public final class NeoForgePlatformServices implements PlatformServices {
     public boolean isDedicatedServer() {
         return net.neoforged.fml.loading.FMLEnvironment.dist.isDedicatedServer();
     }
+
+    @Override
+    public java.util.Optional<java.util.Map.Entry<net.minecraft.world.level.material.Fluid, Integer>> fluidIn(net.minecraft.world.item.ItemStack stack) {
+        if (stack.isEmpty()) {
+            return java.util.Optional.empty();
+        }
+        return net.neoforged.neoforge.fluids.FluidUtil.getFluidContained(stack).filter(f -> !f.isEmpty())
+                .map(f -> java.util.Map.entry(f.getFluid(), f.getAmount()));
+    }
 }

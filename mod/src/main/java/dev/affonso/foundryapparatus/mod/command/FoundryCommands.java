@@ -68,7 +68,9 @@ public final class FoundryCommands {
         LiteralArgumentBuilder<CommandSourceStack> purge = Commands.literal("purge-missing").requires(source -> source.hasPermission(4))
                 .executes(context -> LifecycleCommands.purgeMissing(context.getSource(), false))
                 .then(Commands.literal("confirm").executes(context -> LifecycleCommands.purgeMissing(context.getSource(), true)));
-        LiteralCommandNode<CommandSourceStack> root = dispatcher.register(Commands.literal(ROOT).then(export).then(purge));
+        LiteralArgumentBuilder<CommandSourceStack> tree = Commands.literal(ROOT).then(export).then(purge);
+        UtilityCommands.addTo(tree);
+        LiteralCommandNode<CommandSourceStack> root = dispatcher.register(tree);
         for (String alias : ALIASES) {
             dispatcher.register(Commands.literal(alias).redirect(root));
         }

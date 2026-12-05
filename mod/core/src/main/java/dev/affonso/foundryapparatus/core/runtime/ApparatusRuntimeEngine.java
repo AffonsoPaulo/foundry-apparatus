@@ -170,6 +170,17 @@ public final class ApparatusRuntimeEngine {
         return true;
     }
 
+    /** Whether {@code recipe} could start in {@code instance} now, and the entries that stop it (simulated; nothing changes). */
+    public record Explanation(boolean canStart, StatusReasonCode reason, List<RecipeExecutor.Problem> problems) {
+    }
+
+    /** Explains why a recipe does or does not start in a machine, for {@code /foundry recipe why}. */
+    public Explanation explain(ApparatusInstance instance, dev.affonso.foundryapparatus.core.model.RecipeDefinition.MachineRecipe recipe) {
+        Attempt check = executor.canStart(instance.storages(), recipe, instance.modifiers(), voids(instance));
+        return new Explanation(check.success(), check.reason(),
+                check.success() ? List.of() : executor.explain(instance.storages(), recipe, instance.modifiers(), voids(instance)));
+    }
+
     private void evaluate(ApparatusInstance instance, MachineRecipeIndex index) {
         List<SourcedMachineRecipe> ordered = new ArrayList<>(index.all(instance.definitionId()));
         instance.lastMatchedRecipeId().flatMap(index::find).ifPresent(last -> {

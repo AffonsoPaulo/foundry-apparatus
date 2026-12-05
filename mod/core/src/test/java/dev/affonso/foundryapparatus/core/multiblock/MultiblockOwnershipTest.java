@@ -185,6 +185,25 @@ class MultiblockOwnershipTest {
     }
 
     @Test
+    void aCheckListsEveryWrongBlockOfTheClosestOrientationAndFormsNothing() {
+        FakeWorld w = new FakeWorld();
+        buildFurnace(w, 100, 64, 100, 0, false);
+        w.set(100, 64, 102, CASING); // glass expected here
+        w.clear(100, 65, 100); // casing expected here
+        MultiblockManager m = manager(w, furnace(EnumSet.of(RotationMode.HORIZONTAL), true, Optional.empty()));
+        List<FormationFailure> problems = m.check(ANCHOR, FURNACE, 10);
+        assertEquals(Set.of(BlockPosKey.pack(100, 64, 102), BlockPosKey.pack(100, 65, 100)),
+                Set.copyOf(problems.stream().map(FormationFailure::pos).toList()), "both wrong blocks, not just the first");
+        assertEquals(2, problems.size());
+        assertEquals(1, m.check(ANCHOR, FURNACE, 1).size(), "the limit caps the list");
+        assertTrue(m.assembly(ANCHOR).isEmpty(), "checking forms nothing");
+        w.set(100, 64, 102, GLASS);
+        w.set(100, 65, 100, CASING);
+        assertEquals(List.of(), m.check(ANCHOR, FURNACE, 10), "a complete structure has no problems");
+        assertTrue(m.assembly(ANCHOR).isEmpty(), "still nothing formed");
+    }
+
+    @Test
     void anAssemblyToolIsRequiredWhenDeclared() {
         FakeWorld w = new FakeWorld();
         buildFurnace(w, 100, 64, 100, 0, false);
