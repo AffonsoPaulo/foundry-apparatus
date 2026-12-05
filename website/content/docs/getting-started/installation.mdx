@@ -57,6 +57,8 @@ Each kind of thing has its own sub-folder: machines go in `machines`, recipes in
 
 On a multiplayer server, the server and every player need the mod **and the same `foundry_apparatus` folder**. When a player joins, the mod compares what both sides registered at startup: machines, blocks, items and the [placeholders](/docs/digging-deeper/renaming-and-removing) of removed content. If anything differs, the player is disconnected with [`FA-RT-011`](/docs/errors/fa-rt-011) and a short note saying what differs.
 
+The mod version matters too. When a version changes how the client and server talk to each other, players on an older version are refused while connecting, with a message such as *Channel of mod "Foundry Apparatus" failed to connect: The client wants the payload to be version: 1, but the server wants it to be version: 2!* Updating the mod on the player's side fixes it.
+
 Recipes and screen layouts always come from the server, including after each `/reload`. Textures, models and language files come from each player's own folder, so a player with an older copy sees old looks or names but can still play. The usual setup is to ship the folder inside the modpack, so players get it automatically.
 
 ## Next steps

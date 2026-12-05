@@ -17,6 +17,13 @@ public final class NeoForgeNetworkRegistrar {
     }
 
     /** Clients that have the mod run the join check; others are already refused by the registry sync. */
+    /**
+     * The version every payload of the mod is registered with. Bumped only for incompatible changes: "2" since spec 003
+     * changed the shape of {@code menu_delta} (variables). A client and a server on different versions are refused while
+     * connecting, with NeoForge's readable message naming the mod and both versions, never a silent desync.
+     */
+    public static final String PROTOCOL_VERSION = "2";
+
     public static void registerTasks(net.neoforged.neoforge.network.event.RegisterConfigurationTasksEvent event) {
         if (event.getListener().hasChannel(FingerprintPayloads.Check.TYPE)) {
             event.register(new FingerprintConfigTask());
@@ -24,7 +31,7 @@ public final class NeoForgeNetworkRegistrar {
     }
 
     public static void register(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar registrar = event.registrar("1");
+        PayloadRegistrar registrar = event.registrar(PROTOCOL_VERSION);
         registrar.configurationToClient(FingerprintPayloads.Check.TYPE, FingerprintPayloads.Check.CODEC,
                 (payload, context) -> context.reply(new FingerprintPayloads.Ack(FingerprintPayloads.local())));
         registrar.configurationToServer(FingerprintPayloads.Ack.TYPE, FingerprintPayloads.Ack.CODEC, (payload, context) -> {

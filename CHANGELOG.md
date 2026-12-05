@@ -96,6 +96,7 @@ before 1.0.0, any release may change the pack format without a migration.
 
 ### Changed
 
+- **Network protocol version 2.** Every payload is now registered with version "2" (spec 003 changed the shape of `menu_delta`). A client and a server on different versions are refused while connecting, with NeoForge's message naming the mod and both versions.
 - **Upgrades now have default caps:** recipes run at most 16 times faster and energy never drops below a quarter (it was 10%), unless the machine sets its own `upgrades.limits`.
 - Logic comparisons use `op` with `eq`, `ne`, `lt`, `le`, `gt` or `ge` (was `operator` with `==`, `<`…), and
   `state_changed` uses `from`/`to` (was `state`). Old files are reported with `FA-SCH-011` and `FA-SCH-002`.
