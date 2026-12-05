@@ -8,14 +8,14 @@ since: "0.1.0"
 
 ## Why this happened
 
-You used a field that is part of the file format but whose feature is not active in this version yet, such as a [GeckoLib model](/docs/the-basics/machines#moving-parts-particles-and-sounds) in `visual.skeletal`. The field was checked and kept, so your file is ready; the game simply ignores it until a release turns the feature on.
+You used a field that is part of the file format but whose feature is not active in this version yet, such as an item machine that works from a Curios or Trinkets slot (`"operation_modes": ["curio_trinket"]`). The field was checked and kept, so your file is ready; the game simply ignores it until a release turns the feature on.
 
 ## Wrong
 
 Nothing is wrong in the file. The message only lets you know:
 
 ```text
-machines/press.json:30:5 /visual/skeletal [FA-COMPAT-006] Feature 'animated_visuals' used by 'animated visuals' is not active in this build; the field was accepted and ignored.
+machines/charm.json:8:7 /carrier/operation_modes/0 [FA-COMPAT-006] Feature 'curio_trinket' used by 'curio_trinket' is not active in this build; the field was accepted and ignored.
 ```
 
 ## Fixed

@@ -22,6 +22,9 @@ public final class FoundryApparatusNeoForgeClient {
 
     public FoundryApparatusNeoForgeClient(IEventBus modEventBus) {
         ClientAssets.install(ClientAssetLister::list);
+        // GeckoLib (optional): its bridge is created by name only when it is installed (spec 003 T024).
+        dev.affonso.foundryapparatus.mod.client.visual.SkeletalModels.install(
+                dev.affonso.foundryapparatus.platform.PlatformServices.get().isModLoaded("geckolib"));
         modEventBus.addListener(ModelEvent.BakingCompleted.class,
                 event -> ClientAssetCheck.check(event.getModelManager(), event.getModels()));
         modEventBus.addListener(RegisterMenuScreensEvent.class, event -> event.register(RuntimeMenu.type(), RuntimeScreen::new));

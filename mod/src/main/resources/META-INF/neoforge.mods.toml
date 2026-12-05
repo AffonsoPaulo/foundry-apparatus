@@ -32,3 +32,11 @@ type = "required"
 versionRange = "${minecraft}"
 ordering = "NONE"
 side = "BOTH"
+
+# Optional: animated models of machines that declare 'visual.skeletal' (drawn only on a client that has it).
+[[dependencies.${id}]]
+modId = "geckolib"
+type = "optional"
+versionRange = "[4.6,5)" # every GeckoLib 4 for 1.21.1: the bridge uses only classes present since 4.6
+ordering = "AFTER"
+side = "CLIENT"

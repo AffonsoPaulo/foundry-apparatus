@@ -27,6 +27,7 @@
       "provider": "geckolib",
       "model": "example:geo/press.geo.json",
       "animations": "example:animations/press.animation.json",
+      "texture": "minecraft:block/iron_block",
       "fallback": "static"
     }
   },

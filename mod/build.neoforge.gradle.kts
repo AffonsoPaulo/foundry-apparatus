@@ -31,6 +31,11 @@ repositories {
         name = "ModMaven"
         content { includeGroup("mezz.jei") }
     }
+    // GeckoLib (compile-only, optional bridge).
+    maven("https://dl.cloudsmith.io/public/geckolib3/geckolib/maven/") {
+        name = "GeckoLib"
+        content { includeGroup("software.bernie.geckolib") }
+    }
 }
 
 dependencies {
@@ -38,6 +43,7 @@ dependencies {
     // Optional integrations: compiled against, never bundled; their code only runs when the mod is installed.
     compileOnly("mezz.jei:jei-${sc.current.version}-common-api:${sc.properties["deps.jei"]}")
     compileOnly("mezz.jei:jei-${sc.current.version}-neoforge-api:${sc.properties["deps.jei"]}")
+    compileOnly("software.bernie.geckolib:geckolib-neoforge-${sc.current.version}:${sc.properties["deps.geckolib"]}") { isTransitive = false }
 }
 
 // Platform classes of other loaders are filtered out by path, never by versioned comments (ADR 0006).

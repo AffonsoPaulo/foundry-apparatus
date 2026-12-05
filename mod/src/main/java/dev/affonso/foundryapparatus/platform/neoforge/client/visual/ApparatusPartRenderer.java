@@ -21,6 +21,8 @@ import net.minecraft.client.resources.model.ModelResourceLocation;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.RandomSource;
+import dev.affonso.foundryapparatus.mod.client.visual.SkeletalModels;
+import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.AABB;
@@ -69,8 +71,33 @@ public final class ApparatusPartRenderer<T extends ApparatusHostBlockEntity> imp
 
     @Override
     public void render(T entity, float partialTick, PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
+        if (entity.getLevel() == null) {
+            return;
+        }
         List<AnimatedPartSpec> parts = entity.animatedParts();
-        if (parts.isEmpty() || entity.getLevel() == null) {
+        var skeletal = entity.skeletal();
+        if (skeletal.isPresent()) {
+            var bridge = SkeletalModels.bridge();
+            BlockState blockState = entity.getBlockState();
+            if (bridge.isPresent() && blockState.getRenderShape() == RenderShape.ENTITYBLOCK_ANIMATED) {
+                String status = blockState.hasProperty(MachineStatus.PROPERTY) ? blockState.getValue(MachineStatus.PROPERTY).getSerializedName() : "idle";
+                Direction facing = blockState.hasProperty(BlockStateProperties.HORIZONTAL_FACING) ? blockState.getValue(BlockStateProperties.HORIZONTAL_FACING)
+                        : blockState.hasProperty(BlockStateProperties.FACING) ? blockState.getValue(BlockStateProperties.FACING) : Direction.NORTH;
+                Set<String> events = entity.driveReceiver().takeEvents(entity.getLevel().getGameTime());
+                if (bridge.get().render(entity, skeletal.get(), status, events, facing, pose, buffers, light, overlay, partialTick)) {
+                    return; // drawn by the provider: no parts on top
+                }
+                // The provider's files are not loaded, and the chunk no longer draws the block model (the render shape
+                // hides it on this client): draw it here, so the machine never turns invisible.
+                var dispatcher = Minecraft.getInstance().getBlockRenderer();
+                dispatcher.getModelRenderer().renderModel(pose.last(), buffers.getBuffer(net.minecraft.client.renderer.ItemBlockRenderTypes.getRenderType(blockState, false)),
+                        blockState, dispatcher.getBlockModel(blockState), 1, 1, 1, light, overlay);
+            }
+            if (!skeletal.get().fallbackToParts()) {
+                return; // fallback 'static': the block model alone
+            }
+        }
+        if (parts.isEmpty()) {
             return;
         }
         Animations animations = entity.partAnimations() instanceof Animations a && a.parts == parts ? a : new Animations(parts);
@@ -134,6 +161,9 @@ public final class ApparatusPartRenderer<T extends ApparatusHostBlockEntity> imp
     @Override
     public AABB getRenderBoundingBox(T entity) {
         List<AnimatedPartSpec> parts = entity.animatedParts();
+        if (entity.skeletal().isPresent()) {
+            return new AABB(entity.getBlockPos()).inflate(1); // a skeletal model may reach past its block
+        }
         if (parts.isEmpty()) {
             return new AABB(entity.getBlockPos());
         }

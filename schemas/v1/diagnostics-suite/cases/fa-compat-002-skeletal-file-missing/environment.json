@@ -1,0 +1,4 @@
+{
+  "$schema": "../../case-environment.schema.json",
+  "loaded_mods": ["geckolib"]
+}
