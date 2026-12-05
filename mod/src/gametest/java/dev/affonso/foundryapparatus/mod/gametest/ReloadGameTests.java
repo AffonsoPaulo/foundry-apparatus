@@ -59,8 +59,10 @@ public final class ReloadGameTests {
         long[] before = {0};
         net.minecraft.nbt.CompoundTag[] saved = new net.minecraft.nbt.CompoundTag[1];
         BlockPos second = new BlockPos(1, 1, 0);
+        long[] started = {0};
         Runnable reloadNow = () -> {
             before[0] = generation();
+            started[0] = System.nanoTime();
             reload[0] = server.reloadResources(server.getPackRepository().getSelectedIds());
         };
         helper.startSequence()
@@ -79,6 +81,12 @@ public final class ReloadGameTests {
                 })
                 .thenWaitUntil(() -> {
                     helper.assertTrue(reload[0].isDone() && generation() > before[0], "waiting for the reload commit");
+                    long millis = (System.nanoTime() - started[0]) / 1_000_000;
+                    // SC: the reload commits, with every machine rebound, in under 2 s (measured up to the tick that saw it)
+                    if (millis >= 2000) {
+                        throw new AssertionError("the reload took " + millis + " ms to commit, over the 2 s budget");
+                    }
+                    com.mojang.logging.LogUtils.getLogger().info("Foundry Apparatus reload commit took {} ms", millis);
                     helper.assertTrue(RuntimeSnapshotHolder.active().orElseThrow().index().find(PROBE).isPresent(),
                             "a recipe added to the pack folder must be indexed after /reload");
                 })
