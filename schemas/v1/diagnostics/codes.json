@@ -632,6 +632,16 @@
       "scope": "shared"
     },
     {
+      "code": "FA-PF-016",
+      "severity": "WARNING",
+      "category": "preflight",
+      "message": "Machine '{machine}' lets players choose a redstone mode, but its screen '{gui}' has no redstone button: {detail}.",
+      "suggestion": "Add a foundry_apparatus:redstone_button widget to the screen, or set processing.redstone.player_editable to false.",
+      "docs_slug": "fa-pf-016",
+      "since": "0.1.0",
+      "scope": "shared"
+    },
+    {
       "code": "FA-RT-001",
       "severity": "ERROR",
       "category": "runtime",

@@ -1,0 +1,9 @@
+{
+  "$schema": "../../expected-diagnostics.schema.json",
+  "description": "Players may choose the redstone mode (the default), but the screen turns the automatic tabs off and places no redstone_button.",
+  "applicability": ["fs", "zip", "browser"],
+  "diagnostics": [
+    {"code": "FA-PF-016", "file": "machines/press.json", "fieldPath": "/gui", "suggestion": "Add a foundry_apparatus:redstone_button widget to the screen, or set processing.redstone.player_editable to false."},
+    {"code": "FA-PF-003", "file": "machines/press.json", "fieldPath": "/id", "suggestion": "Add a recipe targeting 'case:press' or a logic rule."}
+  ]
+}

@@ -93,4 +93,29 @@ public final class RedstoneControlGameTests {
         helper.succeedWhen(() -> helper.assertTrue(fresh.instance().orElseThrow().redstoneMode() == RedstoneMode.LOW,
                 "the running machine uses the loaded mode"));
     }
+
+    /** A multiblock controller hears redstone like a single block: 'high' waits for a signal next to the controller. */
+    @GameTest(template = "empty_3x3x3")
+    public static void aMultiblockControllerFollowsItsMode(GameTestHelper helper) {
+        BlockPos controller = new BlockPos(1, 1, 1);
+        helper.setBlock(controller.west(), Blocks.IRON_BLOCK);
+        helper.setBlock(controller, BuiltInRegistries.BLOCK.get(ResourceLocation.parse("fatest:mini_press")));
+        helper.setBlock(controller.east(), Blocks.IRON_BLOCK);
+        dev.affonso.foundryapparatus.mod.block.MultiblockHostBlockEntity host =
+                (dev.affonso.foundryapparatus.mod.block.MultiblockHostBlockEntity) helper.getBlockEntity(controller);
+        helper.runAfterDelay(2, () -> {
+            helper.assertTrue(host.isFormed(), "formed");
+            helper.assertTrue(host.setRedstoneMode(RedstoneMode.HIGH), "players may pick 'high' on a controller");
+            ItemResourceStorage input = (ItemResourceStorage) host.instance().orElseThrow().storages().get("input");
+            input.insert(MinecraftVariants.toVariant(new ItemStack(Items.COBBLESTONE), helper.getLevel().registryAccess()), 2, false);
+            ItemResourceStorage output = (ItemResourceStorage) host.instance().orElseThrow().storages().get("output");
+            helper.runAfterDelay(20, () -> {
+                helper.assertTrue(output.totalCount() == 0, "'high' without a signal: no work");
+                helper.assertTrue(host.instance().orElseThrow().reasonCode() == StatusReasonCode.REDSTONE_DISABLED,
+                        "and the reason says so: " + host.instance().orElseThrow().reasonCode());
+                helper.setBlock(controller.above(), Blocks.REDSTONE_BLOCK);
+                helper.succeedWhen(() -> helper.assertTrue(output.totalCount() > 0, "a signal at the controller lets it run"));
+            });
+        });
+    }
 }
