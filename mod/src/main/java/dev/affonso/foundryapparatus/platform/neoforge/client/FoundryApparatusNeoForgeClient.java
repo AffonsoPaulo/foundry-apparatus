@@ -27,6 +27,10 @@ public final class FoundryApparatusNeoForgeClient {
         modEventBus.addListener(RegisterMenuScreensEvent.class, event -> event.register(RuntimeMenu.type(), RuntimeScreen::new));
         ClientPayloadBridge.install(ClientMenuSync::fullSync, ClientMenuSync::delta);
         dev.affonso.foundryapparatus.mod.menu.MenuPayloads.installClientSender(net.neoforged.neoforge.network.PacketDistributor::sendToServer);
+        // Last, so the line goes below every other mod's and is skipped when one already printed the same credit.
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST,
+                net.neoforged.neoforge.event.entity.player.ItemTooltipEvent.class,
+                event -> dev.affonso.foundryapparatus.mod.client.OriginLine.append(event.getItemStack(), event.getToolTip()));
         FluidLook.install(fluid -> {
             IClientFluidTypeExtensions look = IClientFluidTypeExtensions.of(fluid);
             return new FluidLook.Look(look.getStillTexture(), look.getTintColor());

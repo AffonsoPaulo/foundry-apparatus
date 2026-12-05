@@ -1,5 +1,4 @@
 {
-  "itemGroup.foundry_apparatus.main": "Foundry Apparatus",
   "command.foundry_apparatus.export.done": "Catalog exported",
   "command.foundry_apparatus.export.failed.title": "Nothing exported",
   "command.foundry_apparatus.export.no_pack": "Foundry Apparatus definitions were not loaded; there is no pack folder to write to.",

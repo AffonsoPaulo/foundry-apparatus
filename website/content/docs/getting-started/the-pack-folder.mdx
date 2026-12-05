@@ -12,6 +12,7 @@ Each kind of file has its own sub-folder:
 
 <Files>
   <Folder name="foundry_apparatus" defaultOpen>
+    <File name="pack.json" />
     <Folder name="machines" defaultOpen>
       <File name="iron_smelter.json" />
     </Folder>
@@ -43,6 +44,58 @@ Each kind of file has its own sub-folder:
 | `assets/<namespace>` | Models, textures and translations, exactly like a resource pack. |
 
 Folder and file names must be lowercase: letters, digits, `_`, `-` and `.`.
+
+## Naming your pack: `pack.json`
+
+One file may sit at the root of the folder: `pack.json`. It is optional, and it tells the game who made the content:
+
+```json title="foundry_apparatus/pack.json"
+{
+  "schema_version": 1,
+  "name": "My Pack",
+  "author": "Your Name"
+}
+```
+
+Your ids keep your namespace (`mypack:...`), but other mods would show that namespace as if it were a mod. With a name,
+your content is credited as **My Pack · Foundry Apparatus** everywhere a game shows where something comes from:
+
+- the mod line [Jade](/docs/the-basics/sides-and-automation#machine-info-in-jade-and-the-one-probe) shows under a
+  machine's name;
+- the last line of your items' tooltips;
+- the title of the default [creative tab](/docs/digging-deeper/items-and-creative-tabs#creative-tabs);
+- the Foundry Apparatus entry in the **Mods** list, which also counts the machines, blocks and items your pack adds.
+
+Without `pack.json`, or without a `name`, your content is credited to **Foundry Apparatus**.
+
+To change the text, or to turn the credit off, use `attribution`:
+
+```json
+{
+  "schema_version": 1,
+  "name": "My Pack",
+  "attribution": {
+    "format": "{pack} (made with Foundry Apparatus)",
+    "tooltip": false
+  }
+}
+```
+
+| Field | What it does | Default |
+| --- | --- | --- |
+| `name` | The pack's name, up to 64 characters. | None: content is credited to Foundry Apparatus. |
+| `author` | Who made it. Shown in the Mods list. | None. |
+| `namespaces` | The namespaces credited to the pack, when your folder holds content of more than one and only some are yours. | Every namespace of the folder. |
+| `attribution.format` | The credit text. `{pack}` is replaced by the name, and must be there. | `{pack} · Foundry Apparatus` |
+| `attribution.tooltip` | `false` drops the line at the end of item tooltips. | `true` |
+| `attribution.enabled` | `false` shows the pack's name alone, without Foundry Apparatus, and drops the tooltip line. `"attribution": false` is the short form. | `true` |
+
+Turning the credit off needs a name: without one there is nothing else to show, so your content stays credited to
+Foundry Apparatus and the validator reports [`FA-SCH-004`](/docs/errors/fa-sch-004).
+
+Every one of these texts is also a translation key your language file (`assets/<namespace>/lang/en_us.json`) can change:
+`jade.modName.<namespace>` for Jade, `foundry_apparatus.origin.<namespace>` for the tooltip line and
+`itemGroup.foundry_apparatus.main` for the default tab.
 
 ## Ids: how files find each other
 
@@ -84,7 +137,7 @@ The game reads your files when it starts. After that, some changes apply right a
 | --- | --- |
 | A recipe | Type `/reload` in game. |
 | A screen (a file in `guis`) | Type `/reload` in game. Screens that are open when the layout changes close; open them again to see the new one. |
-| A machine, block, item or creative tab | Restart the game (or the server). |
+| A machine, block, item or creative tab, or `pack.json` | Restart the game (or the server). |
 
 When a `/reload` sees that a machine, block or item changed, it tells you that a restart is needed, so you never wonder why a change did not show up.
 

@@ -13,6 +13,7 @@ import dev.affonso.foundryapparatus.core.model.AuxiliaryDefinitions.AuxiliaryIte
 import dev.affonso.foundryapparatus.core.model.CarrierDefinition.RotationMode;
 import dev.affonso.foundryapparatus.core.model.CarrierDefinition.SingleBlockCarrier;
 import dev.affonso.foundryapparatus.core.model.LoadSnapshot;
+import dev.affonso.foundryapparatus.core.model.PackIdentity;
 import dev.affonso.foundryapparatus.core.model.VisualDefinition;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -40,7 +41,13 @@ public final class VirtualClientResourcePack {
     /** The language key Jade reads for the name of a namespace that is not a mod. */
     public static final String MOD_NAME_KEY = "jade.modName.";
     /** What pack content is credited to when the pack gives no name of its own. */
-    public static final String MOD_NAME = "Foundry Apparatus";
+    public static final String MOD_NAME = PackIdentity.MOD_NAME;
+    /** The item tooltip's origin line for content of a namespace; absent when the pack turns the line off. */
+    public static final String ORIGIN_KEY = "foundry_apparatus.origin.";
+    /** The title of the default creative tab. */
+    public static final String DEFAULT_TAB_KEY = "itemGroup.foundry_apparatus.main";
+    /** NeoForge's mod list reads the mod's description from this key before its mods.toml. */
+    public static final String MOD_LIST_DESCRIPTION_KEY = "fml.menu.mods.info.description.foundry_apparatus";
 
     private VirtualClientResourcePack() {
     }
@@ -90,14 +97,49 @@ public final class VirtualClientResourcePack {
             }
         }
         // Jade (and mods that copy it) shows the "mod" a block comes from by its namespace; a pack namespace is no mod,
-        // so without a name it prints the raw namespace. Credit the content to the mod; authors can override the key.
+        // so without a name it prints the raw namespace. Credit the content as pack.json says ("<pack> · Foundry
+        // Apparatus", or the mod alone); the item tooltip's origin line and the default tab's title read the same text.
+        // Every key is generated, so an author's own language file overrides it.
+        PackIdentity pack = snapshot.startupModels().pack();
         names.forEach((namespace, generated) -> {
             if (!namespace.equals("foundry_apparatus")) {
-                generated.putIfAbsent(MOD_NAME_KEY + namespace, MOD_NAME);
+                generated.putIfAbsent(MOD_NAME_KEY + namespace, pack.credit(namespace));
+                if (pack.tooltipLine(namespace)) {
+                    generated.putIfAbsent(ORIGIN_KEY + namespace, pack.credit(namespace));
+                }
             }
         });
+        names.keySet().stream().filter(pack::covers).findFirst()
+                .ifPresent(ns -> names.get(ns).putIfAbsent(DEFAULT_TAB_KEY, pack.tabTitle()));
+        String description = modListDescription(snapshot, pack);
+        if (!description.isEmpty()) {
+            names.computeIfAbsent("foundry_apparatus", k -> new TreeMap<>()).put(MOD_LIST_DESCRIPTION_KEY, description);
+        }
         names.forEach((namespace, generated) -> mergeLanguage(files, "assets/" + namespace + "/lang/en_us.json", generated));
         return files;
+    }
+
+    /**
+     * The mod's description in NeoForge's mod list, followed by the pack the folder holds and how much content each of
+     * its namespaces adds. Empty when the folder adds nothing.
+     */
+    static String modListDescription(LoadSnapshot snapshot, PackIdentity pack) {
+        Map<String, int[]> counts = new TreeMap<>();
+        snapshot.startupModels().machines().keySet().forEach(id -> counts.computeIfAbsent(id.namespace(), k -> new int[3])[0]++);
+        snapshot.startupModels().blocks().keySet().forEach(id -> counts.computeIfAbsent(id.namespace(), k -> new int[3])[1]++);
+        snapshot.startupModels().items().keySet().forEach(id -> counts.computeIfAbsent(id.namespace(), k -> new int[3])[2]++);
+        counts.remove("foundry_apparatus");
+        if (counts.isEmpty()) {
+            return "";
+        }
+        String base = net.neoforged.fml.ModList.get().getModContainerById("foundry_apparatus")
+                .map(c -> c.getModInfo().getDescription().strip()).orElse("");
+        StringBuilder sb = new StringBuilder(base);
+        sb.append(base.isEmpty() ? "" : "\n\n").append("Loaded pack: ").append(pack.name().orElse("(unnamed)"));
+        pack.author().ifPresent(a -> sb.append(", by ").append(a));
+        counts.forEach((ns, c) -> sb.append("\n").append(ns).append(": ").append(c[0]).append(c[0] == 1 ? " machine, " : " machines, ")
+                .append(c[1]).append(c[1] == 1 ? " block, " : " blocks, ").append(c[2]).append(c[2] == 1 ? " item" : " items"));
+        return sb.toString();
     }
 
     /** The declared model, or the fallback when none is declared or the loader reported it missing (FA-COMPAT-002). */

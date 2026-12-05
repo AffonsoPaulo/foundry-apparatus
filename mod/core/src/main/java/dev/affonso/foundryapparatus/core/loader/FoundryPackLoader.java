@@ -70,6 +70,8 @@ import java.util.function.Function;
  */
 public final class FoundryPackLoader {
 
+    /** The pack folder's optional identity file, at its root. */
+    public static final String PACK_FILE = "pack.json";
     private static final List<String> DEFINITION_CATEGORIES = List.of("machines", "blocks", "items", "recipes", "guis", "logic", "creative_tabs");
     private static final List<String> OVERLAY_CATEGORIES = List.of("guis", "logic");
     private static final List<String> CATEGORY_FOLDERS = List.of("machines", "blocks", "items", "recipes", "guis", "logic", "creative_tabs", "assets");
@@ -147,11 +149,16 @@ public final class FoundryPackLoader {
         List<Loaded<dev.affonso.foundryapparatus.core.model.CreativeTabDefinition>> tabDefs = new ArrayList<>();
         Set<String> seenPaths = new HashSet<>();
         Set<String> unknownFolders = new TreeSet<>();
+        Optional<PathSecurityGuard.PackFile> packFile = Optional.empty();
 
         for (PathSecurityGuard.PackFile file : scan.files()) {
             String path = file.relativePath();
             seenPaths.add(path);
             int slash = path.indexOf('/');
+            if (path.equals(PACK_FILE)) {
+                packFile = Optional.of(file);
+                continue;
+            }
             if (slash < 0) {
                 if (path.endsWith(".json")) {
                     out.report(DiagnosticCodes.FA_PF_015, SourceSpan.file(path), Map.of("path", path, "didYouMean", ""));
@@ -213,6 +220,20 @@ public final class FoundryPackLoader {
             }
         }
         cache.retainOnly(seenPaths);
+        dev.affonso.foundryapparatus.core.model.PackIdentity pack = dev.affonso.foundryapparatus.core.model.PackIdentity.NONE;
+        if (packFile.isPresent() && level.includes(ValidationLevel.SCHEMA)) {
+            IncrementalPackCache.ReadResult rr = cache.read(packFile.get(), true, limits.maxJsonNestingDepth());
+            Optional<JsoncParser.ParseResult> parsed = rr.file().flatMap(f -> f.parsed());
+            if (parsed.isEmpty()) {
+                out.report(DiagnosticCodes.FA_SYN_006, new SourceSpan(PACK_FILE, 1, 1, ""), Map.of("detail", "the file could not be read"));
+            } else if (!parsed.get().problems().isEmpty()) {
+                out.addParseProblems(parsed.get().problems());
+            } else if (parsed.get().value().orElseThrow() instanceof JsonObject root) {
+                pack = startupValidator.packIdentity(root);
+            } else {
+                out.report(DiagnosticCodes.FA_SCH_002, SourceSpan.of(PACK_FILE, ""), Map.of("field", "(root)", "expected", "object"));
+            }
+        }
         for (String folder : unknownFolders) {
             List<String> candidates = ctx.fuzzy().suggest(folder, CATEGORY_FOLDERS).stream().map(c -> c + "/").toList();
             String didYouMean = FuzzyIdMatcher.formatCandidates(candidates).map(c -> " (did you mean " + c + "?)").orElse("");
@@ -276,7 +297,7 @@ public final class FoundryPackLoader {
             }
             tabs.put(tab.model().id(), tab.model());
         }
-        StartupModels models = new StartupModels(machines, blocks, items, tabs);
+        StartupModels models = new StartupModels(machines, blocks, items, tabs, pack);
 
         if (previous.isPresent()) {
             boolean changed = reportStartupChanges(plan, previous.get().startup(), out);
@@ -285,6 +306,15 @@ public final class FoundryPackLoader {
                 fingerprint = previous.get().contentFingerprint();
                 models = mergeStartupModels(previous.get(), models, entries);
             }
+            // The identity and the tabs are read once, at startup: a change is reported and waits for a restart.
+            StartupModels before = previous.get().startupModels();
+            if (!models.pack().equals(before.pack())) {
+                out.report(DiagnosticCodes.FA_COMPAT_003, SourceSpan.file(PACK_FILE), Map.of("id", PACK_FILE, "detail", "pack identity changed"));
+            }
+            if (!tabsDigest(models.creativeTabs()).equals(tabsDigest(before.creativeTabs()))) {
+                out.report(DiagnosticCodes.FA_COMPAT_003, SourceSpan.file("creative_tabs"), Map.of("id", "creative_tabs/", "detail", "creative tabs changed"));
+            }
+            models = new StartupModels(models.machines(), models.blocks(), models.items(), before.creativeTabs(), before.pack());
         }
 
         Set<String> disabled = new TreeSet<>();
@@ -501,6 +531,14 @@ public final class FoundryPackLoader {
         return changed;
     }
 
+    private static String tabsDigest(SortedMap<Identifier, dev.affonso.foundryapparatus.core.model.CreativeTabDefinition> tabs) {
+        StringBuilder sb = new StringBuilder();
+        tabs.values().forEach(t -> sb.append(t.id()).append('|').append(t.displayName()).append('|')
+                .append(t.icon().map(e -> e.id().toString()).orElse("")).append('|').append(t.order()).append('|')
+                .append(t.contents().stream().map(e -> e.id().toString()).toList()).append(';'));
+        return sb.toString();
+    }
+
     /** Keeps previous startup models, refreshing those whose startup digest did not change (their reloadable parts apply). */
     private static StartupModels mergeStartupModels(LoadSnapshot previous, StartupModels current, List<StartupEntry> currentEntries) {
         Map<String, String> currentDigest = new HashMap<>();
@@ -517,7 +555,7 @@ public final class FoundryPackLoader {
         SortedMap<Identifier, AuxiliaryItemDefinition> items = new TreeMap<>();
         previous.startupModels().items().forEach((id, i) ->
                 items.put(id, same.apply("ITEM|" + id) && current.items().containsKey(id) ? current.items().get(id) : i));
-        return new StartupModels(machines, blocks, items, previous.startupModels().creativeTabs()); // tabs are registered at startup
+        return new StartupModels(machines, blocks, items, previous.startupModels().creativeTabs(), previous.startupModels().pack()); // tabs are registered at startup
     }
 
     // ------------------------------------------------------------------------------------------ assets and indices

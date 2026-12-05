@@ -120,6 +120,9 @@ class SchemaContractTest {
                 validated++;
             }
         }
+        Path pack = examples.resolve("pack.json"); // the one root file
+        registry.getSchema(SchemaLocation.of(ID_BASE + "pack.schema.json")).validate(strictJson(pack), InputFormat.JSON)
+                .forEach(e -> failures.add("pack.json: " + e));
         assertTrue(failures.isEmpty(), () -> String.join("\n", failures));
         assertTrue(validated >= 10, "at least 10 official examples expected, found " + validated);
     }

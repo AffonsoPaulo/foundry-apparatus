@@ -156,8 +156,15 @@ public final class VirtualPackGameTests {
                     "a multiblock controller gets its English name");
             String lang = text(files, "assets/example/lang/en_us.json");
             helper.assertTrue(lang.contains("\"block.example.electric_furnace\":\"Electric Furnace\""), "display_name becomes the English name: " + lang);
-            helper.assertTrue(lang.contains("\"jade.modName.example\":\"Foundry Apparatus\""),
-                    "Jade credits pack content to Foundry Apparatus instead of the raw namespace: " + lang);
+            helper.assertTrue(lang.contains("\"jade.modName.example\":\"Example Pack · Foundry Apparatus\""),
+                    "Jade credits pack content to the pack and the mod, never the raw namespace: " + lang);
+            helper.assertTrue(lang.contains("\"foundry_apparatus.origin.example\":\"Example Pack · Foundry Apparatus\""),
+                    "item tooltips get the same origin line: " + lang);
+            helper.assertTrue(lang.contains("\"itemGroup.foundry_apparatus.main\":\"Example Pack · Foundry Apparatus\""),
+                    "the default creative tab is titled after the pack: " + lang);
+            String modLang = text(files, "assets/foundry_apparatus/lang/en_us.json");
+            helper.assertTrue(modLang.contains("Loaded pack: Example Pack, by Foundry Apparatus")
+                    && modLang.contains("example: 7 machines"), "the mod list names the pack and counts its content: " + modLang);
             int[] models = {0};
             pack.listResources(net.minecraft.server.packs.PackType.CLIENT_RESOURCES, "example", "models", (id, stream) -> models[0]++);
             helper.assertTrue(models[0] >= 3, "models must be listed by the pack: " + models[0]);
