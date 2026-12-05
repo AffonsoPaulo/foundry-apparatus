@@ -30,10 +30,14 @@ import net.minecraft.resources.ResourceLocation;
 public record MultiblockHologramPayload(String machine, long anchor, int variant, List<List<String>> layers, List<Symbol> palette,
         Set<RotationMode> rotations, boolean mirror) implements CustomPacketPayload {
 
-    /** Most pattern cells sent (the pack format's largest structure volume). */
-    public static final int MAX_CELLS = 4096;
-    public static final int MAX_SYMBOLS = 64;
-    public static final int MAX_PROPERTIES = 16;
+    /**
+     * Most pattern cells (rows include spaces, like the validator's bounding-box volume): well above the default 4096 so a
+     * pack that raises {@code maxMultiblockVolume} still fits. The server never sends a pattern over these limits
+     * ({@link #fits()}), so the client never disconnects on one.
+     */
+    public static final int MAX_CELLS = 32768;
+    public static final int MAX_SYMBOLS = 256;
+    public static final int MAX_PROPERTIES = 32;
     public static final int MAX_TEXT = 256;
 
     /** One key entry: a block or a tag (with {@code #}), its state properties, and whether it is the controller. */
@@ -55,6 +59,33 @@ public record MultiblockHologramPayload(String machine, long anchor, int variant
 
     public boolean isClear() {
         return layers.isEmpty();
+    }
+
+    /** Whether this payload stays inside the limits the client decodes (the server checks before sending). */
+    public boolean fits() {
+        long cells = 0;
+        for (List<String> layer : layers) {
+            if (layer.size() > MAX_CELLS) {
+                return false;
+            }
+            for (String row : layer) {
+                cells += Math.max(1, row.length());
+            }
+        }
+        if (cells > MAX_CELLS || layers.size() > MAX_CELLS || palette.size() > MAX_SYMBOLS || machine.length() > MAX_TEXT) {
+            return false;
+        }
+        for (Symbol s : palette) {
+            if (s.wanted().length() > MAX_TEXT || s.properties().size() > MAX_PROPERTIES) {
+                return false;
+            }
+            for (Map.Entry<String, String> e : s.properties().entrySet()) {
+                if (e.getKey().length() > MAX_TEXT || e.getValue().length() > MAX_TEXT) {
+                    return false;
+                }
+            }
+        }
+        return true;
     }
 
     /** The server's pattern as sent. */

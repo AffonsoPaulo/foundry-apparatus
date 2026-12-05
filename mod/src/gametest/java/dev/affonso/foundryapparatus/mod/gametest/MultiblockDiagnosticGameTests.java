@@ -57,13 +57,16 @@ public final class MultiblockDiagnosticGameTests {
         List<MultiblockDiagnosticPayload> received = Collections.synchronizedList(new ArrayList<>());
         List<ServerPlayer> to = Collections.synchronizedList(new ArrayList<>());
         helper.runAfterDelay(2, () -> {
-            MultiblockDiagnostics.SENT = (p, payload) -> {
-                to.add(p);
-                received.add(payload);
+            java.util.function.BiConsumer<ServerPlayer, MultiblockDiagnosticPayload> listener = (p, payload) -> {
+                if (p == player || p == bystander) {
+                    to.add(p);
+                    received.add(payload);
+                }
             };
+            MultiblockDiagnostics.SENT.add(listener);
             use(helper, player, controller);
             use(helper, player, controller); // again at once: the cooldown keeps it to one
-            MultiblockDiagnostics.SENT = null;
+            MultiblockDiagnostics.SENT.remove(listener);
             helper.assertTrue(received.size() == 1, "one diagnostic, got " + received.size());
             helper.assertTrue(to.get(0) == player && to.get(0) != bystander, "only to the player who tried");
             MultiblockDiagnosticPayload d = received.get(0);
@@ -89,12 +92,17 @@ public final class MultiblockDiagnosticGameTests {
         player.moveTo(eye.getX() + 0.5, eye.getY() - player.getEyeHeight() + 0.5, eye.getZ() + 0.5, 0f, 0f); // looking south at it
         List<MultiblockDiagnosticPayload> received = Collections.synchronizedList(new ArrayList<>());
         helper.runAfterDelay(2, () -> {
-            MultiblockDiagnostics.SENT = (p, payload) -> received.add(payload);
+            java.util.function.BiConsumer<ServerPlayer, MultiblockDiagnosticPayload> listener = (p, payload) -> {
+                if (p == player) {
+                    received.add(payload);
+                }
+            };
+            MultiblockDiagnostics.SENT.add(listener);
             int[] result = {-1};
             var hit = player.pick(8, 1.0f, false);
             helper.getLevel().getServer().getCommands().performPrefixedCommand(player.createCommandSourceStack().withPermission(4)
                     .withSuppressedOutput().withCallback((success, value) -> result[0] = value), "foundry structure check");
-            MultiblockDiagnostics.SENT = null;
+            MultiblockDiagnostics.SENT.remove(listener);
             helper.assertTrue(received.size() == 1 && received.get(0).total() == 10, "the check sent the 10 blocks: " + received
                     + " result " + result[0] + " hit " + hit.getType() + " " + hit.getLocation() + " player " + player.position()
                     + " controller " + helper.absolutePos(controller));
@@ -118,9 +126,14 @@ public final class MultiblockDiagnosticGameTests {
             helper.setBlock(second.south(), Blocks.IRON_BLOCK);
         });
         helper.runAfterDelay(4, () -> {
-            MultiblockDiagnostics.SENT = (p, payload) -> received.add(payload);
+            java.util.function.BiConsumer<ServerPlayer, MultiblockDiagnosticPayload> listener = (p, payload) -> {
+                if (p == player) {
+                    received.add(payload);
+                }
+            };
+            MultiblockDiagnostics.SENT.add(listener);
             use(helper, player, second);
-            MultiblockDiagnostics.SENT = null;
+            MultiblockDiagnostics.SENT.remove(listener);
             helper.assertTrue(received.size() == 1 && received.get(0).entries().size() == 1, "one block: " + received);
             var e = received.get(0).entries().get(0);
             helper.assertTrue(e.kind() == MismatchKind.OWNED_BY_OTHER_MULTIBLOCK && e.pos() == helper.absolutePos(first.east()).asLong(),
@@ -143,7 +156,12 @@ public final class MultiblockDiagnosticGameTests {
         player.getAbilities().instabuild = false;
         player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_SHOVEL));
         List<MultiblockDiagnosticPayload> received = Collections.synchronizedList(new ArrayList<>());
-        MultiblockDiagnostics.SENT = (p, payload) -> received.add(payload);
+        java.util.function.BiConsumer<ServerPlayer, MultiblockDiagnosticPayload> listener = (p, payload) -> {
+            if (p == player) {
+                received.add(payload);
+            }
+        };
+        MultiblockDiagnostics.SENT.add(listener);
         helper.runAfterDelay(2, () -> dev.affonso.foundryapparatus.mod.machine.StructureFormation.onUse(helper.getLevel(),
                 helper.absolutePos(center), player, InteractionHand.MAIN_HAND));
         helper.runAfterDelay(4, () -> {
@@ -155,7 +173,7 @@ public final class MultiblockDiagnosticGameTests {
         helper.runAfterDelay(20, () -> dev.affonso.foundryapparatus.mod.machine.StructureFormation.onUse(helper.getLevel(),
                 helper.absolutePos(center), player, InteractionHand.MAIN_HAND));
         helper.runAfterDelay(22, () -> {
-            MultiblockDiagnostics.SENT = null;
+            MultiblockDiagnostics.SENT.remove(listener);
             helper.assertTrue(received.size() == 2, "a second, clearing payload: " + received.size());
             helper.assertTrue(received.get(1).entries().isEmpty() && received.get(1).total() == 0, "empty: " + received.get(1));
             helper.succeed();

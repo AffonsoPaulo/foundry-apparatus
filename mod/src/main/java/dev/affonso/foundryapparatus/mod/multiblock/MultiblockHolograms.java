@@ -28,18 +28,25 @@ public final class MultiblockHolograms {
     private static final Map<ServerLevel, Map<UUID, Long>> SHOWN = new WeakHashMap<>();
     private static final Map<ServerLevel, Map<UUID, Long>> LAST = new WeakHashMap<>();
 
-    /** Test hook: told every payload sent, with its player. */
-    public static volatile BiConsumer<ServerPlayer, MultiblockHologramPayload> SENT;
+    /** Test hook: every listener is told every payload sent, with its player. */
+    public static final java.util.List<BiConsumer<ServerPlayer, MultiblockHologramPayload>> SENT =
+            new java.util.concurrent.CopyOnWriteArrayList<>();
 
     private MultiblockHolograms() {
     }
 
-    /** Shows the hologram of the controller at {@code anchor}, or hides it when the player already sees it. */
+    /**
+     * Sends the pattern of the controller at {@code anchor}. The client shows it, or hides it when it already shows that
+     * structure: only the client knows whether it still does (it drops the guide by itself past its distance or in another
+     * level), so the server never decides "hide" here.
+     */
     public static void toggle(ServerPlayer player, ServerLevel level, long anchor, Identifier machineId) {
         long now = level.getGameTime();
         Optional<MultiblockCarrier> carrier = RuntimeSnapshotHolder.active().flatMap(a -> a.machine(machineId))
                 .flatMap(d -> d.carrier() instanceof MultiblockCarrier m ? Optional.of(m) : Optional.empty());
-        boolean hide;
+        if (carrier.isEmpty()) {
+            return;
+        }
         synchronized (SHOWN) {
             Map<UUID, Long> last = LAST.computeIfAbsent(level, l -> new HashMap<>());
             Long before = last.get(player.getUUID());
@@ -47,21 +54,22 @@ public final class MultiblockHolograms {
                 return;
             }
             last.put(player.getUUID(), now);
-            Map<UUID, Long> shown = SHOWN.computeIfAbsent(level, l -> new HashMap<>());
-            hide = carrier.isEmpty() || Long.valueOf(anchor).equals(shown.get(player.getUUID()));
-            if (hide) {
-                shown.remove(player.getUUID());
-            } else {
-                shown.put(player.getUUID(), anchor);
-            }
-        }
-        if (hide) {
-            deliver(player, MultiblockHologramPayload.clear(anchor));
-            return;
         }
         MultiblockCarrier m = carrier.get();
         int variant = MultiblockMatcher.closestVariant(machineId, m, new LevelWorldView(level), anchor);
-        deliver(player, MultiblockHologramPayload.of(machineId, anchor, variant, m.pattern(), m.allowedRotations(), m.allowMirror()));
+        MultiblockHologramPayload payload = MultiblockHologramPayload.of(machineId, anchor, variant, m.pattern(), m.allowedRotations(),
+                m.allowMirror());
+        if (!payload.fits()) {
+            org.slf4j.LoggerFactory.getLogger("Foundry Apparatus").warn(
+                    "Foundry Apparatus: the pattern of {} is too large for the build guide; not sent", machineId);
+            player.displayClientMessage(net.minecraft.network.chat.Component.translatableWithFallback(
+                    "message.foundry_apparatus.hologram.too_large", "This structure is too large for the build guide"), true);
+            return;
+        }
+        synchronized (SHOWN) { // remembered only to hide it when the structure forms or after /reload
+            SHOWN.computeIfAbsent(level, l -> new HashMap<>()).put(player.getUUID(), anchor);
+        }
+        deliver(player, payload);
     }
 
     /** The structure at {@code anchor} formed: hide its hologram for whoever sees it. */
@@ -105,9 +113,6 @@ public final class MultiblockHolograms {
 
     private static void deliver(ServerPlayer player, MultiblockHologramPayload payload) {
         dev.affonso.foundryapparatus.platform.PlatformServices.get().sendToPlayer(player, payload);
-        BiConsumer<ServerPlayer, MultiblockHologramPayload> hook = SENT;
-        if (hook != null) {
-            hook.accept(player, payload);
-        }
+        SENT.forEach(listener -> listener.accept(player, payload));
     }
 }

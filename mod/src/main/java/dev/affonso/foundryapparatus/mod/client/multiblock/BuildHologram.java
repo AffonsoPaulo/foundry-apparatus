@@ -51,7 +51,43 @@ public final class BuildHologram {
             InputConstants.UNKNOWN.getValue(), CATEGORY);
     public static final List<KeyMapping> KEYS = List.of(TOGGLE_MODE, LAYER_UP, LAYER_DOWN, ROTATE);
 
-    private record Shown(long anchor, String machine, HologramGuide guide, ClientLevel level) {
+    /** A pattern cell resolved to the block drawn there. */
+    private record Ghost(BlockPos pos, PatternKeyEntry entry, BlockState state) {
+    }
+
+    private static final class Shown {
+        final long anchor;
+        final String machine;
+        final HologramGuide guide;
+        final ClientLevel level;
+        /** Every visible cell of the current view, resolved once per rotation, mode or layer change. */
+        List<Ghost> cells = List.of();
+        /** The cells still missing in the world, recomputed every tick (never per frame). */
+        volatile List<Ghost> missing = List.of();
+
+        Shown(long anchor, String machine, HologramGuide guide, ClientLevel level) {
+            this.anchor = anchor;
+            this.machine = machine;
+            this.guide = guide;
+            this.level = level;
+            resolve();
+        }
+
+        void resolve() {
+            PatternTransform transform = guide.transform();
+            BlockPos origin = BlockPos.of(anchor);
+            List<Ghost> out = new java.util.ArrayList<>();
+            for (PatternOffset o : guide.visible()) {
+                PatternKeyEntry entry = guide.entry(o.symbol());
+                if (entry == null) {
+                    continue;
+                }
+                // Only plain block models: blocks drawn by a block entity renderer (chests, beds) would sample the wrong atlas.
+                stateFor(entry, transform).filter(st -> st.getRenderShape() == net.minecraft.world.level.block.RenderShape.MODEL)
+                        .ifPresent(st -> out.add(new Ghost(origin.offset(o.dx(), o.dy(), o.dz()), entry, st)));
+            }
+            cells = List.copyOf(out);
+        }
     }
 
     private static volatile Shown shown;
@@ -62,11 +98,15 @@ public final class BuildHologram {
     /** The server sent a pattern (show it) or an empty one (hide). */
     public static void receive(MultiblockHologramPayload payload) {
         Minecraft mc = Minecraft.getInstance();
+        Shown now = shown;
         if (payload.isClear() || mc.level == null) {
-            Shown now = shown;
-            if (now != null && now.anchor() == payload.anchor()) {
+            if (now != null && now.anchor == payload.anchor()) {
                 shown = null;
             }
+            return;
+        }
+        if (now != null && now.anchor == payload.anchor() && now.level == mc.level) {
+            shown = null; // asked again for the guide already shown: hide it
             return;
         }
         try {
@@ -98,54 +138,63 @@ public final class BuildHologram {
             return;
         }
         int max = ClientVisualSettings.get().hologramMaxDistance();
-        if (mc.level != now.level() || mc.player == null
-                || mc.player.position().distanceToSqr(Vec3.atCenterOf(BlockPos.of(now.anchor()))) > (double) max * max) {
+        BlockPos anchor = BlockPos.of(now.anchor);
+        if (mc.level != now.level || mc.player == null
+                || mc.player.position().distanceToSqr(Vec3.atCenterOf(anchor)) > (double) max * max) {
             shown = null;
             return;
         }
-        HologramGuide guide = now.guide();
+        if (mc.level.isLoaded(anchor)
+                && !BuiltInRegistries.BLOCK.getKey(mc.level.getBlockState(anchor).getBlock()).toString().equals(now.machine)) {
+            shown = null; // the controller was broken
+            return;
+        }
+        HologramGuide guide = now.guide;
+        boolean changed = false;
         while (TOGGLE_MODE.consumeClick()) {
             guide.toggleMode();
+            changed = true;
         }
         while (LAYER_UP.consumeClick()) {
             guide.layerUp();
+            changed = true;
         }
         while (LAYER_DOWN.consumeClick()) {
             guide.layerDown();
+            changed = true;
         }
         while (ROTATE.consumeClick()) {
             guide.rotate();
+            changed = true;
         }
+        if (changed) {
+            now.resolve();
+        }
+        List<Ghost> missing = new java.util.ArrayList<>();
+        for (Ghost g : now.cells) {
+            if (!satisfied(g.entry(), mc.level.getBlockState(g.pos()))) {
+                missing.add(g);
+            }
+        }
+        now.missing = List.copyOf(missing);
     }
 
     /** Draws the missing blocks, see-through, camera-relative. */
     public static void render(PoseStack pose, MultiBufferSource.BufferSource buffers, Vec3 camera) {
         Shown now = shown;
         Minecraft mc = Minecraft.getInstance();
-        if (now == null || mc.level != now.level()) {
+        if (now == null || mc.level != now.level || now.missing.isEmpty()) {
             return;
         }
-        HologramGuide guide = now.guide();
-        PatternTransform transform = guide.transform();
         float alpha = (float) ClientVisualSettings.get().hologramOpacity();
         VertexConsumer translucent = new AlphaConsumer(buffers.getBuffer(Sheets.translucentCullBlockSheet()), alpha);
         MultiBufferSource ghost = type -> translucent;
-        BlockPos anchor = BlockPos.of(now.anchor());
-        for (PatternOffset o : guide.visible()) {
-            BlockPos at = anchor.offset(o.dx(), o.dy(), o.dz());
-            PatternKeyEntry entry = guide.entry(o.symbol());
-            BlockState world = mc.level.getBlockState(at);
-            if (entry == null || satisfied(entry, world)) {
-                continue;
-            }
-            Optional<BlockState> wanted = stateFor(entry, transform);
-            if (wanted.isEmpty()) {
-                continue;
-            }
+        for (Ghost g : now.missing) {
+            BlockPos at = g.pos();
             pose.pushPose();
             pose.translate(at.getX() - camera.x + 0.1, at.getY() - camera.y + 0.1, at.getZ() - camera.z + 0.1);
             pose.scale(0.8f, 0.8f, 0.8f);
-            mc.getBlockRenderer().renderSingleBlock(wanted.get(), pose, ghost, 0xF000F0, OverlayTexture.NO_OVERLAY);
+            mc.getBlockRenderer().renderSingleBlock(g.state(), pose, ghost, 0xF000F0, OverlayTexture.NO_OVERLAY);
             pose.popPose();
         }
         buffers.endBatch(Sheets.translucentCullBlockSheet());

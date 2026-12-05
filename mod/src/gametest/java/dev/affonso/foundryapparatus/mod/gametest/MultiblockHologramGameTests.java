@@ -49,7 +49,12 @@ public final class MultiblockHologramGameTests {
         helper.setBlock(controller, BuiltInRegistries.BLOCK.get(ResourceLocation.parse("fatest:mini_press")));
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
         List<MultiblockHologramPayload> received = Collections.synchronizedList(new ArrayList<>());
-        MultiblockHolograms.SENT = (p, payload) -> received.add(payload);
+        java.util.function.BiConsumer<ServerPlayer, MultiblockHologramPayload> listener = (p, payload) -> {
+            if (p == player) {
+                received.add(payload);
+            }
+        };
+        MultiblockHolograms.SENT.add(listener);
         helper.runAfterDelay(2, () -> {
             sneakUse(helper, player, controller);
             helper.assertTrue(received.size() == 1 && !received.get(0).isClear(), "a pattern: " + received);
@@ -63,17 +68,16 @@ public final class MultiblockHologramGameTests {
         });
         helper.runAfterDelay(15, () -> {
             sneakUse(helper, player, controller);
-            helper.assertTrue(received.size() == 2 && received.get(1).isClear(), "asked again: hidden: " + received.size());
+            // the client hides a guide it already shows: the server always sends the pattern
+            helper.assertTrue(received.size() == 2 && !received.get(1).isClear(), "asked again: the pattern again: " + received.size());
         });
-        helper.runAfterDelay(30, () -> sneakUse(helper, player, controller)); // shown again
-        helper.runAfterDelay(32, () -> {
+        helper.runAfterDelay(17, () -> {
             helper.setBlock(controller.west(), Blocks.IRON_BLOCK);
             helper.setBlock(controller.east(), Blocks.IRON_BLOCK); // completes it: it forms by itself
         });
-        helper.runAfterDelay(40, () -> {
-            MultiblockHolograms.SENT = null;
-            helper.assertTrue(received.size() == 4 && !received.get(2).isClear() && received.get(3).isClear(),
-                    "forming hid it: " + received.size());
+        helper.runAfterDelay(25, () -> {
+            MultiblockHolograms.SENT.remove(listener);
+            helper.assertTrue(received.size() == 3 && received.get(2).isClear(), "forming hid it: " + received.size());
             helper.succeed();
         });
     }
@@ -87,9 +91,14 @@ public final class MultiblockHologramGameTests {
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
         List<MultiblockHologramPayload> received = Collections.synchronizedList(new ArrayList<>());
         helper.runAfterDelay(2, () -> {
-            MultiblockHolograms.SENT = (p, payload) -> received.add(payload);
+            java.util.function.BiConsumer<ServerPlayer, MultiblockHologramPayload> listener = (p, payload) -> {
+                if (p == player) {
+                    received.add(payload);
+                }
+            };
+            MultiblockHolograms.SENT.add(listener);
             sneakUse(helper, player, controller);
-            MultiblockHolograms.SENT = null;
+            MultiblockHolograms.SENT.remove(listener);
             MultiblockHologramPayload p = received.get(0);
             var guide = new dev.affonso.foundryapparatus.core.multiblock.HologramGuide(p.pattern(), p.rotations(), p.mirror(), p.variant());
             helper.assertTrue(guide.visible().stream().allMatch(o -> o.dx() == 0 && o.dz() != 0), "along Z: " + guide.visible());
@@ -97,14 +106,56 @@ public final class MultiblockHologramGameTests {
         });
     }
 
-    /** The payload survives encoding at its largest: 4096 cells, 64 symbols with 16 properties each. */
+    /** After {@code /reload}, everyone shown a guide is told to hide it (the pattern may have changed). */
+    @GameTest(template = "empty_3x3x3", timeoutTicks = 40)
+    public static void reloadingHidesEveryGuide(GameTestHelper helper) {
+        BlockPos controller = new BlockPos(1, 1, 1);
+        helper.setBlock(controller, BuiltInRegistries.BLOCK.get(ResourceLocation.parse("fatest:mini_press")));
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        List<MultiblockHologramPayload> received = Collections.synchronizedList(new ArrayList<>());
+        java.util.function.BiConsumer<ServerPlayer, MultiblockHologramPayload> listener = (p, payload) -> {
+            if (p == player) {
+                received.add(payload);
+            }
+        };
+        helper.runAfterDelay(2, () -> {
+            MultiblockHolograms.SENT.add(listener);
+            sneakUse(helper, player, controller);
+            MultiblockHolograms.reloaded(helper.getLevel().getServer());
+            MultiblockHolograms.SENT.remove(listener);
+            helper.assertTrue(received.size() == 2 && !received.get(0).isClear() && received.get(1).isClear(), "hidden: " + received.size());
+            helper.succeed();
+        });
+    }
+
+    /** A pattern over the client's limits is never sent: the server checks first. */
+    @GameTest(template = "empty_3x3x3")
+    public static void aPatternOverTheLimitsDoesNotFit(GameTestHelper helper) {
+        List<List<String>> layers = new ArrayList<>();
+        for (int y = 0; y < 33; y++) {
+            layers.add(java.util.Collections.nCopies(32, "A".repeat(32))); // 33792 cells
+        }
+        MultiblockHologramPayload big = new MultiblockHologramPayload("x:y", 0, 0, layers, List.of(), EnumSet.noneOf(RotationMode.class), false);
+        helper.assertTrue(!big.fits(), "33792 cells do not fit");
+        List<MultiblockHologramPayload.Symbol> many = new ArrayList<>();
+        for (int i = 0; i <= MultiblockHologramPayload.MAX_SYMBOLS; i++) {
+            many.add(new MultiblockHologramPayload.Symbol((char) ('!' + i), "minecraft:stone", Map.of(), false));
+        }
+        helper.assertTrue(!new MultiblockHologramPayload("x:y", 0, 0, List.of(List.of("A")), many, EnumSet.noneOf(RotationMode.class), false).fits(),
+                "257 symbols do not fit");
+        helper.assertTrue(new MultiblockHologramPayload("x:y", 0, 0, List.of(List.of("A")), many.subList(0, 4), EnumSet.noneOf(RotationMode.class), false).fits(),
+                "a small one fits");
+        helper.succeed();
+    }
+
+    /** The payload survives encoding at its largest: the cell, symbol and property limits. */
     @GameTest(template = "empty_3x3x3")
     public static void theHologramPacketRoundTripsAtItsLargest(GameTestHelper helper) {
         List<List<String>> layers = new ArrayList<>();
-        for (int y = 0; y < 16; y++) {
+        for (int y = 0; y < 32; y++) {
             List<String> rows = new ArrayList<>();
-            for (int z = 0; z < 16; z++) {
-                rows.add("A".repeat(16));
+            for (int z = 0; z < 32; z++) {
+                rows.add("A".repeat(32));
             }
             layers.add(rows);
         }
@@ -112,7 +163,7 @@ public final class MultiblockHologramGameTests {
         for (int i = 0; i < MultiblockHologramPayload.MAX_SYMBOLS; i++) {
             Map<String, String> props = new java.util.TreeMap<>();
             for (int j = 0; j < MultiblockHologramPayload.MAX_PROPERTIES; j++) {
-                props.put("k" + j, "v".repeat(200));
+                props.put("k" + j, "v".repeat(MultiblockHologramPayload.MAX_TEXT));
             }
             palette.add(new MultiblockHologramPayload.Symbol((char) ('!' + i), "#minecraft:" + "x".repeat(200), props, i == 0));
         }
@@ -132,7 +183,7 @@ public final class MultiblockHologramGameTests {
         } catch (IllegalArgumentException expected) {
             refused = true;
         }
-        helper.assertTrue(refused, "4097 cells are refused when decoding");
+        helper.assertTrue(refused, "one cell over the limit is refused when decoding");
         helper.succeed();
     }
 }
