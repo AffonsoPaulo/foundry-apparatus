@@ -1,4 +1,6 @@
-package dev.affonso.foundryapparatus.mod.client.visual;
+package dev.affonso.foundryapparatus.platform.neoforge.client.visual;
+
+import dev.affonso.foundryapparatus.mod.client.visual.ClientVisualSettings;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.affonso.foundryapparatus.core.model.AnimatedPartSpec;

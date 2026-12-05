@@ -28,12 +28,12 @@ public final class FoundryApparatusNeoForgeClient {
         // Animated parts (spec 003 US5): extra models for every part, and the renderer on the machine block entity types.
         modEventBus.addListener(ModelEvent.RegisterAdditional.class, event -> dev.affonso.foundryapparatus.mod.registry.RuntimeSnapshotHolder.startup()
                 .ifPresent(snapshot -> snapshot.startupModels().machines().values().forEach(machine -> machine.visual().animatedParts()
-                        .forEach(part -> event.register(dev.affonso.foundryapparatus.mod.client.visual.ApparatusPartRenderer.partModel(part.model()))))));
+                        .forEach(part -> event.register(dev.affonso.foundryapparatus.platform.neoforge.client.visual.ApparatusPartRenderer.partModel(part.model()))))));
         modEventBus.addListener(net.neoforged.neoforge.client.event.EntityRenderersEvent.RegisterRenderers.class, event -> {
             event.registerBlockEntityRenderer(dev.affonso.foundryapparatus.mod.block.ApparatusBlockEntities.single(),
-                    dev.affonso.foundryapparatus.mod.client.visual.ApparatusPartRenderer::new);
+                    dev.affonso.foundryapparatus.platform.neoforge.client.visual.ApparatusPartRenderer::new);
             event.registerBlockEntityRenderer(dev.affonso.foundryapparatus.mod.block.ApparatusBlockEntities.multiblock(),
-                    dev.affonso.foundryapparatus.mod.client.visual.ApparatusPartRenderer::new);
+                    dev.affonso.foundryapparatus.platform.neoforge.client.visual.ApparatusPartRenderer::new);
         });
         dev.affonso.foundryapparatus.mod.client.visual.ClientVisualSettings.install(
                 dev.affonso.foundryapparatus.platform.neoforge.config.FoundryClientConfig::settings);
