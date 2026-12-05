@@ -890,18 +890,19 @@
                       "type": "number",
                       "minimum": -360,
                       "maximum": 360,
-                      "description": "Degrees per tick (rotate only)."
+                      "description": "Degrees per tick (rotate only), times the drive's fraction for progress and variable drives. The part keeps its angle when the rotation stops."
                     },
                     "amplitude": {
                       "type": "number",
                       "minimum": -64,
                       "maximum": 64,
-                      "description": "How far the part moves, grows or swings (translate, scale, oscillate)."
+                      "description": "translate: pixels; scale: added size (0.1 = 10% bigger); oscillate: degrees of swing to each side. These return to rest when they stop."
                     },
                     "period_ticks": {
                       "type": "integer",
                       "minimum": 1,
-                      "maximum": 72000
+                      "maximum": 72000,
+                      "description": "oscillate: one full swing (default 20). translate and scale: one out-and-back cycle while playing; without it they follow the drive."
                     },
                     "drive": {
                       "type": "object",
@@ -1094,7 +1095,8 @@
                       }
                     }
                   ]
-                }
+                },
+                "description": "On one part, animations moving it differently (rotation, translation or scale, per axis) combine; when two move it the same way, event beats state, and state beats progress and variable."
               }
             },
             "additionalProperties": false

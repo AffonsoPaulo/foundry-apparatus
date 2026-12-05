@@ -289,7 +289,8 @@ public final class DefinitionReader {
             }
         }
         List<VisualDefinition.VariableUse> variableUses = new ArrayList<>();
-        Set<String> partIds = animatedParts(r, refs, variableUses);
+        List<dev.affonso.foundryapparatus.core.model.AnimatedPartSpec> parts = new ArrayList<>();
+        Set<String> partIds = animatedParts(r, refs, variableUses, parts);
         skeletal(r, partIds, refs);
         particles(r);
         visualSounds(r);
@@ -301,7 +302,7 @@ public final class DefinitionReader {
             r.domain("formed_properties", "'none'", "the 'formed' and 'unformed' states need the 'formed' property: drop them or keep the property");
         }
         r.finish();
-        return new VisualDefinition(model, texture, stateVisuals, refs, animated, formed, variableUses);
+        return new VisualDefinition(model, texture, stateVisuals, refs, animated, formed, variableUses, parts);
     }
 
     /** Most animated parts, particle emitters and animations per part one visual declares. */
@@ -314,7 +315,8 @@ public final class DefinitionReader {
     private static final String EVENT_NAME = "[a-z0-9_]{1,32}";
 
     /** {@code visual.animated_parts}: returns the part ids. */
-    private Set<String> animatedParts(ObjectReader r, List<VisualDefinition.AssetReference> refs, List<VisualDefinition.VariableUse> uses) {
+    private Set<String> animatedParts(ObjectReader r, List<VisualDefinition.AssetReference> refs, List<VisualDefinition.VariableUse> uses,
+            List<dev.affonso.foundryapparatus.core.model.AnimatedPartSpec> out) {
         Set<String> ids = new java.util.LinkedHashSet<>();
         List<ObjectReader> parts = r.objects("animated_parts", false);
         if (parts.size() > MAX_ANIMATED_PARTS) {
@@ -322,81 +324,127 @@ public final class DefinitionReader {
         }
         for (ObjectReader part : parts) {
             part.allow("id", "model", "pivot", "animations");
-            part.string("id", true).ifPresent(id -> {
+            Optional<String> partId = part.string("id", true);
+            partId.ifPresent(id -> {
                 if (!id.matches(EVENT_NAME)) {
                     part.domain("id", "'" + id + "'", "lowercase letters, digits and _ (1 to 32)");
                 } else if (!ids.add(id)) {
                     part.domain("id", "'" + id + "'", "unique among the animated parts");
                 }
             });
-            part.identifier("model", true).ifPresent(m -> refs.add(new VisualDefinition.AssetReference(m, "model", part.spanOf("model"))));
+            Optional<Identifier> partModel = part.identifier("model", true);
+            partModel.ifPresent(m -> refs.add(new VisualDefinition.AssetReference(m, "model", part.spanOf("model"))));
+            double[] pivot = {dev.affonso.foundryapparatus.core.model.AnimatedPartSpec.DEFAULT_PIVOT,
+                    dev.affonso.foundryapparatus.core.model.AnimatedPartSpec.DEFAULT_PIVOT, dev.affonso.foundryapparatus.core.model.AnimatedPartSpec.DEFAULT_PIVOT};
             vec3(part, "pivot", false, -64, 64);
+            if (part.raw("pivot").orElse(null) instanceof JsonArray pa && pa.elements().size() == 3) {
+                for (int i = 0; i < 3; i++) {
+                    if (pa.elements().get(i) instanceof dev.affonso.foundryapparatus.core.json.JsonValue.JsonNumber n) {
+                        pivot[i] = n.value().doubleValue();
+                    }
+                }
+            }
             List<ObjectReader> animations = part.objects("animations", true);
             if (part.raw("animations").orElse(null) instanceof JsonArray a
                     && (a.elements().isEmpty() || a.elements().size() > MAX_ANIMATIONS_PER_PART)) {
                 part.domain("animations", a.elements().size() + " animations", "1 to " + MAX_ANIMATIONS_PER_PART);
             }
+            List<dev.affonso.foundryapparatus.core.model.AnimatedPartSpec.Animation> parsed = new ArrayList<>();
             for (ObjectReader animation : animations) {
-                animation(animation, uses);
+                animation(animation, uses).ifPresent(parsed::add);
             }
             part.finish();
+            if (partId.isPresent() && partModel.isPresent() && !parsed.isEmpty()) {
+                out.add(new dev.affonso.foundryapparatus.core.model.AnimatedPartSpec(partId.get(), partModel.get(), pivot[0], pivot[1], pivot[2], parsed));
+            }
         }
         return ids;
     }
 
     /** One animation of a part: {@code kind}, its axis and size, and what {@code drive}s it. */
-    private void animation(ObjectReader a, List<VisualDefinition.VariableUse> uses) {
+    private Optional<dev.affonso.foundryapparatus.core.model.AnimatedPartSpec.Animation> animation(ObjectReader a, List<VisualDefinition.VariableUse> uses) {
         a.allow("kind", "axis", "speed", "amplitude", "period_ticks", "drive");
         Optional<String> kind = a.enumValue("kind", true, List.of("rotate", "translate", "scale", "oscillate"));
         boolean axisNeeded = kind.isPresent() && !kind.get().equals("scale");
-        a.enumValue("axis", axisNeeded, List.of("x", "y", "z"));
+        Optional<String> axis = a.enumValue("axis", axisNeeded, List.of("x", "y", "z"));
+        OptionalDouble speed = OptionalDouble.empty();
+        OptionalDouble amplitude = OptionalDouble.empty();
         if (kind.isPresent() && kind.get().equals("rotate")) {
-            a.number("speed", true, -360, 360);
+            speed = a.number("speed", true, -360, 360);
             if (a.has("amplitude")) {
                 a.domain("amplitude", "'amplitude'", "a rotation turns at 'speed' degrees per tick: 'amplitude' is for translate, scale and oscillate");
             }
         } else if (kind.isPresent()) {
-            a.number("amplitude", true, -64, 64);
+            amplitude = a.number("amplitude", true, -64, 64);
             if (a.has("speed")) {
                 a.domain("speed", "'speed'", "only rotate has a 'speed'; translate, scale and oscillate move by 'amplitude'");
             }
         }
-        a.integer("period_ticks", false, 1, 72000);
-        a.object("drive", true).map(a::child).ifPresent(d -> drive(d, uses));
+        java.util.OptionalLong period = a.integer("period_ticks", false, 1, 72000);
+        Optional<dev.affonso.foundryapparatus.core.model.AnimatedPartSpec.Drive> drive = a.object("drive", true).map(a::child).flatMap(d -> drive(d, uses));
         a.finish();
+        if (kind.isEmpty() || drive.isEmpty() || (axisNeeded && axis.isEmpty())
+                || (kind.get().equals("rotate") ? speed.isEmpty() : amplitude.isEmpty())) {
+            return Optional.empty();
+        }
+        return Optional.of(new dev.affonso.foundryapparatus.core.model.AnimatedPartSpec.Animation(
+                dev.affonso.foundryapparatus.core.model.AnimatedPartSpec.Kind.valueOf(kind.get().toUpperCase(java.util.Locale.ROOT)),
+                axis.map(x -> dev.affonso.foundryapparatus.core.model.AnimatedPartSpec.Axis.valueOf(x.toUpperCase(java.util.Locale.ROOT))),
+                speed.orElse(0), amplitude.orElse(0),
+                period.isPresent() ? Optional.of((int) period.getAsLong()) : Optional.empty(), drive.get()));
     }
 
     /** {@code drive}: {@code state} (while in these states), {@code progress}, {@code variable} or {@code event}. */
-    private void drive(ObjectReader d, List<VisualDefinition.VariableUse> uses) {
+    private Optional<dev.affonso.foundryapparatus.core.model.AnimatedPartSpec.Drive> drive(ObjectReader d, List<VisualDefinition.VariableUse> uses) {
         Optional<String> type = d.enumValue("type", true, List.of("state", "progress", "variable", "event"));
         if (type.isEmpty()) {
             d.allow("states", "variable", "min", "max", "event", "duration_ticks");
             d.finish();
-            return;
+            return Optional.empty();
         }
+        Set<String> states = Set.of();
+        Optional<String> variable = Optional.empty();
+        double min = 0;
+        double max = 1;
+        Optional<String> event = Optional.empty();
+        int duration = dev.affonso.foundryapparatus.core.model.AnimatedPartSpec.DEFAULT_EVENT_TICKS;
         switch (type.get()) {
             case "state" -> {
                 d.allow("states");
                 operationalStates(d, "states", true);
+                states = Set.copyOf(d.strings("states", false));
             }
             case "variable" -> {
                 d.allow("variable", "min", "max");
-                d.localName("variable", true).ifPresent(v -> uses.add(new VisualDefinition.VariableUse(v, d.spanOf("variable"))));
-                OptionalDouble min = d.number("min", false);
-                OptionalDouble max = d.number("max", false);
-                if (min.isPresent() && max.isPresent() && min.getAsDouble() >= max.getAsDouble()) {
-                    d.domain("max", max.getAsDouble(), "greater than 'min'");
+                variable = d.localName("variable", true);
+                variable.ifPresent(v -> uses.add(new VisualDefinition.VariableUse(v, d.spanOf("variable"))));
+                OptionalDouble lo = d.number("min", false);
+                OptionalDouble hi = d.number("max", false);
+                min = lo.orElse(0);
+                max = hi.orElse(Math.max(1, min + 1));
+                if (lo.isPresent() && hi.isPresent() && lo.getAsDouble() >= hi.getAsDouble()) {
+                    d.domain("max", hi.getAsDouble(), "greater than 'min'");
                 }
             }
             case "event" -> {
                 d.allow("event", "duration_ticks");
-                d.string("event", true).filter(e -> !e.matches(EVENT_NAME))
+                event = d.string("event", true);
+                event.filter(e -> !e.matches(EVENT_NAME))
                         .ifPresent(e -> d.domain("event", "'" + e + "'", "lowercase letters, digits and _ (1 to 32)"));
-                d.integer("duration_ticks", false, 1, 72000);
+                java.util.OptionalLong ticks = d.integer("duration_ticks", false, 1, 72000);
+                if (ticks.isPresent()) {
+                    duration = (int) ticks.getAsLong();
+                }
             }
             default -> d.allow();
         }
         d.finish();
+        if (type.get().equals("variable") && variable.isEmpty() || type.get().equals("event") && event.isEmpty()) {
+            return Optional.empty();
+        }
+        return Optional.of(new dev.affonso.foundryapparatus.core.model.AnimatedPartSpec.Drive(
+                dev.affonso.foundryapparatus.core.model.AnimatedPartSpec.DriveType.valueOf(type.get().toUpperCase(java.util.Locale.ROOT)),
+                states, variable, min, Math.max(max, min + 1e-9), event, duration));
     }
 
     /** A list of operational state names ({@code idle}, {@code running}, {@code paused}, {@code errored}). */

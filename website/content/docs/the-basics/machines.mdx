@@ -214,8 +214,15 @@ Four more fields bring a machine to life:
 ```
 
 - **`animated_parts`**: separate models that move on top of the machine. Each part has an `id`, a `model`, a `pivot` (the point it turns around, in pixels: `16` is one block) and up to 16 `animations`:
-  - `kind`: `rotate` (turns at `speed` degrees per tick around an `axis`), `translate` and `oscillate` (move by `amplitude` along an `axis`), or `scale` (grows by `amplitude`). `period_ticks` sets how long one back-and-forth takes.
-  - `drive`, what moves it: `state` (while the machine is in one of `states`), `progress` (with the recipe progress), `variable` (with one of the machine's number [variables](#variables), between `min` and `max`) or `event` (for `duration_ticks` after a [logic](/docs/reference/logic-schema) event of that name).
+  - `kind`:
+    - `rotate` turns at `speed` degrees per tick around an `axis`. When it stops, the part stays at the angle it reached.
+    - `translate` moves `amplitude` pixels along an `axis`.
+    - `scale` grows by `amplitude` (`0.1` is 10% bigger), on one `axis` or on all of them.
+    - `oscillate` swings `amplitude` degrees to each side around an `axis`, once every `period_ticks` (default `20`).
+
+    `translate`, `scale` and `oscillate` go back to rest when they stop. With `period_ticks`, `translate` and `scale` go out and back once per period while they play; without it, they follow the drive.
+  - `drive`, what moves it: `state` (while the machine is in one of `states`), `progress` (with the recipe progress), `variable` (with one of the machine's number [variables](#variables), between `min` and `max`, default `0` and `1`) or `event` (for `duration_ticks`, default `20`, after a [logic](/docs/reference/logic-schema) event of that name; firing it again restarts it). With `progress` and `variable`, the movement is scaled by how far along they are.
+  - **Several animations on one part:** animations on different movements (turning around `y`, moving along `y`, growing...) all play together. When two animations move the part the same way, an `event` wins over a `state`, and a `state` wins over `progress` and `variable`.
 - **`skeletal`**: a model animated with [GeckoLib](https://modrinth.com/mod/geckolib), used when that mod is installed. Name the `model`, the `animations` file, which animation plays in each state (`states`) and on each event (`events`). Without GeckoLib, the machine uses its `fallback`: `static` (the normal model, the default) or `animated_parts`. When GeckoLib is not installed, the validator tells you so with a warning ([`FA-COMPAT-001`](/docs/errors/fa-compat-001)), so you know the fallback is what players will see.
 - **`particles`**: up to 16 emitters, each with a `particle`, the `states` it plays in, where it starts (`offset`, in blocks from the machine's corner), how far around that it spreads (`spread`), and `count` particles every `interval_ticks`.
 - **`sounds`**: a `loop` that plays while the machine is in some `states` (with `volume` and `pitch`), and one-shot sounds per event: `placed`, `broken`, `formed`, `disassembled`, `recipe_started`, `recipe_completed` and `errored`.

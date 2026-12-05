@@ -15,9 +15,16 @@ import java.util.OptionalInt;
  * @param states per-state model, texture and light level, by state name
  * @param assetReferences every model/texture identifier with its location, in source order
  * @param animated whether animated parts, skeletal animation, particles or sounds are declared (phase-gated)
+ * @param animatedParts the {@code animated_parts}, in declaration order
  */
 public record VisualDefinition(Optional<Identifier> model, Optional<Identifier> texture, Map<String, StateVisual> states,
-        List<AssetReference> assetReferences, boolean animated, FormedProperties formedProperties, List<VariableUse> variableUses) {
+        List<AssetReference> assetReferences, boolean animated, FormedProperties formedProperties, List<VariableUse> variableUses,
+        List<AnimatedPartSpec> animatedParts) {
+
+    public VisualDefinition(Optional<Identifier> model, Optional<Identifier> texture, Map<String, StateVisual> states,
+            List<AssetReference> assetReferences, boolean animated, FormedProperties formedProperties, List<VariableUse> variableUses) {
+        this(model, texture, states, assetReferences, animated, formedProperties, variableUses, List.of());
+    }
 
     /** A machine variable an animation reads ({@code drive.variable}); checked against the machine's variables. */
     public record VariableUse(String name, SourceSpan span) {
@@ -67,6 +74,7 @@ public record VisualDefinition(Optional<Identifier> model, Optional<Identifier> 
         states = java.util.Collections.unmodifiableMap(new java.util.TreeMap<>(states));
         assetReferences = List.copyOf(assetReferences);
         variableUses = List.copyOf(variableUses);
+        animatedParts = List.copyOf(animatedParts);
     }
 
     /** True when the block changes with its operational state (the block then carries a {@code status} property). */
