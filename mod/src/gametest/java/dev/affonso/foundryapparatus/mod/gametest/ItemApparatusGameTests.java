@@ -164,6 +164,25 @@ public final class ItemApparatusGameTests {
         helper.succeed();
     }
 
+    /** A recipe viewer's "+" never fills an item machine: its data limit is checked item by item, not for a batch. */
+    @GameTest(template = "empty_3x3x3")
+    public static void recipeTransferNeverFillsAnItemMachine(GameTestHelper helper) {
+        ServerPlayer player = player(helper);
+        ItemStack stack = machine("pocket_press");
+        player.getInventory().setItem(0, stack);
+        player.getInventory().setItem(1, new ItemStack(Items.COBBLESTONE, 4));
+        RuntimeMenu menu = RuntimeMenu.server(76, player.getInventory(), new ItemHost(live(helper, stack), player, 0, stack), BlockPos.ZERO)
+                .orElseThrow();
+        player.containerMenu = menu;
+        dev.affonso.foundryapparatus.mod.network.RecipeTransferHandler.forget(player.getUUID());
+        var outcome = dev.affonso.foundryapparatus.mod.network.RecipeTransferHandler.handle(player,
+                new dev.affonso.foundryapparatus.mod.network.RecipeTransferPayload(76,
+                        net.minecraft.resources.ResourceLocation.parse("fatest:pocket_press"), false));
+        helper.assertTrue(outcome == dev.affonso.foundryapparatus.mod.network.RecipeTransferHandler.Outcome.NOT_POSSIBLE, "refused: " + outcome);
+        helper.assertTrue(saved(stack, "input") == 0 && player.getInventory().getItem(1).getCount() == 4, "nothing moved");
+        helper.succeed();
+    }
+
     /**
      * The screen locks the machine's own slot: no pickup, no throw, no number-key swap into it, no double-click collect;
      * a click that puts items in writes the stack before it returns; the screen closes once the stack leaves its slot.

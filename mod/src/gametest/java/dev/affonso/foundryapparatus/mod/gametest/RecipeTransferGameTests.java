@@ -130,7 +130,7 @@ public final class RecipeTransferGameTests {
         give(s, Items.OAK_PLANKS, 5);
         helper.assertTrue(send(s, "fatest:transfer_sealed", false) == Outcome.NOT_POSSIBLE, "manual: false is never filled by hand");
         Outcome outbox = send(s, "fatest:transfer_outbox", false);
-        helper.assertTrue(outbox == Outcome.NOT_POSSIBLE || outbox == Outcome.UNKNOWN_RECIPE, "an output storage is never filled: " + outbox);
+        helper.assertTrue(outbox == Outcome.NOT_POSSIBLE, "an output storage is never filled: " + outbox);
         helper.assertTrue(send(s, "fatest:transfer_other", false) == Outcome.OTHER_MACHINE, "a recipe of another machine");
         helper.assertTrue(send(s, "fatest:no_such_recipe", false) == Outcome.UNKNOWN_RECIPE, "an unknown recipe");
         helper.assertTrue(send(s, "minecraft:furnace", false) == Outcome.UNKNOWN_RECIPE, "a vanilla recipe");

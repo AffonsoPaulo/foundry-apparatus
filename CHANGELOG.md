@@ -7,6 +7,11 @@ before 1.0.0, any release may change the pack format without a migration.
 
 ### Added
 
+- **JEI.** Every machine gets a recipe category in Just Enough Items, with its item as catalyst, items and fluids as
+  ingredients, other resources as text, and tooltips for chances, per-tick rates and kept inputs. The "+" button moves
+  a recipe's items from the player's inventory into the open machine; the server checks the move with the same rules
+  as a manual click, each craft is all-or-nothing, and Shift moves up to 64 crafts. Grid recipes and item machines
+  don't offer it yet.
 - **Ars Nouveau Source.** With Ars Nouveau installed, machines can hold `foundry_apparatus:source` storages. Nearby
   Source jars feed them every `integrations.ars_nouveau.source_transfer_interval_ticks` within
   `integrations.ars_nouveau.source_provider_radius` (within the storage's direction, exposure and per-tick input limit);
