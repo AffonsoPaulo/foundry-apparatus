@@ -51,11 +51,44 @@ public record ApparatusDefinition(
                 upgrades, ProcessingRules.DEFAULT, startupFieldsDigest);
     }
 
-    /** Upgrade slots, parallelism and overclock (parallelism/overclock are phase-gated {@code scaling}). */
+    /**
+     * Upgrade slots, which upgrades go in and how many of each, parallelism and overclock (parallelism/overclock are
+     * phase-gated {@code scaling}).
+     *
+     * @param accepts the upgrade items (ids or tags) this machine takes; empty means every upgrade of the pack
+     * @param maxPerUpgrade how many of one upgrade the machine holds at most, all slots together; empty means no limit
+     *     beyond the slots
+     * @param upgradeLimits per-upgrade limits, winning over {@code maxPerUpgrade}
+     */
     public record UpgradeConfig(int slots, int maxParallelism, Optional<String> overclockPreset,
-            OptionalDouble speedPerTier, OptionalDouble costPerTier, OptionalInt maxTiers) {
+            OptionalDouble speedPerTier, OptionalDouble costPerTier, OptionalInt maxTiers,
+            List<StorageSlotSpec.ResourceRef> accepts, OptionalInt maxPerUpgrade, java.util.Map<Identifier, Integer> upgradeLimits) {
         public static final UpgradeConfig NONE = new UpgradeConfig(0, 1, Optional.empty(), OptionalDouble.empty(),
                 OptionalDouble.empty(), OptionalInt.empty());
+
+        public UpgradeConfig(int slots, int maxParallelism, Optional<String> overclockPreset,
+                OptionalDouble speedPerTier, OptionalDouble costPerTier, OptionalInt maxTiers) {
+            this(slots, maxParallelism, overclockPreset, speedPerTier, costPerTier, maxTiers, List.of(), OptionalInt.empty(), java.util.Map.of());
+        }
+
+        public UpgradeConfig {
+            accepts = List.copyOf(accepts);
+            upgradeLimits = java.util.Map.copyOf(upgradeLimits);
+        }
+
+        /** How many of {@code upgrade} the machine may hold, all slots together ({@link Long#MAX_VALUE} without a limit). */
+        public long limitOf(Identifier upgrade) {
+            Integer own = upgradeLimits.get(upgrade);
+            if (own != null) {
+                return own;
+            }
+            return maxPerUpgrade.isPresent() ? maxPerUpgrade.getAsInt() : Long.MAX_VALUE;
+        }
+
+        /** Whether this machine takes {@code upgrade}, given how to test a reference (tags need the game's tag data). */
+        public boolean takes(Identifier upgrade, java.util.function.Predicate<StorageSlotSpec.ResourceRef> matches) {
+            return accepts.isEmpty() || accepts.stream().anyMatch(matches);
+        }
     }
 
     public ApparatusDefinition {

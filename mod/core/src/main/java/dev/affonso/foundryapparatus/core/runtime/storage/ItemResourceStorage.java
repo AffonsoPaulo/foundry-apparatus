@@ -29,11 +29,20 @@ public final class ItemResourceStorage extends ResourceStorage {
     private final OptionalLong slotLimit;
     private final Predicate<ItemVariant> filter;
     private final boolean forbidNestedApparatusItems;
+    /** How many of one item the whole storage may hold (upgrade limits); unlimited for ordinary storages. */
+    private final java.util.function.ToLongFunction<ItemVariant> variantLimit;
     private long total;
 
     public ItemResourceStorage(String storageId, StorageSlotSpec.Direction direction, int slots, OptionalLong slotLimit,
             Predicate<ItemVariant> filter, boolean forbidNestedApparatusItems) {
+        this(storageId, direction, slots, slotLimit, filter, forbidNestedApparatusItems, v -> Long.MAX_VALUE);
+    }
+
+    /** As above, with a limit on how many of one item the storage holds across all its slots. */
+    public ItemResourceStorage(String storageId, StorageSlotSpec.Direction direction, int slots, OptionalLong slotLimit,
+            Predicate<ItemVariant> filter, boolean forbidNestedApparatusItems, java.util.function.ToLongFunction<ItemVariant> variantLimit) {
         super(storageId, ResourceTypeDescriptor.ITEM, direction);
+        this.variantLimit = variantLimit;
         if (slots < 1) {
             throw new IllegalArgumentException("slots must be >= 1");
         }
@@ -94,7 +103,8 @@ public final class ItemResourceStorage extends ResourceStorage {
             return 0;
         }
         long limit = slotLimitFor(variant);
-        long remaining = count;
+        long remaining = Math.min(count, roomFor(variant, -1));
+        long wanted = remaining;
         for (int pass = 0; pass < 2 && remaining > 0; pass++) {
             for (int i = 0; i < variants.length && remaining > 0; i++) {
                 boolean candidate = pass == 0 ? variant.equals(variants[i]) : variants[i] == null;
@@ -112,7 +122,7 @@ public final class ItemResourceStorage extends ResourceStorage {
                 }
             }
         }
-        long inserted = count - remaining;
+        long inserted = wanted - remaining;
         if (inserted > 0 && !simulate) {
             total = Math.addExact(total, inserted);
             mutated();
@@ -172,6 +182,24 @@ public final class ItemResourceStorage extends ResourceStorage {
         return Optional.of(new ItemStackValue(variants[index], counts[index]));
     }
 
+    /**
+     * How many more of {@code variant} the storage may take under its per-item limit, not counting slot {@code except}
+     * ({@code -1} counts every slot).
+     */
+    public long roomFor(ItemVariant variant, int except) {
+        long limit = variantLimit.applyAsLong(variant);
+        if (limit == Long.MAX_VALUE) {
+            return Long.MAX_VALUE;
+        }
+        long held = 0;
+        for (int i = 0; i < variants.length; i++) {
+            if (i != except && variant.equals(variants[i])) {
+                held += counts[i];
+            }
+        }
+        return Math.max(0, limit - held);
+    }
+
     /** Inserts into one slot: the slot's own item, or any accepted item into an empty slot. */
     public long insertIntoSlot(int index, ItemVariant variant, long count, boolean simulate) {
         requirePositive(count);
@@ -179,7 +207,7 @@ public final class ItemResourceStorage extends ResourceStorage {
                 || variants[index] != null && !variants[index].equals(variant)) {
             return 0;
         }
-        long put = Math.min(count, slotLimitFor(variant) - counts[index]);
+        long put = Math.min(Math.min(count, slotLimitFor(variant) - counts[index]), roomFor(variant, -1));
         if (put <= 0) {
             return 0;
         }
@@ -220,7 +248,8 @@ public final class ItemResourceStorage extends ResourceStorage {
             ItemStackValue s = stack.get();
             // Taking some of what a slot already holds is always allowed, even if the filter changed since it was stored.
             boolean decrease = s.variant().equals(variants[index]) && s.count() <= counts[index];
-            if (s.count() < 1 || !decrease && (!accepts(s.variant()) || s.count() > slotLimitFor(s.variant()))) {
+            if (s.count() < 1 || !decrease && (!accepts(s.variant()) || s.count() > slotLimitFor(s.variant())
+                    || s.count() > roomFor(s.variant(), index))) {
                 return false;
             }
         }
@@ -283,10 +312,12 @@ public final class ItemResourceStorage extends ResourceStorage {
                 long index = asLong(entry.get("slot"));
                 long placed = 0;
                 if (index >= 0 && index < variants.length && variants[(int) index] == null) {
-                    placed = Math.min(count, slotLimitFor(variant));
-                    variants[(int) index] = variant;
-                    counts[(int) index] = placed;
-                    total = Math.addExact(total, placed);
+                    placed = Math.min(Math.min(count, slotLimitFor(variant)), roomFor(variant, -1));
+                    if (placed > 0) {
+                        variants[(int) index] = variant;
+                        counts[(int) index] = placed;
+                        total = Math.addExact(total, placed);
+                    }
                 }
                 addOverflow(overflow, variant, count - placed);
             }
@@ -298,7 +329,8 @@ public final class ItemResourceStorage extends ResourceStorage {
                 }
                 long count = asLong(entry.get("count"));
                 requirePositive(count);
-                long placed = count == 0 ? 0 : placeLoaded(variant, count);
+                long allowed = Math.min(count, roomFor(variant, -1));
+                long placed = allowed == 0 ? 0 : placeLoaded(variant, allowed);
                 addOverflow(overflow, variant, count - placed);
             }
         }

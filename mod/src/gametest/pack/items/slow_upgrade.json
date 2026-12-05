@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "id": "fatest:slow_upgrade",
+  "display_name": "Slow Upgrade",
+  "kind": "upgrade",
+  "upgrade": {
+    "speed": -0.5
+  }
+}

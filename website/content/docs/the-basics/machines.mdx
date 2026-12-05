@@ -285,12 +285,36 @@ An upgrade is an item of kind `upgrade`, declared in your pack's `items` folder.
 
 How upgrades add up:
 
-- Each slot holds one stack of one upgrade, and **every item of the stack counts**. Four speed upgrades of `0.25` double the speed. Use `max_stack_size` to limit how many fit in a slot.
+- Each slot holds one stack of one upgrade, and **every item of the stack counts**. Four speed upgrades of `0.25` double the speed. Use `max_stack_size` to limit how many fit in a slot, or the machine's limits below to cap the machine as a whole.
 - Different upgrades add together.
 - The speed never goes below 10% of normal, and the energy multiplier stays between 10% and 10 times.
 - Changes apply right away, even in the middle of a recipe. The time already spent counts, and the rest goes faster or slower. Taking speed upgrades out can't undo a finished recipe.
 
 Players see the effects in the upgrade's tooltip, like "+25% speed".
+
+### Choosing which upgrades a machine takes
+
+By default, every upgrade of your pack fits every machine with upgrade slots. Three optional fields narrow that down:
+
+```json
+"upgrades": {
+  "slots": 4,
+  "accepts": [
+    "mypack:speed_upgrade",
+    "#mypack:energy_upgrades"
+  ],
+  "max_per_upgrade": 8,
+  "upgrade_limits": {
+    "mypack:speed_upgrade": 4
+  }
+}
+```
+
+- `accepts` lists the upgrades the machine takes, by item id or `#tag`. Anything else is refused, in the screen and by commands alike. Leave it out to take every upgrade.
+- `max_per_upgrade` caps how many of **one** upgrade the machine holds, counting every slot together. `8` behaves like Mekanism, where a machine takes at most 8 of each upgrade.
+- `upgrade_limits` sets a cap per upgrade, and wins over `max_per_upgrade`. A limit of `0` refuses that upgrade on this machine.
+
+The screen follows the same rules: a slot stops taking more as soon as the machine is at its limit, so the item never bounces back to the player.
 
 Upgrade slots are separate from the machine's [storages](/docs/the-basics/storages):
 
@@ -301,7 +325,7 @@ Upgrade slots are separate from the machine's [storages](/docs/the-basics/storag
 
 Because of that, `upgrades` is a reserved name: no storage can have the id `upgrades`.
 
-`upgrades` can change with `/reload`. If a reload gives a machine fewer slots, the upgrades that no longer fit **drop next to the machine**, like items popping out of a full container:
+`upgrades` can change with `/reload`. If a reload gives a machine fewer slots, a lower limit or a shorter `accepts` list, the upgrades that no longer fit **drop next to the machine**, like items popping out of a full container:
 
 - A machine that's loaded drops them right away.
 - A machine in a chunk nobody is near drops them when its chunk loads again.

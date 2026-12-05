@@ -146,7 +146,10 @@ public final class UpgradeGameTests {
         helper.succeed();
     }
 
-    /** A save with more upgrades than the slots hold (as after a reload with fewer slots): the excess drops at the machine. */
+    /**
+     * A save with more upgrades than the machine holds (as after a reload with fewer slots or a lower limit): the excess
+     * drops at the machine. The mixer has 1 slot and takes at most 8 of one upgrade.
+     */
     @GameTest(template = "empty_3x3x3")
     public static void upgradesThatNoLongerFitDropNextToTheMachine(GameTestHelper helper) {
         SingleApparatusBlockEntity entity = mixer(helper);
@@ -157,14 +160,59 @@ public final class UpgradeGameTests {
                 java.util.Map.of("slot", 0L, "variant", variant, "count", 16L),
                 java.util.Map.of("slot", 1L, "variant", variant, "count", 5L)))));
         instance.loadTree(tree); // the mixer has 1 slot: slot 1 does not exist any more
-        helper.assertTrue(instance.hasPreservedUpgrades(), "the 5 extra upgrades wait to be dropped");
+        helper.assertTrue(instance.hasPreservedUpgrades(), "the 13 extra upgrades wait to be dropped");
         helper.succeedWhen(() -> {
             List<ItemEntity> drops = helper.getLevel().getEntitiesOfClass(ItemEntity.class, new AABB(helper.absolutePos(POS)).inflate(3));
             int dropped = drops.stream().filter(e -> e.getItem().is(speedUpgrade())).mapToInt(e -> e.getItem().getCount()).sum();
-            helper.assertTrue(dropped == 5, "the 5 extra upgrades drop next to the mixer, got " + dropped);
-            helper.assertTrue(instance.upgrades().orElseThrow().totalCount() == 16, "the 16 installed ones stay");
+            helper.assertTrue(dropped == 13, "the 13 extra upgrades (8 over the limit, 5 without a slot) drop next to the mixer, got " + dropped);
+            helper.assertTrue(instance.upgrades().orElseThrow().totalCount() == 8, "the 8 allowed ones stay");
             helper.assertTrue(!instance.hasPreservedUpgrades(), "nothing stays hidden in the save");
         });
+    }
+
+    /** A saved upgrade the machine no longer accepts (its accepts list changed) drops instead of staying installed. */
+    @GameTest(template = "empty_3x3x3")
+    public static void upgradesTheMachineNoLongerAcceptsDrop(GameTestHelper helper) {
+        SingleApparatusBlockEntity entity = mixer(helper);
+        ApparatusInstance instance = entity.instance().orElseThrow();
+        var slow = MinecraftVariants.toVariant(new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.parse("fatest:slow_upgrade"))),
+                helper.getLevel().registryAccess());
+        java.util.Map<String, Object> tree = new java.util.LinkedHashMap<>(instance.saveTree(3955));
+        tree.put("storages", java.util.Map.of(ApparatusInstance.UPGRADES, java.util.Map.of("slots", List.of(
+                java.util.Map.of("slot", 0L, "variant", slow, "count", 3L)))));
+        instance.loadTree(tree);
+        helper.succeedWhen(() -> {
+            List<ItemEntity> drops = helper.getLevel().getEntitiesOfClass(ItemEntity.class, new AABB(helper.absolutePos(POS)).inflate(3));
+            int dropped = drops.stream()
+                    .filter(e -> BuiltInRegistries.ITEM.getKey(e.getItem().getItem()).toString().equals("fatest:slow_upgrade"))
+                    .mapToInt(e -> e.getItem().getCount()).sum();
+            helper.assertTrue(dropped == 3, "the 3 refused upgrades drop, got " + dropped);
+            helper.assertTrue(instance.upgrades().orElseThrow().isEmpty(), "none stays installed");
+        });
+    }
+
+    /** The mixer takes only the speed upgrade, and at most 8 of it, in its storage and through its screen. */
+    @GameTest(template = "empty_3x3x3")
+    public static void aMachineTakesOnlyItsUpgradesAndUpToItsLimit(GameTestHelper helper) {
+        SingleApparatusBlockEntity entity = mixer(helper);
+        var slots = entity.instance().orElseThrow().upgrades().orElseThrow();
+        var slow = MinecraftVariants.toVariant(new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.parse("fatest:slow_upgrade"))),
+                helper.getLevel().registryAccess());
+        helper.assertTrue(slots.insert(slow, 1, false) == 0, "an upgrade the mixer does not accept is refused");
+        var speed = MinecraftVariants.toVariant(new ItemStack(speedUpgrade()), helper.getLevel().registryAccess());
+        helper.assertTrue(slots.insert(speed, 16, false) == 8, "only 8 speed upgrades go in: " + slots.totalCount());
+        net.minecraft.server.level.ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        BlockPos at = helper.absolutePos(POS.east());
+        player.setPos(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
+        RuntimeMenu menu = RuntimeMenu.server(11, player.getInventory(), entity).orElseThrow();
+        player.containerMenu = menu;
+        net.minecraft.world.inventory.Slot slot = menu.slots.stream().filter(x -> x instanceof dev.affonso.foundryapparatus.mod.menu.StorageSlot s
+                && s.storageId().equals(ApparatusInstance.UPGRADES)).findFirst().orElseThrow();
+        helper.assertTrue(slot.getMaxStackSize(new ItemStack(speedUpgrade())) == 8, "the screen slot says the same: "
+                + slot.getMaxStackSize(new ItemStack(speedUpgrade())));
+        helper.assertTrue(!slot.mayPlace(new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.parse("fatest:slow_upgrade")))),
+                "and refuses the other upgrade");
+        helper.succeed();
     }
 
     @GameTest(template = "empty_3x3x3")

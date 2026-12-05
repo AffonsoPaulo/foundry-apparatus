@@ -65,9 +65,13 @@ public final class ApparatusRuntimeEngine {
         if (slots <= 0) {
             return null;
         }
+        ApparatusDefinition.UpgradeConfig config = definition.upgrades();
         return new dev.affonso.foundryapparatus.core.runtime.storage.ItemResourceStorage(ApparatusInstance.UPGRADES,
                 dev.affonso.foundryapparatus.core.model.StorageSlotSpec.Direction.BOTH, slots, java.util.OptionalLong.empty(),
-                v -> upgrades.isUpgrade(v.id()), definition.carrier() instanceof ItemCarrier);
+                v -> upgrades.isUpgrade(v.id()) && config.takes(v.id(), ref -> storageFactory.matches(v, ref)),
+                definition.carrier() instanceof ItemCarrier,
+                // an upgrade the machine no longer takes (after a reload) has no room, so it drops like any excess
+                v -> config.takes(v.id(), ref -> storageFactory.matches(v, ref)) ? config.limitOf(v.id()) : 0);
     }
 
     /** Creates an instance with one storage per declared storage of a natively supported type. */
