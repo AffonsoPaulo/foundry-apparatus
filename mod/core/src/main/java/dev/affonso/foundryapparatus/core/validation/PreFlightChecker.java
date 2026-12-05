@@ -88,7 +88,8 @@ public final class PreFlightChecker {
                 .forEach(r -> craftable.add(((AcquisitionCraftingRecipe) r).result()));
         for (ApparatusDefinition machine : machines.values()) {
             SourceSpan root = machine.header().source();
-            boolean hasRecipe = machineRecipes.stream().anyMatch(r -> r.machines().contains(machine.id()));
+            boolean hasRecipe = machineRecipes.stream().anyMatch(r -> r.machines().contains(machine.id()))
+                    || recipes.stream().anyMatch(r -> r instanceof RecipeDefinition.RecipeImport ri && ri.machines().contains(machine.id()));
             boolean hasLogic = machine.logic().isPresent() || !machine.logicRefs().isEmpty();
             if (!hasRecipe && !hasLogic) {
                 ctx.out().report(DiagnosticCodes.FA_PF_003, at(root, "id"), Map.of("machine", machine.id()));

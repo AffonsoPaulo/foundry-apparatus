@@ -1,0 +1,186 @@
+package dev.affonso.foundryapparatus.core.loader;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import dev.affonso.foundryapparatus.core.api.Identifier;
+import dev.affonso.foundryapparatus.core.loader.RecipeImporter.Choice;
+import dev.affonso.foundryapparatus.core.loader.RecipeImporter.MachineShape;
+import dev.affonso.foundryapparatus.core.loader.RecipeImporter.Outcome;
+import dev.affonso.foundryapparatus.core.loader.RecipeImporter.SourceRecipe;
+import dev.affonso.foundryapparatus.core.model.LoadSnapshot;
+import dev.affonso.foundryapparatus.core.model.RecipeDefinition.RecipeImport;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Optional;
+import java.util.OptionalDouble;
+import java.util.OptionalInt;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+/** Recipe imports (T058, FR-045): reading the definition and converting source recipes exactly. */
+class RecipeImporterTest {
+
+    @TempDir
+    Path temp;
+
+    private int counter;
+
+    private static final String MACHINE = """
+            {"schema_version": 1, "id": "mypack:oven", "display_name": "Oven", "carrier": {"type": "single_block"},
+             "storages": [
+               {"id": "input", "resource_type": "foundry_apparatus:item", "slots": 2, "direction": "in"},
+               {"id": "output", "resource_type": "foundry_apparatus:item", "slots": 1, "direction": "out"},
+               {"id": "xp", "resource_type": "foundry_apparatus:xp", "capacity": 100, "direction": "out"},
+               {"id": "energy", "resource_type": "foundry_apparatus:energy", "capacity": 1000, "direction": "in"}]}
+            """;
+
+    private LoadSnapshot load(String importBody) throws IOException {
+        Path root = temp.resolve("pack" + counter++);
+        Files.createDirectories(root.resolve("machines"));
+        Files.createDirectories(root.resolve("recipes"));
+        Files.writeString(root.resolve("machines/oven.json"), MACHINE, StandardCharsets.UTF_8);
+        Files.writeString(root.resolve("recipes/oven_smelting.json"), """
+                {"schema_version": 1, "id": "mypack:oven_smelting", "type": "foundry_apparatus:recipe_import", %s}
+                """.formatted(importBody), StandardCharsets.UTF_8);
+        return new FoundryPackLoader().loadStartup(root, LoadEnvironment.defaults(), DefensiveLimits.defaults());
+    }
+
+    private RecipeImport imp(String body) throws IOException {
+        LoadSnapshot s = load(body);
+        return (RecipeImport) s.reloadable().recipes().get(Identifier.parse("mypack:oven_smelting"));
+    }
+
+    private static List<String> problems(LoadSnapshot s) {
+        return s.diagnostics().stream().filter(d -> d.isError() || d.code().startsWith("FA-PF"))
+                .map(d -> d.code() + " " + d.location().fieldPath() + " " + d.message()).toList();
+    }
+
+    private static Choice item(String id) {
+        return new Choice(Identifier.parse(id), false);
+    }
+
+    private static SourceRecipe cooking(String id, List<List<Choice>> ingredients, String result, double xp) {
+        return new SourceRecipe(Identifier.parse(id), ingredients, false, Optional.of(Identifier.parse(result)), 1, false,
+                OptionalInt.of(200), OptionalDouble.of(xp));
+    }
+
+    private static final MachineShape OVEN = new MachineShape(2, true);
+
+    private static Outcome convert(RecipeImport imp, SourceRecipe... sources) {
+        return RecipeImporter.convert(imp, List.of(sources), (s, tag) -> tag.path().equals("ingots") && s.result().orElseThrow().path().endsWith("_ingot"), OVEN);
+    }
+
+    @Test
+    void aCookingRecipeBecomesAnExactMachineRecipe() throws IOException {
+        RecipeImport imp = imp("""
+                "source": "minecraft:smelting", "machines": ["mypack:oven"], "duration": {"multiplier": 0.5},
+                "inputs": [{"type": "foundry_apparatus:energy", "amount": 20, "consumption": "per_tick"}]""");
+        Outcome o = convert(imp, cooking("minecraft:iron_ingot_from_ore", List.of(List.of(item("minecraft:iron_ore"))), "minecraft:iron_ingot", 0.699999988079071));
+        assertEquals(1, o.recipes().size());
+        assertEquals(Identifier.parse("mypack:oven_smelting/minecraft/iron_ingot_from_ore"), o.recipes().get(0).id());
+        String json = o.recipes().get(0).json();
+        assertTrue(json.contains("\"priority\":-1000") && json.contains("\"duration\":100"), json);
+        assertTrue(json.contains("{\"type\":\"foundry_apparatus:item\",\"id\":\"minecraft:iron_ore\",\"amount\":1}"), json);
+        assertTrue(json.contains("\"consumption\":\"per_tick\""), "extra inputs are added: " + json);
+        assertTrue(json.contains("{\"type\":\"foundry_apparatus:xp\",\"amount\":0.7}"), "experience rounded to thousandths: " + json);
+    }
+
+    @Test
+    void choicesExpandIdenticalPositionsMergeAndTagsStayTags() throws IOException {
+        RecipeImport imp = imp("\"source\": \"minecraft:smelting\", \"machines\": [\"mypack:oven\"]");
+        Outcome o = convert(imp,
+                cooking("minecraft:nugget", List.of(List.of(item("minecraft:iron_sword"), item("minecraft:iron_axe"))), "minecraft:iron_nugget", 0.1),
+                cooking("minecraft:charcoal", List.of(List.of(new Choice(Identifier.parse("minecraft:logs"), true))), "minecraft:charcoal", 0.15),
+                cooking("minecraft:pair", List.of(List.of(item("minecraft:stick")), List.of(), List.of(item("minecraft:stick"))), "minecraft:torch", 0));
+        List<String> ids = o.recipes().stream().map(g -> g.id().path()).toList();
+        assertEquals(List.of("oven_smelting/minecraft/charcoal", "oven_smelting/minecraft/nugget_1", "oven_smelting/minecraft/nugget_2",
+                "oven_smelting/minecraft/pair"), ids);
+        assertTrue(o.recipes().get(0).json().contains("\"tag\":\"minecraft:logs\""));
+        assertTrue(o.recipes().get(1).json().contains("minecraft:iron_sword") && o.recipes().get(2).json().contains("minecraft:iron_axe"));
+        assertTrue(o.recipes().get(3).json().contains("\"id\":\"minecraft:stick\",\"amount\":2"), "two stick positions, one entry of 2");
+        assertFalse(o.recipes().get(3).json().contains("foundry_apparatus:xp"), "no experience output for 0 experience");
+    }
+
+    @Test
+    void recipesThatCannotBeConvertedExactlyAreLeftOutByReason() throws IOException {
+        RecipeImport imp = imp("\"source\": \"minecraft:smelting\", \"machines\": [\"mypack:oven\"]");
+        List<Choice> many = java.util.stream.IntStream.range(0, 9).mapToObj(i -> item("minecraft:item_" + i)).toList();
+        List<Choice> other = java.util.stream.IntStream.range(0, 9).mapToObj(i -> item("minecraft:other_" + i)).toList();
+        Outcome o = convert(imp,
+                new SourceRecipe(Identifier.parse("a:custom"), List.of(List.of()), true, Optional.of(Identifier.parse("a:x")), 1, false, OptionalInt.of(10), OptionalDouble.empty()),
+                new SourceRecipe(Identifier.parse("a:no_result"), List.of(List.of(item("a:y"))), false, Optional.empty(), 0, false, OptionalInt.of(10), OptionalDouble.empty()),
+                new SourceRecipe(Identifier.parse("a:potion"), List.of(List.of(item("a:y"))), false, Optional.of(Identifier.parse("a:p")), 1, true, OptionalInt.of(10), OptionalDouble.empty()),
+                new SourceRecipe(Identifier.parse("a:no_time"), List.of(List.of(item("a:y"))), false, Optional.of(Identifier.parse("a:p")), 1, false, OptionalInt.empty(), OptionalDouble.empty()),
+                cooking("a:three_inputs", List.of(List.of(item("a:a")), List.of(item("a:b")), List.of(item("a:c"))), "a:r", 0),
+                cooking("a:combinations", List.of(many, other), "a:r", 0));
+        assertEquals(List.of(), o.recipes());
+        assertEquals(6, o.leftOut().size(), o.leftOut().toString());
+        assertTrue(o.leftOut().keySet().stream().anyMatch(k -> k.contains("custom ingredients")));
+        assertTrue(o.leftOut().keySet().stream().anyMatch(k -> k.contains("no standard result")));
+        assertTrue(o.leftOut().keySet().stream().anyMatch(k -> k.contains("data components")));
+        assertTrue(o.leftOut().keySet().stream().anyMatch(k -> k.contains("no cooking time")));
+        assertTrue(o.leftOut().keySet().stream().anyMatch(k -> k.contains("2 item input slot")));
+        assertTrue(o.leftOut().keySet().stream().anyMatch(k -> k.contains("combinations")));
+    }
+
+    @Test
+    void includeExcludeLimitAndFixedDuration() throws IOException {
+        RecipeImport imp = imp("""
+                "source": "minecraft:smelting", "machines": ["mypack:oven"], "duration": 40, "limit": 1,
+                "include": ["@minecraft", "#c:ingots"], "exclude": ["minecraft:skip_me"]""");
+        Outcome o = convert(imp,
+                cooking("minecraft:a_first", List.of(List.of(item("a:x"))), "minecraft:stone", 0),
+                cooking("minecraft:skip_me", List.of(List.of(item("a:x"))), "minecraft:stone", 0),
+                cooking("othermod:gold", List.of(List.of(item("a:x"))), "othermod:gold_ingot", 0),
+                cooking("othermod:dust", List.of(List.of(item("a:x"))), "othermod:dust", 0));
+        assertEquals(List.of("oven_smelting/minecraft/a_first"), o.recipes().stream().map(g -> g.id().path()).toList());
+        assertTrue(o.recipes().get(0).json().contains("\"duration\":40"));
+        assertEquals(java.util.Map.of("over the import's limit of 1", 1), o.leftOut(),
+                "only the gold ingot recipe (passed the #tag include) went over the limit; the excluded one never counts");
+    }
+
+    @Test
+    void noExperienceOutputWhenAMachineHasNoExperienceStorage() throws IOException {
+        RecipeImport imp = imp("\"source\": \"minecraft:smelting\", \"machines\": [\"mypack:oven\"]");
+        Outcome o = RecipeImporter.convert(imp, List.of(cooking("minecraft:x", List.of(List.of(item("a:x"))), "a:y", 1.0)),
+                (s, t) -> false, new MachineShape(1, false));
+        assertFalse(o.recipes().get(0).json().contains("foundry_apparatus:xp"));
+    }
+
+    @Test
+    void theDefinitionIsValidated() throws IOException {
+        assertEquals(List.of(), problems(load("\"source\": \"minecraft:smelting\", \"machines\": [\"mypack:oven\"]")),
+                "a machine whose only recipes come from an import is not reported as having none");
+        List<String> bad = problems(load("""
+                "source": "minecraft:smelting", "machines": ["mypack:oven"], "duration": {"multiplier": 0},
+                "include": ["not an id"]"""));
+        assertTrue(bad.stream().anyMatch(m -> m.contains("multiplier")), bad.toString());
+        assertTrue(bad.stream().anyMatch(m -> m.contains("include")), bad.toString());
+        List<String> unknown = problems(load("\"source\": \"minecraft:smelting\", \"machines\": [\"mypack:nope\"]"));
+        assertTrue(unknown.stream().anyMatch(m -> m.contains("machines") && m.contains("mypack:nope")), unknown.toString());
+    }
+
+    @Test
+    void recipesThatCouldNeverRunAreLeftOut() throws IOException {
+        RecipeImport imp = imp("\"source\": \"minecraft:stonecutting\", \"machines\": [\"mypack:oven\"], \"duration\": 20");
+        java.util.Set<String> taken = new java.util.HashSet<>();
+        Outcome o = RecipeImporter.convert(imp, List.of(
+                cooking("minecraft:stone_slab", List.of(List.of(item("minecraft:stone"))), "minecraft:stone_slab", 0),
+                cooking("minecraft:stone_bricks", List.of(List.of(item("minecraft:stone"))), "minecraft:stone_bricks", 0),
+                cooking("minecraft:sticks", List.of(List.of(item("minecraft:oak_planks")), List.of(item("minecraft:oak_planks"))), "minecraft:stick", 0),
+                cooking("minecraft:plate", List.of(List.of(item("minecraft:oak_planks")), List.of(), List.of(item("minecraft:oak_planks"))), "minecraft:plate", 0)),
+                (s, t) -> false, OVEN, taken);
+        assertEquals(List.of("oven_smelting/minecraft/plate", "oven_smelting/minecraft/stone_bricks"),
+                o.recipes().stream().map(g -> g.id().path()).toList(), "the first by id wins: sticks and the plate are both two planks");
+        assertEquals(2, o.leftOut().values().stream().mapToInt(Integer::intValue).sum(), o.leftOut().toString());
+        assertTrue(o.leftOut().keySet().stream().anyMatch(k -> k.contains("same inputs")), o.leftOut().toString());
+        Outcome again = RecipeImporter.convert(imp, List.of(cooking("other:slab", List.of(List.of(item("minecraft:stone"))), "a:b", 0)),
+                (s, t) -> false, OVEN, taken);
+        assertEquals(List.of(), again.recipes(), "an earlier import already gives the machine those inputs");
+    }
+}

@@ -4,57 +4,129 @@
   "title": "Foundry Apparatus v1 - recipe",
   "description": "Machine recipe or acquisition crafting recipe (foundry_apparatus/recipes/, or data/<namespace>/recipe/ in datapacks).",
   "type": "object",
-  "allOf": [{ "$ref": "common.schema.json#/$defs/definition_header" }],
-  "required": ["type"],
+  "allOf": [
+    {
+      "$ref": "common.schema.json#/$defs/definition_header"
+    }
+  ],
+  "required": [
+    "type"
+  ],
   "properties": {
-    "type": { "enum": ["foundry_apparatus:machine_recipe", "foundry_apparatus:crafting_shaped", "foundry_apparatus:crafting_shapeless"] },
-    "enabled": { "type": "boolean", "default": true }
+    "type": {
+      "enum": [
+        "foundry_apparatus:machine_recipe",
+        "foundry_apparatus:crafting_shaped",
+        "foundry_apparatus:crafting_shapeless",
+        "foundry_apparatus:recipe_import"
+      ]
+    },
+    "enabled": {
+      "type": "boolean",
+      "default": true
+    }
   },
   "oneOf": [
-    { "$ref": "#/$defs/machine_recipe" },
-    { "$ref": "#/$defs/crafting_shaped" },
-    { "$ref": "#/$defs/crafting_shapeless" }
+    {
+      "$ref": "#/$defs/machine_recipe"
+    },
+    {
+      "$ref": "#/$defs/crafting_shaped"
+    },
+    {
+      "$ref": "#/$defs/crafting_shapeless"
+    },
+    {
+      "$ref": "#/$defs/recipe_import"
+    }
   ],
   "unevaluatedProperties": false,
   "$defs": {
     "machine_recipe": {
       "type": "object",
-      "required": ["type", "machines", "duration", "inputs", "outputs"],
+      "required": [
+        "type",
+        "machines",
+        "duration",
+        "inputs",
+        "outputs"
+      ],
       "properties": {
-        "type": { "const": "foundry_apparatus:machine_recipe" },
-        "priority": { "description": "Higher runs first; ties broken by id.", "type": "integer", "default": 0 },
-        "machines": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "common.schema.json#/$defs/identifier" } },
-        "duration": { "description": "Duration in ticks.", "type": "integer", "minimum": 1 },
-        "inputs": { "type": "array", "items": { "$ref": "common.schema.json#/$defs/resource_amount" } },
+        "type": {
+          "const": "foundry_apparatus:machine_recipe"
+        },
+        "priority": {
+          "description": "Higher runs first; ties broken by id.",
+          "type": "integer",
+          "default": 0
+        },
+        "machines": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "common.schema.json#/$defs/identifier"
+          }
+        },
+        "duration": {
+          "description": "Duration in ticks.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "inputs": {
+          "type": "array",
+          "items": {
+            "$ref": "common.schema.json#/$defs/resource_amount"
+          }
+        },
         "outputs": {
           "description": "Outputs produced on completion: a resource amount (always produced, or rolled independently with 'chance'), or a one_of group (exactly one of its results, or none).",
           "type": "array",
           "items": {
             "anyOf": [
-              { "$ref": "common.schema.json#/$defs/resource_amount" },
-              { "$ref": "#/$defs/output_group" }
+              {
+                "$ref": "common.schema.json#/$defs/resource_amount"
+              },
+              {
+                "$ref": "#/$defs/output_group"
+              }
             ]
           }
         },
-        "conditions": { "type": "array", "items": { "$ref": "common.schema.json#/$defs/typed_entry" } }
+        "conditions": {
+          "type": "array",
+          "items": {
+            "$ref": "common.schema.json#/$defs/typed_entry"
+          }
+        }
       }
     },
     "output_group": {
       "description": "Exactly one result is picked per completion: each result's 'chance' is an exclusive slice of one roll (percent, decimals allowed); the slices must sum to at most 100 and the remainder produces nothing. An optional group 'chance' first decides whether the group rolls at all.",
       "type": "object",
-      "required": ["one_of"],
+      "required": [
+        "one_of"
+      ],
       "properties": {
         "one_of": {
           "type": "array",
           "minItems": 1,
           "items": {
             "allOf": [
-              { "$ref": "common.schema.json#/$defs/resource_amount" },
-              { "required": ["chance"] }
+              {
+                "$ref": "common.schema.json#/$defs/resource_amount"
+              },
+              {
+                "required": [
+                  "chance"
+                ]
+              }
             ]
           }
         },
-        "chance": { "$ref": "common.schema.json#/$defs/chance" }
+        "chance": {
+          "$ref": "common.schema.json#/$defs/chance"
+        }
       },
       "additionalProperties": false
     },
@@ -63,35 +135,173 @@
     },
     "result": {
       "type": "object",
-      "required": ["id"],
+      "required": [
+        "id"
+      ],
       "properties": {
-        "id": { "$ref": "common.schema.json#/$defs/identifier" },
-        "count": { "type": "integer", "minimum": 1, "maximum": 99, "default": 1 },
-        "components": { "$ref": "common.schema.json#/$defs/components_patch" }
+        "id": {
+          "$ref": "common.schema.json#/$defs/identifier"
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 99,
+          "default": 1
+        },
+        "components": {
+          "$ref": "common.schema.json#/$defs/components_patch"
+        }
       },
       "additionalProperties": false
     },
     "crafting_shaped": {
       "type": "object",
-      "required": ["type", "pattern", "key", "result"],
+      "required": [
+        "type",
+        "pattern",
+        "key",
+        "result"
+      ],
       "properties": {
-        "type": { "const": "foundry_apparatus:crafting_shaped" },
-        "pattern": { "type": "array", "minItems": 1, "maxItems": 3, "items": { "type": "string", "minLength": 1, "maxLength": 3 } },
+        "type": {
+          "const": "foundry_apparatus:crafting_shaped"
+        },
+        "pattern": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 3,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 3
+          }
+        },
         "key": {
           "type": "object",
-          "propertyNames": { "type": "string", "pattern": "^[^ ]$" },
-          "additionalProperties": { "$ref": "#/$defs/ingredient" }
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^[^ ]$"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/ingredient"
+          }
         },
-        "result": { "$ref": "#/$defs/result" }
+        "result": {
+          "$ref": "#/$defs/result"
+        }
       }
     },
     "crafting_shapeless": {
       "type": "object",
-      "required": ["type", "ingredients", "result"],
+      "required": [
+        "type",
+        "ingredients",
+        "result"
+      ],
       "properties": {
-        "type": { "const": "foundry_apparatus:crafting_shapeless" },
-        "ingredients": { "type": "array", "minItems": 1, "maxItems": 9, "items": { "$ref": "#/$defs/ingredient" } },
-        "result": { "$ref": "#/$defs/result" }
+        "type": {
+          "const": "foundry_apparatus:crafting_shapeless"
+        },
+        "ingredients": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 9,
+          "items": {
+            "$ref": "#/$defs/ingredient"
+          }
+        },
+        "result": {
+          "$ref": "#/$defs/result"
+        }
+      }
+    },
+    "recipe_import": {
+      "type": "object",
+      "required": [
+        "type",
+        "source",
+        "machines"
+      ],
+      "description": "Turns every recipe of another recipe type (any mod's) into machine recipes for the given machines.",
+      "properties": {
+        "type": {
+          "const": "foundry_apparatus:recipe_import"
+        },
+        "source": {
+          "type": "string",
+          "description": "The recipe type to read, e.g. minecraft:smelting."
+        },
+        "machines": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "common.schema.json#/$defs/identifier"
+          }
+        },
+        "duration": {
+          "description": "Ticks for every imported recipe, or {\"multiplier\": n} to scale the source's cooking time. Defaults to the source's cooking time.",
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 1
+            },
+            {
+              "type": "object",
+              "required": [
+                "multiplier"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "multiplier": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "maximum": 1000
+                }
+              }
+            }
+          ]
+        },
+        "inputs": {
+          "type": "array",
+          "description": "Added to every imported recipe (energy per tick, a fluid...), written like machine recipe inputs.",
+          "items": {
+            "$ref": "common.schema.json#/$defs/resource_amount"
+          }
+        },
+        "experience": {
+          "type": "boolean",
+          "default": true,
+          "description": "Whether the source's experience becomes an experience output (only when every machine has an experience output storage)."
+        },
+        "include": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^(@[a-z0-9_.-]+|#?[a-z0-9_.-]+:[a-z0-9_./-]+)$"
+          },
+          "description": "Recipe ids, '@namespace' (every recipe of that namespace) or '#tag' (recipes whose result is in that item tag)."
+        },
+        "exclude": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^(@[a-z0-9_.-]+|#?[a-z0-9_.-]+:[a-z0-9_./-]+)$"
+          },
+          "description": "Recipe ids, '@namespace' (every recipe of that namespace) or '#tag' (recipes whose result is in that item tag)."
+        },
+        "priority": {
+          "type": "integer",
+          "default": -1000,
+          "description": "Priority of the imported recipes; below hand-written recipes (0) by default."
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000,
+          "default": 2000,
+          "description": "At most this many recipes are made."
+        }
       }
     }
   }

@@ -131,6 +131,14 @@ public final class ExternalReferences {
                     SourceSpan root = cr.header().source();
                     add(refs, packIds, Kind.ITEM, cr.result(), root.withFieldPath(JsonPointer.child(JsonPointer.child(root.fieldPath(), "result"), "id")), key);
                 }
+                case RecipeDefinition.RecipeImport ri -> {
+                    for (ResourceEntry e : ri.extraInputs()) {
+                        e.resource().ifPresent(r -> {
+                            kindFor(e.type(), r.tag()).ifPresent(k -> add(refs, packIds, k, r.id(), r.span(), key));
+                            addComponents(refs, r.components(), key);
+                        });
+                    }
+                }
             }
         }
         return refs;
@@ -173,6 +181,7 @@ public final class ExternalReferences {
                     cr.ingredients().forEach(r -> use(uses, r.components(), false, key));
                     use(uses, cr.resultComponents(), true, key);
                 }
+                case RecipeDefinition.RecipeImport ri -> ri.extraInputs().forEach(e -> e.resource().ifPresent(r -> use(uses, r.components(), false, key)));
             }
         }
         return uses;

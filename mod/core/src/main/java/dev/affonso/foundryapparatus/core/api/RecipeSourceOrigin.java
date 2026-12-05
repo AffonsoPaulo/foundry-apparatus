@@ -5,5 +5,7 @@ public enum RecipeSourceOrigin {
     PACK_FOLDER,
     DATAPACK,
     KUBEJS,
-    CRAFTTWEAKER
+    CRAFTTWEAKER,
+    /** Made from another recipe type by a {@code foundry_apparatus:recipe_import}. */
+    IMPORT
 }

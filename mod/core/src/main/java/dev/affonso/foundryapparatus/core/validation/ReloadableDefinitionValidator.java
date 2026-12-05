@@ -36,6 +36,7 @@ public final class ReloadableDefinitionValidator {
     public static final String MACHINE_RECIPE = "foundry_apparatus:machine_recipe";
     public static final String CRAFTING_SHAPED = "foundry_apparatus:crafting_shaped";
     public static final String CRAFTING_SHAPELESS = "foundry_apparatus:crafting_shapeless";
+    public static final String RECIPE_IMPORT = "foundry_apparatus:recipe_import";
 
     private final ValidationContext ctx;
     private final DefinitionReader reader;
@@ -68,13 +69,14 @@ public final class ReloadableDefinitionValidator {
             parts.ifPresent(p -> identity.checkDeclaration(p.id(), root, relativePath));
         }
         r.allow("type", "enabled");
-        Optional<String> type = r.enumValue("type", true, List.of(MACHINE_RECIPE, CRAFTING_SHAPED, CRAFTING_SHAPELESS));
+        Optional<String> type = r.enumValue("type", true, List.of(MACHINE_RECIPE, CRAFTING_SHAPED, CRAFTING_SHAPELESS, RECIPE_IMPORT));
         boolean enabled = r.bool("enabled", true);
         RecipeBody body = null;
         if (type.isPresent()) {
             body = switch (type.get()) {
                 case MACHINE_RECIPE -> machineRecipeBody(r);
                 case CRAFTING_SHAPED -> shapedBody(r);
+                case RECIPE_IMPORT -> importBody(r);
                 default -> shapelessBody(r);
             };
         }
@@ -126,6 +128,76 @@ public final class ReloadableDefinitionValidator {
         }
         return (header, enabled) -> new MachineRecipe(header, enabled, priority, machines,
                 (int) duration.orElse(1), inputs, outputs, groups, conditions);
+    }
+
+    /** {@code foundry_apparatus:recipe_import}: which recipe type to read, for which machines, and how to adjust it. */
+    private RecipeBody importBody(ObjectReader r) {
+        r.allow("source", "machines", "duration", "inputs", "experience", "include", "exclude", "priority", "limit");
+        Optional<Identifier> source = r.identifier("source", true);
+        List<Identifier> machines = r.identifiers("machines", true);
+        if (r.raw("machines").orElse(null) instanceof JsonValue.JsonArray a && a.elements().isEmpty()) {
+            r.domain("machines", "[]", "at least one machine");
+        }
+        java.util.OptionalInt ticks = java.util.OptionalInt.empty();
+        OptionalDouble multiplier = OptionalDouble.empty();
+        Optional<JsonValue> duration = r.raw("duration");
+        if (duration.isPresent()) {
+            if (duration.get() instanceof JsonValue.JsonNumber) {
+                OptionalLong t = r.integer("duration", false, 1, Integer.MAX_VALUE);
+                if (t.isPresent()) {
+                    ticks = java.util.OptionalInt.of((int) t.getAsLong());
+                }
+            } else if (duration.get() instanceof JsonObject d) {
+                ObjectReader dr = r.child(d).allow("multiplier");
+                OptionalDouble m = dr.number("multiplier", true);
+                dr.finish();
+                if (m.isPresent() && (m.getAsDouble() <= 0 || m.getAsDouble() > 1000)) {
+                    dr.domain("multiplier", String.valueOf(m.getAsDouble()), "a number above 0 and at most 1000");
+                } else {
+                    multiplier = m;
+                }
+            } else {
+                ctx.out().report(DiagnosticCodes.FA_SCH_002, duration.get().span(),
+                        Map.of("field", "duration", "expected", "ticks (integer) or {\"multiplier\": number}"));
+            }
+        }
+        List<ObjectReader> inputReaders = r.objects("inputs", false);
+        List<ResourceEntry> extra = resourceEntries(inputReaders, false);
+        List<String> extraJson = inputReaders.stream().map(o -> dev.affonso.foundryapparatus.core.json.StrictJsonWriter.write(o.object())).toList();
+        boolean experience = r.bool("experience", true);
+        List<String> include = filters(r, "include");
+        List<String> exclude = filters(r, "exclude");
+        int priority = (int) r.integer("priority", false, Integer.MIN_VALUE, Integer.MAX_VALUE).orElse(RecipeDefinition.RecipeImport.DEFAULT_PRIORITY);
+        int limit = (int) r.integer("limit", false, 1, RecipeDefinition.RecipeImport.MAX_LIMIT).orElse(2000);
+        java.util.OptionalInt fixedTicks = ticks;
+        OptionalDouble mult = multiplier;
+        return (header, enabled) -> new RecipeDefinition.RecipeImport(header, enabled, source.orElseThrow(), machines, fixedTicks, mult,
+                extra, extraJson, experience, include, exclude, priority, limit);
+    }
+
+    /** Recipe ids, {@code @namespace} or {@code #result_tag}. */
+    private List<String> filters(ObjectReader r, String field) {
+        List<String> out = new ArrayList<>();
+        Optional<JsonValue> raw = r.raw(field);
+        if (raw.isEmpty()) {
+            return out;
+        }
+        if (!(raw.get() instanceof JsonValue.JsonArray array)) {
+            ctx.out().report(DiagnosticCodes.FA_SCH_002, raw.get().span(), Map.of("field", field, "expected", "array of strings"));
+            return out;
+        }
+        for (JsonValue v : array.elements()) {
+            String text = v instanceof JsonString s ? s.value() : "";
+            boolean ok = text.startsWith("@") ? text.length() > 1 && text.substring(1).matches("[a-z0-9_.-]+")
+                    : Identifier.tryParse(text.startsWith("#") ? text.substring(1) : text).isPresent();
+            if (!ok) {
+                ctx.out().report(DiagnosticCodes.FA_SCH_004, v.span(), Map.of("field", field, "value", "'" + text + "'",
+                        "constraint", "a recipe id, '@namespace' or '#result_item_tag'"));
+                continue;
+            }
+            out.add(text);
+        }
+        return out;
     }
 
     /**

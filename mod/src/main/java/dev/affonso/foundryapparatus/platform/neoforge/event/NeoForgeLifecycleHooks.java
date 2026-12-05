@@ -66,6 +66,9 @@ public final class NeoForgeLifecycleHooks {
         });
         NeoForgeWorldEventHooks.register();
         NeoForge.EVENT_BUS.addListener(AddReloadListenerEvent.class, e -> e.addListener(new FoundryReloadListener()));
+        // A JSON list of items is a NeoForge compound ingredient: recipe imports read its parts as plain choices.
+        dev.affonso.foundryapparatus.mod.recipe.RecipeImports.compoundParts(i -> i.getCustomIngredient()
+                instanceof net.neoforged.neoforge.common.crafting.CompoundIngredient compound ? java.util.Optional.of(compound.children()) : java.util.Optional.empty());
         // Tags load before the runtime exists at startup, so check once the server is up and again after each /reload.
         NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.server.ServerStartedEvent.class,
                 e -> dev.affonso.foundryapparatus.platform.neoforge.capability.XpFluids.reportUnresolved());

@@ -107,6 +107,8 @@ public final class VirtualServerDataPack {
         return switch (recipe) {
             case MachineRecipe machine -> Optional.ofNullable(snapshot.reloadable().packFolderRecipeJson().get(id));
             case AcquisitionCraftingRecipe crafting -> crafting(crafting, registeredItem);
+            // Imports are not game recipes: the runtime turns them into machine recipes once the game's recipes are loaded.
+            case dev.affonso.foundryapparatus.core.model.RecipeDefinition.RecipeImport imported -> Optional.empty();
         };
     }
 

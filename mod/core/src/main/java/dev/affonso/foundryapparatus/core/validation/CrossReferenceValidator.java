@@ -163,6 +163,16 @@ public final class CrossReferenceValidator {
         Set<String> disabled = new TreeSet<>();
         Set<Identifier> invalidRecipes = new TreeSet<>();
         for (RecipeDefinition recipe : recipes) {
+            if (recipe instanceof RecipeDefinition.RecipeImport ri) {
+                SourceSpan at = ri.header().source();
+                for (int i = 0; i < ri.machines().size(); i++) {
+                    if (!machinesById.containsKey(ri.machines().get(i))) {
+                        vocabulary.reportUnknown("machine", ri.machines().get(i).toString(), ids(machinesById.keySet()),
+                                at.withFieldPath(JsonPointer.child(JsonPointer.child(at.fieldPath(), "machines"), i)));
+                    }
+                }
+                continue;
+            }
             if (!(recipe instanceof MachineRecipe mr)) {
                 continue;
             }
