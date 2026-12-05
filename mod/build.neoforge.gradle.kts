@@ -93,9 +93,19 @@ val gametest: SourceSet = sourceSets.create("gametest") {
     runtimeClasspath += sourceSets.main.get().output + coreMain.output
 }
 
+// A stand-in addon (its own mod, fa_test_addon) that GameTests use to exercise the public extension API through real
+// discovery (spec 004 T001a/T007a). Loaded only by the GameTest server; never packaged in the mod jar.
+val testaddon: SourceSet = sourceSets.create("testaddon") {
+    java.srcDir(rootProject.file("src/testaddon/java"))
+    resources.srcDir(rootProject.file("src/testaddon/resources"))
+    compileClasspath += sourceSets.main.get().output + coreMain.output
+    runtimeClasspath += sourceSets.main.get().output + coreMain.output
+}
+
 neoForge {
     version = sc.properties["deps.neo_loader"]
     addModdingDependenciesTo(gametest)
+    addModdingDependenciesTo(testaddon)
 
     mods {
         register(sc.properties["mod.id"]) {
@@ -103,16 +113,21 @@ neoForge {
             sourceSet(coreMain)
             sourceSet(gametest)
         }
+        register("fa_test_addon") {
+            sourceSet(testaddon)
+        }
     }
 
     runs {
         register("client") {
             gameDirectory = file("../../run/")
             client()
+            loadedMods = listOf(mods.getByName(sc.properties["mod.id"]!!)) // never the test addon
         }
         register("server") {
             gameDirectory = file("../../run/")
             server()
+            loadedMods = listOf(mods.getByName(sc.properties["mod.id"]!!))
         }
         // ./gradlew ":1.21.1-neoforge:runGameTestServer" — runs every GameTest and exits (non-zero on failure).
         register("gameTestServer") {
@@ -126,6 +141,7 @@ neoForge {
         register("vanillaCatalog") {
             type = "gameTestServer"
             sourceSet = gametest
+            loadedMods = listOf(mods.getByName(sc.properties["mod.id"]!!))
             gameDirectory = file("../../run/vanilla-catalog/")
             systemProperty("neoforge.enabledGameTestNamespaces", "foundry_apparatus_catalog")
             systemProperty("foundryapparatus.vanillaCatalog.out", vanillaCatalogFile.absolutePath)

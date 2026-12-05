@@ -1,0 +1,19 @@
+modLoader = "javafml"
+loaderVersion = "[1,)"
+license = "MIT"
+
+# A stand-in addon used only by the GameTest server (spec 004 T001a / T007a). It is never part of the released jar.
+[[mods]]
+modId = "fa_test_addon"
+version = "0.0.0"
+displayName = "Foundry Apparatus Test Addon"
+description = '''
+Registers a resource type and a condition through the public extension API, for Foundry Apparatus's own tests.
+'''
+
+[[dependencies.fa_test_addon]]
+modId = "foundry_apparatus"
+type = "required"
+versionRange = "[0,)"
+ordering = "AFTER"
+side = "BOTH"
