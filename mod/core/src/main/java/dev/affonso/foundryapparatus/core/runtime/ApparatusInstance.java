@@ -334,13 +334,23 @@ public final class ApparatusInstance {
     /** Upgrade items changed; recomputed by the host through {@code UpgradeModifierAggregator}. */
     public void setModifiers(ScalingProfile newModifiers) {
         applyCapacity(newModifiers.capacity());
+        if (!appliedVariableBonus.equals(newModifiers.variableBonus())) {
+            Map<String, Double> before = appliedVariableBonus;
+            appliedVariableBonus = newModifiers.variableBonus();
+            applyVariableBonus(before, appliedVariableBonus);
+            callbacks.onPersistDirty();
+        }
         if (!modifiers.equals(newModifiers)) {
-            ScalingProfile before = modifiers;
             modifiers = newModifiers;
-            applyVariableBonus(before.variableBonus(), newModifiers.variableBonus());
             wake();
         }
     }
+
+    /**
+     * The variable bonus last applied to the variables, saved with the machine: loading compares the installed upgrades
+     * against it, so a variable logic moved while the upgrades were in keeps its saved value.
+     */
+    private Map<String, Double> appliedVariableBonus = Map.of();
 
     /**
      * Upgrades with {@code variables}: each number variable whose bonus changed is set to its default plus the new bonus
@@ -642,6 +652,9 @@ public final class ApparatusInstance {
         if (logicLight >= 0) {
             out.put("light", logicLight);
         }
+        if (!appliedVariableBonus.isEmpty()) {
+            out.put("upgrade_variables", new java.util.TreeMap<String, Object>(appliedVariableBonus));
+        }
         return out;
     }
 
@@ -730,6 +743,15 @@ public final class ApparatusInstance {
         logicRedstone = clampLevel(e.logicOutputs().get("redstone"));
         logicRedstoneTicks = logicRedstone < 0 ? 0 : Math.max(0, e.logicOutputs().get("redstone_ticks") instanceof Number n ? n.intValue() : 0);
         logicLight = clampLevel(e.logicOutputs().get("light"));
+        Map<String, Double> applied = new java.util.TreeMap<>();
+        if (e.logicOutputs().get("upgrade_variables") instanceof Map<?, ?> saved) {
+            saved.forEach((k, v) -> {
+                if (k instanceof String name && v instanceof Number n && Double.isFinite(n.doubleValue())) {
+                    applied.put(name, n.doubleValue());
+                }
+            });
+        }
+        appliedVariableBonus = Map.copyOf(applied);
         unknownEnvelopeKeys = new LinkedHashMap<>(e.unknownKeys());
         activeRecipe = e.activeRecipe();
         preservedStorages.clear();
