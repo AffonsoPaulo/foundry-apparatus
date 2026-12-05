@@ -131,7 +131,7 @@ class LogicAndCrossRefTest {
         String rules = """
                 {"schema_version": 1, "id": "mypack:rules", "rules": [
                   {"id": "heat", "trigger": {"type": "recipe_completed"},
-                   "conditions": [{"type": "variable_compare", "params": {"variable": "heat", "operator": "<", "value": 100}}],
+                   "conditions": [{"type": "variable_compare", "params": {"variable": "heat", "op": "lt", "value": 100}}],
                    "actions": [{"type": "add_variable", "params": {"variable": "heat", "amount": 5}}],
                    "else_actions": [{"type": "set_variable", "params": {"variable": "on", "value": false}}]}]}
                 """;
@@ -139,7 +139,7 @@ class LogicAndCrossRefTest {
                 {"schema_version": 1, "id": "mypack:graph", "node_graph": {
                   "nodes": [{"id": "t", "kind": "trigger", "type": "foundry_apparatus:recipe_completed"},
                             {"id": "c", "kind": "condition", "type": "foundry_apparatus:variable_compare",
-                             "params": {"variable": "heat", "operator": "<", "value": 100}},
+                             "params": {"variable": "heat", "op": "lt", "value": 100}},
                             {"id": "a", "kind": "action", "type": "foundry_apparatus:add_variable", "params": {"variable": "heat", "amount": 5}},
                             {"id": "e", "kind": "action", "type": "foundry_apparatus:set_variable", "params": {"variable": "on", "value": false}}],
                   "edges": [{"from": "t", "to": "c"}, {"from": "c", "from_port": "true", "to": "a"}, {"from": "c", "from_port": "false", "to": "e"}]}}
@@ -178,11 +178,11 @@ class LogicAndCrossRefTest {
     void paramsAreValidatedAgainstDescriptors() {
         logicOnMixer("""
                 [{"id": "r", "trigger": {"type": "recipe_completed", "params": {"recipee": "mypack:x"}},
-                  "conditions": [{"type": "variable_compare", "params": {"variable": "heat", "operator": "=>", "value": 1}}],
+                  "conditions": [{"type": "variable_compare", "params": {"variable": "heat", "op": "=>", "value": 1}}],
                   "actions": [{"type": "set_variable", "params": {"value": 1}}]}]
                 """);
         assertEquals(List.of("/logic/rules/0/trigger/params/recipee"), pointers("FA-SCH-011"));
-        assertEquals(List.of("/logic/rules/0/conditions/0/params/operator"), pointers("FA-SCH-004"));
+        assertEquals(List.of("/logic/rules/0/conditions/0/params/op"), pointers("FA-SCH-004"));
         assertEquals(List.of("/logic/rules/0/actions/0/params/variable"), pointers("FA-SCH-002"));
     }
 
@@ -190,14 +190,14 @@ class LogicAndCrossRefTest {
     void variableReferencesAndTypes() {
         logicOnMixer("""
                 [{"id": "r", "trigger": {"type": "recipe_completed"},
-                  "conditions": [{"type": "variable_compare", "params": {"variable": "mode", "operator": ">", "value": "eco"}}],
+                  "conditions": [{"type": "variable_compare", "params": {"variable": "mode", "op": "gt", "value": "eco"}}],
                   "actions": [{"type": "set_variable", "params": {"variable": "heat", "value": "hot"}},
                               {"type": "add_variable", "params": {"variable": "on", "amount": 1}},
                               {"type": "set_variable", "params": {"variable": "heta", "value": 1}},
                               {"type": "set_variable", "params": {"variable": "mode", "value": "turbo"}}]}]
                 """);
-        assertEquals(List.of("/logic/rules/0/conditions/0/params/operator", "/logic/rules/0/actions/0/params/value",
-                "/logic/rules/0/actions/1/params/variable"), pointers("FA-REF-002"));
+        assertEquals(List.of("/logic/rules/0/conditions/0/params/op", "/logic/rules/0/actions/0/params/value",
+                "/logic/rules/0/actions/1/params/amount", "/logic/rules/0/actions/1/params/variable"), pointers("FA-REF-002"));
         ValidationDiagnostic unknown = withCode("FA-REF-001").get(0);
         assertEquals("/logic/rules/0/actions/2/params/variable", unknown.location().fieldPath());
         assertEquals("Did you mean 'heat'?", unknown.suggestion().orElseThrow());
@@ -287,7 +287,7 @@ class LogicAndCrossRefTest {
         String graph = """
                 {"schema_version": 1, "id": "mypack:g", "node_graph": {
                   "nodes": [{"id": "t", "kind": "trigger", "type": "recipe_completed"},
-                            {"id": "c", "kind": "condition", "type": "variable_compare", "params": {"variable": "heat", "operator": "<", "value": 1}},
+                            {"id": "c", "kind": "condition", "type": "variable_compare", "params": {"variable": "heat", "op": "lt", "value": 1}},
                             {"id": "a", "kind": "action", "type": "set_variable", "params": {"variable": "on", "value": true}},
                             {"id": "a", "kind": "action", "type": "set_variable", "params": {"variable": "on", "value": true}}],
                   "edges": [{"from": "t", "to": "c"}, {"from": "c", "to": "a"}, {"from": "a", "to": "t"}, {"from": "x", "to": "a"}]}}

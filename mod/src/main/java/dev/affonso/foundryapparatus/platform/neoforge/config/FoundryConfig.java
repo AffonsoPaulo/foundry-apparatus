@@ -18,6 +18,7 @@ public final class FoundryConfig {
     private static final ModConfigSpec.IntValue MAX_ITEM_STATE_BYTES;
     private static final ModConfigSpec.BooleanValue SERVER_WRITE_ENABLED;
     private static final ModConfigSpec.IntValue DELTA_SYNC_INTERVAL;
+    private static final java.util.Map<String, ModConfigSpec.IntValue> LOGIC_LIMITS = new java.util.LinkedHashMap<>();
 
     static {
         ModConfigSpec.Builder startup = new ModConfigSpec.Builder();
@@ -27,6 +28,7 @@ public final class FoundryConfig {
         SERVER_WRITE_ENABLED = server.comment(MODEL.commandsServerWriteEnabled.comment())
                 .define(MODEL.commandsServerWriteEnabled.path(), MODEL.commandsServerWriteEnabled.defaultValue());
         DELTA_SYNC_INTERVAL = intKey(server, MODEL.deltaSyncIntervalTicks);
+        MODEL.logicKeys.forEach(k -> LOGIC_LIMITS.put(k.path(), intKey(server, k)));
         SERVER = server.build();
     }
 
@@ -45,9 +47,14 @@ public final class FoundryConfig {
     /** Current values; defaults for a spec that is not loaded (SERVER outside a world). */
     public static RuntimeSettings settings() {
         RuntimeSettings d = RuntimeSettings.defaults();
+        java.util.Map<String, Integer> limits = new java.util.HashMap<>(d.logicLimits());
+        if (SERVER.isLoaded()) {
+            LOGIC_LIMITS.forEach((path, value) -> limits.put(path, value.getAsInt()));
+        }
         return new RuntimeSettings(
                 STARTUP.isLoaded() ? MAX_ITEM_STATE_BYTES.getAsInt() : d.maxItemStateBytes(),
                 SERVER.isLoaded() ? SERVER_WRITE_ENABLED.getAsBoolean() : d.serverWriteEnabled(),
-                SERVER.isLoaded() ? DELTA_SYNC_INTERVAL.getAsInt() : d.deltaSyncIntervalTicks());
+                SERVER.isLoaded() ? DELTA_SYNC_INTERVAL.getAsInt() : d.deltaSyncIntervalTicks(),
+                limits);
     }
 }

@@ -22,7 +22,7 @@
       "trigger": {
         "type": "foundry_apparatus:state_changed",
         "params": {
-          "state": "idle"
+          "to": "idle"
         }
       },
       "conditions": [
@@ -30,7 +30,7 @@
           "type": "foundry_apparatus:variable_compare",
           "params": {
             "variable": "heat",
-            "operator": ">",
+            "op": "gt",
             "value": 0
           }
         }

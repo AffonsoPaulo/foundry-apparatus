@@ -58,6 +58,10 @@ public final class VocabularyValidator {
 
     private static final Identifier ADD_VARIABLE = Identifier.of("foundry_apparatus", "add_variable");
     private static final Identifier VARIABLE_COMPARE = Identifier.of("foundry_apparatus", "variable_compare");
+    private static final Identifier VARIABLE_CHANGED = Identifier.of("foundry_apparatus", "variable_changed");
+    /** Built-in entries that only work on one variable type (contract schema-v1-vocabulary §4.2). */
+    private static final Map<String, String> NEEDS = Map.of("add_variable", "number", "subtract_variable", "number",
+            "clamp_variable", "number", "toggle_variable", "boolean", "cycle_variable", "string");
     private static final Identifier BUTTON_TOGGLE = Identifier.of("foundry_apparatus", "button_toggle");
     private static final Identifier VARIABLE_BAR = Identifier.of("foundry_apparatus", "variable_bar");
     private static final Identifier VARIABLE_TEXT = Identifier.of("foundry_apparatus", "variable_text");
@@ -242,13 +246,14 @@ public final class VocabularyValidator {
                 }
             });
         }
-        if (entry.type().equals(ADD_VARIABLE) && !(variable instanceof VariableDefinition.NumberVariable)) {
+        String needed = NEEDS.get(entry.type().path());
+        if (entry.type().namespace().equals("foundry_apparatus") && needed != null && !variable.typeName().equals(needed)) {
             mismatch(params.get("variable").map(JsonValue::span).orElse(entry.span()),
-                    "add_variable needs a number variable, '" + variable.name() + "' is " + variable.typeName(), "number");
+                    entry.type().path() + " needs a " + needed + " variable, '" + variable.name() + "' is " + variable.typeName(), needed);
         }
-        if (entry.type().equals(VARIABLE_COMPARE) && !(variable instanceof VariableDefinition.NumberVariable)
-                && params.get("operator").orElse(null) instanceof JsonString op && List.of("<", "<=", ">", ">=").contains(op.value())) {
-            mismatch(op.span(), "operator '" + op.value() + "' needs a number variable, '" + variable.name() + "' is "
+        if ((entry.type().equals(VARIABLE_COMPARE) || entry.type().equals(VARIABLE_CHANGED)) && !(variable instanceof VariableDefinition.NumberVariable)
+                && params.get("op").orElse(null) instanceof JsonString op && List.of("lt", "le", "gt", "ge").contains(op.value())) {
+            mismatch(op.span(), "op '" + op.value() + "' needs a number variable, '" + variable.name() + "' is "
                     + variable.typeName(), "number");
         }
     }

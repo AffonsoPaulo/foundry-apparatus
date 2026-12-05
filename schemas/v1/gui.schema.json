@@ -90,7 +90,11 @@
           "properties": {
             "numbers": {
               "description": "'full' (1,234,567, the default), 'compact' (1.23M, rounded down) or 'plain' (1234567).",
-              "enum": ["full", "compact", "plain"],
+              "enum": [
+                "full",
+                "compact",
+                "plain"
+              ],
               "default": "full"
             },
             "units": {
@@ -98,9 +102,18 @@
               "type": "object",
               "additionalProperties": false,
               "properties": {
-                "energy": { "type": "string", "maxLength": 32 },
-                "fluid": { "type": "string", "maxLength": 32 },
-                "xp": { "type": "string", "maxLength": 32 }
+                "energy": {
+                  "type": "string",
+                  "maxLength": 32
+                },
+                "fluid": {
+                  "type": "string",
+                  "maxLength": 32
+                },
+                "xp": {
+                  "type": "string",
+                  "maxLength": 32
+                }
               }
             }
           }
@@ -108,7 +121,9 @@
         "sounds": {
           "description": "What the screen's buttons and side faces sound like. false silences them; an object sets the click.",
           "oneOf": [
-            { "type": "boolean" },
+            {
+              "type": "boolean"
+            },
             {
               "type": "object",
               "additionalProperties": false,
@@ -117,8 +132,18 @@
                   "description": "A sound event id, or 'none'. Default minecraft:ui.button.click.",
                   "type": "string"
                 },
-                "volume": { "type": "number", "minimum": 0, "maximum": 1, "default": 1 },
-                "pitch": { "type": "number", "minimum": 0.5, "maximum": 2, "default": 1 }
+                "volume": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1,
+                  "default": 1
+                },
+                "pitch": {
+                  "type": "number",
+                  "minimum": 0.5,
+                  "maximum": 2,
+                  "default": 1
+                }
               }
             }
           ]
@@ -318,6 +343,42 @@
                 "properties": {
                   "marks": false
                 }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "type"
+            ],
+            "properties": {
+              "type": {
+                "const": "foundry_apparatus:button_toggle"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "type": "object",
+                "properties": {
+                  "operation": {
+                    "$ref": "#/$defs/button_operation"
+                  },
+                  "cooldown_ticks": {
+                    "type": "integer",
+                    "minimum": 2,
+                    "description": "Ticks between two clicks of one player; never below the server's gui.widget_trigger_cooldown_ticks (default 4)."
+                  },
+                  "label": {
+                    "type": "string"
+                  },
+                  "icon": {
+                    "$ref": "common.schema.json#/$defs/identifier"
+                  }
+                },
+                "additionalProperties": false
               }
             }
           }
@@ -678,6 +739,36 @@
           "pattern": "^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
         }
       }
+    },
+    "button_operation": {
+      "description": "What a button_toggle does when clicked (spec 003). The client only says which button was clicked; the server runs this operation from its own copy of the screen.",
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "foundry_apparatus:toggle_variable",
+            "foundry_apparatus:cycle_variable",
+            "foundry_apparatus:add_variable",
+            "foundry_apparatus:subtract_variable",
+            "foundry_apparatus:set_variable",
+            "foundry_apparatus:fire_trigger",
+            "toggle_variable",
+            "cycle_variable",
+            "add_variable",
+            "subtract_variable",
+            "set_variable",
+            "fire_trigger"
+          ]
+        },
+        "params": {
+          "type": "object",
+          "description": "The operation's parameters: 'amount' for add/subtract (clamped to the variable's range), 'value' for set_variable, 'reverse' for cycle_variable. The variable is the widget's target_binding."
+        }
+      },
+      "additionalProperties": false
     }
   }
 }

@@ -54,12 +54,18 @@ public final class VocabularyDescriptors {
      * A logic action.
      *
      * @param cosmetic whether the action is client-side cosmetic only (not persisted when delayed)
+     * @param worldModifying whether it changes the world around the machine (run with the owner's identity, denied without
+     *     an owner)
      */
-    public record ActionDescriptor(Identifier id, List<ParameterDescriptor> parameterSchema, boolean cosmetic)
+    public record ActionDescriptor(Identifier id, List<ParameterDescriptor> parameterSchema, boolean cosmetic, boolean worldModifying)
             implements VocabularyDescriptor {
         public ActionDescriptor {
             Objects.requireNonNull(id, "id");
             parameterSchema = List.copyOf(parameterSchema);
+        }
+
+        public ActionDescriptor(Identifier id, List<ParameterDescriptor> parameterSchema, boolean cosmetic) {
+            this(id, parameterSchema, cosmetic, false);
         }
 
         @Override

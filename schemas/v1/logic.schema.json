@@ -5,58 +5,140 @@
   "description": "Structured rules (When -> If -> Do) or a free node graph (foundry_apparatus/logic/ or embedded in a machine). Both compile to the same executable plan. Triggers, conditions and actions are an open vocabulary.",
   "type": "object",
   "allOf": [
-    { "$ref": "common.schema.json#/$defs/definition_header" },
-    { "$ref": "#/$defs/body" }
+    {
+      "$ref": "common.schema.json#/$defs/definition_header"
+    },
+    {
+      "$ref": "#/$defs/body"
+    }
   ],
   "unevaluatedProperties": false,
   "$defs": {
     "body": {
       "type": "object",
       "properties": {
-        "rules": { "type": "array", "items": { "$ref": "#/$defs/rule" } },
-        "node_graph": { "$ref": "#/$defs/node_graph" }
+        "rules": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/rule"
+          }
+        },
+        "node_graph": {
+          "$ref": "#/$defs/node_graph"
+        }
       },
       "oneOf": [
-        { "required": ["rules"], "not": { "required": ["node_graph"] } },
-        { "required": ["node_graph"], "not": { "required": ["rules"] } }
+        {
+          "required": [
+            "rules"
+          ],
+          "not": {
+            "required": [
+              "node_graph"
+            ]
+          }
+        },
+        {
+          "required": [
+            "node_graph"
+          ],
+          "not": {
+            "required": [
+              "rules"
+            ]
+          }
+        }
       ]
     },
     "inline_body": {
       "description": "Logic embedded in a machine definition.",
       "type": "object",
-      "allOf": [{ "$ref": "#/$defs/body" }],
+      "allOf": [
+        {
+          "$ref": "#/$defs/body"
+        }
+      ],
       "unevaluatedProperties": false
     },
     "rule": {
       "type": "object",
-      "required": ["id", "trigger", "actions"],
+      "required": [
+        "id",
+        "trigger",
+        "actions"
+      ],
       "properties": {
-        "id": { "$ref": "common.schema.json#/$defs/local_name" },
-        "trigger": { "$ref": "common.schema.json#/$defs/typed_entry" },
-        "conditions": { "type": "array", "items": { "$ref": "common.schema.json#/$defs/typed_entry" } },
-        "actions": { "type": "array", "minItems": 1, "items": { "$ref": "common.schema.json#/$defs/typed_entry" } },
-        "else_actions": { "type": "array", "items": { "$ref": "common.schema.json#/$defs/typed_entry" } },
+        "id": {
+          "$ref": "common.schema.json#/$defs/local_name"
+        },
+        "trigger": {
+          "$ref": "common.schema.json#/$defs/typed_entry"
+        },
+        "conditions": {
+          "type": "array",
+          "items": {
+            "$ref": "common.schema.json#/$defs/typed_entry"
+          }
+        },
+        "actions": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "common.schema.json#/$defs/typed_entry"
+          }
+        },
+        "else_actions": {
+          "type": "array",
+          "items": {
+            "$ref": "common.schema.json#/$defs/typed_entry"
+          }
+        },
         "delay": {
           "description": "Delay in ticks before the actions run (capped by runtime_defaults.maxDelayTicks).",
           "$ref": "common.schema.json#/$defs/ticks"
         },
-        "chance": { "$ref": "common.schema.json#/$defs/chance" }
+        "chance": {
+          "$ref": "common.schema.json#/$defs/chance"
+        }
       },
       "additionalProperties": false
     },
     "node_graph": {
       "type": "object",
-      "required": ["nodes", "edges"],
+      "required": [
+        "nodes",
+        "edges"
+      ],
       "properties": {
-        "nodes": { "type": "array", "items": { "$ref": "#/$defs/node" } },
-        "edges": { "type": "array", "items": { "$ref": "#/$defs/edge" } },
+        "nodes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/node"
+          }
+        },
+        "edges": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/edge"
+          }
+        },
         "ui_layout": {
           "description": "Editor positions per node id; ignored at runtime.",
           "type": "object",
           "additionalProperties": {
             "type": "object",
-            "required": ["x", "y"],
-            "properties": { "x": { "type": "number" }, "y": { "type": "number" } },
+            "required": [
+              "x",
+              "y"
+            ],
+            "properties": {
+              "x": {
+                "type": "number"
+              },
+              "y": {
+                "type": "number"
+              }
+            },
             "additionalProperties": false
           }
         }
@@ -66,25 +148,1984 @@
     "node": {
       "description": "Ports: trigger -> out; condition -> in, true, false; action -> in, out.",
       "type": "object",
-      "required": ["id", "kind", "type"],
+      "required": [
+        "id",
+        "kind",
+        "type"
+      ],
       "properties": {
-        "id": { "$ref": "common.schema.json#/$defs/local_name" },
-        "kind": { "enum": ["trigger", "condition", "action"] },
-        "type": { "$ref": "common.schema.json#/$defs/vocabulary_type" },
-        "params": { "type": "object" }
+        "id": {
+          "$ref": "common.schema.json#/$defs/local_name"
+        },
+        "kind": {
+          "enum": [
+            "trigger",
+            "condition",
+            "action"
+          ]
+        },
+        "type": {
+          "$ref": "common.schema.json#/$defs/vocabulary_type"
+        },
+        "params": {
+          "type": "object"
+        }
       },
       "additionalProperties": false
     },
     "edge": {
       "type": "object",
-      "required": ["from", "to"],
+      "required": [
+        "from",
+        "to"
+      ],
       "properties": {
-        "from": { "$ref": "common.schema.json#/$defs/local_name" },
-        "from_port": { "enum": ["out", "true", "false"], "default": "out" },
-        "to": { "$ref": "common.schema.json#/$defs/local_name" },
-        "to_port": { "const": "in", "default": "in" }
+        "from": {
+          "$ref": "common.schema.json#/$defs/local_name"
+        },
+        "from_port": {
+          "enum": [
+            "out",
+            "true",
+            "false"
+          ],
+          "default": "out"
+        },
+        "to": {
+          "$ref": "common.schema.json#/$defs/local_name"
+        },
+        "to_port": {
+          "const": "in",
+          "default": "in"
+        }
       },
       "additionalProperties": false
+    },
+    "trigger.recipe_started": {
+      "description": "Built-in trigger foundry_apparatus:recipe_started (spec 003).",
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "foundry_apparatus:recipe_started",
+            "recipe_started"
+          ]
+        },
+        "params": {
+          "type": "object",
+          "properties": {
+            "recipe": {
+              "$ref": "common.schema.json#/$defs/identifier"
+            }
+          },
+          "additionalProperties": false
+        }
+      }
+    },
+    "trigger.recipe_completed": {
+      "description": "Built-in trigger foundry_apparatus:recipe_completed (spec 003).",
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "foundry_apparatus:recipe_completed",
+            "recipe_completed"
+          ]
+        },
+        "params": {
+          "type": "object",
+          "properties": {
+            "recipe": {
+              "$ref": "common.schema.json#/$defs/identifier"
+            }
+          },
+          "additionalProperties": false
+        }
+      }
+    },
+    "trigger.state_changed": {
+      "description": "Built-in trigger foundry_apparatus:state_changed (spec 003).",
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "foundry_apparatus:state_changed",
+            "state_changed"
+          ]
+        },
+        "params": {
+          "type": "object",
+          "properties": {
+            "from": {
+              "enum": [
+                "idle",
+                "running",
+                "paused",
+                "errored"
+              ]
+            },
+            "to": {
+              "enum": [
+                "idle",
+                "running",
+                "paused",
+                "errored"
+              ]
+            }
+          },
+          "additionalProperties": false
+        }
+      }
+    },
+    "trigger.formed": {
+      "description": "Built-in trigger foundry_apparatus:formed (spec 003).",
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "foundry_apparatus:formed",
+            "formed"
+          ]
+        },
+        "params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        }
+      }
+    },
+    "trigger.disassembled": {
+      "description": "Built-in trigger foundry_apparatus:disassembled (spec 003).",
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "foundry_apparatus:disassembled",
+            "disassembled"
+          ]
+        },
+        "params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        }
+      }
+    },
+    "trigger.variable_changed": {
+      "description": "Built-in trigger foundry_apparatus:variable_changed (spec 003).",
+      "type": "object",
+      "required": [
+        "type",
+        "params"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "foundry_apparatus:variable_changed",
+            "variable_changed"
+          ]
+        },
+        "params": {
+          "type": "object",
+          "properties": {
+            "variable": {
+              "$ref": "common.schema.json#/$defs/local_name"
+            },
+            "op": {
+              "enum": [
+                "eq",
+                "ne",
+                "lt",
+                "le",
+                "gt",
+                "ge"
+              ]
+            },
+            "value": {
+              "type": [
+                "number",
+                "boolean",
+                "string"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "variable"
+          ]
+        }
+      }
+    },
+    "trigger.custom_event": {
+      "description": "Built-in trigger foundry_apparatus:custom_event (spec 003).",
+      "type": "object",
+      "required": [
+        "type",
+        "params"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "foundry_apparatus:custom_event",
+            "custom_event"
+          ]
+        },
+        "params": {
+          "type": "object",
+          "properties": {
+            "event": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "event"
+          ]
+        }
+      }
+    },
+    "trigger.interval": {
+      "description": "Built-in trigger foundry_apparatus:interval (spec 003).",
+      "type": "object",
+      "required": [
+        "type",
+        "params"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "foundry_apparatus:interval",
+            "interval"
+          ]
+        },
+        "params": {
+          "type": "object",
+          "properties": {
+            "period_ticks": {
+              "type": "integer",
+              "minimum": 20,
+              "maximum": 72000
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "period_ticks"
+          ]
+        }
+      }
+    },
+    "trigger.player_interact": {
+      "description": "Built-in trigger foundry_apparatus:player_interact (spec 003).",
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "foundry_apparatus:player_interact",
+            "player_interact"
+          ]
+        },
+        "params": {
+          "type": "object",
+          "properties": {
+            "item": {
+              "type": "string"
+            },
+            "sneaking": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        }
+      }
+    },
+    "trigger.item_used": {
+      "description": "Built-in trigger foundry_apparatus:item_used (spec 003).",
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "foundry_apparatus:item_used",
+            "item_used"
+          ]
+        },
+        "params": {
+          "type": "object",
+          "properties": {
+            "sneaking": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        }
+      }
+    },
+    "trigger.gui_button": {
+      "description": "Built-in trigger foundry_apparatus:gui_button (spec 003).",
+      "type": "object",
+      "required": [
+        "type",
+        "params"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "foundry_apparatus:gui_button",
+            "gui_button"
+          ]
+        },
+        "params": {
+          "type": "object",
+          "properties": {
+            "widget": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "widget"
+          ]
+        }
+      }
+    },
+    "trigger.redstone_changed": {
+      "description": "Built-in trigger foundry_apparatus:redstone_changed (spec 003).",
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "foundry_apparatus:redstone_changed",
+            "redstone_changed"
+          ]
+        },
+        "params": {
+          "type": "object",
+          "properties": {
+            "min": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 15
+            },
+            "max": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 15
+            },
+            "rising_edge": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        }
+      }
+    },
+    "trigger.neighbor_changed": {
+      "description": "Built-in trigger foundry_apparatus:neighbor_changed (spec 003).",
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "foundry_apparatus:neighbor_changed",
+            "neighbor_changed"
+          ]
+        },
+        "params": {
+          "type": "object",
+          "properties": {
+            "offset": {
+              "type": "array"
+            },
+            "block": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        }
+      }
+    },
+    "trigger.weather_changed": {
+      "description": "Built-in trigger foundry_apparatus:weather_changed (spec 003).",
+      "type": "object",
+      "required": [
+        "type",
+        "params"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "foundry_apparatus:weather_changed",
+            "weather_changed"
+          ]
+        },
+        "params": {
+          "type": "object",
+          "properties": {
+            "to": {
+              "enum": [
+                "clear",
+                "rain",
+                "thunder"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "to"
+          ]
+        }
+      }
+    },
+    "trigger.time_reached": {
+      "description": "Built-in trigger foundry_apparatus:time_reached (spec 003).",
+      "type": "object",
+      "required": [
+        "type",
+        "params"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "foundry_apparatus:time_reached",
+            "time_reached"
+          ]
+        },
+        "params": {
+          "type": "object",
+          "properties": {
+            "time_of_day": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 23999
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "time_of_day"
+          ]
+        }
+      }
+    },
+    "trigger.entity_in_area": {
+      "description": "Built-in trigger foundry_apparatus:entity_in_area (spec 003).",
+      "type": "object",
+      "required": [
+        "type",
+        "params"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "foundry_apparatus:entity_in_area",
+            "entity_in_area"
+          ]
+        },
+        "params": {
+          "type": "object",
+          "properties": {
+            "area": {
+              "type": "object"
+            },
+            "entity": {
+              "type": "string"
+            },
+            "min_count": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "check_interval_ticks": {
+              "type": "integer",
+              "minimum": 5,
+              "maximum": 72000
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "area"
+          ]
+        }
+      }
+    },
+    "trigger.item_thrown_in_area": {
+      "description": "Built-in trigger foundry_apparatus:item_thrown_in_area (spec 003).",
+      "type": "object",
+      "required": [
+        "type",
+        "params"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "foundry_apparatus:item_thrown_in_area",
+            "item_thrown_in_area"
+          ]
+        },
+        "params": {
+          "type": "object",
+          "properties": {
+            "area": {
+              "type": "object"
+            },
+            "item": {
+              "type": "string"
+            },
+            "fluid": {
+              "type": "string"
+            },
+            "check_interval_ticks": {
+              "type": "integer",
+              "minimum": 5,
+              "maximum": 72000
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "area"
+          ]
+        }
+      }
+    },
+    "trigger.falling_block_landed": {
+      "description": "Built-in trigger foundry_apparatus:falling_block_landed (spec 003).",
+      "type": "object",
+      "required": [
+        "type",
+        "params"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "foundry_apparatus:falling_block_landed",
+            "falling_block_landed"
+          ]
+        },
+        "params": {
+          "type": "object",
+          "properties": {
+            "area": {
+              "type": "object"
+            },
+            "block": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "area"
+          ]
+        }
+      }
+    },
+    "trigger.explosion_nearby": {
+      "description": "Built-in trigger foundry_apparatus:explosion_nearby (spec 003).",
+      "type": "object",
+      "required": [
+        "type",
+        "params"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "foundry_apparatus:explosion_nearby",
+            "explosion_nearby"
+          ]
+        },
+        "params": {
+          "type": "object",
+          "properties": {
+            "radius": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 32
+            },
+            "min_power": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "radius"
+          ]
+        }
+      }
+    },
+    "trigger.lightning_struck": {
+      "description": "Built-in trigger foundry_apparatus:lightning_struck (spec 003).",
+      "type": "object",
+      "required": [
+        "type",
+        "params"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "foundry_apparatus:lightning_struck",
+            "lightning_struck"
+          ]
+        },
+        "params": {
+          "type": "object",
+          "properties": {
+            "radius": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 32
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "radius"
+          ]
+        }
+      }
+    },
+    "condition.variable_compare": {
+      "description": "Built-in condition foundry_apparatus:variable_compare (spec 003).",
+      "type": "object",
+      "required": [
+        "type",
+        "params"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "foundry_apparatus:variable_compare",
+            "variable_compare"
+          ]
+        },
+        "params": {
+          "type": "object",
+          "properties": {
+            "variable": {
+              "$ref": "common.schema.json#/$defs/local_name"
+            },
+            "op": {
+              "enum": [
+                "eq",
+                "ne",
+                "lt",
+                "le",
+                "gt",
+                "ge"
+              ]
+            },
+            "value": {
+              "type": [
+                "number",
+                "boolean",
+                "string"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "variable",
+            "op",
+            "value"
+          ]
+        }
+      }
+    },
+    "condition.resource_amount": {
+      "description": "Built-in condition foundry_apparatus:resource_amount (spec 003).",
+      "type": "object",
+      "required": [
+        "type",
+        "params"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "foundry_apparatus:resource_amount",
+            "resource_amount"
+          ]
+        },
+        "params": {
+          "type": "object",
+          "properties": {
+            "storage": {
+              "type": "string"
+            },
+            "op": {
+              "enum": [
+                "eq",
+                "ne",
+                "lt",
+                "le",
+                "gt",
+                "ge"
+              ]
+            },
+            "value": {
+              "type": "number"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "storage",
+            "op",
+            "value"
+          ]
+        }
+      }
+    },
+    "condition.redstone_level": {
+      "description": "Built-in condition foundry_apparatus:redstone_level (spec 003).",
+      "type": "object",
+      "required": [
+        "type",
+        "params"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "foundry_apparatus:redstone_level",
+            "redstone_level"
+          ]
+        },
+        "params": {
+          "type": "object",
+          "properties": {
+            "op": {
+              "enum": [
+                "eq",
+                "ne",
+                "lt",
+                "le",
+                "gt",
+                "ge"
+              ]
+            },
+            "value": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 15
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "op",
+            "value"
+          ]
+        }
+      }
+    },
+    "condition.machine_state": {
+      "description": "Built-in condition foundry_apparatus:machine_state (spec 003).",
+      "type": "object",
+      "required": [
+        "type",
+        "params"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "foundry_apparatus:machine_state",
+            "machine_state"
+          ]
+        },
+        "params": {
+          "type": "object",
+          "properties": {
+            "is": {
+              "enum": [
+                "idle",
+                "running",
+                "paused",
+                "errored"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "is"
+          ]
+        }
+      }
+    },
+    "condition.formed": {
+      "description": "Built-in condition foundry_apparatus:formed (spec 003).",
+      "type": "object",
+      "required": [
+        "type",
+        "params"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "foundry_apparatus:formed",
+            "formed"
+          ]
+        },
+        "params": {
+          "type": "object",
+          "properties": {
+            "is": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "is"
+          ]
+        }
+      }
+    },
+    "condition.weather": {
+      "description": "Built-in condition foundry_apparatus:weather (spec 003).",
+      "type": "object",
+      "required": [
+        "type",
+        "params"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "foundry_apparatus:weather",
+            "weather"
+          ]
+        },
+        "params": {
+          "type": "object",
+          "properties": {
+            "is": {
+              "enum": [
+                "clear",
+                "rain",
+                "thunder"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "is"
+          ]
+        }
+      }
+    },
+    "condition.time_of_day": {
+      "description": "Built-in condition foundry_apparatus:time_of_day (spec 003).",
+      "type": "object",
+      "required": [
+        "type",
+        "params"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "foundry_apparatus:time_of_day",
+            "time_of_day"
+          ]
+        },
+        "params": {
+          "type": "object",
+          "properties": {
+            "min": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 23999
+            },
+            "max": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 23999
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "min",
+            "max"
+          ]
+        }
+      }
+    },
+    "condition.dimension": {
+      "description": "Built-in condition foundry_apparatus:dimension (spec 003).",
+      "type": "object",
+      "required": [
+        "type",
+        "params"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "foundry_apparatus:dimension",
+            "dimension"
+          ]
+        },
+        "params": {
+          "type": "object",
+          "properties": {
+            "dimension": {
+              "$ref": "common.schema.json#/$defs/identifier"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "dimension"
+          ]
+        }
+      }
+    },
+    "condition.biome": {
+      "description": "Built-in condition foundry_apparatus:biome (spec 003).",
+      "type": "object",
+      "required": [
+        "type",
+        "params"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "foundry_apparatus:biome",
+            "biome"
+          ]
+        },
+        "params": {
+          "type": "object",
+          "properties": {
+            "biome": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "biome"
+          ]
+        }
+      }
+    },
+    "condition.block_at": {
+      "description": "Built-in condition foundry_apparatus:block_at (spec 003).",
+      "type": "object",
+      "required": [
+        "type",
+        "params"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "foundry_apparatus:block_at",
+            "block_at"
+          ]
+        },
+        "params": {
+          "type": "object",
+          "properties": {
+            "offset": {
+              "type": "array"
+            },
+            "block": {
+              "type": "string"
+            },
+            "anchor": {
+              "enum": [
+                "machine",
+                "holder",
+                "target"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "offset",
+            "block"
+          ]
+        }
+      }
+    },
+    "condition.entity_count": {
+      "description": "Built-in condition foundry_apparatus:entity_count (spec 003).",
+      "type": "object",
+      "required": [
+        "type",
+        "params"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "foundry_apparatus:entity_count",
+            "entity_count"
+          ]
+        },
+        "params": {
+          "type": "object",
+          "properties": {
+            "area": {
+              "type": "object"
+            },
+            "entity": {
+              "type": "string"
+            },
+            "op": {
+              "enum": [
+                "eq",
+                "ne",
+                "lt",
+                "le",
+                "gt",
+                "ge"
+              ]
+            },
+            "value": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "area",
+            "op",
+            "value"
+          ]
+        }
+      }
+    },
+    "condition.all": {
+      "description": "Built-in condition foundry_apparatus:all (spec 003).",
+      "type": "object",
+      "required": [
+        "type",
+        "params"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "foundry_apparatus:all",
+            "all"
+          ]
+        },
+        "params": {
+          "type": "object",
+          "properties": {
+            "conditions": {
+              "type": "array"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "conditions"
+          ]
+        }
+      }
+    },
+    "condition.any": {
+      "description": "Built-in condition foundry_apparatus:any (spec 003).",
+      "type": "object",
+      "required": [
+        "type",
+        "params"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "foundry_apparatus:any",
+            "any"
+          ]
+        },
+        "params": {
+          "type": "object",
+          "properties": {
+            "conditions": {
+              "type": "array"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "conditions"
+          ]
+        }
+      }
+    },
+    "condition.not": {
+      "description": "Built-in condition foundry_apparatus:not (spec 003).",
+      "type": "object",
+      "required": [
+        "type",
+        "params"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "foundry_apparatus:not",
+            "not"
+          ]
+        },
+        "params": {
+          "type": "object",
+          "properties": {
+            "condition": {
+              "type": "object"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "condition"
+          ]
+        }
+      }
+    },
+    "action.set_variable": {
+      "description": "Built-in action foundry_apparatus:set_variable (spec 003).",
+      "type": "object",
+      "required": [
+        "type",
+        "params"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "foundry_apparatus:set_variable",
+            "set_variable"
+          ]
+        },
+        "params": {
+          "type": "object",
+          "properties": {
+            "variable": {
+              "$ref": "common.schema.json#/$defs/local_name"
+            },
+            "value": {
+              "type": [
+                "number",
+                "boolean",
+                "string"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "variable",
+            "value"
+          ]
+        }
+      }
+    },
+    "action.add_variable": {
+      "description": "Built-in action foundry_apparatus:add_variable (spec 003).",
+      "type": "object",
+      "required": [
+        "type",
+        "params"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "foundry_apparatus:add_variable",
+            "add_variable"
+          ]
+        },
+        "params": {
+          "type": "object",
+          "properties": {
+            "variable": {
+              "$ref": "common.schema.json#/$defs/local_name"
+            },
+            "amount": {
+              "type": [
+                "number",
+                "boolean",
+                "string"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "variable",
+            "amount"
+          ]
+        }
+      }
+    },
+    "action.subtract_variable": {
+      "description": "Built-in action foundry_apparatus:subtract_variable (spec 003).",
+      "type": "object",
+      "required": [
+        "type",
+        "params"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "foundry_apparatus:subtract_variable",
+            "subtract_variable"
+          ]
+        },
+        "params": {
+          "type": "object",
+          "properties": {
+            "variable": {
+              "$ref": "common.schema.json#/$defs/local_name"
+            },
+            "amount": {
+              "type": [
+                "number",
+                "boolean",
+                "string"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "variable",
+            "amount"
+          ]
+        }
+      }
+    },
+    "action.toggle_variable": {
+      "description": "Built-in action foundry_apparatus:toggle_variable (spec 003).",
+      "type": "object",
+      "required": [
+        "type",
+        "params"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "foundry_apparatus:toggle_variable",
+            "toggle_variable"
+          ]
+        },
+        "params": {
+          "type": "object",
+          "properties": {
+            "variable": {
+              "$ref": "common.schema.json#/$defs/local_name"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "variable"
+          ]
+        }
+      }
+    },
+    "action.cycle_variable": {
+      "description": "Built-in action foundry_apparatus:cycle_variable (spec 003).",
+      "type": "object",
+      "required": [
+        "type",
+        "params"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "foundry_apparatus:cycle_variable",
+            "cycle_variable"
+          ]
+        },
+        "params": {
+          "type": "object",
+          "properties": {
+            "variable": {
+              "$ref": "common.schema.json#/$defs/local_name"
+            },
+            "reverse": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "variable"
+          ]
+        }
+      }
+    },
+    "action.clamp_variable": {
+      "description": "Built-in action foundry_apparatus:clamp_variable (spec 003).",
+      "type": "object",
+      "required": [
+        "type",
+        "params"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "foundry_apparatus:clamp_variable",
+            "clamp_variable"
+          ]
+        },
+        "params": {
+          "type": "object",
+          "properties": {
+            "variable": {
+              "$ref": "common.schema.json#/$defs/local_name"
+            },
+            "min": {
+              "type": [
+                "number",
+                "boolean",
+                "string"
+              ]
+            },
+            "max": {
+              "type": [
+                "number",
+                "boolean",
+                "string"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "variable",
+            "min",
+            "max"
+          ]
+        }
+      }
+    },
+    "action.insert_resource": {
+      "description": "Built-in action foundry_apparatus:insert_resource (spec 003).",
+      "type": "object",
+      "required": [
+        "type",
+        "params"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "foundry_apparatus:insert_resource",
+            "insert_resource"
+          ]
+        },
+        "params": {
+          "type": "object",
+          "properties": {
+            "storage": {
+              "type": "string"
+            },
+            "resource": {
+              "$ref": "common.schema.json#/$defs/resource_amount"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "storage",
+            "resource"
+          ]
+        }
+      }
+    },
+    "action.extract_resource": {
+      "description": "Built-in action foundry_apparatus:extract_resource (spec 003).",
+      "type": "object",
+      "required": [
+        "type",
+        "params"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "foundry_apparatus:extract_resource",
+            "extract_resource"
+          ]
+        },
+        "params": {
+          "type": "object",
+          "properties": {
+            "storage": {
+              "type": "string"
+            },
+            "resource": {
+              "$ref": "common.schema.json#/$defs/resource_amount"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "storage",
+            "resource"
+          ]
+        }
+      }
+    },
+    "action.set_redstone_output": {
+      "description": "Built-in action foundry_apparatus:set_redstone_output (spec 003).",
+      "type": "object",
+      "required": [
+        "type",
+        "params"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "foundry_apparatus:set_redstone_output",
+            "set_redstone_output"
+          ]
+        },
+        "params": {
+          "type": "object",
+          "properties": {
+            "level": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 15
+            },
+            "duration_ticks": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "level"
+          ]
+        }
+      }
+    },
+    "action.set_light_level": {
+      "description": "Built-in action foundry_apparatus:set_light_level (spec 003).",
+      "type": "object",
+      "required": [
+        "type",
+        "params"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "foundry_apparatus:set_light_level",
+            "set_light_level"
+          ]
+        },
+        "params": {
+          "type": "object",
+          "properties": {
+            "level": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 15
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "level"
+          ]
+        }
+      }
+    },
+    "action.emit_event": {
+      "description": "Built-in action foundry_apparatus:emit_event (spec 003).",
+      "type": "object",
+      "required": [
+        "type",
+        "params"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "foundry_apparatus:emit_event",
+            "emit_event"
+          ]
+        },
+        "params": {
+          "type": "object",
+          "properties": {
+            "event": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "event"
+          ]
+        }
+      }
+    },
+    "action.place_block": {
+      "description": "Built-in action foundry_apparatus:place_block (spec 003).",
+      "type": "object",
+      "required": [
+        "type",
+        "params"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "foundry_apparatus:place_block",
+            "place_block"
+          ]
+        },
+        "params": {
+          "type": "object",
+          "properties": {
+            "offset": {
+              "type": "array"
+            },
+            "block": {
+              "type": "object"
+            },
+            "replace": {
+              "enum": [
+                "air_only",
+                "replaceable"
+              ]
+            },
+            "anchor": {
+              "enum": [
+                "machine",
+                "holder",
+                "target"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "offset",
+            "block"
+          ]
+        }
+      }
+    },
+    "action.break_block": {
+      "description": "Built-in action foundry_apparatus:break_block (spec 003).",
+      "type": "object",
+      "required": [
+        "type",
+        "params"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "foundry_apparatus:break_block",
+            "break_block"
+          ]
+        },
+        "params": {
+          "type": "object",
+          "properties": {
+            "offset": {
+              "type": "array"
+            },
+            "drop": {
+              "type": "boolean"
+            },
+            "anchor": {
+              "enum": [
+                "machine",
+                "holder",
+                "target"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "offset"
+          ]
+        }
+      }
+    },
+    "action.transform_block": {
+      "description": "Built-in action foundry_apparatus:transform_block (spec 003).",
+      "type": "object",
+      "required": [
+        "type",
+        "params"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "foundry_apparatus:transform_block",
+            "transform_block"
+          ]
+        },
+        "params": {
+          "type": "object",
+          "properties": {
+            "offset": {
+              "type": "array"
+            },
+            "from": {
+              "type": "string"
+            },
+            "to": {
+              "type": "object"
+            },
+            "anchor": {
+              "enum": [
+                "machine",
+                "holder",
+                "target"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "offset",
+            "from",
+            "to"
+          ]
+        }
+      }
+    },
+    "action.drop_item": {
+      "description": "Built-in action foundry_apparatus:drop_item (spec 003).",
+      "type": "object",
+      "required": [
+        "type",
+        "params"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "foundry_apparatus:drop_item",
+            "drop_item"
+          ]
+        },
+        "params": {
+          "type": "object",
+          "properties": {
+            "offset": {
+              "type": "array"
+            },
+            "item": {
+              "type": "object"
+            },
+            "anchor": {
+              "enum": [
+                "machine",
+                "holder",
+                "target"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "offset",
+            "item"
+          ]
+        }
+      }
+    },
+    "action.spawn_entity": {
+      "description": "Built-in action foundry_apparatus:spawn_entity (spec 003).",
+      "type": "object",
+      "required": [
+        "type",
+        "params"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "foundry_apparatus:spawn_entity",
+            "spawn_entity"
+          ]
+        },
+        "params": {
+          "type": "object",
+          "properties": {
+            "entity": {
+              "$ref": "common.schema.json#/$defs/identifier"
+            },
+            "offset": {
+              "type": "array"
+            },
+            "count": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 16
+            },
+            "anchor": {
+              "enum": [
+                "machine",
+                "holder",
+                "target"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "entity",
+            "offset"
+          ]
+        }
+      }
+    },
+    "action.damage_entities": {
+      "description": "Built-in action foundry_apparatus:damage_entities (spec 003).",
+      "type": "object",
+      "required": [
+        "type",
+        "params"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "foundry_apparatus:damage_entities",
+            "damage_entities"
+          ]
+        },
+        "params": {
+          "type": "object",
+          "properties": {
+            "area": {
+              "type": "object"
+            },
+            "amount": {
+              "type": "number",
+              "minimum": 0
+            },
+            "entity": {
+              "type": "string"
+            },
+            "anchor": {
+              "enum": [
+                "machine",
+                "holder",
+                "target"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "area",
+            "amount"
+          ]
+        }
+      }
+    },
+    "action.apply_effect": {
+      "description": "Built-in action foundry_apparatus:apply_effect (spec 003).",
+      "type": "object",
+      "required": [
+        "type",
+        "params"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "foundry_apparatus:apply_effect",
+            "apply_effect"
+          ]
+        },
+        "params": {
+          "type": "object",
+          "properties": {
+            "area": {
+              "type": "object"
+            },
+            "effect": {
+              "$ref": "common.schema.json#/$defs/identifier"
+            },
+            "duration_ticks": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 72000
+            },
+            "amplifier": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9
+            },
+            "entity": {
+              "type": "string"
+            },
+            "anchor": {
+              "enum": [
+                "machine",
+                "holder",
+                "target"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "area",
+            "effect",
+            "duration_ticks"
+          ]
+        }
+      }
+    },
+    "action.controlled_explosion": {
+      "description": "Built-in action foundry_apparatus:controlled_explosion (spec 003).",
+      "type": "object",
+      "required": [
+        "type",
+        "params"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "foundry_apparatus:controlled_explosion",
+            "controlled_explosion"
+          ]
+        },
+        "params": {
+          "type": "object",
+          "properties": {
+            "offset": {
+              "type": "array"
+            },
+            "power": {
+              "type": "number",
+              "minimum": 0.5,
+              "maximum": 4.0
+            },
+            "breaks_blocks": {
+              "type": "boolean"
+            },
+            "anchor": {
+              "enum": [
+                "machine",
+                "holder",
+                "target"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "offset",
+            "power"
+          ]
+        }
+      }
+    },
+    "action.spawn_particles": {
+      "description": "Built-in action foundry_apparatus:spawn_particles (spec 003).",
+      "type": "object",
+      "required": [
+        "type",
+        "params"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "foundry_apparatus:spawn_particles",
+            "spawn_particles"
+          ]
+        },
+        "params": {
+          "type": "object",
+          "properties": {
+            "particle": {
+              "$ref": "common.schema.json#/$defs/identifier"
+            },
+            "offset": {
+              "type": "array"
+            },
+            "spread": {
+              "type": "array"
+            },
+            "speed": {
+              "type": "number",
+              "minimum": 0
+            },
+            "count": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 64
+            },
+            "color": {
+              "type": "string"
+            },
+            "scale": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "particle",
+            "count"
+          ]
+        }
+      }
+    },
+    "action.play_sound": {
+      "description": "Built-in action foundry_apparatus:play_sound (spec 003).",
+      "type": "object",
+      "required": [
+        "type",
+        "params"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "foundry_apparatus:play_sound",
+            "play_sound"
+          ]
+        },
+        "params": {
+          "type": "object",
+          "properties": {
+            "sound": {
+              "$ref": "common.schema.json#/$defs/identifier"
+            },
+            "volume": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 4
+            },
+            "pitch": {
+              "type": "number",
+              "minimum": 0.5,
+              "maximum": 2
+            },
+            "offset": {
+              "type": "array"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "sound"
+          ]
+        }
+      }
+    },
+    "action.play_animation": {
+      "description": "Built-in action foundry_apparatus:play_animation (spec 003).",
+      "type": "object",
+      "required": [
+        "type",
+        "params"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "foundry_apparatus:play_animation",
+            "play_animation"
+          ]
+        },
+        "params": {
+          "type": "object",
+          "properties": {
+            "event": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "event"
+          ]
+        }
+      }
     }
   }
 }
