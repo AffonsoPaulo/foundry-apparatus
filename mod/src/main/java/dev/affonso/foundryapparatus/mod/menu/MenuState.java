@@ -31,7 +31,8 @@ public record MenuState(List<Gauge> gauges, Optional<Progress> progress, Optiona
     private static final int MAX_GAUGES = 256;
     private static final int MAX_STRING = 128;
 
-    public enum GaugeKind { ITEM, FLUID, ENERGY, XP }
+    /** {@code ADDON}: a storage of an addon resource type; {@code fluid} then names the substance stored. */
+    public enum GaugeKind { ITEM, FLUID, ENERGY, XP, ADDON }
 
     /**
      * One storage's fill. Fluid amounts are droplets (81 per mB); {@code fluid} names the stored fluid (fluids only).

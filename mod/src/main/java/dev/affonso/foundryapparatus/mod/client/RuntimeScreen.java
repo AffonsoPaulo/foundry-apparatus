@@ -1387,6 +1387,9 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
             case ENERGY -> List.of(Component.translatable("gui.foundry_apparatus.gauge.energy", number(g.amount()), number(g.capacity()), unit("energy")));
             case ITEM -> List.of(Component.translatable("gui.foundry_apparatus.gauge.items", number(g.amount()), number(g.capacity())));
             case XP -> xpLines(g);
+            case ADDON -> List.of(g.fluid().isPresent() && g.amount() > 0
+                    ? Component.translatable("gui.foundry_apparatus.gauge.addon", g.fluid().get().toString(), number(g.amount()), number(g.capacity()))
+                    : Component.translatable("gui.foundry_apparatus.gauge.addon_empty", number(g.amount()), number(g.capacity())));
         };
     }
 

@@ -697,6 +697,8 @@ public final class RecipeExecutor {
             }
             case EnergyResourceStorage energy -> energy.stored();
             case XpResourceStorage xp -> xp.points();
+            case dev.affonso.foundryapparatus.core.runtime.storage.ExtensionResourceStorage ext ->
+                    e.resource().map(ref -> !ref.tag() && ext.substance().map(ref.id()::equals).orElse(false)).orElse(true) ? ext.amount() : 0;
             default -> 0;
         };
     }
@@ -710,6 +712,10 @@ public final class RecipeExecutor {
             return e.type().equals(ResourceTypeDescriptor.ITEM)
                     ? resolver.item(e.resource().get().id(), patch).map(v -> (Object) v)
                     : resolver.fluid(e.resource().get().id(), patch).map(v -> (Object) v);
+        }
+        if (e.resource().isPresent() && !e.resource().get().tag()
+                && dev.affonso.foundryapparatus.core.integration.ExtensionDispatch.resourceType(e.type()).isPresent()) {
+            return Optional.of(e.resource().get().id()); // an addon substance (a chemical, a kind of mana)
         }
         return Optional.of(e.type());
     }
@@ -727,6 +733,7 @@ public final class RecipeExecutor {
             case EnergyResourceStorage energy -> energy.extract(amount, false);
             case XpResourceStorage xp -> xp.extract(amount, false);
             case RedstoneResourceStorage ignored -> 0;
+            case dev.affonso.foundryapparatus.core.runtime.storage.ExtensionResourceStorage ext -> ext.extract(amount, false);
         };
     }
 
@@ -747,6 +754,9 @@ public final class RecipeExecutor {
             case EnergyResourceStorage energy -> energy.insert(amount, false);
             case XpResourceStorage xp -> xp.insert(amount, false);
             case RedstoneResourceStorage ignored -> 0;
+            case dev.affonso.foundryapparatus.core.runtime.storage.ExtensionResourceStorage ext -> ext.insert(
+                    variant instanceof dev.affonso.foundryapparatus.core.api.Identifier id && !id.equals(ext.resourceTypeId())
+                            ? Optional.of(id) : Optional.empty(), amount, false);
         };
     }
 

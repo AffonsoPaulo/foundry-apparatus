@@ -1,6 +1,7 @@
 package dev.affonso.foundryapparatus.api.v1;
 
-import dev.affonso.foundryapparatus.core.json.JsonValue;
+import java.util.Map;
+
 
 /**
  * Saves storage contents in the machine's save data and reads them back. When reading fails, or the type is missing, the
@@ -14,10 +15,13 @@ public interface ResourceCodec {
     /**
      * Writes a storage's contents.
      *
+     * <p>Values may be strings, booleans, numbers, lists and maps of these. Numbers come back from the save as some
+     * {@link Number}, not always the type written: read them with {@code ((Number) v).longValue()} and similar.
+     *
      * @param storage the storage
-     * @return the contents as JSON
+     * @return the contents
      */
-    JsonValue encode(ExtensionStorage storage);
+    Map<String, Object> encode(ExtensionStorage storage);
 
     /**
      * Reads contents into an empty storage.
@@ -27,5 +31,5 @@ public interface ResourceCodec {
      * @param version the version written with them
      * @return {@code false} when the contents can't be read (they are then kept as they are)
      */
-    boolean decode(ExtensionStorage target, JsonValue contents, int version);
+    boolean decode(ExtensionStorage target, Map<String, Object> contents, int version);
 }

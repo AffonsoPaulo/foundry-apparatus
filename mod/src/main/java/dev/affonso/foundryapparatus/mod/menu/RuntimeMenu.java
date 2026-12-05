@@ -964,6 +964,9 @@ public final class RuntimeMenu extends AbstractContainerMenu {
                     items.totalCount(), items.capacity());
             case dev.affonso.foundryapparatus.core.runtime.storage.XpResourceStorage xp -> new MenuState.Gauge(storage.storageId(),
                     MenuState.GaugeKind.XP, Optional.empty(), xp.points(), xp.capacity());
+            case dev.affonso.foundryapparatus.core.runtime.storage.ExtensionResourceStorage addon -> new MenuState.Gauge(storage.storageId(),
+                    MenuState.GaugeKind.ADDON, addon.substance().map(id -> net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(id.namespace(), id.path())),
+                    addon.amount(), addon.capacity());
             default -> new MenuState.Gauge(storage.storageId(), MenuState.GaugeKind.ITEM, Optional.empty(), 0, 0);
         };
     }

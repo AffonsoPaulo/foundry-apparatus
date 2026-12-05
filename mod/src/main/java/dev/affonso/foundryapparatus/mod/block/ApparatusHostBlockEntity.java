@@ -640,8 +640,8 @@ public abstract class ApparatusHostBlockEntity extends BlockEntity
     }
 
     /**
-     * How full the machine is, the way vanilla containers report it: the average fill of its item, fluid, energy and
-     * experience storages, as 0 when everything is empty and 1 to 15 otherwise. Item slots count against their own limit.
+     * How full the machine is, the way vanilla containers report it: the average fill of its item, fluid, energy,
+     * experience and addon storages, as 0 when everything is empty and 1 to 15 otherwise. Item slots count against their own limit.
      */
     public int comparatorSignal() {
         Optional<ApparatusInstance> running = instance();
@@ -668,6 +668,8 @@ public abstract class ApparatusHostBlockEntity extends BlockEntity
                 part = (double) energy.stored() / Math.max(1, energy.capacity());
             } else if (storage instanceof dev.affonso.foundryapparatus.core.runtime.storage.XpResourceStorage xp) {
                 part = (double) xp.points() / Math.max(1, xp.capacity());
+            } else if (storage instanceof dev.affonso.foundryapparatus.core.runtime.storage.ExtensionResourceStorage addon) {
+                part = (double) addon.amount() / Math.max(1, addon.capacity());
             } else {
                 continue; // redstone is a signal, not contents
             }

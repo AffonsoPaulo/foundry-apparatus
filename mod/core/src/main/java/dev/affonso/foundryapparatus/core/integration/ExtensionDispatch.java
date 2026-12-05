@@ -42,6 +42,28 @@ public final class ExtensionDispatch {
         return defaultFaults;
     }
 
+    /** An addon resource type with its storage factory and codec. */
+    public record AddonType(String owner, dev.affonso.foundryapparatus.api.v1.ResourceTypeDefinition definition,
+            dev.affonso.foundryapparatus.api.v1.ResourceStorageFactory factory, dev.affonso.foundryapparatus.api.v1.ResourceCodec codec) {
+    }
+
+    /**
+     * An addon resource type (spec 004 T005c).
+     *
+     * @return empty for built-in types, unknown types, and types registered without a factory or codec
+     */
+    public static Optional<AddonType> resourceType(Identifier id) {
+        ExtensionRegistry r = registry;
+        if (r == null) {
+            return Optional.empty();
+        }
+        String owner = r.owner(id).orElse(BuiltInFoundryExtension.OWNER);
+        if (BuiltInFoundryExtension.OWNER.equals(owner)) {
+            return Optional.empty();
+        }
+        return r.resourceTypeDefinition(id).flatMap(d -> d.storageFactory().flatMap(f -> d.codec().map(c -> new AddonType(owner, d, f, c))));
+    }
+
     /** Test hook: forget the installed registry. */
     public static void reset() {
         registry = null;

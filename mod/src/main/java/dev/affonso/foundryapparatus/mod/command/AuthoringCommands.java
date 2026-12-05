@@ -294,6 +294,8 @@ public final class AuthoringCommands {
             case EnergyResourceStorage energy -> String.format(Locale.ROOT, "%,d / %,d FE", energy.stored(), energy.capacity());
             case XpResourceStorage xp -> String.format(Locale.ROOT, "%,d / %,d points", xp.points(), xp.capacity());
             case RedstoneResourceStorage redstone -> "receives " + redstone.receivedPower() + " · emits " + redstone.emittedPower();
+            case dev.affonso.foundryapparatus.core.runtime.storage.ExtensionResourceStorage addon -> addon.substance().map(id -> id + " ").orElse("")
+                    + String.format(Locale.ROOT, "%,d / %,d", addon.amount(), addon.capacity());
             default -> storage.isEmpty() ? "empty" : "holds something";
         };
     }
