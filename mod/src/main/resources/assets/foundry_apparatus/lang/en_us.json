@@ -162,6 +162,8 @@
   "gui.foundry_apparatus.face.top": "Top",
   "gui.foundry_apparatus.face.top.letter": "T",
   "gui.foundry_apparatus.gauge.energy": "Energy: %s / %s %s",
+  "gui.foundry_apparatus.gauge.addon": "%s: %s / %s",
+  "gui.foundry_apparatus.gauge.addon_empty": "%s / %s",
   "gui.foundry_apparatus.gauge.fluid": "%s: %s / %s %s",
   "gui.foundry_apparatus.gauge.fluid_empty": "Empty: 0 / %s %s",
   "gui.foundry_apparatus.gauge.fluid_hint": "Left-click: pour in · Right-click: fill the container",

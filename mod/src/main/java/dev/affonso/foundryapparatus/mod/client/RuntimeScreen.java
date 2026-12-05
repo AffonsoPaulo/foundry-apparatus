@@ -1178,6 +1178,8 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
                 case ENERGY -> graphics.blitSprite(sprite("energy", style.fillSprite()), x + 1, y + 1, w.width() - 2, w.height() - 2);
                 case ITEM -> graphics.blitSprite(sprite("item_bar", style.fillSprite()), x + 1, y + 1, w.width() - 2, w.height() - 2);
                 case XP -> graphics.blitSprite(sprite("xp_bar", style.fillSprite()), x + 1, y + 1, w.width() - 2, w.height() - 2);
+                // addon contents: the generic bar, which the layout's fill_sprite can replace with the addon's look
+                case ADDON -> graphics.blitSprite(sprite("item_bar", style.fillSprite()), x + 1, y + 1, w.width() - 2, w.height() - 2);
             }
             graphics.disableScissor();
         }
@@ -1387,6 +1389,9 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
             case ENERGY -> List.of(Component.translatable("gui.foundry_apparatus.gauge.energy", number(g.amount()), number(g.capacity()), unit("energy")));
             case ITEM -> List.of(Component.translatable("gui.foundry_apparatus.gauge.items", number(g.amount()), number(g.capacity())));
             case XP -> xpLines(g);
+            case ADDON -> List.of(g.fluid().isPresent() && g.amount() > 0
+                    ? Component.translatable("gui.foundry_apparatus.gauge.addon", g.fluid().get().toString(), number(g.amount()), number(g.capacity()))
+                    : Component.translatable("gui.foundry_apparatus.gauge.addon_empty", number(g.amount()), number(g.capacity())));
         };
     }
 

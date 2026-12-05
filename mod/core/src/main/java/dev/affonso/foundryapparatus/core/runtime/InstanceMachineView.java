@@ -68,7 +68,7 @@ public final class InstanceMachineView implements MachineActions {
         }
     }
 
-    /** A storage's amount in authoring units (items, mB, FE, experience points, redstone level). */
+    /** A storage's amount in authoring units (items, mB, FE, experience points, redstone level, addon units). */
     public static OptionalDouble amount(ResourceStorage s) {
         return switch (s) {
             case ItemResourceStorage i -> OptionalDouble.of(i.totalCount());
@@ -76,6 +76,7 @@ public final class InstanceMachineView implements MachineActions {
             case EnergyResourceStorage e -> OptionalDouble.of(e.stored());
             case XpResourceStorage x -> OptionalDouble.of(x.points());
             case RedstoneResourceStorage r -> OptionalDouble.of(Math.max(r.receivedPower(), r.emittedPower()));
+            case dev.affonso.foundryapparatus.core.runtime.storage.ExtensionResourceStorage x -> OptionalDouble.of(x.amount());
         };
     }
 }

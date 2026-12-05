@@ -60,6 +60,8 @@ public final class BreakPlanner {
                     fluid.extract(v -> true, Long.MAX_VALUE, false);
                 } else if (storage instanceof EnergyResourceStorage energy) {
                     energy.extract(Long.MAX_VALUE, false);
+                } else if (storage instanceof dev.affonso.foundryapparatus.core.runtime.storage.ExtensionResourceStorage addon) {
+                    addon.extract(addon.amount(), false); // addon contents (kept in the item by default) can't drop as items
                 }
             }
         }

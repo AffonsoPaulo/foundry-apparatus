@@ -10,7 +10,8 @@ import java.util.Objects;
  * Every committed mutation calls the mutation listener, which wakes a dormant instance and marks it for persistence.
  */
 public abstract sealed class ResourceStorage
-        permits ItemResourceStorage, FluidResourceStorage, EnergyResourceStorage, XpResourceStorage, RedstoneResourceStorage {
+        permits ItemResourceStorage, FluidResourceStorage, EnergyResourceStorage, XpResourceStorage, RedstoneResourceStorage,
+        ExtensionResourceStorage {
 
     private final String storageId;
     private final Identifier resourceTypeId;

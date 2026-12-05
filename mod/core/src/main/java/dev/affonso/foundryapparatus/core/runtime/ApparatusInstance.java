@@ -761,6 +761,12 @@ public final class ApparatusInstance {
             ResourceStorage target = storage(p.getKey()).orElse(null);
             if (target != null && target.resourceTypeId().equals(p.getValue().type()) && target.isEmpty()
                     && !e.storages().containsKey(p.getKey())) {
+                if (target instanceof dev.affonso.foundryapparatus.core.runtime.storage.ExtensionResourceStorage addon) {
+                    if (!addon.read(p.getValue().payload())) {
+                        preserve(p.getKey(), p.getValue().type(), UNREADABLE, p.getValue().payload());
+                    }
+                    continue;
+                }
                 Map<String, Object> overflow = target.loadPayload(p.getValue().payload());
                 if (overflow != null) {
                     preserve(p.getKey(), p.getValue().type(), "over_capacity", overflow);
@@ -793,6 +799,14 @@ public final class ApparatusInstance {
                 events.add(RuntimeEvent.forStorage(DiagnosticCodes.FA_RT_003, id, reason));
                 continue;
             }
+            if (target instanceof dev.affonso.foundryapparatus.core.runtime.storage.ExtensionResourceStorage addon) {
+                if (!addon.read(saved.getValue())) {
+                    // the addon's codec can't read it: keep the contents byte for byte until it can
+                    preserve(id, target.resourceTypeId(), UNREADABLE, saved.getValue());
+                    events.add(RuntimeEvent.forStorage(DiagnosticCodes.FA_RT_003, id, UNREADABLE));
+                }
+                continue;
+            }
             Map<String, Object> overflow = target.loadPayload(saved.getValue());
             if (overflow != null) {
                 preserve(id, target.resourceTypeId(), "over_capacity", overflow);
@@ -817,8 +831,18 @@ public final class ApparatusInstance {
         if (payload.containsKey("points")) {
             return dev.affonso.foundryapparatus.core.api.ResourceTypeDescriptor.XP;
         }
+        if (payload.get(dev.affonso.foundryapparatus.core.runtime.storage.ExtensionResourceStorage.TYPE_KEY) instanceof String addonType) {
+            try {
+                return Identifier.parse(addonType);
+            } catch (IllegalArgumentException ignored) {
+                // falls through to unknown
+            }
+        }
         return Identifier.of("foundry_apparatus", "unknown");
     }
+
+    /** Reason of contents an addon's codec could not read (spec 004 T005c). */
+    public static final String UNREADABLE = "unreadable";
 
     private void preserve(String storageId, Identifier type, String reason, Map<String, Object> payload) {
         String key = storageId;

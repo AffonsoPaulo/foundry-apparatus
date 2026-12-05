@@ -48,7 +48,37 @@ public final class StorageFactory {
         if (spec.resourceType().equals(ResourceTypeDescriptor.REDSTONE) && !itemApparatus) {
             return Optional.of(new RedstoneResourceStorage(spec.id(), spec.direction()));
         }
-        return Optional.empty();
+        return addonStorage(spec);
+    }
+
+    /**
+     * A storage of an addon resource type (spec 004 T005c), built by the addon's factory. Empty when the type is unknown or
+     * the factory fails ({@code FA-API-009}): the machine then keeps any saved contents in {@code preserved_storages}.
+     */
+    private static Optional<ResourceStorage> addonStorage(StorageSlotSpec spec) {
+        var type = dev.affonso.foundryapparatus.core.integration.ExtensionDispatch.resourceType(spec.resourceType());
+        if (type.isEmpty()) {
+            return Optional.empty();
+        }
+        String direction = switch (spec.direction()) {
+            case IN -> "in";
+            case OUT -> "out";
+            case BOTH -> "both";
+        };
+        try {
+            var made = type.get().factory().create(new dev.affonso.foundryapparatus.api.v1.StorageRequest(spec.id(), spec.capacity(), direction));
+            if (made == null) {
+                throw new IllegalStateException("the factory returned no storage");
+            }
+            return Optional.of(new ExtensionResourceStorage(spec.id(), spec.resourceType(), spec.direction(), type.get().owner(), made,
+                    type.get().codec()));
+        } catch (Exception | LinkageError e) {
+            dev.affonso.foundryapparatus.core.integration.ExtensionDispatch.defaultFaultSink().accept(
+                    new dev.affonso.foundryapparatus.core.integration.ExtensionDispatch.Fault(type.get().owner(), spec.resourceType(),
+                            "creating storage '" + spec.id() + "': " + e.getClass().getSimpleName()
+                                    + (e.getMessage() == null ? "" : ": " + e.getMessage())));
+            return Optional.empty();
+        }
     }
 
     /** Whether an item matches a reference: id or tag, plus its declared data components. */

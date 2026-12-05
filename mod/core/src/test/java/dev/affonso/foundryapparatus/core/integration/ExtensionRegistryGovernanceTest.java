@@ -64,12 +64,12 @@ class ExtensionRegistryGovernanceTest {
             }
 
             @Override
-            public JsonValue encode(ExtensionStorage storage) {
+            public java.util.Map<String, Object> encode(ExtensionStorage storage) {
                 return null;
             }
 
             @Override
-            public boolean decode(ExtensionStorage target, JsonValue contents, int version) {
+            public boolean decode(ExtensionStorage target, java.util.Map<String, Object> contents, int version) {
                 return false;
             }
         };
