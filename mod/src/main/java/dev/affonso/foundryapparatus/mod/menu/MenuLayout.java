@@ -28,7 +28,47 @@ import net.minecraft.resources.ResourceLocation;
  */
 public record MenuLayout(int width, int height, Optional<ResourceLocation> background, List<Widget> widgets,
         boolean sideConfigEditable, List<StorageInfo> storages, Title title, List<Panel> panels, String theme, List<Style> styles,
-        Map<String, String> colors, String sideConfigGroup) {
+        Map<String, String> colors, String sideConfigGroup, UpgradeRules upgradeRules) {
+
+    /** Without upgrade rules: every upgrade, no count limit. */
+    public MenuLayout(int width, int height, Optional<ResourceLocation> background, List<Widget> widgets,
+            boolean sideConfigEditable, List<StorageInfo> storages, Title title, List<Panel> panels, String theme, List<Style> styles,
+            Map<String, String> colors, String sideConfigGroup) {
+        this(width, height, background, widgets, sideConfigEditable, storages, title, panels, theme, styles, colors, sideConfigGroup,
+                UpgradeRules.NONE);
+    }
+
+    /**
+     * Which upgrades the machine takes and how many of each, sent with the layout because they are reloadable (the client
+     * has no copy of reloadable definitions). {@code accepts} holds ids and {@code #tags}; empty takes every upgrade.
+     * {@code maxPerUpgrade} is -1 without a limit.
+     */
+    public record UpgradeRules(List<String> accepts, int maxPerUpgrade, Map<String, Integer> limits) {
+        public static final UpgradeRules NONE = new UpgradeRules(List.of(), -1, Map.of());
+        static final int MAX_ENTRIES = 256;
+
+        public UpgradeRules {
+            accepts = List.copyOf(accepts);
+            limits = Map.copyOf(limits);
+        }
+
+        static UpgradeRules of(ApparatusDefinition definition) {
+            var u = definition.upgrades();
+            List<String> accepts = u.accepts().stream().limit(MAX_ENTRIES).map(r -> (r.tag() ? "#" : "") + r.id()).toList();
+            Map<String, Integer> limits = new java.util.TreeMap<>();
+            u.upgradeLimits().entrySet().stream().limit(MAX_ENTRIES).forEach(e -> limits.put(e.getKey().toString(), e.getValue()));
+            return new UpgradeRules(accepts, u.maxPerUpgrade().orElse(-1), limits);
+        }
+
+        /** How many of {@code item} the machine holds at most ({@link Long#MAX_VALUE} without a limit). */
+        public long limitOf(String item) {
+            Integer own = limits.get(item);
+            if (own != null) {
+                return own;
+            }
+            return maxPerUpgrade < 0 ? Long.MAX_VALUE : maxPerUpgrade;
+        }
+    }
 
     /** The theme sprites come from when a layout names none: {@code foundry_apparatus:default/<element>}. */
     public static final String DEFAULT_THEME = "foundry_apparatus:default";
@@ -364,7 +404,7 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
                 t.y().isPresent() ? Optional.of(t.y().getAsInt()) : Optional.empty());
         String theme = gui.theme().filter(th -> ResourceLocation.tryParse(th) != null).map(th -> truncate(th, MAX_STRING)).orElse(DEFAULT_THEME);
         return fit(new MenuLayout(clamp(gui.width()), clamp(gui.height()), background, widgets, editable, storages, title, panels, theme,
-                styles, gui.colors(), gui.sideConfigGroup()));
+                styles, gui.colors(), gui.sideConfigGroup(), UpgradeRules.of(definition)));
     }
 
     /** Drops widgets from the end until the layout fits the opening packet; both sides then build the same menu. */
@@ -374,7 +414,7 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
             int keep = Math.max(0, current.widgets.size() - Math.max(1, current.widgets.size() / 8));
             current = new MenuLayout(current.width, current.height, current.background, current.widgets.subList(0, keep),
                     current.sideConfigEditable, current.storages, current.title, current.panels, current.theme, current.styles,
-                    current.colors, current.sideConfigGroup);
+                    current.colors, current.sideConfigGroup, current.upgradeRules);
         }
         return current;
     }
@@ -485,6 +525,15 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
             buf.writeVarInt(s.modes());
         }
         buf.writeUtf(layout.sideConfigGroup, 16);
+        UpgradeRules rules = layout.upgradeRules;
+        buf.writeVarInt(rules.accepts().size());
+        rules.accepts().forEach(a -> buf.writeUtf(a, MAX_STRING));
+        buf.writeVarInt(rules.maxPerUpgrade() + 1);
+        buf.writeVarInt(rules.limits().size());
+        rules.limits().forEach((k, v) -> {
+            buf.writeUtf(k, MAX_STRING);
+            buf.writeVarInt(v);
+        });
     }
 
     private static MenuLayout read(FriendlyByteBuf buf) {
@@ -576,8 +625,25 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
                     buf.readUtf(8), buf.readVarInt() & 0xF));
         }
         String sideConfigGroup = buf.readUtf(16);
+        int acceptCount = buf.readVarInt();
+        if (acceptCount < 0 || acceptCount > UpgradeRules.MAX_ENTRIES) {
+            throw new IllegalArgumentException("Too many accepted upgrades in a Foundry Apparatus menu layout: " + acceptCount);
+        }
+        List<String> accepts = new ArrayList<>(acceptCount);
+        for (int i = 0; i < acceptCount; i++) {
+            accepts.add(buf.readUtf(MAX_STRING));
+        }
+        int maxPerUpgrade = buf.readVarInt() - 1;
+        int limitCount = buf.readVarInt();
+        if (limitCount < 0 || limitCount > UpgradeRules.MAX_ENTRIES) {
+            throw new IllegalArgumentException("Too many upgrade limits in a Foundry Apparatus menu layout: " + limitCount);
+        }
+        Map<String, Integer> limits = new java.util.TreeMap<>();
+        for (int i = 0; i < limitCount; i++) {
+            limits.put(buf.readUtf(MAX_STRING), Math.max(0, buf.readVarInt()));
+        }
         return new MenuLayout(width, height, background, widgets, editable, storages, title, panels, theme, styles, colors,
-                sideConfigGroup);
+                sideConfigGroup, new UpgradeRules(accepts, maxPerUpgrade, limits));
     }
 
     /** Slot counter key of upgrade slots (cannot clash with a storage id: the validator reserves it). */

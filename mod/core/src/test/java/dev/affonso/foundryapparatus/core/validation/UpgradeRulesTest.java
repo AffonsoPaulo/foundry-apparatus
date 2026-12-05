@@ -33,6 +33,12 @@ class UpgradeRulesTest {
         Path f = temp.resolve("machines/m.json");
         Files.createDirectories(f.getParent());
         Files.writeString(f, machine, StandardCharsets.UTF_8);
+        for (String upgrade : List.of("speed", "banned")) {
+            Path item = temp.resolve("items/" + upgrade + ".json");
+            Files.createDirectories(item.getParent());
+            Files.writeString(item, "{\"schema_version\": 1, \"id\": \"mypack:" + upgrade + "\", \"display_name\": \"U\", \"kind\": \"upgrade\"}",
+                    StandardCharsets.UTF_8);
+        }
         return new FoundryPackLoader().loadStartup(temp, LoadEnvironment.defaults(), DefensiveLimits.defaults());
     }
 
@@ -65,6 +71,22 @@ class UpgradeRulesTest {
         assertTrue(paths.stream().anyMatch(p -> p.contains("accepts")), paths::toString);
         assertTrue(paths.stream().anyMatch(p -> p.contains("max_per_upgrade")), paths::toString);
         assertTrue(paths.stream().anyMatch(p -> p.contains("upgrade_limits")), paths::toString);
+    }
+
+    @Test
+    void rulesWithoutEffectAreReported() throws IOException {
+        LoadSnapshot noSlots = load("""
+                {"schema_version": 1, "id": "mypack:m", "display_name": "M", "carrier": {"type": "single_block"},
+                 "upgrades": {"slots": 0, "accepts": ["mypack:speed"]}}
+                """);
+        assertTrue(noSlots.diagnostics().stream().anyMatch(d -> d.location().fieldPath().contains("accepts")), "no slots: no effect");
+        LoadSnapshot notAnUpgrade = load("""
+                {"schema_version": 1, "id": "mypack:m", "display_name": "M", "carrier": {"type": "single_block"},
+                 "upgrades": {"slots": 1, "accepts": ["mypack:nothing"], "upgrade_limits": {"othermod:thing": 2}}}
+                """);
+        List<String> refs = notAnUpgrade.diagnostics().stream().filter(d -> d.code().equals("FA-REF-001")).map(d -> d.message()).toList();
+        assertEquals(1, refs.size(), "only the pack's own id is checked: " + refs);
+        assertTrue(refs.get(0).contains("mypack:nothing"), refs::toString);
     }
 
     @Test

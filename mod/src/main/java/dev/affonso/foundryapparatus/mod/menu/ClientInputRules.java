@@ -18,6 +18,7 @@ import dev.affonso.foundryapparatus.mod.world.MinecraftTagLookup;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 
@@ -37,9 +38,9 @@ final class ClientInputRules {
     private ClientInputRules() {
     }
 
-    static boolean accepts(Level level, Identifier machineId, String storageId, ItemStack stack) {
+    static boolean accepts(Level level, Identifier machineId, String storageId, ItemStack stack, MenuLayout.UpgradeRules upgradeRules) {
         if (dev.affonso.foundryapparatus.core.runtime.ApparatusInstance.UPGRADES.equals(storageId)) {
-            return acceptsUpgrade(machineId, stack);
+            return acceptsUpgrade(stack, upgradeRules);
         }
         Optional<ApparatusDefinition> machine = RuntimeSnapshotHolder.startup().map(s -> s.startupModels().machines().get(machineId));
         Optional<StorageSlotSpec> spec = machine
@@ -63,24 +64,21 @@ final class ClientInputRules {
      * Upgrade slots take the pack's upgrade items, the same rule as the server's upgrade storage. Which slots exist comes
      * from the synchronized layout (upgrade slots are reloadable), so only the item is checked here.
      */
-    private static boolean acceptsUpgrade(Identifier machineId, ItemStack stack) {
+    private static boolean acceptsUpgrade(ItemStack stack, MenuLayout.UpgradeRules rules) {
         Identifier item = MinecraftVariants.id(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()));
-        return RuntimeSnapshotHolder.startup().map(s -> {
-            if (!dev.affonso.foundryapparatus.core.runtime.recipe.UpgradeCatalog.of(s.startupModels().items().values()).isUpgrade(item)) {
-                return false;
+        boolean upgrade = RuntimeSnapshotHolder.startup()
+                .map(s -> dev.affonso.foundryapparatus.core.runtime.recipe.UpgradeCatalog.of(s.startupModels().items().values()).isUpgrade(item))
+                .orElse(false);
+        if (!upgrade || rules.limitOf(item.toString()) == 0) {
+            return false;
+        }
+        return rules.accepts().isEmpty() || rules.accepts().stream().anyMatch(ref -> {
+            if (!ref.startsWith("#")) {
+                return ref.equals(item.toString());
             }
-            var definition = s.startupModels().machines().get(machineId);
-            return definition == null || definition.upgrades().takes(item, ref -> ref.tag()
-                    ? stack.is(net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ITEM,
-                            net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(ref.id().namespace(), ref.id().path())))
-                    : ref.id().equals(item));
-        }).orElse(false);
-    }
-
-    /** How many of {@code item} a machine holds at most in its upgrade slots, from the client's copy of the definition. */
-    static long upgradeLimit(Identifier machineId, Identifier item) {
-        return RuntimeSnapshotHolder.startup().map(s -> s.startupModels().machines().get(machineId))
-                .map(d -> d.upgrades().limitOf(item)).orElse(Long.MAX_VALUE);
+            ResourceLocation tag = ResourceLocation.tryParse(ref.substring(1));
+            return tag != null && stack.is(net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ITEM, tag));
+        });
     }
 
     /** One gate per set of synchronized recipes (the recipe manager replaces its collection on every sync). */

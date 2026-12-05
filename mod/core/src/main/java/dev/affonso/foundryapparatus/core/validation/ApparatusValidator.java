@@ -549,6 +549,13 @@ public final class ApparatusValidator {
                         .ifPresent(id -> accepts.add(new StorageSlotSpec.ResourceRef(id, tag, value.span())));
             }
         }
+        if (slots == 0) {
+            for (String field : List.of("accepts", "max_per_upgrade", "upgrade_limits")) {
+                if (r.has(field)) {
+                    r.domain(field, "'" + field + "'", "a machine without upgrade slots takes no upgrade: '" + field + "' has no effect");
+                }
+            }
+        }
         OptionalLong perUpgrade = r.integer("max_per_upgrade", false, 1, MAX_SLOT_LIMIT);
         Map<Identifier, Integer> limits = new java.util.TreeMap<>();
         Optional<JsonObject> limitObject = r.object("upgrade_limits", false);

@@ -44,6 +44,24 @@ class UpgradeSlotsTest {
     }
 
     @Test
+    void aReloadThatLowersTheLimitWithTheSameSlotsPreservesTheExcess() {
+        ApparatusRuntimeEngine engine = engine();
+        ApparatusInstance mixer = mixer(engine);
+        assertEquals(8, upgrades(mixer).insert(SPEED, 16, false), "the example mixer takes at most 8");
+        ApparatusDefinition d = mixer.definition();
+        var u = d.upgrades();
+        ApparatusDefinition lower = new ApparatusDefinition(d.header(), d.previousIds(), d.displayName(), d.carrier(), d.storages(), d.onBreak(),
+                d.variables(), d.guiRef(), d.inlineGui(), d.logic(), d.logicRefs(), d.visual(),
+                new ApparatusDefinition.UpgradeConfig(u.slots(), u.maxParallelism(), u.overclockPreset(), u.speedPerTier(), u.costPerTier(),
+                        u.maxTiers(), u.accepts(), java.util.OptionalInt.of(3), u.upgradeLimits()),
+                d.startupFieldsDigest());
+        engine.rebindSnapshot(mixer, lower, 2, exampleIndex());
+        assertEquals(3, upgrades(mixer).totalCount(), "3 stay under the new limit");
+        assertTrue(mixer.hasPreservedUpgrades(), "the other 5 wait to drop at the machine");
+        assertEquals(1.75, mixer.modifiers().speedMultiplier(), 1e-9, "the modifiers follow the 3 left");
+    }
+
+    @Test
     void onlyUpgradeItemsFitAndEachItemOfAStackCounts() {
         ApparatusInstance mixer = mixer(engine());
         assertEquals(1, upgrades(mixer).slotCount());

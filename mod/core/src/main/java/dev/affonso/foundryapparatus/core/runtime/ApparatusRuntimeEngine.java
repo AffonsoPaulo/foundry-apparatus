@@ -274,11 +274,11 @@ public final class ApparatusRuntimeEngine {
                 && !a.pattern().layers().equals(b.pattern().layers());
         instance.rebind(newDefinition, generation);
         // upgrade slots are reloadable: a new count resizes them (overflow is preserved) and closes open menus
-        boolean resized = instance.upgrades().map(u -> u.slotCount()).orElse(0) != Math.max(0, newDefinition.upgrades().slots())
-                && instance.attachUpgrades(upgradeSlots(newDefinition), upgrades);
-        if (!resized) {
-            instance.attachUpgrades(instance.upgrades().orElse(null), upgrades);
-        }
+        // which upgrades it takes and how many of each are reloadable too: new rules rebuild the slots, and what no
+        // longer fits is preserved, then dropped at the machine like any upgrade excess
+        boolean rulesChanged = !old.upgrades().equals(newDefinition.upgrades());
+        boolean resized = rulesChanged ? instance.attachUpgrades(upgradeSlots(newDefinition), upgrades)
+                : instance.attachUpgrades(instance.upgrades().orElse(null), upgrades);
         guiChanged |= resized;
         List<RuntimeEvent> events = new ArrayList<>();
         boolean cancelled = false;

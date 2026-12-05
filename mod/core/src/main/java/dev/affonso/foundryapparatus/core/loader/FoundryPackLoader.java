@@ -283,6 +283,21 @@ public final class FoundryPackLoader {
         identities.sort(Comparator.comparing(IdentityValidator.IdentityEntry::id));
         new IdentityValidator(out).checkCollisions(identities);
 
+        // a machine's upgrade rules naming one of the pack's own items must name an upgrade (other mods' items and tags
+        // cannot be checked here)
+        for (ApparatusDefinition machine : machines.values()) {
+            var rules = machine.upgrades();
+            List<Identifier> named = new ArrayList<>(rules.accepts().stream().filter(ref -> !ref.tag()).map(ref -> ref.id()).toList());
+            named.addAll(rules.upgradeLimits().keySet());
+            for (Identifier id : named) {
+                boolean ownNamespace = items.keySet().stream().anyMatch(i -> i.namespace().equals(id.namespace()))
+                        || machines.keySet().stream().anyMatch(i -> i.namespace().equals(id.namespace()));
+                AuxiliaryItemDefinition item = items.get(id);
+                if (ownNamespace && (item == null || item.kind() != dev.affonso.foundryapparatus.core.model.AuxiliaryDefinitions.AuxiliaryItemKind.UPGRADE)) {
+                    out.report(DiagnosticCodes.FA_REF_001, machine.header().source(), Map.of("kind", "upgrade item of this pack", "value", id));
+                }
+            }
+        }
         StartupRegistryPlan plan = new StartupRegistryPlan(entries, assets);
         String fingerprint = IncrementalPackCache.fingerprint(entries, assets);
         SortedMap<Identifier, dev.affonso.foundryapparatus.core.model.CreativeTabDefinition> tabs = new TreeMap<>();
