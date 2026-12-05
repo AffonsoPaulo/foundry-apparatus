@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "id": "fatest:grid_by_hand",
+  "type": "foundry_apparatus:machine_recipe",
+  "machines": ["fatest:grid_crafter"],
+  "duration": 20,
+  "shape": {
+    "storage": "grid",
+    "pattern": ["C ", " C"],
+    "key": { "C": { "id": "minecraft:cobblestone" } },
+    "mirror": false
+  },
+  "outputs": [{ "type": "foundry_apparatus:item", "id": "minecraft:gravel", "amount": 1 }]
+}

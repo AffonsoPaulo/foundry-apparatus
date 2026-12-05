@@ -32,6 +32,8 @@ public final class ItemResourceStorage extends ResourceStorage {
     /** How many of one item the whole storage may hold (upgrade limits); unlimited for ordinary storages. */
     private final java.util.function.ToLongFunction<ItemVariant> variantLimit;
     private long total;
+    /** Width of the grid shaped recipes read this storage as; 0 without a grid. */
+    private int gridWidth;
 
     public ItemResourceStorage(String storageId, StorageSlotSpec.Direction direction, int slots, OptionalLong slotLimit,
             Predicate<ItemVariant> filter, boolean forbidNestedApparatusItems) {
@@ -54,6 +56,16 @@ public final class ItemResourceStorage extends ResourceStorage {
         this.slotLimit = slotLimit;
         this.filter = filter;
         this.forbidNestedApparatusItems = forbidNestedApparatusItems;
+    }
+
+    /** The grid width shaped recipes see ({@code grid} on the storage), or 0. */
+    public int gridWidth() {
+        return gridWidth;
+    }
+
+    /** Lays the slots out as a grid {@code width} wide (ignored unless it divides the slot count). */
+    public void gridWidth(int width) {
+        this.gridWidth = width > 0 && variants.length % width == 0 ? width : 0;
     }
 
     public int slotCount() {

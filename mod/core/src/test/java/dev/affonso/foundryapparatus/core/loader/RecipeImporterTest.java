@@ -183,4 +183,30 @@ class RecipeImporterTest {
                 (s, t) -> false, OVEN, taken);
         assertEquals(List.of(), again.recipes(), "an earlier import already gives the machine those inputs");
     }
+
+    @Test
+    void shapedCraftingKeepsItsPositionsOnAGrid() throws IOException {
+        RecipeImport imp = imp("\"source\": \"minecraft:crafting\", \"machines\": [\"mypack:oven\"], \"duration\": 40");
+        RecipeImporter.Grid grid = new RecipeImporter.Grid("grid", 3, 3);
+        MachineShape bench = new MachineShape(9, false, Optional.of(grid));
+        List<Choice> plank = List.of(new Choice(Identifier.parse("minecraft:planks"), true));
+        List<Choice> stick = List.of(item("minecraft:stick"));
+        // a pickaxe-like 3x2 pattern: PPP / S S (empty cells kept)
+        SourceRecipe shaped = new SourceRecipe(Identifier.parse("minecraft:thing"), List.of(plank, plank, plank, stick, List.of(), stick),
+                false, Optional.of(Identifier.parse("minecraft:thing")), 1, false, OptionalInt.empty(), OptionalDouble.empty(), 3);
+        Outcome o = RecipeImporter.convert(imp, List.of(shaped), (s, t) -> false, bench);
+        assertEquals(1, o.recipes().size(), o.leftOut().toString());
+        String json = o.recipes().get(0).json();
+        assertTrue(json.contains("\"shape\":{\"storage\":\"grid\",\"pattern\":[\"AAA\",\"B B\"],\"key\":{\"A\":{\"tag\":\"minecraft:planks\"},\"B\":{\"id\":\"minecraft:stick\"}}}"), json);
+        assertTrue(json.contains("\"inputs\":[]"), json);
+
+        Outcome tooBig = RecipeImporter.convert(imp, List.of(shaped), (s, t) -> false,
+                new MachineShape(4, false, Optional.of(new RecipeImporter.Grid("grid", 2, 2))));
+        assertEquals(List.of(), tooBig.recipes());
+        assertTrue(tooBig.leftOut().keySet().stream().anyMatch(k -> k.contains("larger than")), tooBig.leftOut().toString());
+
+        Outcome noGrid = RecipeImporter.convert(imp, List.of(shaped), (s, t) -> false, new MachineShape(9, false));
+        assertTrue(noGrid.recipes().get(0).json().contains("\"amount\":3") && !noGrid.recipes().get(0).json().contains("shape"),
+                "without a grid the ingredients are imported without positions, as before: " + noGrid.recipes().get(0).json());
+    }
 }

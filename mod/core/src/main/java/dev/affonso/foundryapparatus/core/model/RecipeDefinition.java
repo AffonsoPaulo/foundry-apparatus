@@ -88,7 +88,14 @@ public sealed interface RecipeDefinition permits RecipeDefinition.MachineRecipe,
      */
     record MachineRecipe(DefinitionHeader header, boolean enabled, int priority, List<Identifier> machines,
             int durationTicks, List<ResourceEntry> inputs, List<ResourceEntry> outputs, List<OutputGroup> outputGroups,
-            List<TypedEntry> conditions) implements RecipeDefinition {
+            List<TypedEntry> conditions, Optional<RecipeShape> shape) implements RecipeDefinition {
+
+        /** A recipe without a grid shape. */
+        public MachineRecipe(DefinitionHeader header, boolean enabled, int priority, List<Identifier> machines, int durationTicks,
+                List<ResourceEntry> inputs, List<ResourceEntry> outputs, List<OutputGroup> outputGroups, List<TypedEntry> conditions) {
+            this(header, enabled, priority, machines, durationTicks, inputs, outputs, outputGroups, conditions, Optional.empty());
+        }
+
         public MachineRecipe {
             machines = List.copyOf(machines);
             inputs = List.copyOf(inputs);
