@@ -50,6 +50,20 @@
       "min": 0,
       "max": 1000,
       "default": 0
+    },
+    {
+      "name": "signals",
+      "type": "number",
+      "min": 0,
+      "max": 1000,
+      "default": 0
+    },
+    {
+      "name": "above",
+      "type": "number",
+      "min": 0,
+      "max": 1000,
+      "default": 0
     }
   ],
   "logic": {
@@ -93,6 +107,46 @@
               "block": {
                 "block": "minecraft:stone"
               }
+            }
+          }
+        ]
+      },
+      {
+        "id": "signal",
+        "trigger": {
+          "type": "redstone_changed",
+          "params": {
+            "rising_edge": true
+          }
+        },
+        "actions": [
+          {
+            "type": "add_variable",
+            "params": {
+              "variable": "signals",
+              "amount": 1
+            }
+          }
+        ]
+      },
+      {
+        "id": "above",
+        "trigger": {
+          "type": "neighbor_changed",
+          "params": {
+            "offset": [
+              0,
+              1,
+              0
+            ]
+          }
+        },
+        "actions": [
+          {
+            "type": "add_variable",
+            "params": {
+              "variable": "above",
+              "amount": 1
             }
           }
         ]

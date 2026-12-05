@@ -755,10 +755,16 @@ class LogicRuntimeTest {
         assertEquals(0, heat(m), "the rule waits for the next tick (the change happened inside a block change)");
         rt.beginTick(2);
         assertEquals(1, heat(m), "and runs at its start");
+        m.setFormed(true);
+        m.setFormed(false);
+        rt.detach(logic); // an empty structure is forgotten as it comes apart
+        rt.beginTick(40); // past the rule's minimum cooldown
+        assertEquals(2, heat(m), "the disassembled rule still runs once the machine is released");
+        assertEquals(0, rt.pendingScheduledSteps());
         for (int t = 0; t < 6; t++) {
             rt.tick(logic);
         }
-        assertEquals(1, heat(m), "only the disassembled rule ran");
+        assertEquals(2, heat(m), "only the disassembled rule ran");
     }
 
     @Test
@@ -1039,5 +1045,19 @@ class LogicRuntimeTest {
         assertEquals(List.of("foundry_apparatus:add_variable", "foundry_apparatus:emit_event"),
                 feed.actions().stream().map(a -> a.type().toString()).toList(), "both branches, in order");
         assertEquals(found, dev.affonso.foundryapparatus.core.runtime.logic.WorldInteractionExporter.extractInteractions(view), "same every run");
+    }
+
+    @Test
+    void aHugeRuleIsDescribedInAFewLines() {
+        StringBuilder actions = new StringBuilder();
+        for (int i = 0; i < 20; i++) {
+            actions.append(i == 0 ? "" : ",").append("{\"type\": \"add_variable\", \"params\": {\"variable\": \"heat\", \"amount\": 1}}");
+        }
+        ExecutableLogicPlan p = plan("[{\"id\": \"big\", \"trigger\": {\"type\": \"lightning_struck\", \"params\": {\"radius\": 4}}, \"actions\": ["
+                + actions + "]}]");
+        var found = dev.affonso.foundryapparatus.core.runtime.logic.WorldInteractionExporter.extractInteractions(
+                () -> new java.util.TreeMap<>(Map.of(Identifier.parse("example:thermal_press"), p)));
+        assertEquals(16, found.get(0).actions().size());
+        assertTrue(found.get(0).truncated());
     }
 }

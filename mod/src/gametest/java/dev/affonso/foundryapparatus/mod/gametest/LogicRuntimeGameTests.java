@@ -445,7 +445,14 @@ public final class LogicRuntimeGameTests {
                 helper.setBlock(controller.east(), Blocks.IRON_BLOCK);
                 helper.runAfterDelay(3, () -> {
                     helper.assertTrue(host.isFormed() && machine.variables().value("formed").orElseThrow().equals(2.0), "formed again");
-                    helper.succeed();
+                    // a controller hears redstone and its neighbours like a single block
+                    helper.setBlock(controller.north(), Blocks.REDSTONE_BLOCK);
+                    helper.setBlock(controller.above(), Blocks.GLASS);
+                    helper.runAfterDelay(3, () -> {
+                        helper.assertTrue(number(machine, "signals") == 1, "rising edge at the controller, got " + number(machine, "signals"));
+                        helper.assertTrue(number(machine, "above") >= 1, "the block above changed");
+                        helper.succeed();
+                    });
                 });
             });
         });
@@ -472,6 +479,7 @@ public final class LogicRuntimeGameTests {
         wand.use(helper.getLevel(), player, net.minecraft.world.InteractionHand.MAIN_HAND); // sneaking
         player.setShiftKeyDown(false);
         wand.use(helper.getLevel(), player, net.minecraft.world.InteractionHand.MAIN_HAND);
+        wand.use(helper.getLevel(), player, net.minecraft.world.InteractionHand.MAIN_HAND); // same tick: cooling down
         helper.runAfterDelay(3, () -> {
             helper.assertTrue(number(machine, "planks") == 1, "the tagged item matched once, got " + number(machine, "planks"));
             helper.assertTrue(number(machine, "sneaks") == 1, "one sneaking click, got " + number(machine, "sneaks"));
@@ -480,7 +488,51 @@ public final class LogicRuntimeGameTests {
                     dev.affonso.foundryapparatus.core.api.Identifier.parse("fatest:logic_wand")).orElseThrow().instance().orElseThrow();
             helper.assertTrue(number(held, "sneak_uses") == 1 && number(held, "uses") == 1,
                     "uses told apart: " + number(held, "uses") + " / " + number(held, "sneak_uses"));
-            helper.succeed();
+            // a second use in the same tick waited out the server's 2-tick minimum cooldown; now it counts
+            wand.use(helper.getLevel(), player, net.minecraft.world.InteractionHand.MAIN_HAND);
+            // the real click path, past the cooldown: sneaking with an item in hand, the game uses the item and never
+            // asks the machine (the premise of FA-PF-018)
+            player.setShiftKeyDown(true);
+            player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(net.minecraft.world.item.Items.STICK));
+            BlockPos abs = helper.absolutePos(POS);
+            player.gameMode.useItemOn(player, helper.getLevel(), player.getMainHandItem(), net.minecraft.world.InteractionHand.MAIN_HAND,
+                    new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(abs), Direction.SOUTH, abs, false));
+            helper.runAfterDelay(2, () -> {
+                helper.assertTrue(number(held, "uses") == 2, "a use after the cooldown counts, got " + number(held, "uses"));
+                helper.assertTrue(number(machine, "sneaks") == 1, "a sneaking click holding a stick never reached the machine, got "
+                        + number(machine, "sneaks"));
+                player.setShiftKeyDown(false); // the same path without sneaking does reach it
+                player.gameMode.useItemOn(player, helper.getLevel(), player.getMainHandItem(), net.minecraft.world.InteractionHand.MAIN_HAND,
+                        new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(abs), Direction.SOUTH, abs, false));
+                helper.runAfterDelay(2, () -> {
+                    helper.assertTrue(number(machine, "clicks") == 1, "a normal stick click reached it, got " + number(machine, "clicks"));
+                    helper.succeed();
+                });
+            });
+        });
+    }
+
+    /**
+     * An empty structure without a controller is forgotten as it comes apart: its {@code disassembled} rule still runs,
+     * on the next tick, as its owner.
+     */
+    @GameTest(template = "empty_3x3x3", timeoutTicks = 80)
+    public static void anEmptyStructureStillRunsItsDisassembledRule(GameTestHelper helper) {
+        BlockPos center = new BlockPos(1, 1, 1);
+        helper.setBlock(center, Blocks.LAPIS_BLOCK);
+        helper.setBlock(center.west(), Blocks.GOLD_BLOCK);
+        helper.setBlock(center.east(), Blocks.GOLD_BLOCK);
+        var store = dev.affonso.foundryapparatus.mod.machine.StructureMachines.of(helper.getLevel());
+        var machine = store.formedAt(helper.absolutePos(center).asLong()).orElseThrow(() -> new AssertionError("formed"));
+        machine.instance().orElseThrow().setOwnerUuid(java.util.Optional.of(java.util.UUID.randomUUID()));
+        helper.runAfterDelay(2, () -> {
+            helper.setBlock(center.east(), Blocks.AIR);
+            helper.assertTrue(store.formedAt(helper.absolutePos(center).asLong()).isEmpty(), "came apart");
+            helper.assertBlockPresent(Blocks.AIR, center.above());
+            helper.runAfterDelay(3, () -> {
+                helper.assertBlockPresent(Blocks.STONE, center.above());
+                helper.succeed();
+            });
         });
     }
 }

@@ -18,7 +18,8 @@ import java.util.SortedMap;
 /**
  * Describes the physical interactions of machine logic (click it with an item, throw an item in, drop a block on it, set
  * off an explosion or lightning near it) for recipe viewers (spec 004), in the same order on every run and every side.
- * Reads only compiled plans: on clients, the ones received with the synced reloadable snapshot.
+ * Reads only the compiled plans it is given (which side supplies them, and how clients get them, is up to the viewer
+ * integration).
  */
 public final class WorldInteractionExporter {
 

@@ -155,6 +155,8 @@ public final class LogicRuntime {
         private long ticksAlive;
         /** Detached (unloaded, replaced, reloaded away): a run in progress stops at its next step. */
         private boolean detached;
+        /** Running a released machine's last event (see {@code WorldEvent#lastWords}). */
+        private boolean lastWordsRunning;
         private long stepsTick = Long.MIN_VALUE;
         private int stepsUsed;
         private int depth;
@@ -192,7 +194,8 @@ public final class LogicRuntime {
     public static final List<String> WORLD_EVENTS = List.of("explosion_nearby", "lightning_struck", "falling_block_landed");
 
     /** A world trigger waiting for the end of the world update that raised it (FR-027); every one runs, in order. */
-    private record WorldEvent(MachineLogic logic, Identifier trigger, Predicate<JsonObject> matches) {
+    /** @param lastWords still runs if the machine is released first (an empty structure is forgotten as it comes apart) */
+    private record WorldEvent(MachineLogic logic, Identifier trigger, Predicate<JsonObject> matches, boolean lastWords) {
     }
 
     /** The most world events kept between ticks; more are dropped (and reported once per tick). */
@@ -277,7 +280,7 @@ public final class LogicRuntime {
         logic.machine.setScheduledActionsSource(null);
         logic.queue.release();
         deferred.removeIf(d -> d.logic == logic);
-        worldEvents.removeIf(w -> w.logic == logic);
+        worldEvents.removeIf(w -> w.logic == logic && !w.lastWords);
     }
 
     /** After {@code /reload}: the new plan replaces the old; delayed steps that no longer exist are dropped. */
@@ -344,6 +347,14 @@ public final class LogicRuntime {
             WorldEvent w = worldEvents.pollFirst();
             if (!w.logic.detached) {
                 fire(w.logic, w.trigger, w.matches);
+            } else if (w.lastWords) {
+                w.logic.lastWordsRunning = true;
+                try {
+                    fire(w.logic, w.trigger, w.matches); // its world actions still run as the owner; nothing waits behind it
+                } finally {
+                    w.logic.lastWordsRunning = false;
+                    w.logic.queue.release();
+                }
             }
         }
     }
@@ -487,6 +498,10 @@ public final class LogicRuntime {
      * that raised it. Machines without rules for the trigger cost nothing.
      */
     public void enqueue(MachineLogic logic, String trigger, Predicate<JsonObject> matches) {
+        enqueue(logic, trigger, matches, false);
+    }
+
+    private void enqueue(MachineLogic logic, String trigger, Predicate<JsonObject> matches, boolean lastWords) {
         if (logic.detached || !subscribes(logic, trigger)) {
             return;
         }
@@ -494,7 +509,7 @@ public final class LogicRuntime {
             report("FA-RT-060", logic, "too many world events this tick: " + trigger + " was dropped");
             return;
         }
-        worldEvents.addLast(new WorldEvent(logic, Identifier.of(NS, trigger), matches));
+        worldEvents.addLast(new WorldEvent(logic, Identifier.of(NS, trigger), matches, lastWords));
     }
 
     /** A neighbouring block changed ({@code from}: its position): {@code neighbor_changed} rules check it next tick. */
@@ -601,7 +616,7 @@ public final class LogicRuntime {
             case STRUCTURE_DISASSEMBLED -> {
                 logic.queue.cancelAll(); // nothing delayed runs at a structure that came apart
                 logic.machine.markPersistDirty();
-                enqueue(logic, "disassembled", p -> true);
+                enqueue(logic, "disassembled", p -> true, true);
             }
             case VARIABLE_CHANGED -> fire(logic, Identifier.of(NS, "variable_changed"), p -> variableMatches(logic, p, e.variable()));
             case REDSTONE_CHANGED -> {
@@ -713,7 +728,7 @@ public final class LogicRuntime {
 
     private void execute(MachineLogic logic, List<PlanNode> nodes, List<ConditionOutcome> conditions, List<ActionOutcome> actions) {
         for (PlanNode node : nodes) {
-            if (logic.detached || !spend(logic)) {
+            if (logic.detached && !logic.lastWordsRunning || !spend(logic)) {
                 return;
             }
             switch (node) {

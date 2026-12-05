@@ -1,0 +1,69 @@
+{
+  "schema_version": 1,
+  "id": "fatest:logic_ring",
+  "display_name": "Logic Ring",
+  "carrier": {
+    "type": "multiblock",
+    "mode": "controllerless",
+    "pattern": {
+      "layers": [
+        [
+          "GLG"
+        ]
+      ]
+    },
+    "key": {
+      "G": {
+        "block": "minecraft:gold_block"
+      },
+      "L": {
+        "block": "minecraft:lapis_block"
+      }
+    },
+    "allowed_rotations": [
+      "horizontal"
+    ]
+  },
+  "storages": [
+    {
+      "id": "input",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "in"
+    }
+  ],
+  "variables": [
+    {
+      "name": "apart",
+      "type": "number",
+      "min": 0,
+      "max": 1000,
+      "default": 0
+    }
+  ],
+  "logic": {
+    "rules": [
+      {
+        "id": "apart",
+        "trigger": {
+          "type": "disassembled"
+        },
+        "actions": [
+          {
+            "type": "place_block",
+            "params": {
+              "offset": [
+                0,
+                1,
+                0
+              ],
+              "block": {
+                "block": "minecraft:stone"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  }
+}
