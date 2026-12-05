@@ -175,6 +175,34 @@ class LogicAndCrossRefTest {
     }
 
     @Test
+    void namespaceTypoIsAnUnknownTypeNotAnAbsentMod() {
+        logicOnMixer("[{\"id\": \"r\", \"trigger\": {\"type\": \"foundry_aparatus:recipe_completed\"}, \"actions\": [{\"type\": \"set_variable\", \"params\": {\"variable\": \"on\", \"value\": true}}]}]");
+        assertEquals(List.of(), pointers("FA-COMPAT-001"));
+        ValidationDiagnostic d = withCode("FA-REF-001").get(0);
+        assertEquals("/logic/rules/0/trigger/type", d.location().fieldPath());
+        assertEquals("Did you mean 'foundry_apparatus:recipe_completed'?", d.suggestion().orElseThrow());
+    }
+
+    @Test
+    void typesFromAbsentModsOnlyWarnAndTheMachineStillLoads() {
+        String gui = """
+                {"schema_version": 1, "id": "mypack:main", "width": 176, "height": 166, "widgets": [
+                  {"id": "dial", "type": "othermod:pressure_dial", "x": 0, "y": 0, "width": 16, "height": 16}]}
+                """;
+        GuiLayoutDefinition g = reloadable.gui(json(gui), "guis/main.json").orElseThrow();
+        String m = MACHINE.replace("\"variables\":", "\"gui\": \"mypack:main\", \"logic\": {\"rules\": [{\"id\": \"r\","
+                + " \"trigger\": {\"type\": \"othermod:steam_vented\"}, \"conditions\": [{\"type\": \"othermod:has_pressure\"}],"
+                + " \"actions\": [{\"type\": \"set_variable\", \"params\": {\"variable\": \"on\", \"value\": true}}]}]}, \"variables\":");
+        ApparatusDefinition def = startup.machine(json(m), "machines/mixer.json").orElseThrow().definition();
+        CrossReferenceValidator.Result result = crossRef(List.of(def), List.of(), Map.of(Identifier.parse("mypack:main"), g), Map.of());
+        assertEquals(List.of("/widgets/0/type", "/logic/rules/0/trigger/type", "/logic/rules/0/conditions/0/type").stream().sorted().toList(),
+                pointers("FA-COMPAT-001").stream().sorted().toList());
+        assertEquals(List.of(), pointers("FA-REF-001"));
+        assertTrue(ctx.out().diagnostics().stream().noneMatch(x -> x.severity() == DiagnosticSeverity.ERROR), () -> ctx.out().diagnostics().toString());
+        assertTrue(result.disabledElements().isEmpty(), result.disabledElements()::toString);
+    }
+
+    @Test
     void paramsAreValidatedAgainstDescriptors() {
         logicOnMixer("""
                 [{"id": "r", "trigger": {"type": "recipe_completed", "params": {"recipee": "mypack:x"}},
