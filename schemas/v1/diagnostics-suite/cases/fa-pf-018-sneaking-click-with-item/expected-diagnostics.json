@@ -1,0 +1,8 @@
+{
+  "$schema": "../../expected-diagnostics.schema.json",
+  "description": "A player_interact rule wants coal in hand while sneaking, a click the game hands to the item instead of the machine.",
+  "applicability": ["fs", "zip", "browser"],
+  "diagnostics": [
+    {"code": "FA-PF-018", "file": "logic/click.json", "fieldPath": "/rules/0/trigger/params/sneaking", "suggestion": "Remove \"sneaking\": true to react to normal clicks with that item, or remove \"item\" to react to sneaking clicks with an empty hand."}
+  ]
+}

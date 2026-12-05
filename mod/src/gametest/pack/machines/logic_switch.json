@@ -27,6 +27,20 @@
       "min": 0,
       "max": 1000,
       "default": 0
+    },
+    {
+      "name": "sneaks",
+      "type": "number",
+      "min": 0,
+      "max": 1000,
+      "default": 0
+    },
+    {
+      "name": "planks",
+      "type": "number",
+      "min": 0,
+      "max": 1000,
+      "default": 0
     }
   ],
   "logic": {
@@ -44,6 +58,43 @@
             "type": "add_variable",
             "params": {
               "variable": "clicks",
+              "amount": 1
+            }
+          }
+        ]
+      },
+      {
+        "id": "sneak",
+        "trigger": {
+          "type": "player_interact",
+          "params": {
+            "sneaking": true
+          }
+        },
+        "actions": [
+          {
+            "type": "add_variable",
+            "params": {
+              "variable": "sneaks",
+              "amount": 1
+            }
+          }
+        ]
+      },
+      {
+        "id": "plank",
+        "trigger": {
+          "type": "player_interact",
+          "params": {
+            "item": "#minecraft:planks",
+            "sneaking": false
+          }
+        },
+        "actions": [
+          {
+            "type": "add_variable",
+            "params": {
+              "variable": "planks",
               "amount": 1
             }
           }

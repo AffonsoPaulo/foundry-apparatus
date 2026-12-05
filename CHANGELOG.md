@@ -7,6 +7,10 @@ before 1.0.0, any release may change the pack format without a migration.
 
 ### Added
 
+- New warning `FA-PF-018`: a `player_interact` rule that wants an item in hand while sneaking. A sneaking player holding an item uses the item instead of clicking the machine, so the rule does not fire.
+- Redstone and neighbour triggers, and the `set_redstone_output` and `set_light_level` actions, are refused (`FA-SCH-002`) on multiblocks without a controller: they have no block of their own for a signal to reach or leave.
+- `formed` and `disassembled` rules run at the start of the tick after the structure changes, never in the middle of the block change that caused it.
+- A description of each machine's physical interactions (clicks with an item, items thrown in, landing blocks, explosions, lightning) for recipe viewers to show.
 - `/foundry trace on|off|[limit]` records what a machine's logic does and prints its last runs: the rule, each condition's answer, each action done or blocked with its code, and the time taken. Operators tracing a machine also get its runtime warnings in chat.
 - New warning `FA-PF-017`: a `neighbor_changed` rule whose `offset` does not touch the machine, so it can never fire.
 - Machine logic reacts to explosions and lightning nearby, falling blocks landing in an area and items thrown into an area, optionally only items lying in a given fluid (still off for players).

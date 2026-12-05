@@ -12,6 +12,7 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -418,4 +419,68 @@ public final class LogicRuntimeGameTests {
         });
     }
 
+
+    /**
+     * Breaking a structure block fires {@code disassembled} after the break, never inside it: its {@code place_block} runs
+     * on a following tick, once; re-forming fires {@code formed} again.
+     */
+    @GameTest(template = "empty_3x3x3", timeoutTicks = 120)
+    public static void structureRulesRunAfterTheBlockChange(GameTestHelper helper) {
+        BlockPos controller = new BlockPos(1, 1, 1);
+        helper.setBlock(controller.west(), Blocks.IRON_BLOCK);
+        helper.setBlock(controller.east(), Blocks.IRON_BLOCK);
+        helper.setBlock(controller, BuiltInRegistries.BLOCK.get(ResourceLocation.parse("fatest:logic_frame")));
+        helper.runAfterDelay(4, () -> {
+            var host = (dev.affonso.foundryapparatus.mod.block.MultiblockHostBlockEntity) helper.getBlockEntity(controller);
+            ApparatusInstance machine = host.instance().orElseThrow();
+            machine.setOwnerUuid(java.util.Optional.of(java.util.UUID.randomUUID())); // world actions run as the owner
+            helper.assertTrue(host.isFormed(), "formed by itself");
+            helper.assertTrue(machine.variables().value("formed").orElseThrow().equals(1.0), "formed fired once");
+            helper.setBlock(controller.east(), Blocks.AIR);
+            helper.assertTrue(machine.variables().value("apart").orElseThrow().equals(0.0), "not inside the block change");
+            helper.assertBlockPresent(Blocks.AIR, controller.above());
+            helper.runAfterDelay(3, () -> {
+                helper.assertTrue(machine.variables().value("apart").orElseThrow().equals(1.0), "disassembled fired once after it");
+                helper.assertBlockPresent(Blocks.STONE, controller.above());
+                helper.setBlock(controller.east(), Blocks.IRON_BLOCK);
+                helper.runAfterDelay(3, () -> {
+                    helper.assertTrue(host.isFormed() && machine.variables().value("formed").orElseThrow().equals(2.0), "formed again");
+                    helper.succeed();
+                });
+            });
+        });
+    }
+
+    /**
+     * Click filters as players meet them: an item tag matches any of its items, {@code sneaking} tells sneaking clicks from
+     * normal ones, and an item machine's {@code item_used} rules see whether the player was sneaking.
+     */
+    @GameTest(template = "empty_3x3x3", timeoutTicks = 80)
+    public static void clickFiltersAndItemUseMatchWhatThePlayerDid(GameTestHelper helper) {
+        helper.setBlock(POS, BuiltInRegistries.BLOCK.get(ResourceLocation.parse("fatest:logic_switch")));
+        ApparatusInstance machine = ((SingleApparatusBlockEntity) helper.getBlockEntity(POS)).instance().orElseThrow();
+        var player = helper.makeMockServerPlayerInLevel();
+        BlockPos at = helper.absolutePos(POS.south());
+        player.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BIRCH_PLANKS));
+        helper.useBlock(POS, player); // birch planks are in #minecraft:planks
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, net.minecraft.world.item.ItemStack.EMPTY);
+        player.setShiftKeyDown(true);
+        helper.useBlock(POS, player); // a sneaking click with an empty hand
+        ItemStack wand = new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.parse("fatest:logic_wand")));
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, wand);
+        wand.use(helper.getLevel(), player, net.minecraft.world.InteractionHand.MAIN_HAND); // sneaking
+        player.setShiftKeyDown(false);
+        wand.use(helper.getLevel(), player, net.minecraft.world.InteractionHand.MAIN_HAND);
+        helper.runAfterDelay(3, () -> {
+            helper.assertTrue(number(machine, "planks") == 1, "the tagged item matched once, got " + number(machine, "planks"));
+            helper.assertTrue(number(machine, "sneaks") == 1, "one sneaking click, got " + number(machine, "sneaks"));
+            helper.assertTrue(number(machine, "clicks") == 0, "no stick click");
+            ApparatusInstance held = dev.affonso.foundryapparatus.mod.item.ItemMachines.resolve(helper.getLevel(), wand,
+                    dev.affonso.foundryapparatus.core.api.Identifier.parse("fatest:logic_wand")).orElseThrow().instance().orElseThrow();
+            helper.assertTrue(number(held, "sneak_uses") == 1 && number(held, "uses") == 1,
+                    "uses told apart: " + number(held, "uses") + " / " + number(held, "sneak_uses"));
+            helper.succeed();
+        });
+    }
 }

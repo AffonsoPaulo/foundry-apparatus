@@ -752,6 +752,9 @@ class LogicRuntimeTest {
         event(rt, logic, "go");
         m.setFormed(false);
         assertEquals(0, rt.pendingScheduledSteps(), "nothing delayed runs at a structure that came apart");
+        assertEquals(0, heat(m), "the rule waits for the next tick (the change happened inside a block change)");
+        rt.beginTick(2);
+        assertEquals(1, heat(m), "and runs at its start");
         for (int t = 0; t < 6; t++) {
             rt.tick(logic);
         }

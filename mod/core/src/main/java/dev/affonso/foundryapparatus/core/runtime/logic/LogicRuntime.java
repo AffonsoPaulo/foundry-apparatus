@@ -596,11 +596,12 @@ public final class LogicRuntime {
             case RECIPE_COMPLETED -> fire(logic, Identifier.of(NS, "recipe_completed"), p -> recipeMatches(p, e));
             case STATE_CHANGED -> fire(logic, Identifier.of(NS, "state_changed"),
                     p -> stateMatches(str(p, "from"), e.from()) && stateMatches(str(p, "to"), e.to()));
-            case STRUCTURE_FORMED -> fire(logic, Identifier.of(NS, "formed"), p -> true);
+            // formation changes inside a block change: their rules run at the start of the next tick, like world triggers
+            case STRUCTURE_FORMED -> enqueue(logic, "formed", p -> true);
             case STRUCTURE_DISASSEMBLED -> {
                 logic.queue.cancelAll(); // nothing delayed runs at a structure that came apart
                 logic.machine.markPersistDirty();
-                fire(logic, Identifier.of(NS, "disassembled"), p -> true);
+                enqueue(logic, "disassembled", p -> true);
             }
             case VARIABLE_CHANGED -> fire(logic, Identifier.of(NS, "variable_changed"), p -> variableMatches(logic, p, e.variable()));
             case REDSTONE_CHANGED -> {

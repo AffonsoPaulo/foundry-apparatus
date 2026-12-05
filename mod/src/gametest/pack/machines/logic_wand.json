@@ -1,0 +1,76 @@
+{
+  "schema_version": 1,
+  "id": "fatest:logic_wand",
+  "display_name": "Logic Wand",
+  "carrier": {
+    "type": "item",
+    "operation_modes": [
+      "in_hand"
+    ],
+    "open_screen": "never"
+  },
+  "storages": [
+    {
+      "id": "input",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "in"
+    }
+  ],
+  "variables": [
+    {
+      "name": "uses",
+      "type": "number",
+      "min": 0,
+      "max": 1000,
+      "default": 0
+    },
+    {
+      "name": "sneak_uses",
+      "type": "number",
+      "min": 0,
+      "max": 1000,
+      "default": 0
+    }
+  ],
+  "logic": {
+    "rules": [
+      {
+        "id": "use",
+        "trigger": {
+          "type": "item_used",
+          "params": {
+            "sneaking": false
+          }
+        },
+        "actions": [
+          {
+            "type": "add_variable",
+            "params": {
+              "variable": "uses",
+              "amount": 1
+            }
+          }
+        ]
+      },
+      {
+        "id": "sneak_use",
+        "trigger": {
+          "type": "item_used",
+          "params": {
+            "sneaking": true
+          }
+        },
+        "actions": [
+          {
+            "type": "add_variable",
+            "params": {
+              "variable": "sneak_uses",
+              "amount": 1
+            }
+          }
+        ]
+      }
+    ]
+  }
+}
