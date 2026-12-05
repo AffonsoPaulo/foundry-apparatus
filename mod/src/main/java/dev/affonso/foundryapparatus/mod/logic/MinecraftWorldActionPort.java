@@ -327,7 +327,10 @@ final class MinecraftWorldActionPort implements WorldActionPort {
                     l.playSound(null, x, y, z, sound, SoundSource.BLOCKS, (float) Math.max(0, Math.min(4, number(p, "volume", 1))),
                             (float) Math.max(0.5, Math.min(2, number(p, "pitch", 1)))));
             default -> {
-                // play_animation drives animated parts (spec 003 visuals); nothing to send yet
+                // play_animation: the machine's animated parts with an event drive of that name play it (spec 003 US5)
+                if (l.getBlockEntity(pos) instanceof dev.affonso.foundryapparatus.mod.block.ApparatusHostBlockEntity host) {
+                    host.queueAnimationEvent(str(p, "event"));
+                }
             }
         }
     }

@@ -35,6 +35,13 @@ public final class FoundryApparatusNeoForgeClient {
             event.registerBlockEntityRenderer(dev.affonso.foundryapparatus.mod.block.ApparatusBlockEntities.multiblock(),
                     dev.affonso.foundryapparatus.platform.neoforge.client.visual.ApparatusPartRenderer::new);
         });
+        dev.affonso.foundryapparatus.mod.visual.PartDrivesPayload.install(payload -> {
+            var level = net.minecraft.client.Minecraft.getInstance().level;
+            if (level != null && level.getBlockEntity(net.minecraft.core.BlockPos.of(payload.pos()))
+                    instanceof dev.affonso.foundryapparatus.mod.block.ApparatusHostBlockEntity host) {
+                host.driveReceiver().accept(payload.snapshot(), level.getGameTime());
+            }
+        });
         dev.affonso.foundryapparatus.mod.client.visual.ClientVisualSettings.install(
                 dev.affonso.foundryapparatus.platform.neoforge.config.FoundryClientConfig::settings);
         ClientPayloadBridge.install(ClientMenuSync::fullSync, ClientMenuSync::delta);

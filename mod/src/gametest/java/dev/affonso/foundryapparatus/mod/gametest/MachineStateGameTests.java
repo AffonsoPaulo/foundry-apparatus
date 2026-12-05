@@ -83,6 +83,48 @@ public final class MachineStateGameTests {
         helper.succeed();
     }
 
+    /** Animated parts hear their machine: a variable change and a play_animation event reach the next snapshot. */
+    @GameTest(template = "empty_3x3x3")
+    public static void partDrivesFollowVariablesAndEvents(GameTestHelper helper) {
+        helper.setBlock(POS, block("fatest:kicker"));
+        SingleApparatusBlockEntity entity = (SingleApparatusBlockEntity) helper.getBlockEntity(POS);
+        helper.runAfterDelay(2, () -> {
+            helper.assertTrue(entity.lastDriveSnapshot().isPresent(), "a first snapshot goes out");
+            entity.instance().orElseThrow().setVariable("rpm", 600.0);
+        });
+        helper.succeedWhen(() -> {
+            helper.assertTrue(entity.lastDriveSnapshot().isPresent(), "no snapshot yet");
+            var s = entity.lastDriveSnapshot().get();
+            helper.assertTrue(Double.valueOf(600.0).equals(s.variables().get("rpm")), "the variable reached the snapshot: " + s);
+            helper.assertTrue(entity.animationEventsSent().contains("kick"), "and play_animation sent 'kick': " + s);
+        });
+    }
+
+    /** The drives packet survives encoding, names at the longest allowed length included. */
+    @GameTest(template = "empty_3x3x3")
+    public static void partDrivesPacketRoundTrips(GameTestHelper helper) {
+        String longest = "v".repeat(dev.affonso.foundryapparatus.core.runtime.visual.PartDriveSync.MAX_NAME);
+        var sent = new dev.affonso.foundryapparatus.mod.visual.PartDrivesPayload(123456789L,
+                new dev.affonso.foundryapparatus.core.runtime.visual.PartDriveSync.Snapshot(7, 40, true,
+                        java.util.Map.of(longest, 2.5, "rpm", 600.0), java.util.List.of(longest, "kick")));
+        net.minecraft.network.FriendlyByteBuf buf = new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
+        dev.affonso.foundryapparatus.mod.visual.PartDrivesPayload.CODEC.encode(buf, sent);
+        var back = dev.affonso.foundryapparatus.mod.visual.PartDrivesPayload.CODEC.decode(buf);
+        helper.assertTrue(back.equals(sent) && buf.readableBytes() == 0, "round trip: " + back);
+        helper.succeed();
+    }
+
+    /** A machine whose parts only follow its state never sends drive snapshots. */
+    @GameTest(template = "empty_3x3x3")
+    public static void stateOnlyPartsSendNothing(GameTestHelper helper) {
+        helper.setBlock(POS, block("fatest:spinner"));
+        SingleApparatusBlockEntity entity = (SingleApparatusBlockEntity) helper.getBlockEntity(POS);
+        helper.runAfterDelay(5, () -> {
+            helper.assertTrue(entity.lastDriveSnapshot().isEmpty(), "nothing to send");
+            helper.succeed();
+        });
+    }
+
     /** Comparators read how full the machine is: 0 when empty, at least 1 with anything inside. */
     @GameTest(template = "empty_3x3x3")
     public static void comparatorsReadHowFullTheMachineIs(GameTestHelper helper) {

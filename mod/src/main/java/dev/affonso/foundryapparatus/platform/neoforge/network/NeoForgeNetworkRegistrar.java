@@ -40,6 +40,9 @@ public final class NeoForgeNetworkRegistrar {
                 (payload, context) -> ClientPayloadBridge.fullSync(payload));
         registrar.playToClient(MenuPayloads.Delta.TYPE, MenuPayloads.Delta.CODEC,
                 (payload, context) -> ClientPayloadBridge.delta(payload));
+        registrar.playToClient(dev.affonso.foundryapparatus.mod.visual.PartDrivesPayload.TYPE,
+                dev.affonso.foundryapparatus.mod.visual.PartDrivesPayload.CODEC,
+                (payload, context) -> dev.affonso.foundryapparatus.mod.visual.PartDrivesPayload.receive(payload));
         registrar.playToClient(dev.affonso.foundryapparatus.mod.machine.StructureCells.Payload.TYPE,
                 dev.affonso.foundryapparatus.mod.machine.StructureCells.Payload.CODEC,
                 (payload, context) -> dev.affonso.foundryapparatus.mod.machine.StructureCells.accept(payload));
