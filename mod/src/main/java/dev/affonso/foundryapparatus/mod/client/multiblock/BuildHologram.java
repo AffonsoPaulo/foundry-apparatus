@@ -49,7 +49,9 @@ public final class BuildHologram {
             InputConstants.UNKNOWN.getValue(), CATEGORY);
     public static final KeyMapping ROTATE = new KeyMapping("key.foundry_apparatus.hologram_rotate",
             InputConstants.UNKNOWN.getValue(), CATEGORY);
-    public static final List<KeyMapping> KEYS = List.of(TOGGLE_MODE, LAYER_UP, LAYER_DOWN, ROTATE);
+    public static final KeyMapping BUILD = new KeyMapping("key.foundry_apparatus.hologram_build",
+            InputConstants.UNKNOWN.getValue(), CATEGORY);
+    public static final List<KeyMapping> KEYS = List.of(TOGGLE_MODE, LAYER_UP, LAYER_DOWN, ROTATE, BUILD);
 
     /** A pattern cell resolved to the block drawn there. */
     private record Ghost(BlockPos pos, PatternKeyEntry entry, BlockState state) {
@@ -169,6 +171,10 @@ public final class BuildHologram {
         }
         if (changed) {
             now.resolve();
+        }
+        while (BUILD.consumeClick()) { // the server plans every position itself: only the controller and the orientation go
+            dev.affonso.foundryapparatus.mod.multiblock.AutoBuildPayloads.Request.send(
+                    new dev.affonso.foundryapparatus.mod.multiblock.AutoBuildPayloads.Request(now.anchor, guide.variantIndex()));
         }
         List<Ghost> missing = new java.util.ArrayList<>();
         for (Ghost g : now.cells) {

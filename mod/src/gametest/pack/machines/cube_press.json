@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "id": "fatest:cube_press",
+  "display_name": "Cube Press Test Multiblock",
+  "gui": "fatest:mini_press",
+  "carrier": {
+    "type": "multiblock",
+    "mode": "controller",
+    "controller_properties": {
+      "hardness": 3,
+      "blast_resistance": 6
+    },
+    "pattern": {
+      "layers": [
+        [
+          "CCCCC", "CCCCC", "CCCCC", "CCCCC", "CCCCC"
+        ],
+        [
+          "CCCCC", "CCCCC", "CCKCC", "CCCCC", "CCCCC"
+        ],
+        [
+          "CCCCC", "CCCCC", "CCCCC", "CCCCC", "CCCCC"
+        ]
+      ]
+    },
+    "key": {
+      "C": {
+        "block": "minecraft:iron_block"
+      },
+      "K": {
+        "controller": true
+      }
+    },
+    "allowed_rotations": [
+      "none"
+    ]
+  },
+  "storages": [
+    { "id": "input", "resource_type": "foundry_apparatus:item", "slots": 1, "direction": "in" },
+    { "id": "output", "resource_type": "foundry_apparatus:item", "slots": 1, "direction": "out" }
+  ]
+}

@@ -181,6 +181,18 @@ Players don't have to read your JSON to build the structure. **Sneaking and usin
 | All layers / one layer | `H` | Shows every layer, or only one, to build from the bottom up |
 | Layer up / Layer down | not bound | Moves the single layer shown |
 | Rotate | not bound | Shows the next allowed orientation |
+| Build it for me | not bound | Places the missing blocks shown, from the player's inventory |
+
+#### Building it for you
+
+With the guide shown, the **Build it for me** key places every missing block of the orientation on screen, a few per tick:
+
+- **Survival:** each block takes one matching item from the player's inventory, only once the block is really placed. Whatever the player lacks is listed in chat when it finishes.
+- **Creative:** everything is placed, nothing is taken.
+- **Nothing is ever broken.** A block in the way is left alone and counted as "in the way".
+- **Claims and protection mods are respected:** blocks are placed the same way the player places them, so a protected spot is refused and reported.
+- Doors, beds and other two-block blocks are not placed.
+- The player must be within `auto_build.max_reach` blocks of the controller (8 by default). One build runs per player, and it stops if the player leaves, dies or changes dimension. The speed is the `auto_build.max_blocks_per_tick` server setting (16 by default).
 
 The guide shows your server's pattern, datapack changes included, never the player's own files. It is only for multiblocks with a controller: a controllerless structure has no block to sneak-use, so it has no guide yet.
 

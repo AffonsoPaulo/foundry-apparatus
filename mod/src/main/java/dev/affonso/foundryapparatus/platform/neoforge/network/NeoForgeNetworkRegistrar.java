@@ -49,6 +49,15 @@ public final class NeoForgeNetworkRegistrar {
         registrar.playToClient(dev.affonso.foundryapparatus.mod.multiblock.MultiblockHologramPayload.TYPE,
                 dev.affonso.foundryapparatus.mod.multiblock.MultiblockHologramPayload.CODEC,
                 (payload, context) -> dev.affonso.foundryapparatus.mod.multiblock.MultiblockHologramPayload.receive(payload));
+        registrar.playToClient(dev.affonso.foundryapparatus.mod.multiblock.AutoBuildPayloads.Report.TYPE,
+                dev.affonso.foundryapparatus.mod.multiblock.AutoBuildPayloads.Report.CODEC,
+                (payload, context) -> dev.affonso.foundryapparatus.mod.multiblock.AutoBuildPayloads.Report.receive(payload));
+        registrar.playToServer(dev.affonso.foundryapparatus.mod.multiblock.AutoBuildPayloads.Request.TYPE,
+                dev.affonso.foundryapparatus.mod.multiblock.AutoBuildPayloads.Request.CODEC, (payload, context) -> {
+                    if (context.player() instanceof net.minecraft.server.level.ServerPlayer player) {
+                        dev.affonso.foundryapparatus.mod.multiblock.AutoBuilder.request(player, payload.origin(), payload.variant());
+                    }
+                });
         registrar.playToClient(dev.affonso.foundryapparatus.mod.machine.StructureCells.Payload.TYPE,
                 dev.affonso.foundryapparatus.mod.machine.StructureCells.Payload.CODEC,
                 (payload, context) -> dev.affonso.foundryapparatus.mod.machine.StructureCells.accept(payload));
