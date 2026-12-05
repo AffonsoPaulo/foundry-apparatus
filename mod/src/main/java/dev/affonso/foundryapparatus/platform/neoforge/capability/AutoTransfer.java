@@ -37,6 +37,28 @@ public final class AutoTransfer {
      * @return whether anything moved
      */
     public static boolean move(ServerLevel level, BlockPos pos, Direction side, Identifier machineId, FaceAccess.Entry entry, boolean eject) {
+        return move(level, pos, side, machineId, entry, eject, Wrap.NONE);
+    }
+
+    /** How the machine's side of a move is wrapped (a hatch's {@code max_transfer_per_tick}). */
+    interface Wrap {
+        Wrap NONE = new Wrap() {
+        };
+
+        default IItemHandler items(IItemHandler handler) {
+            return handler;
+        }
+
+        default IFluidHandler fluids(IFluidHandler handler) {
+            return handler;
+        }
+
+        default IEnergyStorage energy(IEnergyStorage handler) {
+            return handler;
+        }
+    }
+
+    static boolean move(ServerLevel level, BlockPos pos, Direction side, Identifier machineId, FaceAccess.Entry entry, boolean eject, Wrap wrap) {
         BlockPos other = pos.relative(side);
         if (!level.isLoaded(other)) {
             return false; // never load a chunk for this
@@ -45,19 +67,19 @@ public final class AutoTransfer {
         return switch (entry.storage()) {
             case ItemResourceStorage items -> {
                 IItemHandler neighbour = level.getCapability(Capabilities.ItemHandler.BLOCK, other, facing);
-                IItemHandler ours = new ApparatusItemHandler(machineId, List.of(entry), level.registryAccess());
+                IItemHandler ours = wrap.items(new ApparatusItemHandler(machineId, List.of(entry), level.registryAccess()));
                 IItemHandler back = new ApparatusItemHandler(machineId, List.of(new FaceAccess.Entry(items, true, true)), level.registryAccess());
                 yield neighbour != null && (eject ? items(ours, back, neighbour, level, pos) : items(neighbour, neighbour, ours, level, pos)) > 0;
             }
             case FluidResourceStorage tank -> {
                 IFluidHandler neighbour = level.getCapability(Capabilities.FluidHandler.BLOCK, other, facing);
-                IFluidHandler ours = ApparatusFluidHandler.of(List.of(entry), List.of());
+                IFluidHandler ours = wrap.fluids(ApparatusFluidHandler.of(List.of(entry), List.of()));
                 yield neighbour != null && !(eject ? FluidUtil.tryFluidTransfer(neighbour, ours, MILLIBUCKETS, true)
                         : FluidUtil.tryFluidTransfer(ours, neighbour, MILLIBUCKETS, true)).isEmpty();
             }
             case EnergyResourceStorage energy -> {
                 IEnergyStorage neighbour = level.getCapability(Capabilities.EnergyStorage.BLOCK, other, facing);
-                IEnergyStorage ours = new ApparatusEnergyStorage(List.of(entry));
+                IEnergyStorage ours = wrap.energy(new ApparatusEnergyStorage(List.of(entry)));
                 IEnergyStorage back = new ApparatusEnergyStorage(List.of(new FaceAccess.Entry(energy, true, true)));
                 yield neighbour != null && (eject ? energy(ours, back, neighbour) : energy(neighbour, neighbour, ours)) > 0;
             }

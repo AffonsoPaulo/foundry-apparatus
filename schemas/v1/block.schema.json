@@ -96,6 +96,23 @@
         "exclusive": {
           "type": "boolean",
           "default": false
+        },
+        "auto_eject": {
+          "description": "Push the bound storage's contents into the blocks next to the hatch that are not part of the structure.",
+          "type": "boolean",
+          "default": false
+        },
+        "auto_pull": {
+          "description": "Pull from the blocks next to the hatch that are not part of the structure into the bound storage.",
+          "type": "boolean",
+          "default": false
+        },
+        "auto_interval": {
+          "description": "Ticks to wait after a try that moved nothing.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1200,
+          "default": 20
         }
       },
       "additionalProperties": false

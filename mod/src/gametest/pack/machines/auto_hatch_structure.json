@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "id": "fatest:auto_hatch_structure",
+  "display_name": "Auto Hatch Structure Test Machine",
+  "gui": "fatest:mini_press",
+  "carrier": {
+    "type": "multiblock",
+    "mode": "controllerless",
+    "pattern": {
+      "layers": [
+        [
+          "PKE"
+        ]
+      ]
+    },
+    "key": {
+      "P": {
+        "block": "fatest:pull_hatch"
+      },
+      "K": {
+        "block": "minecraft:smooth_stone"
+      },
+      "E": {
+        "block": "fatest:eject_hatch"
+      }
+    },
+    "allowed_rotations": [
+      "horizontal"
+    ]
+  },
+  "storages": [
+    {
+      "id": "input",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "in"
+    },
+    {
+      "id": "output",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "out"
+    }
+  ]
+}

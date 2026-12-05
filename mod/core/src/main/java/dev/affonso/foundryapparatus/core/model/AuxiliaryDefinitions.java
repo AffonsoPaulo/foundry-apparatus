@@ -24,8 +24,25 @@ public final class AuxiliaryDefinitions {
      * @param storage machine storage id; optional only when the machine has exactly one compatible storage
      * @param maxTransferPerTick absent means unlimited; {@code > 0} when present
      */
+    /**
+     * @param autoEject the hatch pushes its storage's contents into the blocks next to it (outside the structure)
+     * @param autoPull the hatch pulls from the blocks next to it into its storage
+     * @param autoInterval ticks to wait after a try that moved nothing
+     */
     public record HatchSpec(Identifier resourceType, Optional<String> storage, HatchDirection direction,
-            OptionalLong maxTransferPerTick, boolean exclusive, SourceSpan span) {
+            OptionalLong maxTransferPerTick, boolean exclusive, boolean autoEject, boolean autoPull, int autoInterval, SourceSpan span) {
+
+        public static final int DEFAULT_AUTO_INTERVAL = 20;
+
+        public HatchSpec(Identifier resourceType, Optional<String> storage, HatchDirection direction,
+                OptionalLong maxTransferPerTick, boolean exclusive, SourceSpan span) {
+            this(resourceType, storage, direction, maxTransferPerTick, exclusive, false, false, DEFAULT_AUTO_INTERVAL, span);
+        }
+
+        /** Whether the hatch moves anything by itself. */
+        public boolean automatic() {
+            return autoEject && direction != HatchDirection.IN || autoPull && direction != HatchDirection.OUT;
+        }
 
         /**
          * The machine storage this hatch reaches: the named one if it holds the hatch's resource type, or the machine's

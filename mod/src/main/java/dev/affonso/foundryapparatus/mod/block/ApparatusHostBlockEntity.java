@@ -561,6 +561,9 @@ public abstract class ApparatusHostBlockEntity extends BlockEntity
         }
         if (instance.isPresent() && level instanceof net.minecraft.server.level.ServerLevel server) {
             entity.autoTransfer(server, pos, instance.get());
+            if (entity instanceof MultiblockHostBlockEntity multiblock && !instance.get().isReadOnlyProtected()) {
+                multiblock.hatchAutoTransfer(server);
+            }
         }
         if (instance.isEmpty() || instance.get().isDormant() || !entity.running()) {
             return; // no environment lookups for idle machines (or an unformed multiblock)

@@ -36,6 +36,29 @@ import org.slf4j.LoggerFactory;
  */
 public final class MultiblockHostBlockEntity extends ApparatusHostBlockEntity {
 
+    /** Per structure position, when its hatch may next eject or pull; reset whenever the structure forms again. */
+    private final java.util.Map<Long, Long> hatchNext = new java.util.HashMap<>();
+    private Object hatchAssembly;
+    private long hatchDue;
+
+    /** Automatic eject and pull through the structure's hatches (T042), while it is formed and its chunks are loaded. */
+    void hatchAutoTransfer(net.minecraft.server.level.ServerLevel server) {
+        dev.affonso.foundryapparatus.core.multiblock.MultiblockManager manager = MultiblockWorlds.of(server);
+        if (!manager.isActive(worldPosition.asLong())) {
+            return;
+        }
+        manager.assembly(worldPosition.asLong()).ifPresent(assembly -> {
+            if (assembly != hatchAssembly) {
+                hatchAssembly = assembly;
+                hatchNext.clear();
+                hatchDue = 0;
+            }
+            if (server.getGameTime() >= hatchDue) { // nothing to do until the earliest hatch may try again
+                hatchDue = dev.affonso.foundryapparatus.platform.PlatformServices.get().hatchAutoTransfer(server, assembly, hatchNext);
+            }
+        });
+    }
+
     private static final Logger LOGGER = LoggerFactory.getLogger("Foundry Apparatus");
     private static final String MULTIBLOCK = "multiblock";
 

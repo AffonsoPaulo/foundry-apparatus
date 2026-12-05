@@ -234,4 +234,57 @@ public final class HatchGameTests {
             });
         });
     }
+
+    private static int chestCount(GameTestHelper helper, BlockPos pos, net.minecraft.world.item.Item item) {
+        net.minecraft.world.level.block.entity.ChestBlockEntity chest =
+                (net.minecraft.world.level.block.entity.ChestBlockEntity) helper.getBlockEntity(pos);
+        int total = 0;
+        for (int i = 0; i < chest.getContainerSize(); i++) {
+            if (chest.getItem(i).is(item)) {
+                total += chest.getItem(i).getCount();
+            }
+        }
+        return total;
+    }
+
+    /**
+     * Hatches move by themselves when their definition says so (T042): {@code auto_pull} takes from a chest next to the
+     * input hatch (one item per tick, its {@code max_transfer_per_tick}), {@code auto_eject} pushes into a chest next to the
+     * output hatch. Nothing is created or lost.
+     */
+    @GameTest(template = "empty_3x3x3")
+    public static void hatchesEjectAndPullByThemselves(GameTestHelper helper) {
+        BlockPos controller = new BlockPos(1, 1, 1);
+        BlockPos source = controller.west().above();
+        BlockPos target = controller.east().above();
+        helper.setBlock(source, Blocks.CHEST);
+        helper.setBlock(target, Blocks.CHEST);
+        ((net.minecraft.world.level.block.entity.ChestBlockEntity) helper.getBlockEntity(source)).setItem(0, new ItemStack(Items.COBBLESTONE, 4));
+        helper.setBlock(controller.west(), block("fatest:pull_hatch"));
+        helper.setBlock(controller, block("fatest:auto_hatch_press"));
+        helper.setBlock(controller.east(), block("fatest:eject_hatch"));
+        helper.succeedWhen(() -> {
+            helper.assertTrue(chestCount(helper, source, Items.COBBLESTONE) == 0, "the input hatch pulled every cobblestone");
+            helper.assertTrue(chestCount(helper, target, Items.STONE) == 4,
+                    "the output hatch pushed all four stone into the chest: " + chestCount(helper, target, Items.STONE));
+        });
+    }
+
+    /** The same through a structure machine (no controller): its hatches eject and pull too. */
+    @GameTest(template = "empty_3x3x3")
+    public static void structureMachineHatchesEjectAndPull(GameTestHelper helper) {
+        BlockPos center = new BlockPos(1, 1, 1);
+        BlockPos source = center.west().above();
+        BlockPos target = center.east().above();
+        helper.setBlock(source, Blocks.CHEST);
+        helper.setBlock(target, Blocks.CHEST);
+        ((net.minecraft.world.level.block.entity.ChestBlockEntity) helper.getBlockEntity(source)).setItem(0, new ItemStack(Items.COBBLESTONE, 3));
+        helper.setBlock(center.west(), block("fatest:pull_hatch"));
+        helper.setBlock(center, Blocks.SMOOTH_STONE);
+        helper.setBlock(center.east(), block("fatest:eject_hatch"));
+        helper.succeedWhen(() -> {
+            helper.assertTrue(chestCount(helper, source, Items.COBBLESTONE) == 0, "pulled every cobblestone");
+            helper.assertTrue(chestCount(helper, target, Items.STONE) == 3, "ejected all three stone: " + chestCount(helper, target, Items.STONE));
+        });
+    }
 }

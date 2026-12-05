@@ -70,6 +70,23 @@ public final class StructureMachine implements MachineCore.Owner, MenuHost {
         return machineId;
     }
 
+    /** Per structure position, when its hatch may next eject or pull; reset whenever the structure forms again. */
+    private final java.util.Map<Long, Long> hatchNext = new java.util.HashMap<>();
+    private Object hatchAssembly;
+    private long hatchDue;
+
+    /** Automatic eject and pull through the structure's hatches (T042). */
+    void hatchAutoTransfer(net.minecraft.server.level.ServerLevel level, dev.affonso.foundryapparatus.core.multiblock.MultiblockAssembly assembly) {
+        if (assembly != hatchAssembly) {
+            hatchAssembly = assembly;
+            hatchNext.clear();
+            hatchDue = 0;
+        }
+        if (level.getGameTime() >= hatchDue) { // nothing to do until the earliest hatch may try again
+            hatchDue = dev.affonso.foundryapparatus.platform.PlatformServices.get().hatchAutoTransfer(level, assembly, hatchNext);
+        }
+    }
+
     public long anchor() {
         return anchor;
     }

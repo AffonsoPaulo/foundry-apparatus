@@ -349,6 +349,9 @@ Then put it in the pattern like any other block, as the `I` of the furnace [abov
 | `direction` | `in`, `out` or `both`. Resources go in only if the hatch **and** the storage allow input, and out only if both allow output. |
 | `max_transfer_per_tick` | Optional. The most that may cross the hatch in one game tick, both ways together: items, millibuckets, FE or millibuckets of experience. Leave it out for no limit. |
 | `exclusive` | Optional, `false` by default. When `true`, pipes reach that storage **only** through hatches: the controller's own faces stop exposing it. |
+| `auto_eject` | Optional, `false` by default. When `true`, the hatch pushes its storage's contents into the blocks next to it by itself: a chest, a tank, another mod's machine. Needs `direction` `out` or `both`. |
+| `auto_pull` | Optional, `false` by default. When `true`, the hatch pulls from the blocks next to it into its storage. Needs `direction` `in` or `both`. |
+| `auto_interval` | Optional, `20` by default (1 to 1200). How many ticks the hatch waits after a try that moved nothing. |
 
 How it behaves in the world:
 
@@ -359,6 +362,34 @@ How it behaves in the world:
 - The validator checks every hatch used in a pattern against that machine's storages and reports
   [`FA-REF-003`](/docs/errors/fa-ref-003) when the storage does not exist, holds another resource type, or cannot be
   guessed.
+
+### Hatches that move by themselves
+
+Without `auto_eject` or `auto_pull`, a hatch only waits for pipes. Turn one on and the hatch empties or fills its storage
+on its own, like the [eject and pull buttons](/docs/the-basics/sides-and-automation) of a single-block machine:
+
+```json
+{
+  "schema_version": 1,
+  "id": "mypack:item_output_hatch",
+  "display_name": "Item Output Hatch",
+  "kind": "hatch",
+  "hatch": {
+    "resource_type": "foundry_apparatus:item",
+    "storage": "output",
+    "direction": "out",
+    "auto_eject": true
+  }
+}
+```
+
+Place a chest next to that hatch and the machine's output ends up in the chest. A few rules:
+
+- Only **items, fluids and energy** move by themselves. Experience and redstone don't.
+- The hatch never pushes into, or pulls from, another block of its own structure.
+- It follows the same limits as a pipe: the storage's direction, its `max_*_per_tick` and the hatch's `max_transfer_per_tick`.
+- A hatch with both `auto_eject` and `auto_pull` only ejects, so it never hands the same things back and forth.
+- After a try that moved something, the hatch tries again on the next tick. After a try that moved nothing, it waits `auto_interval` ticks.
 
 A controller multiblock still exposes its storages on the controller's own faces too, following the
 [side configuration](/docs/the-basics/sides-and-automation). Use hatches when you want pipes to connect somewhere else,

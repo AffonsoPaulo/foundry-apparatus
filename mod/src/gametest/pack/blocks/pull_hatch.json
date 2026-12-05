@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "id": "fatest:pull_hatch",
+  "display_name": "Test Pulling Input Hatch",
+  "kind": "hatch",
+  "properties": {
+    "hardness": 2,
+    "blast_resistance": 6
+  },
+  "hatch": {
+    "resource_type": "foundry_apparatus:item",
+    "storage": "input",
+    "direction": "in",
+    "auto_pull": true,
+    "max_transfer_per_tick": 1
+  }
+}
