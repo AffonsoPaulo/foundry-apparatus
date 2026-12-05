@@ -358,7 +358,19 @@ Variables are values a machine keeps, like its heat or a mode. Declare them in `
 - A `number` needs `min` and `max`, and can have a `unit`.
 - A `string` can limit itself to `allowed_values`.
 
-Variables are saved with the machine. You can show them on its screen with a [variable bar or text](/docs/the-basics/screens#variable-bar-and-text).
+How a variable behaves:
+
+- A `number` never leaves its range: a value above `max` becomes `max`, one below `min` becomes `min`.
+- A `string` with `allowed_values` only ever holds one of them; a free string holds at most 256 characters.
+- Variables are saved with the machine, block or item. Only values that differ from the default are saved, so a machine
+  back at its defaults saves nothing extra.
+- When you change a variable in a pack update, saved machines adjust: a number is pulled into the new range, and a value
+  of the wrong type (or a string that is no longer allowed) goes back to the default, with a warning
+  ([`FA-RT-059`](/docs/errors/fa-rt-059)) in the log. A variable you remove keeps its saved value, and gets it back if you
+  add the variable again.
+
+You can show variables on the machine's screen with a [variable bar or text](/docs/the-basics/screens#variable-bar-and-text),
+and make a recipe wait for them with a [condition](/docs/the-basics/recipes#recipes-that-wait-for-a-variable).
 
 ## Upgrades
 

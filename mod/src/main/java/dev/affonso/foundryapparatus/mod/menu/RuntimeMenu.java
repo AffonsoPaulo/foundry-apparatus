@@ -837,7 +837,7 @@ public final class RuntimeMenu extends AbstractContainerMenu {
                     || list.stream().anyMatch(v -> v.name().equals(w.storage()))) {
                 continue;
             }
-            running.definition().variable(w.storage()).ifPresent(def -> list.add(variable(def, running.variables().get(def.name()))));
+            running.definition().variable(w.storage()).ifPresent(def -> list.add(variable(def, running.variables().value(def.name()).orElse(null))));
         }
         return list;
     }

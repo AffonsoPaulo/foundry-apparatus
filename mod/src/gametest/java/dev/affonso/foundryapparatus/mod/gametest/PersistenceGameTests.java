@@ -20,6 +20,7 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.ByteTag;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.IntArrayTag;
 import net.minecraft.nbt.NbtIo;
@@ -80,7 +81,7 @@ public final class PersistenceGameTests {
         tree.put("data_version", 3955);
         tree.put("definition_id", "example:electric_furnace");
         tree.put("storages", Map.of("input", items, "tank", fluid));
-        tree.put("variables", Map.of("heat", StringTag.valueOf("hot")));
+        tree.put("variables", Map.of("heat", StringTag.valueOf("hot"), "armed", ByteTag.valueOf(true), "shape", new IntArrayTag(new int[] {4})));
         tree.put("future_key", new IntArrayTag(new int[] {1, 2, 3}));
 
         CompoundTag written = EnvelopeNbt.encode(tree, r);
@@ -97,7 +98,10 @@ public final class PersistenceGameTests {
         Map<?, ?> tank = (Map<?, ?>) ((Map<?, ?>) back.get("storages")).get("tank");
         helper.assertTrue(FluidVariant.of("minecraft:water").equals(tank.get("fluid")), "fluid changed: " + tank.get("fluid"));
         helper.assertTrue(new IntArrayTag(new int[] {1, 2, 3}).equals(back.get("future_key")), "unknown key not verbatim: " + back.get("future_key"));
-        helper.assertTrue(StringTag.valueOf("hot").equals(((Map<?, ?>) back.get("variables")).get("heat")), "variables not verbatim");
+        Map<?, ?> vars = (Map<?, ?>) back.get("variables");
+        helper.assertTrue("hot".equals(vars.get("heat")) && Byte.valueOf((byte) 1).equals(vars.get("armed")),
+                "variable values come back as a string and a byte (a saved boolean): " + vars);
+        helper.assertTrue(new IntArrayTag(new int[] {4}).equals(vars.get("shape")), "other variable tags stay verbatim: " + vars.get("shape"));
         helper.assertTrue(EnvelopeNbt.encode(back, r).equals(read), "re-encoding must reproduce the same NBT");
         helper.succeed();
     }

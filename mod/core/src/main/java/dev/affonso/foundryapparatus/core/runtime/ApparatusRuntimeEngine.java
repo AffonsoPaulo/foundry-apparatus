@@ -191,6 +191,11 @@ public final class ApparatusRuntimeEngine {
         Attempt best = null;
         for (SourcedMachineRecipe candidate : ordered) {
             Attempt check = executor.canStart(instance.storages(), candidate.recipe(), instance.modifiers(), voids(instance));
+            if (check.success() && !dev.affonso.foundryapparatus.core.runtime.variables.RecipeConditions.hold(
+                    candidate.recipe().conditions(), instance.variables())) {
+                // Everything is there, but a variable condition is not met: the machine waits (a variable change wakes it).
+                check = new Attempt(false, StatusReasonCode.ENVIRONMENT_CONDITION_NOT_MET, Optional.empty());
+            }
             if (check.success()) {
                 Attempt started = executor.start(instance.storages(), candidate.recipe(), instance.modifiers());
                 if (!started.success()) {
@@ -219,7 +224,7 @@ public final class ApparatusRuntimeEngine {
     private static int rank(Attempt a) {
         return switch (a.reason()) {
             case OUTPUT_FULL -> 3;
-            case INSUFFICIENT_INPUT, REDSTONE_DISABLED -> 2;
+            case INSUFFICIENT_INPUT, REDSTONE_DISABLED, ENVIRONMENT_CONDITION_NOT_MET -> 2;
             default -> 1;
         };
     }

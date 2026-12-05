@@ -22,5 +22,19 @@
       "slots": 1,
       "direction": "out"
     }
+  ],
+  "variables": [
+    {
+      "name": "charge",
+      "type": "number",
+      "min": 0,
+      "max": 10,
+      "default": 0
+    },
+    {
+      "name": "armed",
+      "type": "boolean",
+      "default": false
+    }
   ]
 }

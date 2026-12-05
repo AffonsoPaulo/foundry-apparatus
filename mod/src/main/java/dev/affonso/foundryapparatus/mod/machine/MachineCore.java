@@ -91,7 +91,10 @@ public final class MachineCore {
                 Optional.empty());
         if (pendingEnvelope != null) {
             try {
-                created.loadTree(EnvelopeNbt.decode(pendingEnvelope, level.registryAccess()));
+                created.loadTree(EnvelopeNbt.decode(pendingEnvelope, level.registryAccess())).stream()
+                        .filter(e -> e.code().equals(dev.affonso.foundryapparatus.core.validation.DiagnosticCodes.FA_RT_059))
+                        .forEach(e -> LOGGER.warn("[FA-RT-059] Saved variable '{}' of {} at {} was reset to its default after a definition change",
+                                e.detail(), owner.definitionId(), owner.where()));
             } catch (RuntimeException e) {
                 LOGGER.error("Foundry Apparatus could not read the saved state of {} at {}; it is kept unchanged", owner.definitionId(),
                         owner.where(), e);

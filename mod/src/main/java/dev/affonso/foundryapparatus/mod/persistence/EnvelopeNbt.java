@@ -30,8 +30,9 @@ import net.minecraft.nbt.Tag;
  *   <li>Known values map to their NBT types ({@code Integer}→Int, {@code Long}→Long, {@code Boolean}→Byte, ...).</li>
  *   <li>Item variants are written with {@link MinecraftVariants#encodeItem} under the {@code variant} key of item payload
  *       entries; fluids as {@code {"id": ...}} under {@code fluid}.</li>
- *   <li>Unknown top-level keys, {@code variables} values and {@code scheduled_actions} entries are kept as the original
- *       NBT tags (opaque to {@code :core}) and written back unchanged (M3).</li>
+ *   <li>{@code variables} values become {@code Byte} (booleans), {@code Double} or {@code String}; other tags stay opaque.</li>
+ *   <li>Unknown top-level keys and {@code scheduled_actions} entries are kept as the original NBT tags (opaque to
+ *       {@code :core}) and written back unchanged (M3).</li>
  *   <li>NBT lists must be homogeneous; a heterogeneous list is rejected rather than silently converted.</li>
  * </ul>
  */
@@ -93,14 +94,28 @@ public final class EnvelopeNbt {
 
     // ------------------------------------------------------------------------------------------ NBT → tree
 
+    /**
+     * A saved variable value as {@code :core} reads it: a byte stays a {@code Byte} (that is how a boolean is stored),
+     * other numbers become {@code Double}, text a {@code String}; anything else is kept as the NBT tag and written back
+     * unchanged.
+     */
+    private static Object variableValue(Tag tag) {
+        return switch (tag) {
+            case ByteTag b -> b.getAsByte();
+            case net.minecraft.nbt.NumericTag n -> n.getAsDouble();
+            case StringTag str -> str.getAsString();
+            default -> tag.copy();
+        };
+    }
+
     public static Map<String, Object> decode(CompoundTag tag, HolderLookup.Provider registries) {
         Map<String, Object> tree = new LinkedHashMap<>();
         for (String key : tag.getAllKeys()) {
             Tag value = tag.get(key);
             if (key.equals(EnvelopeCodec.VARIABLES) && value instanceof CompoundTag vars) {
-                Map<String, Object> opaque = new LinkedHashMap<>();
-                vars.getAllKeys().forEach(k -> opaque.put(k, vars.get(k).copy()));
-                tree.put(key, opaque);
+                Map<String, Object> values = new LinkedHashMap<>();
+                vars.getAllKeys().forEach(k -> values.put(k, variableValue(vars.get(k))));
+                tree.put(key, values);
             } else if (key.equals(EnvelopeCodec.SCHEDULED_ACTIONS) && value instanceof ListTag list) {
                 List<Object> opaque = new ArrayList<>();
                 list.forEach(t -> opaque.add(t.copy()));
