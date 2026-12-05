@@ -110,6 +110,40 @@ This is a 3×3×3 furnace: a floor with a hatch in the middle, a middle layer wi
 - A key entry asks for one block (`"block"`) or any block of a tag (`"tag"`), optionally with block state `"properties"` such as `{"facing": "north"}`.
 - A **space** matches any block, including air.
 
+### Capturing a structure you built
+
+Typing a big pattern by hand is slow. Build the structure in a world instead and let the mod write the pattern for you. You need operator permission.
+
+1. Get the **Multiblock Capture Wand**. It is in the vanilla *Operator Utilities* creative tab (turn on "Operator Items Tab" in your controls options), or use `/give @s foundry_apparatus:multiblock_capture_wand`.
+2. **Left-click** one corner of the structure and **right-click** the opposite corner. The action bar shows the size.
+3. **Sneak and right-click** the controller block. For a [structure without a controller](#multiblocks-without-a-controller), mark the block that should open the screen, or skip this step.
+4. Run:
+
+```text
+/foundry capture export mypack:big_furnace
+```
+
+This writes `machines/big_furnace.json` with the pattern, a letter for each kind of block, and no storages yet. Restart the game to register the new machine, then add its storages, [screen](/docs/the-basics/screens) and recipes. For a structure without a controller, add `controllerless`:
+
+```text
+/foundry capture export mypack:ritual_altar controllerless
+```
+
+Some things to know about the captured pattern:
+
+- Air becomes a space, which matches any block. Fill in letters where the structure needs empty space or a specific block.
+- Block states such as `facing` are left out, so the pattern still matches a rotated build. Add `properties` to a key entry where they matter.
+
+**Changing the shape of a machine you already have.** Capture with the same id and add `overwrite`:
+
+```text
+/foundry capture export mypack:big_furnace overwrite
+```
+
+Only `pattern` and `key` are replaced; every other field stays as it was. A pattern change is picked up by `/reload`, so there is no need to restart. Comments in that file are not kept.
+
+`/foundry capture clear` empties the wand's selection.
+
 ## Forming the structure
 
 A structure is checked only when something happens. Nothing scans the world every tick.

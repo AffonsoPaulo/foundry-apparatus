@@ -141,5 +141,6 @@
   "gui.foundry_apparatus.redstone.hint": "Left-click: next mode · Right-click: previous",
   "foundry_apparatus.tier.unavailable": "The next tier (%s) is not available",
   "foundry_apparatus.tier.protected": "This machine cannot be upgraded here",
-  "foundry_apparatus.tier.owner_only": "Only the owner can upgrade this machine"
+  "foundry_apparatus.tier.owner_only": "Only the owner can upgrade this machine",
+  "item.foundry_apparatus.multiblock_capture_wand": "Multiblock Capture Wand"
 }

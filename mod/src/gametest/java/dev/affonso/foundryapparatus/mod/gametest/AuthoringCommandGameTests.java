@@ -50,7 +50,7 @@ public final class AuthoringCommandGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty_3x3x3")
+    @GameTest(template = "empty_3x3x3", timeoutTicks = 600) // validation reads the whole pack in the background
     public static void reportAndValidateAreForOperators(GameTestHelper helper) {
         ServerPlayer player = UtilityCommandGameTests.player(helper);
         UtilityCommandGameTests.Capture denied = new UtilityCommandGameTests.Capture();

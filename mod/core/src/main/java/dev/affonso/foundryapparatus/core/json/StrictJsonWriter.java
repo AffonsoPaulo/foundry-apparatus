@@ -58,6 +58,57 @@ public final class StrictJsonWriter {
         }
     }
 
+    /**
+     * Writes strict JSON for people to read: 4-space indentation, one member or element per line, except arrays that
+     * hold only strings, numbers, booleans or nulls, which stay on one line (pattern rows read as a picture that way).
+     */
+    public static String writePretty(JsonValue value) {
+        StringBuilder out = new StringBuilder();
+        pretty(value, out, 0);
+        return out.append('\n').toString();
+    }
+
+    private static void pretty(JsonValue value, StringBuilder out, int depth) {
+        switch (value) {
+            case JsonObject o -> {
+                if (o.members().isEmpty()) {
+                    out.append("{}");
+                    return;
+                }
+                out.append("{\n");
+                int i = 0;
+                for (JsonObject.Member member : o.members().values()) {
+                    out.append("    ".repeat(depth + 1));
+                    writeString(member.name(), out);
+                    out.append(": ");
+                    pretty(member.value(), out, depth + 1);
+                    out.append(++i < o.members().size() ? ",\n" : "\n");
+                }
+                out.append("    ".repeat(depth)).append('}');
+            }
+            case JsonArray a -> {
+                boolean flat = a.elements().stream().noneMatch(e -> e instanceof JsonObject || e instanceof JsonArray);
+                if (a.elements().isEmpty() || flat) {
+                    out.append('[');
+                    for (int i = 0; i < a.elements().size(); i++) {
+                        out.append(i > 0 ? ", " : "");
+                        write(a.elements().get(i), out);
+                    }
+                    out.append(']');
+                    return;
+                }
+                out.append("[\n");
+                for (int i = 0; i < a.elements().size(); i++) {
+                    out.append("    ".repeat(depth + 1));
+                    pretty(a.elements().get(i), out, depth + 1);
+                    out.append(i + 1 < a.elements().size() ? ",\n" : "\n");
+                }
+                out.append("    ".repeat(depth)).append(']');
+            }
+            default -> write(value, out);
+        }
+    }
+
     /** Appends a JSON string literal. */
     public static void writeString(String value, StringBuilder out) {
         out.append('"');

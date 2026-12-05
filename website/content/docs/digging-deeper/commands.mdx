@@ -52,6 +52,8 @@ Every line with data works the same way: hover it to see what it copies, click i
 | `/foundry recipes <machine>` | Every recipe of a machine, and where it came from (pack folder, datapack, KubeJS or CraftTweaker) | The recipe id |
 | `/foundry recipe why <recipe>` | Why a recipe does not run in the machine you are looking at: each missing input and each output that does not fit, with the storage it belongs to | — |
 | `/foundry structure check` | Every wrong or missing block of the multiblock whose controller you are looking at, with its position, what it expects and what it found | The position |
+| `/foundry capture export <id> [controllerless] [overwrite]` | Writes the structure selected with the capture wand as a machine file; see [Capturing a structure](/docs/the-basics/multiblocks#capturing-a-structure-you-built) | — |
+| `/foundry capture clear` | Empties the capture wand's selection | — |
 | `/foundry find <id>` | Every place in your pack folder that uses an id: the file and the exact field | `file#/path/to/field` |
 
 Long lists come in pages of 10 lines. Click **next** at the bottom, or add the page number at the end, for example `/foundry tag item c:ingots 2`.
