@@ -185,15 +185,19 @@ public final class ValidatePackCli {
         if (!Files.isRegularFile(file)) {
             throw new IOException("catalog not found: " + file);
         }
-        PackCatalog catalog = PackCatalogJson.read(file.getFileName().toString(), Files.readAllBytes(file));
+        byte[] bytes = Files.readAllBytes(file);
+        PackCatalog catalog = PackCatalogJson.read(file.getFileName().toString(), bytes);
         LoadEnvironment defaults = LoadEnvironment.defaults();
+        // what the game's extensions registered (spec 004 T025), so a pack using an addon's types validates offline too
+        PackCatalogJson.Extensions extensions = PackCatalogJson.readExtensions(file.getFileName().toString(), bytes,
+                defaults.resourceTypes(), defaults.vocabulary()).orElse(new PackCatalogJson.Extensions(defaults.resourceTypes(), defaults.vocabulary()));
         java.util.Set<String> mods = new java.util.TreeSet<>(defaults.loadedModIds());
         // Only real mods: the pack's own namespaces must stay local even when the catalog was exported with the pack
         // loaded. Namespaces that are not mods (realms, resource packs) resolve through the catalog's assets instead.
         mods.addAll(catalog.mods().keySet());
         Platform platform = catalog.platform().equals("fabric") ? Platform.FABRIC : Platform.NEOFORGE;
         LoadEnvironment env = new LoadEnvironment(SemanticVersion.tryParse(catalog.targetMcVersion()).orElse(defaults.mcVersion()), platform,
-                mods, defaults.activeFeatures(), defaults.resourceTypes(), defaults.vocabulary());
+                mods, defaults.activeFeatures(), extensions.resourceTypes(), extensions.vocabulary());
         FoundryPackLoader loader = new FoundryPackLoader();
         LoadSnapshot snapshot = loader.loadStartup(options.pack(), env, limits, options.level(), catalog.assets().map(PackCatalog.Assets::paths));
         if (options.level() == ValidationLevel.FULL) {

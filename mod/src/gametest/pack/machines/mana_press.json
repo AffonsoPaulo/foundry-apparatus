@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "id": "fatest:mana_press",
+  "display_name": "Mana Press Test Machine",
+  "gui": "fatest:mana_press",
+  "carrier": {
+    "type": "single_block"
+  },
+  "storages": [
+    {
+      "id": "input",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "in"
+    },
+    {
+      "id": "output",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "out"
+    },
+    {
+      "id": "mana",
+      "resource_type": "fa_test_addon:mana",
+      "capacity": 1000,
+      "direction": "in"
+    }
+  ]
+}

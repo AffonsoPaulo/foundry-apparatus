@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "id": "fatest:mana_press",
+  "type": "foundry_apparatus:machine_recipe",
+  "machines": [
+    "fatest:mana_press"
+  ],
+  "duration": 10,
+  "inputs": [
+    {
+      "type": "foundry_apparatus:item",
+      "id": "minecraft:cobblestone",
+      "amount": 1
+    },
+    {
+      "type": "fa_test_addon:mana",
+      "id": "fa_test_addon:mana",
+      "amount": 100,
+      "storage": "mana"
+    }
+  ],
+  "outputs": [
+    {
+      "type": "foundry_apparatus:item",
+      "id": "minecraft:stone",
+      "amount": 1
+    }
+  ]
+}

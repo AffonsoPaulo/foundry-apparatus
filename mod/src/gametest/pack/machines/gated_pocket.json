@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "id": "fatest:gated_pocket",
+  "display_name": "Gated Pocket Test Item",
+  "gui": "fatest:mini_press",
+  "carrier": {
+    "type": "item",
+    "operation_modes": [
+      "in_inventory"
+    ]
+  },
+  "storages": [
+    {
+      "id": "input",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "in"
+    },
+    {
+      "id": "output",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "out"
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "id": "fatest:gated_pocket",
+  "type": "foundry_apparatus:machine_recipe",
+  "machines": [
+    "fatest:gated_pocket"
+  ],
+  "duration": 10,
+  "conditions": [
+    {
+      "type": "fa_test_addon:gate"
+    }
+  ],
+  "inputs": [
+    {
+      "type": "foundry_apparatus:item",
+      "id": "minecraft:cobblestone",
+      "amount": 1
+    }
+  ],
+  "outputs": [
+    {
+      "type": "foundry_apparatus:item",
+      "id": "minecraft:stone",
+      "amount": 1
+    }
+  ]
+}

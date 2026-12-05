@@ -3,12 +3,16 @@ package dev.affonso.foundryapparatus.core.tooling;
 import dev.affonso.foundryapparatus.core.api.Identifier;
 import dev.affonso.foundryapparatus.core.api.ParameterDescriptor;
 import dev.affonso.foundryapparatus.core.api.ResourceTypeDescriptor;
+import dev.affonso.foundryapparatus.core.api.ResourceTypeRegistry;
+import dev.affonso.foundryapparatus.core.api.VocabularyDescriptors;
+import dev.affonso.foundryapparatus.core.api.VocabularyRegistry;
 import dev.affonso.foundryapparatus.core.api.VocabularyDescriptors.ActionDescriptor;
 import dev.affonso.foundryapparatus.core.api.VocabularyDescriptors.ConditionDescriptor;
 import dev.affonso.foundryapparatus.core.api.VocabularyDescriptors.TriggerDescriptor;
 import dev.affonso.foundryapparatus.core.api.VocabularyDescriptors.WidgetDescriptor;
 import dev.affonso.foundryapparatus.core.json.JsonValue;
 import dev.affonso.foundryapparatus.core.json.JsonValue.JsonArray;
+import dev.affonso.foundryapparatus.core.json.JsonValue.JsonBoolean;
 import dev.affonso.foundryapparatus.core.json.JsonValue.JsonNumber;
 import dev.affonso.foundryapparatus.core.json.JsonValue.JsonObject;
 import dev.affonso.foundryapparatus.core.json.JsonValue.JsonString;
@@ -98,19 +102,19 @@ public final class PackCatalogJson {
             sb.setLength(sb.length() - 2); // last ",\n"
             return sb.append("\n}\n").toString();
         }
-        field(sb, "resource_types", array(sortedTypes(env), PackCatalogJson::resourceType));
+        field(sb, "resource_types", array(sortedTypes(env), d -> resourceType(d, env)));
         field(sb, "conditions", array(sortedIds(env.vocabulary().conditionIds()),
                 id -> descriptor(id, env.vocabulary().findCondition(id).map(ConditionDescriptor::parameterSchema).orElse(List.of()),
-                        env.activeFeatures().contains("logic_runtime"))));
+                        env.activeFeatures().contains("logic_runtime"), env)));
         field(sb, "triggers", array(sortedIds(env.vocabulary().triggerIds()),
                 id -> descriptor(id, env.vocabulary().findTrigger(id).map(TriggerDescriptor::parameterSchema).orElse(List.of()),
-                        env.activeFeatures().contains("logic_runtime"))));
+                        env.activeFeatures().contains("logic_runtime"), env)));
         field(sb, "actions", array(sortedIds(env.vocabulary().actionIds()),
                 id -> descriptor(id, env.vocabulary().findAction(id).map(ActionDescriptor::parameterSchema).orElse(List.of()),
-                        env.activeFeatures().contains("logic_runtime"))));
+                        env.activeFeatures().contains("logic_runtime"), env)));
         field(sb, "widgets", array(sortedIds(env.vocabulary().widgetIds()),
                 id -> descriptor(id, env.vocabulary().findWidget(id).map(WidgetDescriptor::parameterSchema).orElse(List.of()),
-                        widgetActive(id, env))));
+                        widgetActive(id, env), env)));
         sb.setLength(sb.length() - 2); // last ",\n"
         sb.append("\n}\n");
         return sb.toString();
@@ -135,15 +139,18 @@ public final class PackCatalogJson {
         return new ArrayList<>(new TreeSet<>(ids));
     }
 
-    private static String resourceType(ResourceTypeDescriptor d) {
-        return "{\"id\": " + quote(d.id().toString()) + ", \"owner\": " + quote(d.ownerModId()) + ", \"active\": true"
+    private static String resourceType(ResourceTypeDescriptor d, LoadEnvironment env) {
+        boolean active = !env.resourceTypes().unavailableNamespaces().contains(d.id().namespace());
+        return "{\"id\": " + quote(d.id().toString()) + ", \"owner\": " + quote(d.ownerModId()) + ", \"active\": " + active
                 + ", \"authoring_unit\": " + quote(d.authoringUnit()) + ", \"supports_tags\": " + d.supportsTags()
                 + ", \"supports_probability\": " + d.supportsProbability() + ", \"optional_external\": " + d.optionalExternal()
                 + ", \"parameters\": " + parameters(d.parameterSchema()) + "}";
     }
 
-    private static String descriptor(Identifier id, List<ParameterDescriptor> parameters, boolean active) {
-        return "{\"id\": " + quote(id.toString()) + ", \"owner\": " + quote(id.namespace()) + ", \"active\": " + active
+    private static String descriptor(Identifier id, List<ParameterDescriptor> parameters, boolean active, LoadEnvironment env) {
+        // the owner is the id's namespace: the extension rules (FA-API-002) never let a mod register outside its own
+        boolean available = !env.vocabulary().unavailableNamespaces().contains(id.namespace());
+        return "{\"id\": " + quote(id.toString()) + ", \"owner\": " + quote(id.namespace()) + ", \"active\": " + (active && available)
                 + ", \"parameters\": " + parameters(parameters) + "}";
     }
 
@@ -309,6 +316,127 @@ public final class PackCatalogJson {
             }
         }
         return entries;
+    }
+
+    /**
+     * What an exported catalog says the game's extensions registered (spec 004 T025): Foundry's base types and built-in
+     * vocabulary plus every resource type, condition, trigger, action and widget listed in the catalog that they don't
+     * already have. Entries marked {@code active: false} (their mod's extension failed) are unavailable, like a missing
+     * optional mod's ({@code FA-COMPAT-001}). Offline, an addon action is checked by id and parameters only.
+     *
+     * @return empty when the catalog has none of these sections (a bundled game catalog)
+     */
+    public static Optional<Extensions> readExtensions(String sourceName, byte[] bytes, ResourceTypeRegistry baseTypes, VocabularyRegistry baseVocabulary) {
+        JsoncParser.ParseResult parsed = JsoncParser.parse(sourceName, bytes, 64);
+        if (!(parsed.value().orElse(null) instanceof JsonObject root)) {
+            return Optional.empty();
+        }
+        List<String> sections = List.of("resource_types", "conditions", "triggers", "actions", "widgets");
+        if (sections.stream().noneMatch(n -> root.get(n).isPresent())) {
+            return Optional.empty();
+        }
+        java.util.Set<String> inactive = new TreeSet<>();
+        List<ResourceTypeDescriptor> types = new ArrayList<>();
+        baseTypes.ids().forEach(id -> baseTypes.find(id).ifPresent(types::add));
+        for (JsonValue v : array(root, "resource_types")) {
+            if (!(v instanceof JsonObject o)) {
+                continue;
+            }
+            Optional<Identifier> id = string(o, "id").flatMap(Identifier::tryParse);
+            if (id.isEmpty() || types.stream().anyMatch(t -> t.id().equals(id.get()))) {
+                continue; // a base type, or listed twice in a hand-edited catalog
+            }
+            noteInactive(o, id.get(), inactive);
+            types.add(new ResourceTypeDescriptor(id.get(), string(o, "authoring_unit").orElse("units"), bool(o, "supports_tags"),
+                    bool(o, "supports_probability"), readParameters(o), bool(o, "optional_external"),
+                    string(o, "owner").orElse(id.get().namespace())));
+        }
+        List<VocabularyDescriptors.VocabularyDescriptor> words = new ArrayList<>();
+        baseVocabulary.triggerIds().forEach(id -> baseVocabulary.findTrigger(id).ifPresent(words::add));
+        baseVocabulary.conditionIds().forEach(id -> baseVocabulary.findCondition(id).ifPresent(words::add));
+        baseVocabulary.actionIds().forEach(id -> baseVocabulary.findAction(id).ifPresent(words::add));
+        baseVocabulary.widgetIds().forEach(id -> baseVocabulary.findWidget(id).ifPresent(words::add));
+        readWords(root, "conditions", baseVocabulary.conditionIds(), inactive, words, (id, p) -> new ConditionDescriptor(id, p));
+        readWords(root, "triggers", baseVocabulary.triggerIds(), inactive, words, (id, p) -> new TriggerDescriptor(id, p));
+        readWords(root, "actions", baseVocabulary.actionIds(), inactive, words, (id, p) -> new ActionDescriptor(id, p, false));
+        readWords(root, "widgets", baseVocabulary.widgetIds(), inactive, words, (id, p) -> new WidgetDescriptor(id, p, false, Optional.empty()));
+        return Optional.of(new Extensions(ResourceTypeRegistry.of(types).withUnavailableNamespaces(inactive),
+                VocabularyRegistry.of(words).withUnavailableNamespaces(inactive)));
+    }
+
+    /** The resource types and vocabulary an exported catalog describes. */
+    public record Extensions(ResourceTypeRegistry resourceTypes, VocabularyRegistry vocabulary) {
+    }
+
+    private static void readWords(JsonObject root, String section, java.util.Set<Identifier> known, java.util.Set<String> inactive,
+            List<VocabularyDescriptors.VocabularyDescriptor> words,
+            java.util.function.BiFunction<Identifier, List<ParameterDescriptor>, VocabularyDescriptors.VocabularyDescriptor> make) {
+        java.util.Set<Identifier> added = new java.util.HashSet<>();
+        for (JsonValue v : array(root, section)) {
+            if (v instanceof JsonObject o) {
+                Optional<Identifier> id = string(o, "id").flatMap(Identifier::tryParse);
+                if (id.isPresent() && !known.contains(id.get()) && added.add(id.get())) {
+                    noteInactive(o, id.get(), inactive);
+                    words.add(make.apply(id.get(), readParameters(o)));
+                }
+            }
+        }
+    }
+
+    private static void noteInactive(JsonObject o, Identifier id, java.util.Set<String> inactive) {
+        // Foundry's and Minecraft's namespaces hold the base types and built-ins: one inactive entry never disables them
+        if (!"foundry_apparatus".equals(id.namespace()) && !"minecraft".equals(id.namespace())
+                && o.get("active").orElse(null) instanceof JsonBoolean b && !b.value()) {
+            inactive.add(id.namespace());
+        }
+    }
+
+    private static boolean bool(JsonObject o, String name) {
+        return o.get(name).orElse(null) instanceof JsonBoolean b && b.value();
+    }
+
+    private static List<ParameterDescriptor> readParameters(JsonObject o) {
+        List<ParameterDescriptor> out = new ArrayList<>();
+        for (JsonValue v : array(o, "parameters")) {
+            if (!(v instanceof JsonObject p) || string(p, "name").isEmpty()) {
+                continue;
+            }
+            String type = string(p, "type").orElse("scalar");
+            Optional<ParameterDescriptor.ReferenceKind> ref = switch (type) {
+                case "block_id" -> Optional.of(ParameterDescriptor.ReferenceKind.EXTERNAL_BLOCK);
+                case "item_id" -> Optional.of(ParameterDescriptor.ReferenceKind.EXTERNAL_ITEM);
+                case "fluid_id" -> Optional.of(ParameterDescriptor.ReferenceKind.EXTERNAL_FLUID);
+                case "tag" -> Optional.of(ParameterDescriptor.ReferenceKind.TAG);
+                default -> type.endsWith("_ref") ? enumValue(ParameterDescriptor.ReferenceKind.class, type.substring(0, type.length() - 4)) : Optional.empty();
+            };
+            // like the built-ins: storage, variable, slot, gui and logic references hold plain names; external ids and tags are ids
+            ParameterDescriptor.ValueType valueType = ref.isPresent() ? (switch (ref.get()) {
+                        case EXTERNAL_BLOCK, EXTERNAL_ITEM, EXTERNAL_FLUID, TAG -> ParameterDescriptor.ValueType.IDENTIFIER;
+                        default -> ParameterDescriptor.ValueType.STRING;
+                    })
+                    : enumValue(ParameterDescriptor.ValueType.class, type).orElse(ParameterDescriptor.ValueType.SCALAR);
+            List<String> allowed = new ArrayList<>();
+            array(p, "enum").forEach(e -> {
+                if (e instanceof JsonString s) {
+                    allowed.add(s.value());
+                }
+            });
+            out.add(new ParameterDescriptor(string(p, "name").get(), valueType, bool(p, "required"), number(p, "min"), number(p, "max"),
+                    allowed, ref, Optional.empty(), ""));
+        }
+        return out;
+    }
+
+    private static Optional<Double> number(JsonObject o, String name) {
+        return o.get(name).filter(v -> v instanceof JsonNumber).map(v -> ((JsonNumber) v).value().doubleValue());
+    }
+
+    private static <E extends Enum<E>> Optional<E> enumValue(Class<E> type, String name) {
+        try {
+            return Optional.of(Enum.valueOf(type, name.toUpperCase(Locale.ROOT)));
+        } catch (IllegalArgumentException e) {
+            return Optional.empty();
+        }
     }
 
     /** Convenience for tests and tools. */
