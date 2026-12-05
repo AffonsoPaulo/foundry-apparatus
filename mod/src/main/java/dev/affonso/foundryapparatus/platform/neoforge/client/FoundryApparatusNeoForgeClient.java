@@ -46,7 +46,10 @@ public final class FoundryApparatusNeoForgeClient {
         dev.affonso.foundryapparatus.mod.multiblock.MultiblockDiagnosticPayload.install(
                 dev.affonso.foundryapparatus.mod.client.multiblock.MismatchHighlights::receive);
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.client.event.RenderLevelStageEvent.class, event -> {
-            if (event.getStage() == net.neoforged.neoforge.client.event.RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) {
+            // AFTER_PARTICLES gets a camera-relative pose stack (the camera rotation is already on RenderSystem's model-view
+            // stack); the render-type stages such as AFTER_TRANSLUCENT_BLOCKS pass no pose stack at all.
+            if (event.getStage() == net.neoforged.neoforge.client.event.RenderLevelStageEvent.Stage.AFTER_PARTICLES
+                    && event.getPoseStack() != null) {
                 var buffers = net.minecraft.client.Minecraft.getInstance().renderBuffers().bufferSource();
                 dev.affonso.foundryapparatus.mod.client.multiblock.MismatchHighlights.render(event.getPoseStack(), buffers,
                         event.getCamera().getPosition());

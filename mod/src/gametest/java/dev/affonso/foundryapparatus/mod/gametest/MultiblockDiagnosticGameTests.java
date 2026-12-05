@@ -17,6 +17,9 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -95,6 +98,66 @@ public final class MultiblockDiagnosticGameTests {
             helper.assertTrue(received.size() == 1 && received.get(0).total() == 10, "the check sent the 10 blocks: " + received
                     + " result " + result[0] + " hit " + hit.getType() + " " + hit.getLocation() + " player " + player.position()
                     + " controller " + helper.absolutePos(controller));
+            helper.succeed();
+        });
+    }
+
+    /** A block owned by another structure reaches the client as "owned by another multiblock" (purple). */
+    @GameTest(template = "empty_3x3x3", timeoutTicks = 60)
+    public static void aBlockOfAnotherStructureIsSentAsOwned(GameTestHelper helper) {
+        var press = BuiltInRegistries.BLOCK.get(ResourceLocation.parse("fatest:mini_press"));
+        BlockPos first = new BlockPos(1, 1, 0); // iron, controller, iron along X
+        helper.setBlock(first.west(), Blocks.IRON_BLOCK);
+        helper.setBlock(first, press);
+        helper.setBlock(first.east(), Blocks.IRON_BLOCK);
+        BlockPos second = new BlockPos(2, 1, 1); // along Z: shares the iron at (2,1,0)
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        List<MultiblockDiagnosticPayload> received = Collections.synchronizedList(new ArrayList<>());
+        helper.runAfterDelay(2, () -> {
+            helper.setBlock(second, press);
+            helper.setBlock(second.south(), Blocks.IRON_BLOCK);
+        });
+        helper.runAfterDelay(4, () -> {
+            MultiblockDiagnostics.SENT = (p, payload) -> received.add(payload);
+            use(helper, player, second);
+            MultiblockDiagnostics.SENT = null;
+            helper.assertTrue(received.size() == 1 && received.get(0).entries().size() == 1, "one block: " + received);
+            var e = received.get(0).entries().get(0);
+            helper.assertTrue(e.kind() == MismatchKind.OWNED_BY_OTHER_MULTIBLOCK && e.pos() == helper.absolutePos(first.east()).asLong(),
+                    "the shared iron, owned: " + e);
+            helper.succeed();
+        });
+    }
+
+    /**
+     * The assembly tool on an incomplete controllerless structure sends the outlines; once it forms, the player gets an empty
+     * diagnostic that clears them.
+     */
+    @GameTest(template = "empty_3x3x3", timeoutTicks = 60)
+    public static void theToolOnAStructureSendsOutlinesAndFormingClearsThem(GameTestHelper helper) {
+        BlockPos center = new BlockPos(1, 1, 1); // tool_structure: gold, crying obsidian, gold
+        helper.setBlock(center, Blocks.CRYING_OBSIDIAN);
+        helper.setBlock(center.east(), Blocks.GOLD_BLOCK);
+        helper.setBlock(center.west(), Blocks.STONE);
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.getAbilities().instabuild = false;
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_SHOVEL));
+        List<MultiblockDiagnosticPayload> received = Collections.synchronizedList(new ArrayList<>());
+        MultiblockDiagnostics.SENT = (p, payload) -> received.add(payload);
+        helper.runAfterDelay(2, () -> dev.affonso.foundryapparatus.mod.machine.StructureFormation.onUse(helper.getLevel(),
+                helper.absolutePos(center), player, InteractionHand.MAIN_HAND));
+        helper.runAfterDelay(4, () -> {
+            helper.assertTrue(received.size() == 1 && received.get(0).total() >= 1, "the tool sent outlines: " + received);
+            helper.assertTrue(received.get(0).entries().stream().anyMatch(e -> e.pos() == helper.absolutePos(center.west()).asLong()
+                    && e.kind() == MismatchKind.WRONG_BLOCK), "the stone is wrong: " + received.get(0));
+            helper.setBlock(center.west(), Blocks.GOLD_BLOCK);
+        });
+        helper.runAfterDelay(20, () -> dev.affonso.foundryapparatus.mod.machine.StructureFormation.onUse(helper.getLevel(),
+                helper.absolutePos(center), player, InteractionHand.MAIN_HAND));
+        helper.runAfterDelay(22, () -> {
+            MultiblockDiagnostics.SENT = null;
+            helper.assertTrue(received.size() == 2, "a second, clearing payload: " + received.size());
+            helper.assertTrue(received.get(1).entries().isEmpty() && received.get(1).total() == 0, "empty: " + received.get(1));
             helper.succeed();
         });
     }

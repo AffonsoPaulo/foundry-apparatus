@@ -89,6 +89,7 @@ before 1.0.0, any release may change the pack format without a migration.
 
 ### Fixed
 
+- **Multiblock outlines:** they no longer crash the client (the outlines are drawn after particles, where the game passes a pose stack), they disappear as soon as the structure forms, and they no longer replace the action bar line that names the first wrong block.
 - Variables raised by upgrades no longer reset when the machine loads: the bonus already applied is saved with the machine, so a value machine logic set while the upgrades were installed survives saving and loading.
 
 ### Changed

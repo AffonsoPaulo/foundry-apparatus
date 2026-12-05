@@ -11,7 +11,6 @@ import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.chat.Component;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -33,7 +32,10 @@ public final class MismatchHighlights {
     private MismatchHighlights() {
     }
 
-    /** A diagnostic arrived: replace what is shown and tell the player how much is wrong. */
+    /**
+     * A diagnostic arrived: replace what is shown (an empty one clears it: the structure formed or the check found nothing).
+     * The action bar keeps the server's detailed line ("expected ..., found ...").
+     */
     public static void receive(MultiblockDiagnosticPayload payload) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) {
@@ -42,10 +44,6 @@ public final class MismatchHighlights {
         level = mc.level;
         active = payload.entries();
         expiresAt = mc.level.getGameTime() + TTL_TICKS;
-        if (mc.player != null && payload.total() > 0) {
-            mc.player.displayClientMessage(Component.translatableWithFallback("message.foundry_apparatus.multiblock.highlighted",
-                    "%s block(s) to fix are outlined", payload.total()), true);
-        }
     }
 
     /** Whether something is outlined now (for tests and the renderer's early exit). */

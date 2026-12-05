@@ -39,6 +39,7 @@ public final class MultiblockWorlds {
                     .flatMap(active -> active.machine(id))
                     .flatMap(d -> d.carrier() instanceof MultiblockCarrier m ? Optional.of(m) : Optional.empty()));
             manager.onExposureChanged(positions -> refreshHatchesLater(l, positions));
+            manager.onFormed(anchor -> MultiblockDiagnostics.formed(l, anchor));
             manager.setExclusiveParts(pos -> { // hatches belong to one structure even between wall-sharing machines
                 BlockPos at = BlockPos.of(pos);
                 return l.isLoaded(at) && l.getBlockState(at).getBlock() instanceof dev.affonso.foundryapparatus.mod.block.AuxiliaryBlock auxiliary
