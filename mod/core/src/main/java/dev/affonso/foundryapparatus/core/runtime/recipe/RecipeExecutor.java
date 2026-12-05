@@ -207,6 +207,34 @@ public final class RecipeExecutor {
         return ops.isEmpty() || transaction(storages, ops, modifiers, false).success();
     }
 
+    /**
+     * Whether every {@code PER_TICK} input of the recipe is energy, and there is at least one: only such recipes may
+     * overclock, since a faster recipe would otherwise use less of its per-tick fluid or items in total.
+     */
+    public static boolean perTickIsOnlyEnergy(MachineRecipe recipe) {
+        boolean any = false;
+        for (ResourceEntry e : recipe.inputs()) {
+            if (e.consumption() == ConsumptionTiming.PER_TICK) {
+                if (!e.type().equals(ResourceTypeDescriptor.ENERGY)) {
+                    return false;
+                }
+                any = true;
+            }
+        }
+        return any;
+    }
+
+    /** The energy one tick of the recipe's {@code PER_TICK} inputs costs for {@code batches} batches. */
+    public static double perTickEnergy(MachineRecipe recipe, ScalingProfile modifiers, int batches) {
+        double total = 0;
+        for (ResourceEntry e : recipe.inputs()) {
+            if (e.consumption() == ConsumptionTiming.PER_TICK && e.type().equals(ResourceTypeDescriptor.ENERGY)) {
+                total += Math.ceil(e.amount() * modifiers.energy() * batches);
+            }
+        }
+        return total;
+    }
+
     /** Consumes one tick of {@code PER_TICK} inputs for {@code batches} batches. */
     public Attempt perTick(Map<String, ResourceStorage> storages, MachineRecipe recipe, ScalingProfile modifiers, int batches) {
         List<Op> ops = inputs(recipe, ConsumptionTiming.PER_TICK, batches);

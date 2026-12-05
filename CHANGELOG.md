@@ -8,6 +8,7 @@ before 1.0.0, any release may change the pack format without a migration.
 ### Added
 
 - **Parallel batches.** A machine with `upgrades.max_parallelism` (and upgrades with `parallelism`) runs several batches of one recipe at once: as many as its inputs allow and its outputs fit, everything multiplied except catalysts, tools and redstone levels, each batch rolling its own chances. Recipes opt out with `"allow_parallel": false`; shaped grid recipes always run one batch.
+- **Overclock.** A machine with `upgrades.overclock` runs recipes faster for more energy, in tiers (`standard`, `perfect` or your own `speed_per_tier` and `cost_per_tier`). It picks the highest tier its stored energy or its recent energy inflow can pay for, and drops one tier, keeping progress, when energy runs short. Recipes opt out with `"allow_overclock": false`; recipes using fluid or items per tick never overclock.
 - **Upgrade caps and bonus chance work.** `upgrades.limits` (`max_speed`, `min_efficiency`, `max_bonus_chance`) now caps the installed upgrades, and an upgrade's `bonus_chance` adds percentage points to chance outputs. `/foundry inspect` shows the bonus and the batch limit.
 
 - **Machine logic is on.** Machines now run their `logic`: rules react to recipes, variables, clicks, redstone, neighbours, the weather and time of day, areas, explosions, lightning and landing blocks, and change variables, storages, redstone, light and the world (as the owner) under the server's limits. A new guide, *Machine Logic*, walks through it.

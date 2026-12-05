@@ -141,7 +141,7 @@ class ScalingAndVisualFieldsTest {
                 """), "recipes/press_iron.json").orElseThrow();
         assertFalse(recipe.allowOverclock());
         assertTrue(recipe.allowParallel(), "the default");
-        assertTrue(ctx.out().diagnostics().stream().anyMatch(d -> d.code().equals("FA-COMPAT-006")));
+        assertTrue(ctx.out().diagnostics().stream().noneMatch(d -> d.code().equals("FA-COMPAT-006")), "overclock and parallel batches work");
     }
 
     private static final String ROTOR = """

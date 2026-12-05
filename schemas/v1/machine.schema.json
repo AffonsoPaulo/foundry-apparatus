@@ -1326,7 +1326,7 @@
           "default": 1
         },
         "overclock": {
-          "description": "Run recipes faster for more energy, in tiers (not active yet): a 'preset' (standard: 2× speed for 4× energy per tick per tier; perfect: 2× speed for 2×) or your own 'speed_per_tier' and 'cost_per_tier'.",
+          "description": "Run recipes faster for more energy, in tiers: a 'preset' (standard: 2× speed for 4× energy per tick per tier; perfect: 2× speed for 2×) or your own 'speed_per_tier' and 'cost_per_tier'.",
           "type": "object",
           "required": [
             "max_tiers"
@@ -1423,7 +1423,7 @@
         }
       },
       "additionalProperties": false,
-      "description": "Upgrade slots, which upgrades go in and how many of each, plus caps of the combined effects, parallelism and overclock (overclock is not active yet). Upgrade slots hold the pack's upgrade items (items of kind 'upgrade'); they stay out of recipes, automation, the side configuration and the comparator, and follow the machine's on_break rule for items."
+      "description": "Upgrade slots, which upgrades go in and how many of each, plus caps of the combined effects, parallelism and overclock. Upgrade slots hold the pack's upgrade items (items of kind 'upgrade'); they stay out of recipes, automation, the side configuration and the comparator, and follow the machine's on_break rule for items."
     }
   }
 }

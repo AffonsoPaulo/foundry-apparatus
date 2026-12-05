@@ -457,7 +457,7 @@ To show the slots, add [upgrade slots](/docs/the-basics/screens#upgrade-slot) to
 ### Caps, parallel batches and overclock
 
 <Callout type="info">
-  `limits` and `max_parallelism` work now, and so do `bonus_chance` and `parallelism` in an upgrade item. `overclock`, `max_capacity` and the upgrade's `capacity` are already checked but start working in a later release; until then the validator reminds you with an informational [`FA-COMPAT-006`](/docs/errors/fa-compat-006).
+  Everything here works, except `max_capacity` and the upgrade's `capacity`: those are already checked but start working in a later release; until then the validator reminds you with an informational [`FA-COMPAT-006`](/docs/errors/fa-compat-006).
 </Callout>
 
 ```json
@@ -491,6 +491,13 @@ To show the slots, add [upgrade slots](/docs/the-basics/screens#upgrade-slot) to
   - `perfect`: each tier is twice as fast and uses twice the energy per tick, so the same energy in total.
 
   Or write your own `speed_per_tier` (more than `1`, up to `16`) and `cost_per_tier` (`1` to `64`) instead of a preset, never both ([`FA-SCH-002`](/docs/errors/fa-sch-002)). `max_tiers` (`0` to `8`) is always required.
+
+  How the machine picks a tier:
+  - When a recipe starts, the machine picks **the highest tier it can pay for**: either it already stores the energy for the whole (shorter) recipe at that tier, or the energy that flowed in over its last 20 working ticks covers that tier's energy per tick. Tier 0 is the recipe as written and needs nothing extra.
+  - With `standard`, a recipe of 100 ticks at 20 FE/t runs in 50 ticks at 80 FE/t at tier 1, and in 25 ticks at 320 FE/t at tier 2.
+  - If the energy runs short halfway, the machine **drops one tier** and keeps the share of the recipe already done: 40% done stays 40% done. Only when tier 0 runs short does the machine pause (or whatever its [interruption rule](/docs/the-basics/recipes#when-a-recipe-cannot-go-on) says).
+  - Only recipes whose per-tick inputs are all energy overclock. A recipe that also uses fluid per tick stays at tier 0, because running faster would use less of that fluid.
+  - Overclock and parallel batches add up: 2 batches at tier 1 use twice the energy per tick of 1 batch at tier 1.
 
 A recipe can say no to both with `"allow_overclock": false` or `"allow_parallel": false` in its [recipe file](/docs/the-basics/recipes).
 

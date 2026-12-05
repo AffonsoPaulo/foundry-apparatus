@@ -677,7 +677,6 @@ public final class ApparatusValidator {
         OptionalInt tiers = OptionalInt.empty();
         Optional<JsonObject> overclock = r.object("overclock", false);
         if (overclock.isPresent()) {
-            ctx.gate().use(FeatureGate.Construct.SCALING, r.spanOf("overclock")).ifPresent(ctx.out()::add);
             ObjectReader oc = r.child(overclock.get()).allow("preset", "speed_per_tier", "cost_per_tier", "max_tiers");
             preset = oc.enumValue("preset", false, List.of("standard", "perfect"));
             speed = bounded(oc, "speed_per_tier", 1.0, false, 16.0, "greater than 1 and at most 16");

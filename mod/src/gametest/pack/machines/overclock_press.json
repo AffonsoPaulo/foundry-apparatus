@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "id": "fatest:overclock_press",
+  "display_name": "Overclock Press Test Machine",
+  "carrier": { "type": "single_block" },
+  "storages": [
+    { "id": "input", "resource_type": "foundry_apparatus:item", "slots": 1, "direction": "in", "accept": "any" },
+    { "id": "output", "resource_type": "foundry_apparatus:item", "slots": 1, "direction": "out" },
+    { "id": "energy", "resource_type": "foundry_apparatus:energy", "capacity": 100000, "direction": "in" }
+  ],
+  "upgrades": { "slots": 1, "overclock": { "preset": "standard", "max_tiers": 2 } }
+}
