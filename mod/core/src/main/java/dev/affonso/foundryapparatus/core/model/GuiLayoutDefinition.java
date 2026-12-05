@@ -24,7 +24,15 @@ import java.util.OptionalInt;
 public record GuiLayoutDefinition(Optional<DefinitionHeader> header, int width, int height,
         Optional<Identifier> backgroundTexture, Optional<String> theme, GuiTitle title, boolean autoSideConfig, String sideConfigGroup,
         Map<String, StorageStyle> storageStyles, Map<String, String> colors, List<GuiWidgetDefinition> widgets,
-        List<GuiPanelDefinition> panels, SourceSpan span) {
+        List<GuiPanelDefinition> panels, GuiPresentation presentation, SourceSpan span) {
+
+    /** A layout with the default number format and sounds. */
+    public GuiLayoutDefinition(Optional<DefinitionHeader> header, int width, int height, Optional<Identifier> backgroundTexture,
+            Optional<String> theme, GuiTitle title, boolean autoSideConfig, String sideConfigGroup, Map<String, StorageStyle> storageStyles,
+            Map<String, String> colors, List<GuiWidgetDefinition> widgets, List<GuiPanelDefinition> panels, SourceSpan span) {
+        this(header, width, height, backgroundTexture, theme, title, autoSideConfig, sideConfigGroup, storageStyles, colors, widgets,
+                panels, GuiPresentation.DEFAULT, span);
+    }
 
     /**
      * The colour keys a layout ({@code colors}) or a theme file can set. {@code storage_palette} holds a comma-separated
@@ -159,7 +167,7 @@ public record GuiLayoutDefinition(Optional<DefinitionHeader> header, int width, 
     /** The same layout with another header (a standalone layout read from an inline-shaped object). */
     public GuiLayoutDefinition withHeader(Optional<DefinitionHeader> newHeader) {
         return new GuiLayoutDefinition(newHeader, width, height, backgroundTexture, theme, title, autoSideConfig, sideConfigGroup,
-                storageStyles, colors, widgets, panels, span);
+                storageStyles, colors, widgets, panels, presentation, span);
     }
 
     /** The same layout with extra panels appended (the standard side configuration tab, for example). */
@@ -167,7 +175,7 @@ public record GuiLayoutDefinition(Optional<DefinitionHeader> header, int width, 
         List<GuiPanelDefinition> all = new ArrayList<>(panels);
         all.addAll(extra);
         return new GuiLayoutDefinition(header, width, height, backgroundTexture, theme, title, autoSideConfig, sideConfigGroup,
-                storageStyles, colors, widgets, all, span);
+                storageStyles, colors, widgets, all, presentation, span);
     }
 
     /** Every widget of every panel: the main panel's first, then each extra panel's in declared order. */

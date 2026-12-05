@@ -28,7 +28,16 @@ import net.minecraft.resources.ResourceLocation;
  */
 public record MenuLayout(int width, int height, Optional<ResourceLocation> background, List<Widget> widgets,
         boolean sideConfigEditable, List<StorageInfo> storages, Title title, List<Panel> panels, String theme, List<Style> styles,
-        Map<String, String> colors, String sideConfigGroup, UpgradeRules upgradeRules) {
+        Map<String, String> colors, String sideConfigGroup, UpgradeRules upgradeRules,
+        dev.affonso.foundryapparatus.core.model.GuiPresentation presentation) {
+
+    /** With the default number format and sounds. */
+    public MenuLayout(int width, int height, Optional<ResourceLocation> background, List<Widget> widgets,
+            boolean sideConfigEditable, List<StorageInfo> storages, Title title, List<Panel> panels, String theme, List<Style> styles,
+            Map<String, String> colors, String sideConfigGroup, UpgradeRules upgradeRules) {
+        this(width, height, background, widgets, sideConfigEditable, storages, title, panels, theme, styles, colors, sideConfigGroup,
+                upgradeRules, dev.affonso.foundryapparatus.core.model.GuiPresentation.DEFAULT);
+    }
 
     /** Without upgrade rules: every upgrade, no count limit. */
     public MenuLayout(int width, int height, Optional<ResourceLocation> background, List<Widget> widgets,
@@ -427,7 +436,7 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
                 t.y().isPresent() ? Optional.of(t.y().getAsInt()) : Optional.empty());
         String theme = gui.theme().filter(th -> ResourceLocation.tryParse(th) != null).map(th -> truncate(th, MAX_STRING)).orElse(DEFAULT_THEME);
         return fit(new MenuLayout(clamp(gui.width()), clamp(gui.height()), background, widgets, editable, storages, title, panels, theme,
-                styles, gui.colors(), gui.sideConfigGroup(), UpgradeRules.of(definition)));
+                styles, gui.colors(), gui.sideConfigGroup(), UpgradeRules.of(definition), gui.presentation()));
     }
 
     /** Drops widgets from the end until the layout fits the opening packet; both sides then build the same menu. */
@@ -437,7 +446,7 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
             int keep = Math.max(0, current.widgets.size() - Math.max(1, current.widgets.size() / 8));
             current = new MenuLayout(current.width, current.height, current.background, current.widgets.subList(0, keep),
                     current.sideConfigEditable, current.storages, current.title, current.panels, current.theme, current.styles,
-                    current.colors, current.sideConfigGroup, current.upgradeRules);
+                    current.colors, current.sideConfigGroup, current.upgradeRules, current.presentation);
         }
         return current;
     }
@@ -598,6 +607,16 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
             buf.writeUtf(k, MAX_STRING);
             buf.writeVarInt(v);
         });
+        var p = layout.presentation;
+        buf.writeUtf(p.numbers(), 16);
+        buf.writeVarInt(p.units().size());
+        p.units().forEach((k, v) -> {
+            buf.writeUtf(k, 16);
+            buf.writeUtf(v, 64);
+        });
+        buf.writeOptional(p.clickSound(), (b, s) -> b.writeUtf(s, MAX_STRING));
+        buf.writeFloat(p.volume());
+        buf.writeFloat(p.pitch());
     }
 
     private static MenuLayout read(FriendlyByteBuf buf) {
@@ -710,8 +729,21 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
         for (int i = 0; i < limitCount; i++) {
             limits.put(buf.readUtf(MAX_STRING), Math.max(0, buf.readVarInt()));
         }
+        String numbers = buf.readUtf(16);
+        int unitCount = buf.readVarInt();
+        if (unitCount < 0 || unitCount > 8) {
+            throw new IllegalArgumentException("Too many unit labels in a Foundry Apparatus menu layout: " + unitCount);
+        }
+        Map<String, String> units = new java.util.TreeMap<>();
+        for (int i = 0; i < unitCount; i++) {
+            units.put(buf.readUtf(16), buf.readUtf(64));
+        }
+        Optional<String> click = buf.readOptional(b -> b.readUtf(MAX_STRING));
+        float volume = buf.readFloat();
+        float pitch = buf.readFloat();
         return new MenuLayout(width, height, background, widgets, editable, storages, title, panels, theme, styles, colors,
-                sideConfigGroup, new UpgradeRules(accepts, maxPerUpgrade, limits));
+                sideConfigGroup, new UpgradeRules(accepts, maxPerUpgrade, limits),
+                new dev.affonso.foundryapparatus.core.model.GuiPresentation(numbers, units, click, volume, pitch));
     }
 
     /** Slot counter key of upgrade slots (cannot clash with a storage id: the validator reserves it). */

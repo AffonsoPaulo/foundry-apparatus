@@ -263,6 +263,48 @@ Parts drawn in a color (`outline`, the tabs, `face`, `status`, and buttons of a 
 
 Resource packs can replace any of these images too, including the default theme's, which lives in `assets/foundry_apparatus/textures/gui/sprites/default/`.
 
+## Numbers and units
+
+Tooltips write amounts in full by default, like `12,500 / 50,000 FE`. A screen can write them shorter, or use other unit labels, with `format`:
+
+```json
+{
+    "format": {
+        "numbers": "compact",
+        "units": {
+            "energy": "RF",
+            "fluid": "mB"
+        }
+    }
+}
+```
+
+| `numbers` | 2,500,000 is written as |
+| --- | --- |
+| `full` (default) | `2,500,000` |
+| `compact` | `2.5M` |
+| `plain` | `2500000` |
+
+`compact` keeps three digits and always rounds down, so a tank that is almost full never reads as full.
+
+`units` sets the label after `energy`, `fluid` and `xp` amounts. A unit you leave out uses the translated default: `FE`, `mB` and `points`. The label only changes the text: amounts are still counted in FE, millibuckets and experience points.
+
+## Sounds
+
+Buttons, tabs and side faces play the vanilla button click. Pick another sound, make it quieter, or turn it off with `sounds`:
+
+```json
+{
+    "sounds": {
+        "click": "minecraft:block.note_block.hat",
+        "volume": 0.6,
+        "pitch": 1.4
+    }
+}
+```
+
+`click` takes any sound event id, including ones from your resource pack's `sounds.json`. `volume` goes from 0 to 1, and `pitch` from 0.5 to 2. For a silent screen, write `"sounds": false` or `"click": "none"`.
+
 ## What is next
 
 Every style and color field is listed in the [GUI reference](/docs/reference/gui-schema).

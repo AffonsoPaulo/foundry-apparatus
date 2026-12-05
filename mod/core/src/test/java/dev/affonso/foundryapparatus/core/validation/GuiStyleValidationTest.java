@@ -102,6 +102,39 @@ class GuiStyleValidationTest {
     }
 
     @Test
+    void numberFormatUnitsAndSoundsAreRead() throws IOException {
+        LoadSnapshot s = load(gui("\"format\": {\"numbers\": \"compact\", \"units\": {\"energy\": \"RF\"}}, "
+                + "\"sounds\": {\"click\": \"minecraft:block.note_block.hat\", \"volume\": 0.5, \"pitch\": 1.5},", SLOT), SPRITES);
+        var p = s.reloadable().guis().get(Identifier.parse("mypack:mixer")).presentation();
+        assertEquals("compact", p.numbers());
+        assertEquals(Optional.of("RF"), p.unit("energy"));
+        assertEquals(Optional.empty(), p.unit("fluid"));
+        assertEquals(Optional.of("minecraft:block.note_block.hat"), p.clickSound());
+        assertEquals(0.5f, p.volume());
+        assertEquals(1.5f, p.pitch());
+        assertTrue(pointers(s, "FA-SCH-011").isEmpty(), () -> s.diagnostics().toString());
+    }
+
+    @Test
+    void soundsFalseOrNoneSilenceTheScreen() throws IOException {
+        var off = load(gui("\"sounds\": false,", SLOT), SPRITES).reloadable().guis().get(Identifier.parse("mypack:mixer")).presentation();
+        assertEquals(Optional.empty(), off.clickSound());
+        var none = load(gui("\"sounds\": {\"click\": \"none\"},", SLOT), SPRITES).reloadable().guis().get(Identifier.parse("mypack:mixer"))
+                .presentation();
+        assertEquals(Optional.empty(), none.clickSound());
+        var plain = load(gui("", SLOT), SPRITES).reloadable().guis().get(Identifier.parse("mypack:mixer")).presentation();
+        assertEquals(dev.affonso.foundryapparatus.core.model.GuiPresentation.DEFAULT, plain);
+    }
+
+    @Test
+    void badFormatValuesAreReported() throws IOException {
+        LoadSnapshot s = load(gui("\"format\": {\"numbers\": \"roman\", \"units\": {\"heat\": \"C\"}}, \"sounds\": {\"pitch\": 4},", SLOT), SPRITES);
+        assertEquals(List.of("/format/numbers"), pointers(s, "FA-SCH-004").stream().filter(x -> x.startsWith("/format")).toList());
+        assertEquals(List.of("/format/units/heat"), pointers(s, "FA-SCH-011"));
+        assertTrue(pointers(s, "FA-SCH-004").contains("/sounds/pitch"), () -> s.diagnostics().toString());
+    }
+
+    @Test
     void optionsAWidgetDoesNotUseAreReported() throws IOException {
         String widgets = """
                 {"id": "in", "type": "foundry_apparatus:item_slot", "x": 55, "y": 34, "width": 18, "height": 18, "target_binding": "input",

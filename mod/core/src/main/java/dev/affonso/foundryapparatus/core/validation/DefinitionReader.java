@@ -12,6 +12,7 @@ import dev.affonso.foundryapparatus.core.model.BlockPhysicalProperties;
 import dev.affonso.foundryapparatus.core.model.ComponentSpec;
 import dev.affonso.foundryapparatus.core.model.DefinitionHeader;
 import dev.affonso.foundryapparatus.core.model.GuiLayoutDefinition;
+import dev.affonso.foundryapparatus.core.model.GuiPresentation;
 import dev.affonso.foundryapparatus.core.model.GuiLayoutDefinition.Anchor;
 import dev.affonso.foundryapparatus.core.model.GuiLayoutDefinition.GuiPanelDefinition;
 import dev.affonso.foundryapparatus.core.model.GuiLayoutDefinition.GuiTitle;
@@ -449,10 +450,58 @@ public final class DefinitionReader {
     private static final Identifier SIDE_CONFIG_BUTTON = Identifier.of("foundry_apparatus", "side_config_button");
     private static final Identifier PLAYER_INVENTORY = Identifier.of("foundry_apparatus", "player_inventory");
 
+    /**
+     * The layout's {@code format} ({@code numbers}, {@code units}) and {@code sounds}: {@code false} silences the screen; an
+     * object sets {@code click} (a sound id, or {@code "none"}), {@code volume} and {@code pitch}.
+     */
+    private GuiPresentation guiPresentation(ObjectReader r) {
+        String numbers = "full";
+        Map<String, String> units = new java.util.TreeMap<>();
+        Optional<ObjectReader> format = r.object("format", false).map(ctx::reader);
+        if (format.isPresent()) {
+            ObjectReader f = format.get();
+            f.allow("numbers", "units");
+            numbers = f.enumValue("numbers", false, GuiPresentation.NUMBER_FORMATS).orElse("full");
+            f.finish();
+            f.object("units", false).map(ctx::reader).ifPresent(u -> {
+                u.allow(GuiPresentation.UNIT_KEYS.toArray(String[]::new));
+                for (String key : GuiPresentation.UNIT_KEYS) {
+                    u.string(key, false).ifPresent(v -> units.put(key, v.length() > 32 ? v.substring(0, 32) : v));
+                }
+                u.finish();
+            });
+        }
+        Optional<String> click = Optional.of(GuiPresentation.DEFAULT_CLICK);
+        float volume = 1f;
+        float pitch = 1f;
+        if (r.has("sounds")) {
+            if (r.raw("sounds").orElseThrow() instanceof dev.affonso.foundryapparatus.core.json.JsonValue.JsonBoolean) {
+                if (!r.bool("sounds", true)) {
+                    click = Optional.empty();
+                }
+            } else {
+                Optional<ObjectReader> sounds = r.object("sounds", false).map(ctx::reader);
+                if (sounds.isPresent()) {
+                    ObjectReader s = sounds.get();
+                    s.allow("click", "volume", "pitch");
+                    Optional<String> raw = s.string("click", false);
+                    if (raw.isPresent()) {
+                        click = raw.get().equals("none") ? Optional.empty()
+                                : s.identifier("click", false).map(Identifier::toString);
+                    }
+                    volume = (float) s.number("volume", false, 0, 1).orElse(1);
+                    pitch = (float) s.number("pitch", false, 0.5, 2).orElse(1);
+                    s.finish();
+                }
+            }
+        }
+        return new GuiPresentation(numbers, units, click, volume, pitch);
+    }
+
     /** Reads layout fields; {@code header} is present for standalone files. */
     public Optional<GuiLayoutDefinition> guiLayout(ObjectReader r, Optional<DefinitionHeader> header) {
         r.allow("width", "height", "background_texture", "theme", "title", "auto_side_config", "side_config_group", "storage_styles",
-                "colors", "widgets", "panels");
+                "colors", "widgets", "panels", "format", "sounds");
         OptionalLong width = r.integer("width", true, 1, Integer.MAX_VALUE);
         OptionalLong height = r.integer("height", true, 1, Integer.MAX_VALUE);
         Optional<Identifier> background = r.identifier("background_texture", false);
@@ -474,7 +523,7 @@ public final class DefinitionReader {
             return Optional.empty();
         }
         GuiLayoutDefinition layout = new GuiLayoutDefinition(header, (int) width.getAsLong(), (int) height.getAsLong(),
-                background, theme, title, autoSideConfig, sideConfigGroup, styles, colors, widgets, panels, r.object().span());
+                background, theme, title, autoSideConfig, sideConfigGroup, styles, colors, widgets, panels, guiPresentation(r), r.object().span());
         checkPanels(r, layout);
         return Optional.of(layout);
     }
