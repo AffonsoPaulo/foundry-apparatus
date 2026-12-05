@@ -7,6 +7,8 @@ before 1.0.0, any release may change the pack format without a migration.
 
 ### Added
 
+- A client config, `config/foundry_apparatus-client.toml`, where each player tunes machine animations, particles, the
+  build preview and one-shot sounds for their own computer. The visuals that read it arrive in a later release.
 - `FA-PF-013` warns when a logic radius, area center or offset goes beyond the server's default maximum action radius
   (8 blocks), including conditions nested in `all`, `any` and `not`.
 - Four official examples for machine logic and scaling in the example pack: the Thermal Press (typed variables, variable
