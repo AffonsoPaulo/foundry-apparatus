@@ -62,6 +62,14 @@ class RecipeConditionsTest {
     }
 
     @Test
+    void bareNestedTypesAreBuiltInConditions() {
+        TypedEntry notHot = entry("foundry_apparatus:not", "{\"condition\":{\"type\":\"variable_compare\","
+                + "\"params\":{\"variable\":\"heat\",\"op\":\"gt\",\"value\":500}}}");
+        assertFalse(RecipeConditions.hold(List.of(notHot), store(900, false)), "a bare nested variable_compare still gates");
+        assertTrue(RecipeConditions.hold(List.of(notHot), store(100, false)));
+    }
+
+    @Test
     void aMistypedComparisonNeverBlocks() {
         TypedEntry wrongType = entry("foundry_apparatus:variable_compare", "{\"variable\":\"heat\",\"op\":\"eq\",\"value\":\"hot\"}");
         TypedEntry unknownName = entry("foundry_apparatus:variable_compare", "{\"variable\":\"hate\",\"op\":\"lt\",\"value\":1}");

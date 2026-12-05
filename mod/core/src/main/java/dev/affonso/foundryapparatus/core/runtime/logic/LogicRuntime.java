@@ -101,6 +101,7 @@ public final class LogicRuntime {
         private final Host host;
         private final ScheduledActionQueue queue = new ScheduledActionQueue(global);
         private final Map<String, Long> nextAllowed = new HashMap<>();
+        private final java.util.Set<String> deferredKeys = new java.util.HashSet<>();
         private final Map<String, Long> nextInterval = new HashMap<>();
         private final ExecutionTraceRingBuffer trace = new ExecutionTraceRingBuffer();
         private long ticksAlive;
@@ -134,7 +135,8 @@ public final class LogicRuntime {
         }
     }
 
-    private record Deferred(MachineLogic logic, Runnable work) {
+    /** A firing waiting for the server's budget; {@code key} keeps one per machine and trigger. */
+    private record Deferred(MachineLogic logic, String key, Runnable work) {
     }
 
     private final LogicSafetyLimits limits;
@@ -207,6 +209,7 @@ public final class LogicRuntime {
         }
         fresh.nextAllowed.putAll(old.nextAllowed);
         fresh.ticksAlive = old.ticksAlive;
+        fresh.nextInterval.putAll(old.nextInterval); // a reload keeps interval timers running
         old.machine.setScheduledActionsSource(fresh.queue::encode);
         old.machine.setLifecycleListener((m, e) -> onEvent(fresh, e));
         return fresh;
@@ -241,6 +244,7 @@ public final class LogicRuntime {
         int count = deferred.size();
         for (int i = 0; i < count && globalSteps < limits.maxGlobalStepsPerTick(); i++) {
             Deferred d = deferred.pollFirst();
+            d.logic.deferredKeys.remove(d.key);
             d.work.run();
         }
     }
@@ -248,11 +252,18 @@ public final class LogicRuntime {
     /** One tick of a loaded machine: its delayed steps count down (and run when due) and interval triggers fire. */
     public void tick(MachineLogic logic) {
         logic.ticksAlive++;
+        boolean saved = logic.queue.hasGameSteps();
         for (ScheduledAction due : logic.queue.tick()) {
             DelayStep step = logic.delays.get(due.stepId());
-            if (step != null) {
-                runOrDefer(logic, () -> resume(logic, step, due));
-            }
+            if (step == null) {
+                logic.queue.remove(due);
+            } else if (globalSteps < limits.maxGlobalStepsPerTick() && machineBudgetLeft(logic)) {
+                logic.queue.remove(due);
+                resume(logic, step, due);
+            } // else: out of budget this tick; it stays queued at 0 (and saved) and runs next tick
+        }
+        if (saved || logic.queue.hasGameSteps()) {
+            logic.machine.markPersistDirty(); // remaining ticks changed, or a saved step was added or ran
         }
         for (CompiledTrigger t : logic.plan.stepsByTrigger().getOrDefault(Identifier.of(NS, "interval"), List.of())) {
             int period = intParam(t.trigger().params(), "period_ticks", 20);
@@ -302,6 +313,7 @@ public final class LogicRuntime {
             case STRUCTURE_FORMED -> fire(logic, Identifier.of(NS, "formed"), p -> true);
             case STRUCTURE_DISASSEMBLED -> {
                 logic.queue.cancelAll(); // nothing delayed runs at a structure that came apart
+                logic.machine.markPersistDirty();
                 fire(logic, Identifier.of(NS, "disassembled"), p -> true);
             }
             case VARIABLE_CHANGED -> fire(logic, Identifier.of(NS, "variable_changed"), p -> variableMatches(logic, p, e.variable()));
@@ -344,7 +356,7 @@ public final class LogicRuntime {
             return;
         }
         logic.nextAllowed.put(t.stepId(), currentTick + cooldown);
-        runOrDefer(logic, () -> {
+        runOrDefer(logic, t.stepId(), () -> {
             int saved = logic.depth;
             logic.depth = depth + 1;
             try {
@@ -355,9 +367,12 @@ public final class LogicRuntime {
         });
     }
 
-    private void runOrDefer(MachineLogic logic, Runnable work) {
+    private void runOrDefer(MachineLogic logic, String key, Runnable work) {
         if (globalSteps >= limits.maxGlobalStepsPerTick()) {
-            deferred.addLast(new Deferred(logic, work));
+            // one waiting firing per machine and trigger: under sustained load the backlog stays bounded
+            if (logic.deferredKeys.add(key)) {
+                deferred.addLast(new Deferred(logic, key, work));
+            }
             if (!deferredReported) {
                 deferredReported = true;
                 report("FA-RT-060", logic, "the server's logic budget for this tick is used up; firings wait for the next tick");
@@ -411,6 +426,9 @@ public final class LogicRuntime {
                     int ticks = Math.min(Math.max(1, d.ticks()), limits.maxDelayTicks());
                     ScheduleResult r = logic.queue.schedule(new ScheduledAction(d.stepId(), ticks, d.game(), logic.depth,
                             logic.host.holderAnchor()), limits.maxPendingPerMachine(), limits.maxPendingGlobal());
+                    if (r == ScheduleResult.SCHEDULED && d.game()) {
+                        logic.machine.markPersistDirty();
+                    }
                     if (r != ScheduleResult.SCHEDULED) {
                         report("FA-RT-050", logic, (r == ScheduleResult.MACHINE_FULL ? "the machine's" : "the server's")
                                 + " queue of delayed steps is full; a delayed step was dropped");
@@ -421,6 +439,10 @@ public final class LogicRuntime {
                 }
             }
         }
+    }
+
+    private boolean machineBudgetLeft(MachineLogic logic) {
+        return logic.stepsTick != currentTick || (!logic.exhausted && logic.stepsUsed < limits.maxStepsPerTickPerMachine());
     }
 
     private boolean spend(MachineLogic logic) {
@@ -471,8 +493,8 @@ public final class LogicRuntime {
                     return OptionalInt.empty();
                 }
                 int radius = intParam(area, "radius", 0);
-                if (radius > limits.maxActionRadius()) {
-                    report("FA-RT-054", logic, "entity_count radius " + radius + " is beyond the server's limit " + limits.maxActionRadius());
+                if (!areaWithin(area)) {
+                    report("FA-RT-054", logic, "entity_count area reaches beyond the server's limit " + limits.maxActionRadius());
                     return OptionalInt.empty();
                 }
                 return OptionalInt.of(logic.host.world().countEntitiesInBox(offsetPos(logic, area.get("center").orElse(null)), radius));
@@ -577,8 +599,10 @@ public final class LogicRuntime {
             return "FA-RT-057";
         }
         JsonValue offset = p.get("offset").orElse(null);
-        int radius = p.get("area").orElse(null) instanceof JsonObject area ? intParam(area, "radius", 0) : 0;
-        if ((offset != null && !withinRadius(offset)) || radius > limits.maxActionRadius()) {
+        JsonObject area = p.get("area").orElse(null) instanceof JsonObject o ? o : null;
+        int radius = area != null ? intParam(area, "radius", 0) : 0;
+        boolean areaOk = area == null || areaWithin(area);
+        if ((offset != null && !withinRadius(offset)) || !areaOk) {
             report("FA-RT-054", logic, type + " reaches beyond the server's limit " + limits.maxActionRadius());
             return "FA-RT-054";
         }
@@ -610,6 +634,22 @@ public final class LogicRuntime {
             case DENIED_UNLOADED -> "unloaded";
             case DENIED_INDESTRUCTIBLE -> "indestructible";
         };
+    }
+
+    /** An area's farthest block, its center offset plus its radius on each axis, stays within the server's limit. */
+    private boolean areaWithin(JsonObject area) {
+        int radius = intParam(area, "radius", 0);
+        if (radius > limits.maxActionRadius()) {
+            return false;
+        }
+        if (area.get("center").orElse(null) instanceof JsonArray c) {
+            for (JsonValue v : c.elements()) {
+                if (v instanceof JsonNumber n && Math.abs(n.doubleValue()) + radius > limits.maxActionRadius()) {
+                    return false;
+                }
+            }
+        }
+        return true;
     }
 
     private boolean withinRadius(JsonValue offset) {

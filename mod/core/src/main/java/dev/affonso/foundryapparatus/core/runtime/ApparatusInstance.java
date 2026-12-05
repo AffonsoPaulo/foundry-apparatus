@@ -198,6 +198,11 @@ public final class ApparatusInstance {
         return ok;
     }
 
+    /** Something saved outside the engine changed (machine logic's delayed steps): the host should save the machine. */
+    public void markPersistDirty() {
+        callbacks.onPersistDirty();
+    }
+
     /** Runs after any variable changed: wake for recipe conditions and save. */
     public void onVariablesChanged() {
         wake();

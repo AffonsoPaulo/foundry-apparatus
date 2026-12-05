@@ -130,13 +130,15 @@ public final class ConditionEvaluator {
     /** A nested condition object ({@code {"type", "params"}}). */
     public static Tri evaluate(JsonValue node, Context ctx) {
         if (node instanceof JsonObject o && o.get("type").orElse(null) instanceof JsonString t) {
-            Optional<Identifier> id = Identifier.tryParse(qualified(t.value()));
+            // a bare nested type is a built-in condition (foundry_apparatus), like top-level ones
+            Optional<Identifier> id = Identifier.tryParse(t.value().contains(":") ? t.value() : NS + ":" + t.value());
             JsonObject params = o.get("params").orElse(null) instanceof JsonObject p ? p : new JsonObject(java.util.Map.of(), o.span());
             return id.map(i -> evaluate(i, params, ctx)).orElse(Tri.UNKNOWN);
         }
         return Tri.UNKNOWN;
     }
 
+    /** A dimension or biome id: bare names are vanilla ({@code minecraft:}). */
     private static String qualified(String id) {
         return id.contains(":") ? id : (id.startsWith("#") ? id : "minecraft:" + id);
     }

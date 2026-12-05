@@ -52,10 +52,14 @@ class LogicCoreServicesTest {
         q.schedule(step(A, 2, true), 64, 4096);
         q.schedule(step(B, 1, true), 64, 4096);
         q.schedule(step(A, 2, false), 64, 4096);
-        assertEquals(List.of(B), q.tick().stream().map(ScheduledAction::stepId).toList());
+        List<ScheduledAction> first = q.tick();
+        assertEquals(List.of(B), first.stream().map(ScheduledAction::stepId).toList());
+        first.forEach(q::remove); // it ran
         List<ScheduledAction> due = q.tick();
         assertEquals(2, due.size());
         assertTrue(due.get(0).game() && !due.get(1).game(), "same tick: scheduling order");
+        assertFalse(q.isEmpty(), "due steps stay queued until they run");
+        due.forEach(q::remove);
         assertTrue(q.isEmpty());
     }
 
@@ -72,12 +76,12 @@ class LogicCoreServicesTest {
         one.cancelAll();
         assertEquals(1, global.pending(), "breaking a machine frees its share of the global cap");
         assertEquals(ScheduleResult.SCHEDULED, two.schedule(step(B, 5, true), 2, 3));
-        two.tick();
-        two.tick();
-        two.tick();
-        two.tick();
-        two.tick();
-        assertEquals(0, global.pending(), "due steps free their share too");
+        for (int i = 0; i < 4; i++) {
+            two.tick();
+        }
+        assertEquals(2, global.pending(), "steps that have not run keep their share");
+        two.tick().forEach(two::remove);
+        assertEquals(0, global.pending(), "steps that ran free their share");
     }
 
     @Test

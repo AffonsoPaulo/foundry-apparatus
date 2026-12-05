@@ -447,6 +447,165 @@ class LogicRuntimeTest {
         assertEquals(10, heat(m));
     }
 
+    /** A random source that always rolls {@code roll} (0..1). */
+    private LogicRuntime runtimeRolling(double roll) {
+        RandomGenerator fixed = new RandomGenerator() {
+            @Override
+            public long nextLong() {
+                return 0;
+            }
+
+            @Override
+            public double nextDouble() {
+                return roll;
+            }
+        };
+        return new LogicRuntime(LogicSafetyLimits.defaults(), fixed, reports::add);
+    }
+
+    @Test
+    void chanceRollsTheInjectedRandomAndAFailedRollStillCoolsDown() {
+        String rules = """
+                [{"id": "a", "trigger": {"type": "custom_event", "params": {"event": "go"}}, "chance": 50, "cooldown_ticks": 10,
+                  "actions": [{"type": "add_variable", "params": {"variable": "heat", "amount": 1}}]}]
+                """;
+        ApparatusInstance lucky = press();
+        LogicRuntime pass = runtimeRolling(0.49);
+        MachineLogic lp = pass.attach(lucky, plan(rules), new FakeHost()).orElseThrow();
+        pass.beginTick(1);
+        event(pass, lp, "go");
+        assertEquals(1, heat(lucky), "49 < 50: fires");
+
+        ApparatusInstance unlucky = press();
+        double[] roll = {0.5};
+        LogicRuntime fail = new LogicRuntime(LogicSafetyLimits.defaults(), new RandomGenerator() {
+            @Override
+            public long nextLong() {
+                return 0;
+            }
+
+            @Override
+            public double nextDouble() {
+                return roll[0];
+            }
+        }, reports::add);
+        MachineLogic lf = fail.attach(unlucky, plan(rules), new FakeHost()).orElseThrow();
+        fail.beginTick(1);
+        event(fail, lf, "go");
+        assertEquals(0, heat(unlucky), "50 is not below 50: does not fire");
+        roll[0] = 0.0;
+        fail.beginTick(5);
+        event(fail, lf, "go");
+        assertEquals(0, heat(unlucky), "the failed roll started the cooldown");
+        fail.beginTick(11);
+        event(fail, lf, "go");
+        assertEquals(1, heat(unlucky));
+    }
+
+    @Test
+    void anAreaFarFromTheMachineIsRefusedEvenWithASmallRadius() {
+        LogicRuntime rt = runtime(Map.of("logic.max_action_radius", 4));
+        FakeHost host = new FakeHost();
+        MachineLogic logic = rt.attach(press(), plan("""
+                [{"id": "a", "trigger": {"type": "custom_event", "params": {"event": "go"}},
+                  "actions": [{"type": "damage_entities", "params": {"area": {"center": [4, 0, 0], "radius": 1}, "amount": 2}},
+                              {"type": "damage_entities", "params": {"area": {"center": [3, 0, 0], "radius": 1}, "amount": 2}}]}]
+                """), host).orElseThrow();
+        rt.beginTick(1);
+        event(rt, logic, "go");
+        assertEquals(List.of("FA-RT-054"), codes(), "4 + 1 is beyond the limit of 4; 3 + 1 is not");
+        assertEquals(List.of("damage_entities"), host.world.calls);
+    }
+
+    @Test
+    void aDueStepOutOfBudgetWaitsInTheSavedQueueInsteadOfBeingLost() {
+        StringBuilder actions = new StringBuilder();
+        for (int i = 0; i < 64; i++) {
+            actions.append(",{\"type\": \"add_variable\", \"params\": {\"variable\": \"heat\", \"amount\": 0}}");
+        }
+        LogicRuntime rt = runtime(Map.of());
+        ApparatusInstance m = press();
+        MachineLogic logic = rt.attach(m, plan("[{\"id\": \"a\", \"trigger\": {\"type\": \"custom_event\", \"params\": {\"event\": \"go\"}}, "
+                + "\"actions\": [{\"id\": \"late\", \"delay\": 1, \"type\": \"add_variable\", \"params\": {\"variable\": \"heat\", \"amount\": 10}}]},"
+                + "{\"id\": \"b\", \"trigger\": {\"type\": \"custom_event\", \"params\": {\"event\": \"burn\"}}, \"actions\": ["
+                + actions.substring(1) + "]}]"), new FakeHost()).orElseThrow();
+        rt.beginTick(1);
+        event(rt, logic, "go");
+        rt.beginTick(2);
+        event(rt, logic, "burn"); // spends the machine's 64 steps before its tick
+        rt.tick(logic);
+        assertEquals(0, heat(m), "no budget left: the due step waits");
+        assertEquals(1, rt.pendingScheduledSteps());
+        @SuppressWarnings("unchecked")
+        List<Object> saved = (List<Object>) m.saveTree(1).get("scheduled_actions");
+        assertEquals(0, ((Map<?, ?>) saved.get(0)).get("remaining_ticks"), "saved as due, not lost");
+        rt.beginTick(3);
+        rt.tick(logic);
+        assertEquals(10, heat(m));
+        assertEquals(0, rt.pendingScheduledSteps());
+    }
+
+    @Test
+    void aTriggerWaitsAtMostOnceForTheServerBudget() {
+        LogicRuntime rt = runtime(Map.of("logic.max_global_steps_per_tick", 1, "logic.min_trigger_cooldown_ticks", 0));
+        String rule = """
+                [{"id": "a", "trigger": {"type": "custom_event", "params": {"event": "go"}}, "cooldown_ticks": 0,
+                  "actions": [{"type": "add_variable", "params": {"variable": "heat", "amount": 1}}]}]
+                """;
+        ApparatusInstance a = press();
+        ApparatusInstance b = press();
+        MachineLogic la = rt.attach(a, plan(rule), new FakeHost()).orElseThrow();
+        MachineLogic lb = rt.attach(b, plan(rule), new FakeHost()).orElseThrow();
+        rt.beginTick(1);
+        event(rt, la, "go");
+        for (int i = 0; i < 50; i++) {
+            event(rt, lb, "go");
+        }
+        rt.beginTick(2);
+        rt.beginTick(3);
+        assertEquals(1, heat(b), "fifty firings while the budget was spent waited as one");
+    }
+
+    @Test
+    void delayedStepsAskTheHostToSaveTheMachine() {
+        int[] dirty = {0};
+        CarrierHostCallbacks counting = new CarrierHostCallbacks() {
+            @Override
+            public void onVisualStateChanged(dev.affonso.foundryapparatus.core.runtime.ApparatusOperationalState state, boolean formed) {
+            }
+
+            @Override
+            public void onPersistDirty() {
+                dirty[0]++;
+            }
+
+            @Override
+            public void onCapabilitiesChanged() {
+            }
+
+            @Override
+            public void onComparatorSignalChanged() {
+            }
+        };
+        ApparatusInstance m = engine.createInstance(machine("example:thermal_press"), 1, counting, Optional.empty());
+        LogicRuntime rt = runtime(Map.of());
+        MachineLogic logic = rt.attach(m, plan("""
+                [{"id": "a", "trigger": {"type": "custom_event", "params": {"event": "go"}},
+                  "actions": [{"delay": 2, "type": "spawn_particles", "params": {"particle": "minecraft:smoke"}},
+                              {"delay": 2, "type": "set_variable", "params": {"variable": "locked", "value": true}}]}]
+                """), new FakeHost()).orElseThrow();
+        rt.beginTick(1);
+        int before = dirty[0];
+        event(rt, logic, "go");
+        assertEquals(before + 1, dirty[0], "scheduling the saved step (not the particles) marks the machine");
+        rt.tick(logic);
+        assertTrue(dirty[0] > before + 1, "its remaining ticks changed");
+        rt.tick(logic);
+        int after = dirty[0];
+        rt.tick(logic);
+        assertEquals(after, dirty[0], "nothing saved is waiting any more");
+    }
+
     @Test
     void aStructureThatComesApartDropsItsDelayedStepsThenFiresDisassembled() {
         LogicRuntime rt = runtime(Map.of());
