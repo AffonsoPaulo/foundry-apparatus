@@ -373,6 +373,9 @@ public final class StructureMachines extends SavedData {
             if (!instance.get().isDormant()) {
                 MachineCore.tick(instance.get(), level, pos);
             }
+            if (!instance.get().isReadOnlyProtected()) {
+                manager.assembly(machine.anchor()).ifPresent(assembly -> machine.hatchAutoTransfer(level, assembly));
+            }
         }
     }
 

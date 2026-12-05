@@ -93,6 +93,83 @@ public final class HatchCapabilities {
         }, blocks);
     }
 
+    /**
+     * Automatic eject and pull through the hatches of one formed structure (T042): each hatch that declares
+     * {@code auto_eject} or {@code auto_pull} moves its bound storage to or from the blocks next to it that are not part of
+     * the structure, through the same gates, budgets and {@code max_transfer_per_tick} as a pipe. A hatch that moved
+     * something tries again next tick; one that moved nothing waits its {@code auto_interval}.
+     *
+     * @param structure the formed structure (its positions)
+     * @return the earliest game time any position may try again ({@code Long.MAX_VALUE}: no automatic hatch)
+     * @param next per position, the game time it may next try (kept by the machine, not saved; cleared when the structure
+     *     forms again, since the blocks at its positions may then differ)
+     */
+    public static long autoTransfer(ServerLevel level, dev.affonso.foundryapparatus.core.multiblock.MultiblockAssembly structure, Map<Long, Long> next) {
+        long now = level.getGameTime();
+        for (long p : structure.occupied()) {
+            if (now < next.getOrDefault(p, 0L)) {
+                continue;
+            }
+            BlockPos pos = BlockPos.of(p);
+            if (!level.isLoaded(pos)) {
+                next.put(p, now + HatchSpec.DEFAULT_AUTO_INTERVAL);
+                continue;
+            }
+            if (!(level.getBlockState(pos).getBlock() instanceof AuxiliaryBlock auxiliary)
+                    || auxiliary.hatch().isEmpty() || !auxiliary.hatch().get().automatic()) {
+                next.put(p, Long.MAX_VALUE); // not an automatic hatch: never looked at again while the structure stands
+                continue;
+            }
+            HatchSpec hatch = auxiliary.hatch().get();
+            Optional<Binding> binding = binding(level, pos, auxiliary);
+            if (binding.isEmpty()) {
+                next.put(p, now + hatch.autoInterval());
+                continue;
+            }
+            FaceAccess.Entry entry = binding.get().entry();
+            boolean eject = hatch.autoEject() && entry.extract();
+            boolean pull = hatch.autoPull() && entry.insert();
+            OptionalLong limit = binding.get().limit();
+            AutoTransfer.Wrap wrap = limit.isEmpty() ? AutoTransfer.Wrap.NONE : new AutoTransfer.Wrap() {
+                @Override
+                public IItemHandler items(IItemHandler handler) {
+                    return new LimitedItems(handler, level, pos, limit.getAsLong());
+                }
+
+                @Override
+                public IFluidHandler fluids(IFluidHandler handler) {
+                    return new LimitedFluids(handler, level, pos, limit.getAsLong());
+                }
+
+                @Override
+                public IEnergyStorage energy(IEnergyStorage handler) {
+                    return new LimitedEnergy(handler, level, pos, limit.getAsLong());
+                }
+            };
+            boolean moved = false;
+            for (net.minecraft.core.Direction side : net.minecraft.core.Direction.values()) {
+                if (structure.occupies(pos.relative(side).asLong())) {
+                    continue; // never into the structure itself (another hatch of the same machine)
+                }
+                if (eject) {
+                    moved |= AutoTransfer.move(level, pos, side, binding.get().machineId(),
+                            new FaceAccess.Entry(entry.storage(), false, true, entry.limit()), true, wrap);
+                }
+                // a hatch that both ejects and pulls only ejects, or it would hand the same things back and forth
+                if (pull && !eject) {
+                    moved |= AutoTransfer.move(level, pos, side, binding.get().machineId(),
+                            new FaceAccess.Entry(entry.storage(), true, false, entry.limit()), false, wrap);
+                }
+            }
+            next.put(p, now + (moved ? 1 : hatch.autoInterval()));
+        }
+        long earliest = Long.MAX_VALUE;
+        for (long t : next.values()) {
+            earliest = Math.min(earliest, t);
+        }
+        return earliest;
+    }
+
     /** What a hatch reaches right now. */
     record Binding(dev.affonso.foundryapparatus.core.api.Identifier machineId, FaceAccess.Entry entry, OptionalLong limit) {
     }

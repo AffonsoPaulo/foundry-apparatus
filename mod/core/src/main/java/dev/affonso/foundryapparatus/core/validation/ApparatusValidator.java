@@ -1140,18 +1140,32 @@ public final class ApparatusValidator {
     }
 
     private Optional<HatchSpec> hatch(ObjectReader h) {
-        h.allow("resource_type", "storage", "direction", "max_transfer_per_tick", "exclusive");
+        h.allow("resource_type", "storage", "direction", "max_transfer_per_tick", "exclusive", "auto_eject", "auto_pull", "auto_interval");
         Optional<Identifier> type = h.vocabularyType("resource_type", true);
         Optional<String> storage = h.localName("storage", false);
         Optional<HatchDirection> direction = h.enumValue("direction", true, List.of("in", "out", "both"))
                 .map(d -> HatchDirection.valueOf(d.toUpperCase(Locale.ROOT)));
         OptionalLong transfer = h.integer("max_transfer_per_tick", false, 1, Long.MAX_VALUE);
         boolean exclusive = h.bool("exclusive", false);
+        boolean autoEject = h.bool("auto_eject", false);
+        boolean autoPull = h.bool("auto_pull", false);
+        int interval = (int) h.integer("auto_interval", false, 1, 1200).orElse(HatchSpec.DEFAULT_AUTO_INTERVAL);
+        if (direction.isPresent() && autoEject && direction.get() == HatchDirection.IN) {
+            h.domain("auto_eject", "true", "a hatch that lets resources out ('direction' 'out' or 'both'): an input hatch cannot eject");
+        }
+        if (direction.isPresent() && autoPull && direction.get() == HatchDirection.OUT) {
+            h.domain("auto_pull", "true", "a hatch that lets resources in ('direction' 'in' or 'both'): an output hatch cannot pull");
+        }
+        if (type.isPresent() && (autoEject || autoPull) && !List.of("foundry_apparatus:item", "foundry_apparatus:fluid",
+                "foundry_apparatus:energy").contains(type.get().toString())) {
+            h.domain(autoEject ? "auto_eject" : "auto_pull", "true", "an item, fluid or energy hatch: experience and redstone are never moved automatically");
+        }
         h.finish();
         if (type.isEmpty() || direction.isEmpty()) {
             return Optional.empty();
         }
-        return Optional.of(new HatchSpec(type.get(), storage, direction.get(), transfer, exclusive, h.object().span()));
+        return Optional.of(new HatchSpec(type.get(), storage, direction.get(), transfer, exclusive, autoEject, autoPull, interval,
+                h.object().span()));
     }
 
     public Optional<Parsed<AuxiliaryItemDefinition>> item(JsonObject root, String relativePath) {

@@ -50,6 +50,12 @@ public final class NeoForgePlatformServices implements PlatformServices {
     }
 
     @Override
+    public long hatchAutoTransfer(net.minecraft.server.level.ServerLevel level, dev.affonso.foundryapparatus.core.multiblock.MultiblockAssembly structure,
+            java.util.Map<Long, Long> next) {
+        return dev.affonso.foundryapparatus.platform.neoforge.capability.HatchCapabilities.autoTransfer(level, structure, next);
+    }
+
+    @Override
     public boolean autoTransfer(net.minecraft.server.level.ServerLevel level, net.minecraft.core.BlockPos pos, net.minecraft.core.Direction side,
             dev.affonso.foundryapparatus.core.api.Identifier machineId, dev.affonso.foundryapparatus.mod.block.FaceAccess.Entry entry,
             boolean eject) {

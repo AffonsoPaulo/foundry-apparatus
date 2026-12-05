@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "id": "fatest:auto_hatch_structure",
+  "type": "foundry_apparatus:machine_recipe",
+  "machines": [
+    "fatest:auto_hatch_structure"
+  ],
+  "duration": 2,
+  "inputs": [
+    {
+      "type": "foundry_apparatus:item",
+      "id": "minecraft:cobblestone",
+      "amount": 1
+    }
+  ],
+  "outputs": [
+    {
+      "type": "foundry_apparatus:item",
+      "id": "minecraft:stone",
+      "amount": 1
+    }
+  ]
+}

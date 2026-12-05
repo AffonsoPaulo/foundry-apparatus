@@ -45,6 +45,14 @@ public interface PlatformServices {
             dev.affonso.foundryapparatus.core.api.Identifier machineId, dev.affonso.foundryapparatus.mod.block.FaceAccess.Entry entry,
             boolean eject);
 
+    /**
+     * Automatic eject and pull through the hatches of one formed structure: {@code structure} is the formed structure,
+     * {@code next} the per-hatch game time it may next try (kept by the machine). Returns the earliest game time any
+     * hatch may try again ({@code Long.MAX_VALUE} when the structure has no automatic hatch).
+     */
+    long hatchAutoTransfer(net.minecraft.server.level.ServerLevel level, dev.affonso.foundryapparatus.core.multiblock.MultiblockAssembly structure,
+            java.util.Map<Long, Long> next);
+
     /** Every loaded mod, id to version, in id order. */
     java.util.SortedMap<String, String> loadedMods();
 
