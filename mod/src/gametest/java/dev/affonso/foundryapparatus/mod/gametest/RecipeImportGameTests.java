@@ -83,8 +83,10 @@ public final class RecipeImportGameTests {
 
     @GameTest(template = "empty_3x3x3")
     public static void filtersCountsAndFixedDuration(GameTestHelper helper) {
-        SourcedMachineRecipe slab = imported("import_cutting/minecraft/stone_slab_from_stone_stonecutting")
+        SourcedMachineRecipe slab = imported("import_cutting/minecraft/stone_brick_slab_from_stone_stonecutting")
                 .orElseThrow(() -> new AssertionError("slab stonecutting not imported"));
+        helper.assertTrue(imported("import_cutting/minecraft/stone_slab_from_stone_stonecutting").isEmpty(),
+                "the other stone-to-slab recipe takes the same input and could never run, so it is left out");
         ResourceEntry out = slab.recipe().outputs().get(0);
         helper.assertTrue(out.amount() == 2 && slab.recipe().durationTicks() == 20, "result count and fixed duration");
         helper.assertTrue(imported("import_cutting/minecraft/stone_bricks_from_stone_stonecutting").isEmpty(), "#tag include keeps only slabs");
@@ -110,6 +112,19 @@ public final class RecipeImportGameTests {
                 .filter(r -> input(r).resource().map(ref -> ref.id().equals(Identifier.of("minecraft", "raw_gold"))).orElse(false))
                 .findFirst().orElseThrow();
         helper.assertTrue(first.id().equals(Identifier.of("fatest", "import_gold_by_hand")), "first raw gold recipe: " + first.id());
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty_3x3x3")
+    public static void craftingRecipesBecomeBagsOfItems(GameTestHelper helper) {
+        SourcedMachineRecipe chest = imported("import_crafting/minecraft/chest").orElseThrow(() -> new AssertionError("chest not imported"));
+        ResourceEntry planks = input(chest);
+        helper.assertTrue(planks.resource().orElseThrow().tag() && planks.resource().orElseThrow().id().equals(Identifier.of("minecraft", "planks"))
+                && planks.amount() == 8, "eight grid cells of planks become one input of 8: " + planks);
+        helper.assertTrue(imported("import_crafting/minecraft/firework_rocket").isEmpty(), "special recipes without a standard result are left out");
+        helper.assertTrue(RuntimeSnapshotHolder.active().orElseThrow().snapshot().diagnostics().stream()
+                .anyMatch(d -> d.code().equals("FA-RT-061") && d.message().contains("fatest:import_crafting") && d.message().contains("same inputs")),
+                "recipes that could never run are counted");
         helper.succeed();
     }
 

@@ -14,6 +14,7 @@ A [recipe import](/docs/the-basics/recipes#importing-a-whole-recipe-type) could 
 - **left out: no cooking time:** the type has no cooking time (stonecutting, crafting), so the import doesn't know how long each recipe takes.
 - **left out: more different inputs than the machines' item input slots:** the recipe needs more kinds of item than the machine can hold at once.
 - **left out: custom ingredients / results with data components / no standard result:** the recipe uses something that can't be copied exactly, and the import never guesses. Types that store their recipes in their own way need an adapter from an integration.
+- **left out: same inputs as an earlier imported recipe:** two recipes for the same machine take exactly the same items, and a machine always runs the first match, so the second could never run. The first by id is kept. Stonecutting (stone into slabs, stairs, bricks) and crafting recipes that only differ by arrangement do this.
 - **over the import's limit:** the import made as many recipes as its `limit` allows.
 - **no recipe of this type matched the import:** `include` or `exclude` filtered everything out.
 
@@ -31,11 +32,13 @@ The rest of the import still works: every recipe that could be converted exactly
       "type": "foundry_apparatus:recipe_import",
       "source": "minecraft:stonecutting",
       "machines": ["mypack:saw"],
-      "duration": 40
+      "duration": 40,
+      "include": ["#minecraft:slabs"]
     }
     ```
 
-3. **Not enough slots:** give the machine's input item storage more `slots`, or leave those recipes out with `exclude`.
-4. **Too many recipes:** raise `limit` (at most 10000), or narrow the import with `include`.
+3. **Same inputs:** keep the recipe you want with `include`, or drop the others with `exclude`.
+4. **Not enough slots:** give the machine's input item storage more `slots`, or leave those recipes out with `exclude`.
+5. **Too many recipes:** raise `limit` (at most 10000), or narrow the import with `include`.
 
 If the left-out recipes are expected, for example a few smelting recipes with special ingredients, you can ignore the message. Then save the file and run `/reload` in game.

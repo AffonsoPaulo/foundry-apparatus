@@ -100,7 +100,9 @@ public final class RecipeImports {
         kept.forEach(h -> used.add(h.id()));
         List<RecipeHolder<?>> added = new ArrayList<>();
         HolderLookup.Provider registries = server.registryAccess();
+        Set<String> taken = new HashSet<>(); // inputs each machine already gets from an earlier import (id order)
         for (RecipeDefinition.RecipeImport imp : imports) {
+            long started = System.nanoTime();
             Optional<RecipeType<?>> type = BuiltInRegistries.RECIPE_TYPE.getOptional(location(imp.source()));
             if (type.isEmpty()) {
                 report(out, imp, "the recipe type is not registered (is its mod installed?)");
@@ -126,7 +128,7 @@ public final class RecipeImports {
                     .filter(java.util.Objects::nonNull).toList();
             RecipeImporter.Outcome outcome = RecipeImporter.convert(imp, sources,
                     (s, tag) -> results.getOrDefault(s.id(), ItemStack.EMPTY).is(TagKey.create(Registries.ITEM, location(tag))),
-                    RecipeImporter.MachineShape.of(targets));
+                    RecipeImporter.MachineShape.of(targets), taken);
             int rejected = 0;
             String firstRejection = "";
             int made = 0;
@@ -155,10 +157,20 @@ public final class RecipeImports {
             if (made == 0 && outcome.leftOut().isEmpty() && rejected == 0) {
                 report(out, imp, "no recipe of this type matched the import");
             }
-            LOGGER.info("Foundry Apparatus import {}: {} machine recipe(s) from {}", imp.header().id(), made, imp.source());
+            LOGGER.info("Foundry Apparatus import {}: {} machine recipe(s) from {} in {} ms", imp.header().id(), made, imp.source(),
+                    (System.nanoTime() - started) / 1_000_000);
         }
         kept.addAll(added);
-        manager.replaceRecipes(kept);
+        // Same maps replaceRecipes builds, set directly: that method is the client's recipe-sync entry point (and resets the
+        // manager's load-error flag), and the server must keep its own.
+        com.google.common.collect.ImmutableMultimap.Builder<RecipeType<?>, RecipeHolder<?>> byType = com.google.common.collect.ImmutableMultimap.builder();
+        com.google.common.collect.ImmutableMap.Builder<ResourceLocation, RecipeHolder<?>> byName = com.google.common.collect.ImmutableMap.builder();
+        for (RecipeHolder<?> holder : kept) {
+            byType.put(holder.value().getType(), holder);
+            byName.put(holder.id(), holder);
+        }
+        manager.byType = byType.build();
+        manager.byName = byName.build();
         List<ValidationDiagnostic> result = new ArrayList<>();
         out.diagnostics().forEach(d -> result.add(d.withOrigin(RecipeSourceOrigin.IMPORT)));
         return result;

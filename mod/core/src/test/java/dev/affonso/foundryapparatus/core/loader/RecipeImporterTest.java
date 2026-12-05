@@ -164,4 +164,23 @@ class RecipeImporterTest {
         List<String> unknown = problems(load("\"source\": \"minecraft:smelting\", \"machines\": [\"mypack:nope\"]"));
         assertTrue(unknown.stream().anyMatch(m -> m.contains("machines") && m.contains("mypack:nope")), unknown.toString());
     }
+
+    @Test
+    void recipesThatCouldNeverRunAreLeftOut() throws IOException {
+        RecipeImport imp = imp("\"source\": \"minecraft:stonecutting\", \"machines\": [\"mypack:oven\"], \"duration\": 20");
+        java.util.Set<String> taken = new java.util.HashSet<>();
+        Outcome o = RecipeImporter.convert(imp, List.of(
+                cooking("minecraft:stone_slab", List.of(List.of(item("minecraft:stone"))), "minecraft:stone_slab", 0),
+                cooking("minecraft:stone_bricks", List.of(List.of(item("minecraft:stone"))), "minecraft:stone_bricks", 0),
+                cooking("minecraft:sticks", List.of(List.of(item("minecraft:oak_planks")), List.of(item("minecraft:oak_planks"))), "minecraft:stick", 0),
+                cooking("minecraft:plate", List.of(List.of(item("minecraft:oak_planks")), List.of(), List.of(item("minecraft:oak_planks"))), "minecraft:plate", 0)),
+                (s, t) -> false, OVEN, taken);
+        assertEquals(List.of("oven_smelting/minecraft/plate", "oven_smelting/minecraft/stone_bricks"),
+                o.recipes().stream().map(g -> g.id().path()).toList(), "the first by id wins: sticks and the plate are both two planks");
+        assertEquals(2, o.leftOut().values().stream().mapToInt(Integer::intValue).sum(), o.leftOut().toString());
+        assertTrue(o.leftOut().keySet().stream().anyMatch(k -> k.contains("same inputs")), o.leftOut().toString());
+        Outcome again = RecipeImporter.convert(imp, List.of(cooking("other:slab", List.of(List.of(item("minecraft:stone"))), "a:b", 0)),
+                (s, t) -> false, OVEN, taken);
+        assertEquals(List.of(), again.recipes(), "an earlier import already gives the machine those inputs");
+    }
 }

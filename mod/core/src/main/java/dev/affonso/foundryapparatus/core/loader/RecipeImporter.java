@@ -103,6 +103,15 @@ public final class RecipeImporter {
      */
     public static Outcome convert(RecipeImport imp, List<SourceRecipe> sources, BiPredicate<SourceRecipe, Identifier> resultInTag,
             MachineShape shape) {
+        return convert(imp, sources, resultInTag, shape, new java.util.HashSet<>());
+    }
+
+    /**
+     * @param taken {@code machine|inputs} keys already given to a machine by an earlier import; filled with this import's.
+     *     A recipe whose inputs every target machine already has can never run (the first match wins), so it is left out.
+     */
+    public static Outcome convert(RecipeImport imp, List<SourceRecipe> sources, BiPredicate<SourceRecipe, Identifier> resultInTag,
+            MachineShape shape, java.util.Set<String> taken) {
         List<SourceRecipe> sorted = new ArrayList<>(sources);
         sorted.sort((a, b) -> a.id().compareTo(b.id()));
         List<Generated> out = new ArrayList<>();
@@ -161,6 +170,14 @@ public final class RecipeImporter {
                     inputs.add(choices.get(rest % choices.size()).json(counts.get(g)));
                     rest /= choices.size();
                 }
+                List<String> key = new ArrayList<>(inputs);
+                key.sort(null);
+                String inputKey = String.join(",", key);
+                if (imp.machines().stream().allMatch(m -> taken.contains(m + "|" + inputKey))) {
+                    leftOut.merge("same inputs as an earlier imported recipe (only the first one could ever run)", 1, Integer::sum);
+                    continue;
+                }
+                imp.machines().forEach(m -> taken.add(m + "|" + inputKey));
                 inputs.addAll(imp.extraInputsJson());
                 Identifier id = variants == 1 ? base : Identifier.of(base.namespace(), base.path() + "_" + (v + 1));
                 out.add(new Generated(id, document(imp, id, duration, inputs, source, shape)));
