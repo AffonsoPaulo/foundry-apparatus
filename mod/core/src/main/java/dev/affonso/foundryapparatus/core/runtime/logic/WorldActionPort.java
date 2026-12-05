@@ -16,8 +16,8 @@ public interface WorldActionPort {
 
     enum WorldActionOutcome { ALLOWED, DENIED_NO_OWNER, DENIED_PROTECTED, DENIED_UNLOADED, DENIED_INDESTRUCTIBLE, DENIED_RADIUS }
 
-    /** A block change: {@code block} placed (with state properties in {@code params}), or broken when empty. */
-    record BlockMutationSpec(Optional<Identifier> block, JsonObject params, boolean dropItems) {
+    /** A block change ({@code place_block}, {@code break_block}, {@code transform_block}) with the action's params. */
+    record BlockMutationSpec(Identifier action, JsonObject params) {
     }
 
     /** An action on entities around the machine (effect, damage, push, spawn), with its params. */
@@ -31,6 +31,23 @@ public interface WorldActionPort {
     /** Where an item machine's holder is when a spatial step fires, or why it is not valid. */
     record HolderContext(boolean valid, long packedPos, String dimension) {
         public static final HolderContext INVALID = new HolderContext(false, 0, "");
+    }
+
+    /** Packs a block position the way the game does ({@code BlockPos.asLong}): 26 bits x, 26 bits z, 12 bits y. */
+    static long pack(int x, int y, int z) {
+        return ((long) (x & 0x3FFFFFF) << 38) | ((long) (z & 0x3FFFFFF) << 12) | (y & 0xFFF);
+    }
+
+    static int x(long packed) {
+        return (int) (packed >> 38);
+    }
+
+    static int y(long packed) {
+        return (int) (packed << 52 >> 52);
+    }
+
+    static int z(long packed) {
+        return (int) (packed << 26 >> 38);
     }
 
     WorldActionOutcome canModifyBlock(long packedPos, Optional<UUID> owner);

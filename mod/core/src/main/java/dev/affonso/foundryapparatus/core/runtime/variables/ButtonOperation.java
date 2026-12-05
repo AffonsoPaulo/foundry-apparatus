@@ -87,7 +87,7 @@ public record ButtonOperation(String widgetId, Kind kind, String variable, doubl
      * changes nothing (never throws). Returns whether a variable changed.
      */
     public boolean apply(ApparatusInstance machine) {
-        if (kind == Kind.FIRE_TRIGGER || machine.isReadOnlyProtected()) {
+        if (kind == Kind.FIRE_TRIGGER || variable == null || machine.isReadOnlyProtected()) {
             return false;
         }
         VariableStore store = machine.variables();

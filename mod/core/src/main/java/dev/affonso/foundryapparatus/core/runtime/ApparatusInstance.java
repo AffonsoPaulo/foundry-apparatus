@@ -55,6 +55,7 @@ public final class ApparatusInstance {
     private Optional<Identifier> lastMatchedRecipeId = Optional.empty();
     private VariableStore variables;
     private List<Object> scheduledActions = new ArrayList<>();
+    private java.util.function.Supplier<List<Object>> scheduledSource;
     private dev.affonso.foundryapparatus.core.runtime.logic.ApparatusLifecycleEvents.Listener lifecycle;
     private List<dev.affonso.foundryapparatus.core.runtime.logic.ApparatusLifecycleEvents.Event> heldEvents;
     private Map<String, Object> unknownEnvelopeKeys = new LinkedHashMap<>();
@@ -204,6 +205,22 @@ public final class ApparatusInstance {
     }
 
     // ------------------------------------------------------------------------------------------ host events
+
+    /** The saved delayed logic steps as loaded (what machine logic decodes when it attaches). */
+    public List<Object> savedScheduledActions() {
+        return List.copyOf(scheduledActions);
+    }
+
+    /**
+     * While machine logic is attached, saving writes its live delay queue instead of the loaded list; {@code null}
+     * detaches it, keeping what it last held.
+     */
+    public void setScheduledActionsSource(java.util.function.Supplier<List<Object>> source) {
+        if (source == null && scheduledSource != null) {
+            scheduledActions = new ArrayList<>(scheduledSource.get());
+        }
+        scheduledSource = source;
+    }
 
     /** Installs (or, with null, removes) the listener of this machine's lifecycle events; without one nothing is built. */
     public void setLifecycleListener(dev.affonso.foundryapparatus.core.runtime.logic.ApparatusLifecycleEvents.Listener listener) {
@@ -480,7 +497,8 @@ public final class ApparatusInstance {
             }
         }
         VersionedSaveEnvelope envelope = new VersionedSaveEnvelope(VersionedSaveEnvelope.SUPPORTED_VERSION, dataVersion,
-                definition.id(), ownerUuid, payloads, variables.encode(), activeRecipe, scheduledActions, preservedStorages, unknownEnvelopeKeys);
+                definition.id(), ownerUuid, payloads, variables.encode(), activeRecipe,
+                scheduledSource != null ? scheduledSource.get() : scheduledActions, preservedStorages, unknownEnvelopeKeys);
         return EnvelopeCodec.encode(envelope);
     }
 
