@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "id": "fatest:options_box",
+  "display_name": "Side Panel Options Test Machine",
+  "gui": "fatest:options_box",
+  "carrier": { "type": "single_block" },
+  "storages": [
+    { "id": "input", "resource_type": "foundry_apparatus:item", "slots": 1 }
+  ]
+}

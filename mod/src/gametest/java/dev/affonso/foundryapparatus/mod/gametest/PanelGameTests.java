@@ -139,4 +139,28 @@ public final class PanelGameTests {
         helper.assertTrue(fitted.widgets().equals(widgets.subList(0, fitted.widgets().size())), "the first widgets are kept, in order");
         helper.succeed();
     }
+
+    /** The advanced side panel's options reach the client: the default shows neighbours, an author can pick everything (T054). */
+    @GameTest(template = "empty_3x3x3")
+    public static void sidePanelOptionsReachTheClient(GameTestHelper helper) {
+        SingleApparatusBlockEntity furnace = machine(helper, "example:electric_furnace");
+        MenuLayout standard = RuntimeMenu.server(22, player(helper).getInventory(), furnace).orElseThrow().layout();
+        String defaults = standard.widgets().stream().filter(w -> w.kind() == MenuLayout.Kind.SIDE_CONFIG_PANEL).findFirst().orElseThrow()
+                .direction();
+        helper.assertTrue(defaults.equals("c=neighbor;l=mekanism;i=none"), "neighbours in the Mekanism grid by default: " + defaults);
+        SingleApparatusBlockEntity box = machine(helper, "fatest:options_box");
+        MenuLayout own = RuntimeMenu.server(23, player(helper).getInventory(), box).orElseThrow().layout();
+        String mixerOptions = own.widgets().stream().filter(w -> w.kind() == MenuLayout.Kind.SIDE_CONFIG_PANEL).findFirst().orElseThrow()
+                .direction();
+        helper.assertTrue(mixerOptions.equals("c=machine_face;l=cross;i=square"), "the author's options reach the client: " + mixerOptions);
+        MenuLayout.Widget panel = own.widgets().stream().filter(w -> w.kind() == MenuLayout.Kind.SIDE_CONFIG_PANEL).findFirst().orElseThrow();
+        helper.assertTrue(panel.tooltip().equals("Items Config"), "and so does the title: " + panel.tooltip());
+        var parsed = dev.affonso.foundryapparatus.core.json.JsoncParser.parse("t.json", """
+                {"face_content": "letter", "layout": "free", "show_name": false, "indicator": "square",
+                 "face_positions": "front:18,18;back:54,36;left:0,18;right:36,18;top:18,0;bottom:18,36"}"""
+                .getBytes(java.nio.charset.StandardCharsets.UTF_8), 16).value().orElseThrow();
+        String free = MenuLayout.panelOptions((dev.affonso.foundryapparatus.core.json.JsonValue.JsonObject) parsed);
+        helper.assertTrue(free.equals("c=letter;l=free;s=0;i=square;p=18,18,54,36,0,18,36,18,18,0,18,36"), "free layout encoded: " + free);
+        helper.succeed();
+    }
 }

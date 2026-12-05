@@ -370,7 +370,10 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
                                 case "none" -> 2;
                                 default -> 0;
                             };
-                            widgets.add(new Widget(Kind.SIDE_CONFIG_PANEL, x, y, w.width(), w.height(), "", "", auto, 0, layer, -1, "", ""));
+                            widgets.add(new Widget(Kind.SIDE_CONFIG_PANEL, x, y, w.width(), w.height(), "", truncate(panelOptions(w.params()), MAX_STRING),
+                                    auto, 0, layer, -1, string(w.params(), "face_icons").filter(i -> ResourceLocation.tryParse(i) != null)
+                                            .map(i -> truncate(i, MAX_STRING)).orElse(""),
+                                    truncate(string(w.params(), "title").orElse(""), MAX_TOOLTIP)));
                         }
                     }
                     case "panel_button" -> target.ifPresent(t -> widgets.add(new Widget(Kind.PANEL_BUTTON, x, y, w.width(), w.height(), "", "",
@@ -450,6 +453,44 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
 
     private static int position(int value) {
         return Math.max(-MAX_POSITION, Math.min(MAX_POSITION, value));
+    }
+
+    /** The side panel's options for the client: {@code c} content, {@code l} layout, {@code s} name shown, {@code i} indicator, {@code p} positions. */
+    public static String panelOptions(JsonValue.JsonObject params) {
+        StringBuilder sb = new StringBuilder();
+        sb.append("c=").append(string(params, "face_content").orElse("neighbor"));
+        String layout = string(params, "layout").orElse("mekanism");
+        sb.append(";l=").append(layout);
+        if (params.get("show_name").orElse(null) instanceof JsonValue.JsonBoolean b && !b.value()) {
+            sb.append(";s=0");
+        }
+        sb.append(";i=").append(string(params, "indicator").orElse("none"));
+        if (layout.equals("free")) {
+            int[] xy = new int[12];
+            string(params, "face_positions").ifPresent(text -> {
+                for (String entry : text.split(";")) {
+                    String[] kv = entry.trim().split(":");
+                    if (kv.length != 2) {
+                        continue;
+                    }
+                    int face = java.util.List.of("front", "back", "left", "right", "top", "bottom").indexOf(kv[0].trim().toLowerCase(java.util.Locale.ROOT));
+                    String[] n = kv[1].split(",");
+                    if (face >= 0 && n.length == 2) {
+                        try {
+                            xy[2 * face] = Integer.parseInt(n[0].trim());
+                            xy[2 * face + 1] = Integer.parseInt(n[1].trim());
+                        } catch (NumberFormatException ignored) {
+                            // the validator reported it
+                        }
+                    }
+                }
+            });
+            sb.append(";p=");
+            for (int k = 0; k < 12; k++) {
+                sb.append(k == 0 ? "" : ",").append(xy[k]);
+            }
+        }
+        return sb.toString();
     }
 
     private static Optional<String> string(JsonValue.JsonObject params, String key) {
