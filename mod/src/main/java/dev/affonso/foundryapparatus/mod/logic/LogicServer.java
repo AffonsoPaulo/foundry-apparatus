@@ -22,9 +22,8 @@ import org.slf4j.LoggerFactory;
 /**
  * The server's machine logic (spec 003 T011/T012): one {@link LogicRuntime} for the whole server lifetime (a reload keeps
  * its deferred firings and server-wide counters), started before the world loads and dropped when the server stops.
- * Machines attach through {@link dev.affonso.foundryapparatus.mod.machine.MachineCore}. Logic runs only while the
- * {@code logic_runtime} feature is active in this build, or when the {@code foundryapparatus.logicRuntime} system
- * property is set (the GameTest server).
+ * Machines attach through {@link dev.affonso.foundryapparatus.mod.machine.MachineCore}. Logic runs while the
+ * {@code logic_runtime} feature is active in this build.
  */
 public final class LogicServer {
 
@@ -46,9 +45,9 @@ public final class LogicServer {
     private LogicServer() {
     }
 
-    /** Whether machine logic runs in this build (or this test server). */
+    /** Whether machine logic runs in this build. */
     public static boolean enabled() {
-        return LoadEnvironment.BUILD_FEATURES.contains("logic_runtime") || Boolean.getBoolean("foundryapparatus.logicRuntime");
+        return LoadEnvironment.BUILD_FEATURES.contains("logic_runtime");
     }
 
     public static synchronized void start() {

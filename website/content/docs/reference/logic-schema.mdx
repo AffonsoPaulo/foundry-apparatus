@@ -6,8 +6,8 @@ since: 0.1.0
 
 Logic makes a machine react: when something happens (a **trigger**), and if some checks pass (the **conditions**), it does something (the **actions**). It can live in its own file in `foundry_apparatus/logic/` (machines point at it with `logic_refs`), or directly inside a machine file as `"logic": { ... }`. These tables are generated from the official schema, [`logic.schema.json`](/schemas/v1/logic.schema.json).
 
-<Callout type="warn">
-  Logic is accepted and fully validated in this version, so you can write and check it today. Machines start running it in a later release; until then, the validator reports `FA-COMPAT-006` (information only) on each `logic`.
+<Callout>
+  New to logic? Start with the [Machine Logic](/docs/the-basics/machine-logic) guide: it builds a working machine step by step and explains when each trigger fires. This page is the full list.
 </Callout>
 
 ## A first rule

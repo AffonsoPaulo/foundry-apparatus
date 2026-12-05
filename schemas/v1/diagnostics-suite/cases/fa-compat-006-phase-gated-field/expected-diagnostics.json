@@ -1,6 +1,6 @@
 {
   "$schema": "../../expected-diagnostics.schema.json",
-  "description": "Logic is accepted but not active in this build.",
+  "description": "Logic is accepted but not active in an environment without the logic_runtime feature.",
   "applicability": ["fs", "zip", "browser"],
   "diagnostics": [
     {"code": "FA-COMPAT-006", "file": "logic/rules.json", "fieldPath": "/rules", "suggestion": "No action needed; the field takes effect once the feature becomes available."}
