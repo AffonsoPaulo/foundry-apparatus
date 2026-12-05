@@ -1,0 +1,707 @@
+package dev.affonso.foundryapparatus.core.runtime.logic;
+
+import dev.affonso.foundryapparatus.core.api.Identifier;
+import dev.affonso.foundryapparatus.core.json.JsonValue;
+import dev.affonso.foundryapparatus.core.json.JsonValue.JsonArray;
+import dev.affonso.foundryapparatus.core.json.JsonValue.JsonBoolean;
+import dev.affonso.foundryapparatus.core.json.JsonValue.JsonNumber;
+import dev.affonso.foundryapparatus.core.json.JsonValue.JsonObject;
+import dev.affonso.foundryapparatus.core.json.JsonValue.JsonString;
+import dev.affonso.foundryapparatus.core.logic.ExecutableLogicPlan;
+import dev.affonso.foundryapparatus.core.logic.ExecutableLogicPlan.ActionStep;
+import dev.affonso.foundryapparatus.core.logic.ExecutableLogicPlan.CompiledTrigger;
+import dev.affonso.foundryapparatus.core.logic.ExecutableLogicPlan.ConditionStep;
+import dev.affonso.foundryapparatus.core.logic.ExecutableLogicPlan.DelayStep;
+import dev.affonso.foundryapparatus.core.logic.ExecutableLogicPlan.PlanNode;
+import dev.affonso.foundryapparatus.core.runtime.ApparatusInstance;
+import dev.affonso.foundryapparatus.core.runtime.logic.ApparatusLifecycleEvents.Event;
+import dev.affonso.foundryapparatus.core.runtime.logic.ExecutionTraceRingBuffer.ActionOutcome;
+import dev.affonso.foundryapparatus.core.runtime.logic.ExecutionTraceRingBuffer.ConditionOutcome;
+import dev.affonso.foundryapparatus.core.runtime.logic.ExecutionTraceRingBuffer.ExecutionTraceEntry;
+import dev.affonso.foundryapparatus.core.runtime.logic.ScheduledActionQueue.HolderAnchor;
+import dev.affonso.foundryapparatus.core.runtime.logic.ScheduledActionQueue.ScheduleResult;
+import dev.affonso.foundryapparatus.core.runtime.logic.ScheduledActionQueue.ScheduledAction;
+import dev.affonso.foundryapparatus.core.runtime.logic.WorldActionPort.WorldActionOutcome;
+import dev.affonso.foundryapparatus.core.runtime.port.EnvironmentSnapshot;
+import dev.affonso.foundryapparatus.core.runtime.variables.ButtonOperation;
+import dev.affonso.foundryapparatus.core.runtime.variables.ConditionEvaluator;
+import dev.affonso.foundryapparatus.core.runtime.variables.ConditionEvaluator.Tri;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.OptionalDouble;
+import java.util.OptionalInt;
+import java.util.Set;
+import java.util.function.Consumer;
+import java.util.function.Predicate;
+import java.util.random.RandomGenerator;
+
+/**
+ * Runs machine logic (spec 003 FR-003/FR-005): structured rules and node graphs compiled to one plan, fired by triggers,
+ * under the server's limits. One instance per server; it keeps the server-wide step budget, the deferred firings and the
+ * shared cap of pending delayed steps.
+ *
+ * <p>Order of checks when a trigger fires: cooldown, global budget (the firing waits for the next tick, FIFO,
+ * {@code FA-RT-060}), recursion depth ({@code FA-RT-053}), then the steps in declaration order, each costing one step of
+ * the machine's per-tick budget ({@code FA-RT-052} stops the rest). A condition that cannot be evaluated skips the rule:
+ * neither branch runs. World actions go through the {@link WorldActionPort} as the machine's owner; actions on the
+ * machine itself never need an owner.
+ */
+public final class LogicRuntime {
+
+    private static final String NS = "foundry_apparatus";
+
+    /** Built-in types this runtime does not execute yet; they do nothing (traced) until their executor exists. */
+    public static final Set<String> NOT_EXECUTED_YET = Set.of("insert_resource", "extract_resource", "set_redstone_output",
+            "set_light_level", "block_at");
+
+    /** Triggers this runtime fires itself (machine lifecycle, intervals, buttons, custom events). */
+    public static final Set<String> CORE_TRIGGERS = Set.of("recipe_started", "recipe_completed", "state_changed", "formed", "disassembled",
+            "variable_changed", "custom_event", "interval", "gui_button");
+
+    /** Triggers the game side fires through {@link #fire} (world events around the machine). */
+    public static final Set<String> WORLD_TRIGGERS = Set.of("player_interact", "item_used", "redstone_changed", "neighbor_changed",
+            "weather_changed", "time_reached", "entity_in_area", "item_thrown_in_area", "falling_block_landed", "explosion_nearby",
+            "lightning_struck");
+
+    /** A problem the server should log or show ({@code /foundry trace}, the runtime report). */
+    public record LogicReport(String code, Identifier machine, String detail) {
+    }
+
+    /** What logic needs from where the machine lives. */
+    public interface Host {
+        /** The block the machine's offsets and areas start from (for an item machine: its holder, now). */
+        long anchorPos();
+
+        EnvironmentSnapshot environment();
+
+        WorldActionPort world();
+
+        /** Whether spatial actions can run now (an item machine whose holder is gone, dead or elsewhere: false). */
+        default boolean spatialAvailable() {
+            return true;
+        }
+
+        /** For an item machine: where its holder is, saved with delayed steps. */
+        default Optional<HolderAnchor> holderAnchor() {
+            return Optional.empty();
+        }
+    }
+
+    /** One attached machine: its plan, delay queue, cooldowns and trace. */
+    public final class MachineLogic {
+        private final ApparatusInstance machine;
+        private final ExecutableLogicPlan plan;
+        private final Map<String, DelayStep> delays;
+        private final Host host;
+        private final ScheduledActionQueue queue = new ScheduledActionQueue(global);
+        private final Map<String, Long> nextAllowed = new HashMap<>();
+        private final java.util.Set<String> deferredKeys = new java.util.HashSet<>();
+        private final Map<String, Long> nextInterval = new HashMap<>();
+        private final ExecutionTraceRingBuffer trace = new ExecutionTraceRingBuffer();
+        private long ticksAlive;
+        private long stepsTick = Long.MIN_VALUE;
+        private int stepsUsed;
+        private int depth;
+        private boolean exhausted;
+
+        private MachineLogic(ApparatusInstance machine, ExecutableLogicPlan plan, Host host) {
+            this.machine = machine;
+            this.plan = plan;
+            this.delays = plan.delaySteps();
+            this.host = host;
+        }
+
+        public ApparatusInstance machine() {
+            return machine;
+        }
+
+        public ScheduledActionQueue queue() {
+            return queue;
+        }
+
+        public ExecutionTraceRingBuffer trace() {
+            return trace;
+        }
+
+        /** Whether the host must tick it: pending delayed steps or interval triggers. */
+        public boolean needsTick() {
+            return !queue.isEmpty() || plan.stepsByTrigger().containsKey(Identifier.of(NS, "interval"));
+        }
+    }
+
+    /** A firing waiting for the server's budget; {@code key} keeps one per machine and trigger. */
+    private record Deferred(MachineLogic logic, String key, Runnable work) {
+    }
+
+    private final LogicSafetyLimits limits;
+    private final RandomGenerator random;
+    private final Consumer<LogicReport> reports;
+    private final ScheduledActionQueue.GlobalCounter global = new ScheduledActionQueue.GlobalCounter();
+    private final Deque<Deferred> deferred = new ArrayDeque<>();
+    private long currentTick;
+    private int globalSteps;
+    private boolean deferredReported;
+
+    public LogicRuntime(LogicSafetyLimits limits, RandomGenerator random, Consumer<LogicReport> reports) {
+        this.limits = limits;
+        this.random = random;
+        this.reports = reports;
+    }
+
+    public LogicSafetyLimits limits() {
+        return limits;
+    }
+
+    public int pendingScheduledSteps() {
+        return global.pending();
+    }
+
+    // ------------------------------------------------------------------------------------------ attach / detach
+
+    /**
+     * Attaches logic to a built (and restored) machine: its saved delayed steps are decoded, saving writes the live
+     * queue from now on, and its lifecycle events fire the matching triggers. Read-only protected machines get none (their
+     * saved steps are written back unchanged).
+     */
+    public Optional<MachineLogic> attach(ApparatusInstance machine, ExecutableLogicPlan plan, Host host) {
+        if (machine.isReadOnlyProtected()) {
+            return Optional.empty();
+        }
+        MachineLogic logic = new MachineLogic(machine, plan, host);
+        int lost = logic.queue.decode(clampDelays(machine.savedScheduledActions()), limits.maxPendingPerMachine(), limits.maxPendingGlobal());
+        if (lost > 0) {
+            report("FA-RT-050", logic, lost + " saved delayed step(s) could not be read or did not fit and were dropped");
+        }
+        List<String> missing = logic.queue.rebind(logic.delays.keySet());
+        if (!missing.isEmpty()) {
+            report("FA-RT-056", logic, missing.size() + " saved delayed step(s) no longer exist in the logic and were dropped");
+        }
+        machine.setScheduledActionsSource(logic.queue::encode);
+        machine.setLifecycleListener((m, e) -> onEvent(logic, e));
+        return Optional.of(logic);
+    }
+
+    /** The machine unloaded or its state is being replaced: stops listening and frees its share of the global cap. */
+    public void detach(MachineLogic logic) {
+        logic.machine.setLifecycleListener(null);
+        logic.machine.setScheduledActionsSource(null);
+        logic.queue.release();
+        deferred.removeIf(d -> d.logic == logic);
+    }
+
+    /** After {@code /reload}: the new plan replaces the old; delayed steps that no longer exist are dropped. */
+    public MachineLogic rebind(MachineLogic old, ExecutableLogicPlan plan) {
+        List<Object> saved = old.queue.encode();
+        List<ScheduledAction> cosmetic = old.queue.entries().stream().filter(a -> !a.game()).toList();
+        detach(old);
+        MachineLogic fresh = new MachineLogic(old.machine, plan, old.host);
+        fresh.queue.decode(saved, limits.maxPendingPerMachine(), limits.maxPendingGlobal());
+        cosmetic.forEach(a -> fresh.queue.schedule(a, limits.maxPendingPerMachine(), limits.maxPendingGlobal()));
+        List<String> missing = fresh.queue.rebind(fresh.delays.keySet());
+        if (!missing.isEmpty()) {
+            report("FA-RT-056", fresh, missing.size() + " delayed step(s) were removed by the reload and dropped");
+        }
+        fresh.nextAllowed.putAll(old.nextAllowed);
+        fresh.ticksAlive = old.ticksAlive;
+        fresh.nextInterval.putAll(old.nextInterval); // a reload keeps interval timers running
+        old.machine.setScheduledActionsSource(fresh.queue::encode);
+        old.machine.setLifecycleListener((m, e) -> onEvent(fresh, e));
+        return fresh;
+    }
+
+    /** The machine was broken, disassembled or its item destroyed: its delayed steps never run. */
+    public void cancelAll(MachineLogic logic) {
+        logic.queue.cancelAll();
+    }
+
+    private List<Object> clampDelays(List<Object> saved) {
+        List<Object> out = new ArrayList<>(saved.size());
+        for (Object o : saved) {
+            if (o instanceof Map<?, ?> m && m.get("remaining_ticks") instanceof Number n && n.longValue() > limits.maxDelayTicks()) {
+                Map<Object, Object> copy = new java.util.LinkedHashMap<>(m);
+                copy.put("remaining_ticks", limits.maxDelayTicks());
+                out.add(copy);
+            } else {
+                out.add(o);
+            }
+        }
+        return out;
+    }
+
+    // ------------------------------------------------------------------------------------------ ticking
+
+    /** Starts a server tick: resets the global budget and runs the firings deferred from the last tick, oldest first. */
+    public void beginTick(long tick) {
+        currentTick = tick;
+        globalSteps = 0;
+        deferredReported = false;
+        int count = deferred.size();
+        for (int i = 0; i < count && globalSteps < limits.maxGlobalStepsPerTick(); i++) {
+            Deferred d = deferred.pollFirst();
+            d.logic.deferredKeys.remove(d.key);
+            d.work.run();
+        }
+    }
+
+    /** One tick of a loaded machine: its delayed steps count down (and run when due) and interval triggers fire. */
+    public void tick(MachineLogic logic) {
+        logic.ticksAlive++;
+        boolean saved = logic.queue.hasGameSteps();
+        for (ScheduledAction due : logic.queue.tick()) {
+            DelayStep step = logic.delays.get(due.stepId());
+            if (step == null) {
+                logic.queue.remove(due);
+            } else if (globalSteps < limits.maxGlobalStepsPerTick() && machineBudgetLeft(logic)) {
+                logic.queue.remove(due);
+                resume(logic, step, due);
+            } // else: out of budget this tick; it stays queued at 0 (and saved) and runs next tick
+        }
+        if (saved || logic.queue.hasGameSteps()) {
+            logic.machine.markPersistDirty(); // remaining ticks changed, or a saved step was added or ran
+        }
+        for (CompiledTrigger t : logic.plan.stepsByTrigger().getOrDefault(Identifier.of(NS, "interval"), List.of())) {
+            int period = intParam(t.trigger().params(), "period_ticks", 20);
+            long next = logic.nextInterval.computeIfAbsent(t.stepId(), k -> logic.ticksAlive - 1 + period);
+            if (logic.ticksAlive >= next) {
+                logic.nextInterval.put(t.stepId(), logic.ticksAlive + period);
+                fireOne(logic, t, 0);
+            }
+        }
+    }
+
+    private void resume(MachineLogic logic, DelayStep step, ScheduledAction due) {
+        int saved = logic.depth;
+        logic.depth = due.depth();
+        try {
+            run(logic, step.then(), null);
+        } finally {
+            logic.depth = saved;
+        }
+    }
+
+    // ------------------------------------------------------------------------------------------ firing
+
+    /**
+     * Fires every trigger of {@code type} whose params {@code matches} accepts (the event bridge's entry point for world
+     * triggers: interaction, redstone, areas, explosions...).
+     */
+    public void fire(MachineLogic logic, Identifier type, Predicate<JsonObject> matches) {
+        for (CompiledTrigger t : logic.plan.stepsByTrigger().getOrDefault(type, List.of())) {
+            if (matches.test(t.trigger().params())) {
+                fireOne(logic, t, logic.depth);
+            }
+        }
+    }
+
+    /** A {@code fire_trigger} button was clicked: fires {@code gui_button} triggers for that widget. */
+    public void fireGuiButton(MachineLogic logic, String widget) {
+        fire(logic, Identifier.of(NS, "gui_button"), p -> widget.equals(str(p, "widget")));
+    }
+
+    private void onEvent(MachineLogic logic, Event e) {
+        switch (e.kind()) {
+            case RECIPE_STARTED -> fire(logic, Identifier.of(NS, "recipe_started"), p -> recipeMatches(p, e));
+            case RECIPE_COMPLETED -> fire(logic, Identifier.of(NS, "recipe_completed"), p -> recipeMatches(p, e));
+            case STATE_CHANGED -> fire(logic, Identifier.of(NS, "state_changed"),
+                    p -> stateMatches(str(p, "from"), e.from()) && stateMatches(str(p, "to"), e.to()));
+            case STRUCTURE_FORMED -> fire(logic, Identifier.of(NS, "formed"), p -> true);
+            case STRUCTURE_DISASSEMBLED -> {
+                logic.queue.cancelAll(); // nothing delayed runs at a structure that came apart
+                logic.machine.markPersistDirty();
+                fire(logic, Identifier.of(NS, "disassembled"), p -> true);
+            }
+            case VARIABLE_CHANGED -> fire(logic, Identifier.of(NS, "variable_changed"), p -> variableMatches(logic, p, e.variable()));
+        }
+    }
+
+    private static boolean recipeMatches(JsonObject p, Event e) {
+        String wanted = str(p, "recipe");
+        return wanted == null || e.recipe().map(r -> r.toString().equals(wanted)).orElse(false);
+    }
+
+    private static boolean stateMatches(String wanted, String actual) {
+        return wanted == null || wanted.equalsIgnoreCase(actual);
+    }
+
+    private static boolean variableMatches(MachineLogic logic, JsonObject p, String variable) {
+        if (!variable.equals(str(p, "variable"))) {
+            return false;
+        }
+        if (p.get("op").isEmpty()) {
+            return true;
+        }
+        // the same comparison as variable_compare, against the new value
+        return ConditionEvaluator.evaluate(Identifier.of(NS, "variable_compare"), p,
+                ConditionEvaluator.variablesOnly(logic.machine.variables())) == Tri.TRUE;
+    }
+
+    private void fireOne(MachineLogic logic, CompiledTrigger t, int depth) {
+        int cooldown = Math.max(t.cooldownTicks() < 0 ? 0 : t.cooldownTicks(), limits.minTriggerCooldownTicks());
+        Long allowed = logic.nextAllowed.get(t.stepId());
+        if (allowed != null && currentTick < allowed) {
+            return; // cooling down
+        }
+        if (t.chance() < 100 && random.nextDouble() * 100 >= t.chance()) {
+            logic.nextAllowed.put(t.stepId(), currentTick + cooldown);
+            return;
+        }
+        if (depth >= limits.maxRecursionDepth()) {
+            report("FA-RT-053", logic, "trigger " + t.trigger().type() + " nested " + depth + " levels deep; stopped");
+            return;
+        }
+        logic.nextAllowed.put(t.stepId(), currentTick + cooldown);
+        runOrDefer(logic, t.stepId(), () -> {
+            int saved = logic.depth;
+            logic.depth = depth + 1;
+            try {
+                run(logic, t.body(), t);
+            } finally {
+                logic.depth = saved;
+            }
+        });
+    }
+
+    private void runOrDefer(MachineLogic logic, String key, Runnable work) {
+        if (globalSteps >= limits.maxGlobalStepsPerTick()) {
+            // one waiting firing per machine and trigger: under sustained load the backlog stays bounded
+            if (logic.deferredKeys.add(key)) {
+                deferred.addLast(new Deferred(logic, key, work));
+            }
+            if (!deferredReported) {
+                deferredReported = true;
+                report("FA-RT-060", logic, "the server's logic budget for this tick is used up; firings wait for the next tick");
+            }
+            return;
+        }
+        work.run();
+    }
+
+    // ------------------------------------------------------------------------------------------ execution
+
+    private void run(MachineLogic logic, List<PlanNode> nodes, CompiledTrigger root) {
+        if (logic.stepsTick != currentTick) {
+            logic.stepsTick = currentTick;
+            logic.stepsUsed = 0;
+            logic.exhausted = false;
+        }
+        boolean tracing = logic.trace.enabled(currentTick);
+        List<ConditionOutcome> conditions = tracing ? new ArrayList<>() : null;
+        List<ActionOutcome> actions = tracing ? new ArrayList<>() : null;
+        long start = tracing ? System.nanoTime() : 0;
+        execute(logic, nodes, conditions, actions);
+        if (tracing) {
+            logic.trace.record(new ExecutionTraceEntry(currentTick, logic.depth, root != null ? root.stepId() : "delayed",
+                    conditions, actions, System.nanoTime() - start));
+        }
+    }
+
+    private void execute(MachineLogic logic, List<PlanNode> nodes, List<ConditionOutcome> conditions, List<ActionOutcome> actions) {
+        for (PlanNode node : nodes) {
+            if (!spend(logic)) {
+                return;
+            }
+            switch (node) {
+                case ConditionStep c -> {
+                    Tri result = ConditionEvaluator.evaluate(c.condition().type(), c.condition().params(), context(logic));
+                    if (conditions != null) {
+                        conditions.add(new ConditionOutcome(c.condition().type().toString(), result == Tri.TRUE));
+                    }
+                    if (result == Tri.TRUE) {
+                        execute(logic, c.whenTrue(), conditions, actions);
+                    } else if (result == Tri.FALSE) {
+                        execute(logic, c.whenFalse(), conditions, actions);
+                    } // unknown: the rule is skipped (running past a guard that cannot be checked is the unsafe way)
+                }
+                case ActionStep a -> {
+                    act(logic, a, actions);
+                    execute(logic, a.then(), conditions, actions);
+                }
+                case DelayStep d -> {
+                    int ticks = Math.min(Math.max(1, d.ticks()), limits.maxDelayTicks());
+                    ScheduleResult r = logic.queue.schedule(new ScheduledAction(d.stepId(), ticks, d.game(), logic.depth,
+                            logic.host.holderAnchor()), limits.maxPendingPerMachine(), limits.maxPendingGlobal());
+                    if (r == ScheduleResult.SCHEDULED && d.game()) {
+                        logic.machine.markPersistDirty();
+                    }
+                    if (r != ScheduleResult.SCHEDULED) {
+                        report("FA-RT-050", logic, (r == ScheduleResult.MACHINE_FULL ? "the machine's" : "the server's")
+                                + " queue of delayed steps is full; a delayed step was dropped");
+                    }
+                    if (actions != null) {
+                        actions.add(new ActionOutcome("delay", r == ScheduleResult.SCHEDULED, r == ScheduleResult.SCHEDULED ? "" : "FA-RT-050"));
+                    }
+                }
+            }
+        }
+    }
+
+    private boolean machineBudgetLeft(MachineLogic logic) {
+        return logic.stepsTick != currentTick || (!logic.exhausted && logic.stepsUsed < limits.maxStepsPerTickPerMachine());
+    }
+
+    private boolean spend(MachineLogic logic) {
+        if (logic.exhausted) {
+            return false;
+        }
+        if (logic.stepsUsed >= limits.maxStepsPerTickPerMachine()) {
+            logic.exhausted = true;
+            report("FA-RT-052", logic, "the machine used its " + limits.maxStepsPerTickPerMachine() + " logic steps for this tick; the rest was stopped");
+            return false;
+        }
+        logic.stepsUsed++;
+        globalSteps++;
+        return true;
+    }
+
+    private ConditionEvaluator.Context context(MachineLogic logic) {
+        ApparatusInstance m = logic.machine;
+        return new ConditionEvaluator.Context() {
+            @Override
+            public dev.affonso.foundryapparatus.core.runtime.variables.VariableStore variables() {
+                return m.variables();
+            }
+
+            @Override
+            public Optional<String> machineState() {
+                return Optional.of(m.state().name().toLowerCase(Locale.ROOT));
+            }
+
+            @Override
+            public Optional<Boolean> formed() {
+                return Optional.of(m.isFormed());
+            }
+
+            @Override
+            public OptionalDouble resourceAmount(String storage) {
+                return m.storage(storage).map(LogicRuntime::amount).orElse(OptionalDouble.empty());
+            }
+
+            @Override
+            public Optional<EnvironmentSnapshot> environment() {
+                return Optional.of(logic.host.environment());
+            }
+
+            @Override
+            public OptionalInt entityCount(JsonObject area, Optional<String> entity) {
+                if (!logic.host.spatialAvailable()) {
+                    return OptionalInt.empty();
+                }
+                int radius = intParam(area, "radius", 0);
+                if (!areaWithin(area)) {
+                    report("FA-RT-054", logic, "entity_count area reaches beyond the server's limit " + limits.maxActionRadius());
+                    return OptionalInt.empty();
+                }
+                return OptionalInt.of(logic.host.world().countEntitiesInBox(offsetPos(logic, area.get("center").orElse(null)), radius));
+            }
+        };
+    }
+
+    private static OptionalDouble amount(dev.affonso.foundryapparatus.core.runtime.storage.ResourceStorage s) {
+        return switch (s) {
+            case dev.affonso.foundryapparatus.core.runtime.storage.ItemResourceStorage i -> OptionalDouble.of(i.totalCount());
+            case dev.affonso.foundryapparatus.core.runtime.storage.FluidResourceStorage f ->
+                    OptionalDouble.of(dev.affonso.foundryapparatus.core.runtime.storage.FluidUnits.toMillibucketsFloor(f.droplets()));
+            case dev.affonso.foundryapparatus.core.runtime.storage.EnergyResourceStorage e -> OptionalDouble.of(e.stored());
+            case dev.affonso.foundryapparatus.core.runtime.storage.XpResourceStorage x -> OptionalDouble.of(x.points());
+            case dev.affonso.foundryapparatus.core.runtime.storage.RedstoneResourceStorage r ->
+                    OptionalDouble.of(Math.max(r.receivedPower(), r.emittedPower()));
+            default -> OptionalDouble.empty();
+        };
+    }
+
+    // ------------------------------------------------------------------------------------------ actions
+
+    private void act(MachineLogic logic, ActionStep step, List<ActionOutcome> out) {
+        Identifier type = step.action().type();
+        JsonObject p = step.action().params();
+        String blocked = "";
+        boolean applied = false;
+        if (!type.namespace().equals(NS)) {
+            blocked = "not-built-in";
+        } else {
+            switch (type.path()) {
+                case "set_variable" -> applied = variable(logic, ButtonOperation.Kind.SET, p, 0, scalar(p.get("value").orElse(null)));
+                case "add_variable" -> applied = variable(logic, ButtonOperation.Kind.ADD, p, number(logic, p, "amount"), null);
+                case "subtract_variable" -> applied = variable(logic, ButtonOperation.Kind.SUBTRACT, p, number(logic, p, "amount"), null);
+                case "toggle_variable" -> applied = variable(logic, ButtonOperation.Kind.TOGGLE, p, 0, null);
+                case "cycle_variable" -> applied = new ButtonOperation("", ButtonOperation.Kind.CYCLE, str(p, "variable"), 0,
+                        p.get("reverse").orElse(null) instanceof JsonBoolean b && b.value(), null, 0).apply(logic.machine);
+                case "clamp_variable" -> applied = clamp(logic, p);
+                case "emit_event" -> {
+                    String event = str(p, "event");
+                    fire(logic, Identifier.of(NS, "custom_event"), q -> event != null && event.equals(str(q, "event")));
+                    applied = true;
+                }
+                case "place_block", "break_block", "transform_block" -> blocked = block(logic, type, p);
+                case "drop_item", "spawn_entity", "damage_entities", "apply_effect", "controlled_explosion" -> blocked = entity(logic, type, p);
+                case "spawn_particles", "play_sound", "play_animation" -> {
+                    if (logic.host.spatialAvailable()) {
+                        logic.host.world().emitCosmetic(logic.host.anchorPos(), new WorldActionPort.EffectEmissionSpec(type, p));
+                        applied = true;
+                    } else {
+                        blocked = "FA-RT-057";
+                    }
+                }
+                default -> blocked = NOT_EXECUTED_YET.contains(type.path()) ? "not-executed-yet" : "unknown";
+            }
+            if (blocked.isEmpty() && !applied && !type.path().endsWith("_variable")) {
+                applied = true;
+            }
+        }
+        if (blocked.equals("FA-RT-057")) {
+            report("FA-RT-057", logic, type + " skipped: the item machine's holder is not valid now");
+        }
+        if (out != null) {
+            out.add(new ActionOutcome(type.toString(), applied && blocked.isEmpty(), blocked));
+        }
+    }
+
+    private static boolean variable(MachineLogic logic, ButtonOperation.Kind kind, JsonObject p, double amount, Object value) {
+        String name = str(p, "variable");
+        if (name == null || (kind == ButtonOperation.Kind.SET && value == null) || Double.isNaN(amount)) {
+            return false;
+        }
+        return new ButtonOperation("", kind, name, amount, false, value, 0).apply(logic.machine);
+    }
+
+    private static boolean clamp(MachineLogic logic, JsonObject p) {
+        String name = str(p, "variable");
+        double min = number(logic, p, "min");
+        double max = number(logic, p, "max");
+        if (name == null || Double.isNaN(min) || Double.isNaN(max) || !(logic.machine.variables().value(name).orElse(null) instanceof Double d)) {
+            return false;
+        }
+        return logic.machine.setVariable(name, Math.max(Math.min(min, max), Math.min(Math.max(min, max), d)));
+    }
+
+    private String block(MachineLogic logic, Identifier type, JsonObject p) {
+        if (!logic.host.spatialAvailable()) {
+            return "FA-RT-057";
+        }
+        JsonValue offset = p.get("offset").orElse(null);
+        if (!withinRadius(offset)) {
+            report("FA-RT-054", logic, type + " offset " + offset + " is beyond the server's limit " + limits.maxActionRadius());
+            return "FA-RT-054";
+        }
+        WorldActionOutcome r = logic.host.world().mutateBlock(offsetPos(logic, offset), new WorldActionPort.BlockMutationSpec(type, p),
+                logic.machine.ownerUuid());
+        return outcome(logic, type, r);
+    }
+
+    private String entity(MachineLogic logic, Identifier type, JsonObject p) {
+        if (!logic.host.spatialAvailable()) {
+            return "FA-RT-057";
+        }
+        JsonValue offset = p.get("offset").orElse(null);
+        JsonObject area = p.get("area").orElse(null) instanceof JsonObject o ? o : null;
+        int radius = area != null ? intParam(area, "radius", 0) : 0;
+        boolean areaOk = area == null || areaWithin(area);
+        if ((offset != null && !withinRadius(offset)) || !areaOk) {
+            report("FA-RT-054", logic, type + " reaches beyond the server's limit " + limits.maxActionRadius());
+            return "FA-RT-054";
+        }
+        if (type.path().equals("spawn_entity")) {
+            int count = intParam(p, "count", 1);
+            int around = logic.host.world().countEntitiesInBox(logic.host.anchorPos(), limits.maxActionRadius());
+            if (around + count > limits.maxSpawnedEntitiesInArea()) {
+                report("FA-RT-055", logic, "spawn_entity would leave " + (around + count) + " entities around the machine (limit "
+                        + limits.maxSpawnedEntitiesInArea() + ")");
+                return "FA-RT-055";
+            }
+        }
+        WorldActionOutcome r = logic.host.world().applyEntityAction(logic.host.anchorPos(), radius,
+                new WorldActionPort.EntityActionSpec(type, p), logic.machine.ownerUuid());
+        return outcome(logic, type, r);
+    }
+
+    private String outcome(MachineLogic logic, Identifier type, WorldActionOutcome r) {
+        return switch (r) {
+            case ALLOWED -> "";
+            case DENIED_NO_OWNER, DENIED_PROTECTED -> {
+                report("FA-RT-051", logic, type + " denied: " + (r == WorldActionOutcome.DENIED_NO_OWNER ? "the machine has no owner" : "the block is protected"));
+                yield "FA-RT-051";
+            }
+            case DENIED_RADIUS -> {
+                report("FA-RT-054", logic, type + " denied: beyond the action radius");
+                yield "FA-RT-054";
+            }
+            case DENIED_UNLOADED -> "unloaded";
+            case DENIED_INDESTRUCTIBLE -> "indestructible";
+        };
+    }
+
+    /** An area's farthest block, its center offset plus its radius on each axis, stays within the server's limit. */
+    private boolean areaWithin(JsonObject area) {
+        int radius = intParam(area, "radius", 0);
+        if (radius > limits.maxActionRadius()) {
+            return false;
+        }
+        if (area.get("center").orElse(null) instanceof JsonArray c) {
+            for (JsonValue v : c.elements()) {
+                if (v instanceof JsonNumber n && Math.abs(n.doubleValue()) + radius > limits.maxActionRadius()) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    private boolean withinRadius(JsonValue offset) {
+        if (!(offset instanceof JsonArray a)) {
+            return true;
+        }
+        for (JsonValue v : a.elements()) {
+            if (v instanceof JsonNumber n && Math.abs(n.doubleValue()) > limits.maxActionRadius()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static long offsetPos(MachineLogic logic, JsonValue offset) {
+        long anchor = logic.host.anchorPos();
+        if (!(offset instanceof JsonArray a) || a.elements().size() != 3) {
+            return anchor;
+        }
+        int[] d = new int[3];
+        for (int i = 0; i < 3; i++) {
+            d[i] = a.elements().get(i) instanceof JsonNumber n ? (int) n.doubleValue() : 0;
+        }
+        return WorldActionPort.pack(WorldActionPort.x(anchor) + d[0], WorldActionPort.y(anchor) + d[1], WorldActionPort.z(anchor) + d[2]);
+    }
+
+    // ------------------------------------------------------------------------------------------ params
+
+    private static String str(JsonObject p, String name) {
+        return p.get(name).orElse(null) instanceof JsonString s ? s.value() : null;
+    }
+
+    private static int intParam(JsonObject p, String name, int fallback) {
+        return p.get(name).orElse(null) instanceof JsonNumber n ? (int) Math.min(Integer.MAX_VALUE, n.doubleValue()) : fallback;
+    }
+
+    /** A number, or {@code {"var": name}} read from a number variable; NaN when neither. */
+    private static double number(MachineLogic logic, JsonObject p, String name) {
+        Object v = ConditionEvaluator.operand(p.get(name).orElse(null), logic.machine.variables());
+        return v instanceof Double d ? d : Double.NaN;
+    }
+
+    private static Object scalar(JsonValue v) {
+        return switch (v) {
+            case JsonNumber n -> n.doubleValue();
+            case JsonBoolean b -> b.value();
+            case JsonString s -> s.value();
+            case null, default -> null;
+        };
+    }
+
+    private void report(String code, MachineLogic logic, String detail) {
+        reports.accept(new LogicReport(code, logic.machine.definitionId(), detail));
+    }
+}

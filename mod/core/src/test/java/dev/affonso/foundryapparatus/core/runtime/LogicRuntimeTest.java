@@ -1,0 +1,680 @@
+package dev.affonso.foundryapparatus.core.runtime;
+
+import static dev.affonso.foundryapparatus.core.runtime.RuntimeTestSupport.engine;
+import static dev.affonso.foundryapparatus.core.runtime.RuntimeTestSupport.machine;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import dev.affonso.foundryapparatus.core.api.BuiltinVocabulary;
+import dev.affonso.foundryapparatus.core.api.Identifier;
+import dev.affonso.foundryapparatus.core.api.VocabularyDescriptors.ActionDescriptor;
+import dev.affonso.foundryapparatus.core.api.VocabularyDescriptors.TriggerDescriptor;
+import dev.affonso.foundryapparatus.core.json.JsonValue.JsonObject;
+import dev.affonso.foundryapparatus.core.json.JsoncParser;
+import dev.affonso.foundryapparatus.core.loader.DefensiveLimits;
+import dev.affonso.foundryapparatus.core.loader.LoadEnvironment;
+import dev.affonso.foundryapparatus.core.logic.ExecutableLogicPlan;
+import dev.affonso.foundryapparatus.core.logic.ExecutableLogicPlanCompiler;
+import dev.affonso.foundryapparatus.core.model.ApparatusDefinition;
+import dev.affonso.foundryapparatus.core.model.LogicDefinition;
+import dev.affonso.foundryapparatus.core.runtime.logic.LogicRuntime;
+import dev.affonso.foundryapparatus.core.runtime.logic.LogicRuntime.LogicReport;
+import dev.affonso.foundryapparatus.core.runtime.logic.LogicRuntime.MachineLogic;
+import dev.affonso.foundryapparatus.core.runtime.logic.LogicSafetyLimits;
+import dev.affonso.foundryapparatus.core.runtime.logic.WorldActionPort;
+import dev.affonso.foundryapparatus.core.runtime.port.CarrierHostCallbacks;
+import dev.affonso.foundryapparatus.core.runtime.port.EnvironmentSnapshot;
+import dev.affonso.foundryapparatus.core.validation.ReloadableDefinitionValidator;
+import dev.affonso.foundryapparatus.core.validation.ValidationContext;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.random.RandomGenerator;
+import org.junit.jupiter.api.Test;
+
+/** Machine logic in a running instance (spec 003 T011, pure core): triggers, conditions, actions, delays, limits. */
+class LogicRuntimeTest {
+
+    private final ApparatusRuntimeEngine engine = engine();
+    private final List<LogicReport> reports = new ArrayList<>();
+    private final ValidationContext ctx = ValidationContext.create(LoadEnvironment.defaults(), DefensiveLimits.defaults());
+
+    /** Records what logic asks of the world; answers with {@link #answer}. */
+    static final class FakeWorld implements WorldActionPort {
+        final List<String> calls = new ArrayList<>();
+        WorldActionOutcome answer = WorldActionOutcome.ALLOWED;
+        int entities;
+
+        @Override
+        public WorldActionOutcome canModifyBlock(long packedPos, Optional<UUID> owner) {
+            return answer;
+        }
+
+        @Override
+        public WorldActionOutcome mutateBlock(long packedPos, BlockMutationSpec spec, Optional<UUID> owner) {
+            calls.add(spec.action().path() + "@" + WorldActionPort.x(packedPos) + "," + WorldActionPort.y(packedPos) + ","
+                    + WorldActionPort.z(packedPos) + " owner=" + owner.isPresent());
+            return answer;
+        }
+
+        @Override
+        public int countEntitiesInBox(long anchorPos, int radius) {
+            return entities;
+        }
+
+        @Override
+        public WorldActionOutcome applyEntityAction(long anchorPos, int radius, EntityActionSpec spec, Optional<UUID> owner) {
+            calls.add(spec.action().path());
+            return answer;
+        }
+
+        @Override
+        public void emitCosmetic(long anchorPos, EffectEmissionSpec spec) {
+            calls.add("cosmetic:" + spec.action().path());
+        }
+
+        @Override
+        public HolderContext resolveHolder(UUID holder, String expectedDimension, UUID itemSessionToken) {
+            return HolderContext.INVALID;
+        }
+    }
+
+    static final class FakeHost implements LogicRuntime.Host {
+        final FakeWorld world = new FakeWorld();
+        EnvironmentSnapshot env = EnvironmentSnapshot.NONE;
+        boolean spatial = true;
+
+        @Override
+        public long anchorPos() {
+            return WorldActionPort.pack(10, 64, -5);
+        }
+
+        @Override
+        public EnvironmentSnapshot environment() {
+            return env;
+        }
+
+        @Override
+        public WorldActionPort world() {
+            return world;
+        }
+
+        @Override
+        public boolean spatialAvailable() {
+            return spatial;
+        }
+    }
+
+    private LogicRuntime runtime(Map<String, Integer> overrides) {
+        return new LogicRuntime(LogicSafetyLimits.of(overrides), RandomGenerator.of("L64X128MixRandom"), reports::add);
+    }
+
+    private ApparatusInstance press() {
+        return engine.createInstance(machine("example:thermal_press"), 1, CarrierHostCallbacks.NONE, Optional.empty());
+    }
+
+    private ExecutableLogicPlan plan(String rulesJson) {
+        ApparatusDefinition def = machine("example:thermal_press");
+        String json = "{\"schema_version\": 1, \"id\": \"mypack:test\", \"rules\": " + rulesJson + "}";
+        LogicDefinition logic = new ReloadableDefinitionValidator(ctx).logic(
+                (JsonObject) JsoncParser.parse("t.json", json, 64).value().orElseThrow(), "logic/test.json").orElseThrow();
+        assertEquals(List.of(), ctx.out().diagnostics().stream().filter(d -> d.code().startsWith("FA-SCH")).map(d -> d.code() + " " + d.location()).toList());
+        return new ExecutableLogicPlanCompiler(ctx.out(), ctx.environment().vocabulary(), 256, 512)
+                .compile(def.id(), "mypack:test", logic, def.variables());
+    }
+
+    private static double heat(ApparatusInstance m) {
+        return (Double) m.variables().value("heat").orElseThrow();
+    }
+
+    private List<String> codes() {
+        return reports.stream().map(LogicReport::code).toList();
+    }
+
+    private static void event(LogicRuntime rt, MachineLogic logic, String name) {
+        rt.fire(logic, Identifier.parse("foundry_apparatus:custom_event"), p -> p.get("event").map(v -> v.toString().contains(name)).orElse(false));
+    }
+
+    @Test
+    void aRuleRunsItsBranchByTheConditionAndAnUnknownConditionSkipsIt() {
+        LogicRuntime rt = runtime(Map.of());
+        ApparatusInstance m = press();
+        MachineLogic logic = rt.attach(m, plan("""
+                [{"id": "a", "trigger": {"type": "custom_event", "params": {"event": "go"}},
+                  "conditions": [{"type": "weather", "params": {"is": "rain"}}],
+                  "actions": [{"type": "add_variable", "params": {"variable": "heat", "amount": 10}}],
+                  "else_actions": [{"type": "set_variable", "params": {"variable": "mode", "value": "hard"}}]},
+                 {"id": "b", "trigger": {"type": "custom_event", "params": {"event": "blocks"}},
+                  "conditions": [{"type": "block_at", "params": {"offset": [0, 1, 0], "block": "minecraft:stone"}}],
+                  "actions": [{"type": "add_variable", "params": {"variable": "heat", "amount": 1}}],
+                  "else_actions": [{"type": "add_variable", "params": {"variable": "heat", "amount": 2}}]}]
+                """), new FakeHost()).orElseThrow();
+        rt.beginTick(1);
+        event(rt, logic, "go");
+        assertEquals("hard", m.variables().value("mode").orElseThrow(), "clear weather: the else branch");
+        assertEquals(0, heat(m));
+        event(rt, logic, "blocks");
+        assertEquals(0, heat(m), "block_at cannot be checked here: neither branch runs");
+    }
+
+    @Test
+    void conditionsSeeTheEnvironmentAndTheMachine() {
+        LogicRuntime rt = runtime(Map.of());
+        FakeHost host = new FakeHost();
+        host.env = new EnvironmentSnapshot(Identifier.parse("minecraft:desert"), Identifier.parse("minecraft:the_nether"), true, true,
+                18000, 0, 0, 7);
+        ApparatusInstance m = press();
+        MachineLogic logic = rt.attach(m, plan("""
+                [{"id": "a", "trigger": {"type": "custom_event", "params": {"event": "go"}},
+                  "conditions": [{"type": "weather", "params": {"is": "rain"}},
+                                 {"type": "time_of_day", "params": {"min": 13000, "max": 1000}},
+                                 {"type": "dimension", "params": {"dimension": "minecraft:the_nether"}},
+                                 {"type": "biome", "params": {"biome": "minecraft:desert"}},
+                                 {"type": "redstone_level", "params": {"op": "ge", "value": 5}},
+                                 {"type": "machine_state", "params": {"is": "idle"}},
+                                 {"type": "resource_amount", "params": {"storage": "energy", "op": "eq", "value": 0}}],
+                  "actions": [{"type": "add_variable", "params": {"variable": "heat", "amount": 10}}]}]
+                """), host).orElseThrow();
+        rt.beginTick(1);
+        event(rt, logic, "go");
+        assertEquals(10, heat(m), "a thunderstorm counts as rain; the time window wraps past midnight");
+    }
+
+    @Test
+    void recursionStopsAtTheDepthLimit() {
+        LogicRuntime rt = runtime(Map.of("logic.min_trigger_cooldown_ticks", 0));
+        ApparatusInstance m = press();
+        rt.attach(m, plan("""
+                [{"id": "loop", "trigger": {"type": "variable_changed", "params": {"variable": "heat"}}, "cooldown_ticks": 0,
+                  "actions": [{"type": "add_variable", "params": {"variable": "heat", "amount": 1}}]}]
+                """), new FakeHost()).orElseThrow();
+        rt.beginTick(1);
+        m.setVariable("heat", 100);
+        assertTrue(codes().contains("FA-RT-053"), codes().toString());
+        assertEquals(100 + LogicSafetyLimits.defaults().maxRecursionDepth(), heat(m), "each nested firing added one until the limit");
+    }
+
+    @Test
+    void customEventsChainAndStopAtTheDepthLimitToo() {
+        LogicRuntime rt = runtime(Map.of("logic.min_trigger_cooldown_ticks", 0));
+        ApparatusInstance m = press();
+        MachineLogic logic = rt.attach(m, plan("""
+                [{"id": "ping", "trigger": {"type": "custom_event", "params": {"event": "ping"}}, "cooldown_ticks": 0,
+                  "actions": [{"type": "add_variable", "params": {"variable": "heat", "amount": 1}},
+                              {"type": "emit_event", "params": {"event": "ping"}}]}]
+                """), new FakeHost()).orElseThrow();
+        rt.beginTick(1);
+        event(rt, logic, "ping");
+        assertEquals(List.of("FA-RT-053"), codes());
+        assertEquals(LogicSafetyLimits.defaults().maxRecursionDepth(), heat(m));
+    }
+
+    @Test
+    void aTriggerWaitsForItsCooldown() {
+        LogicRuntime rt = runtime(Map.of());
+        ApparatusInstance m = press();
+        MachineLogic logic = rt.attach(m, plan("""
+                [{"id": "a", "trigger": {"type": "custom_event", "params": {"event": "go"}}, "cooldown_ticks": 5,
+                  "actions": [{"type": "add_variable", "params": {"variable": "heat", "amount": 1}}]}]
+                """), new FakeHost()).orElseThrow();
+        rt.beginTick(1);
+        event(rt, logic, "go");
+        event(rt, logic, "go");
+        rt.beginTick(5);
+        event(rt, logic, "go");
+        assertEquals(1, heat(m), "still cooling down");
+        rt.beginTick(6);
+        event(rt, logic, "go");
+        assertEquals(2, heat(m));
+    }
+
+    @Test
+    void aMachineStopsAtItsStepBudget() {
+        StringBuilder actions = new StringBuilder();
+        for (int i = 0; i < 70; i++) {
+            actions.append(i == 0 ? "" : ",").append("{\"type\": \"add_variable\", \"params\": {\"variable\": \"heat\", \"amount\": 1}}");
+        }
+        LogicRuntime rt = runtime(Map.of());
+        ApparatusInstance m = press();
+        MachineLogic logic = rt.attach(m, plan("[{\"id\": \"big\", \"trigger\": {\"type\": \"custom_event\", \"params\": {\"event\": \"go\"}}, "
+                + "\"actions\": [" + actions + "]}]"), new FakeHost()).orElseThrow();
+        rt.beginTick(1);
+        event(rt, logic, "go");
+        assertEquals(64, heat(m), "64 steps per machine per tick");
+        assertEquals(List.of("FA-RT-052"), codes());
+    }
+
+    @Test
+    void theServerBudgetDefersFiringsToTheNextTickInOrder() {
+        LogicRuntime rt = runtime(Map.of("logic.max_global_steps_per_tick", 2));
+        String rule = """
+                [{"id": "a", "trigger": {"type": "custom_event", "params": {"event": "go"}},
+                  "actions": [{"type": "add_variable", "params": {"variable": "heat", "amount": 1}},
+                              {"type": "add_variable", "params": {"variable": "heat", "amount": 1}}]}]
+                """;
+        ApparatusInstance a = press();
+        ApparatusInstance b = press();
+        ApparatusInstance c = press();
+        MachineLogic la = rt.attach(a, plan(rule), new FakeHost()).orElseThrow();
+        MachineLogic lb = rt.attach(b, plan(rule), new FakeHost()).orElseThrow();
+        MachineLogic lc = rt.attach(c, plan(rule), new FakeHost()).orElseThrow();
+        rt.beginTick(1);
+        event(rt, la, "go");
+        event(rt, lb, "go");
+        event(rt, lc, "go");
+        assertEquals(List.of(2.0, 0.0, 0.0), List.of(heat(a), heat(b), heat(c)));
+        assertEquals(List.of("FA-RT-060"), codes(), "reported once per tick");
+        rt.beginTick(2);
+        assertEquals(List.of(2.0, 2.0, 0.0), List.of(heat(a), heat(b), heat(c)), "oldest first; the budget ran out again");
+        rt.beginTick(3);
+        assertEquals(2.0, heat(c));
+    }
+
+    @Test
+    void delayedStepsWaitAreSavedAndResumeAfterLoading() {
+        String rules = """
+                [{"id": "a", "trigger": {"type": "custom_event", "params": {"event": "go"}},
+                  "actions": [{"type": "add_variable", "params": {"variable": "heat", "amount": 1}},
+                              {"id": "late", "delay": 3, "type": "add_variable", "params": {"variable": "heat", "amount": 10}},
+                              {"delay": 3, "type": "spawn_particles", "params": {"particle": "minecraft:smoke", "count": 2}}]}]
+                """;
+        LogicRuntime rt = runtime(Map.of());
+        ApparatusInstance m = press();
+        FakeHost host = new FakeHost();
+        MachineLogic logic = rt.attach(m, plan(rules), host).orElseThrow();
+        rt.beginTick(1);
+        event(rt, logic, "go");
+        assertEquals(1, heat(m), "the delayed action waits; the next one does not wait for it");
+        assertEquals(2, rt.pendingScheduledSteps());
+        rt.tick(logic);
+        Map<String, Object> saved = m.saveTree(1);
+        rt.detach(logic);
+        assertEquals(0, rt.pendingScheduledSteps(), "unloading frees the server-wide share");
+        @SuppressWarnings("unchecked")
+        List<Object> steps = (List<Object>) saved.get("scheduled_actions");
+        assertEquals(1, steps.size(), "only the game step is saved, not the particles: " + steps);
+        assertEquals(2, ((Map<?, ?>) steps.get(0)).get("remaining_ticks"));
+
+        ApparatusInstance loaded = press();
+        loaded.loadTree(saved);
+        LogicRuntime after = runtime(Map.of());
+        MachineLogic again = after.attach(loaded, plan(rules), host).orElseThrow();
+        after.beginTick(50);
+        after.tick(again);
+        assertEquals(1, heat(loaded));
+        after.tick(again);
+        assertEquals(11, heat(loaded), "resumed with its exact remaining ticks");
+        assertTrue(host.world.calls.isEmpty(), "the unsaved cosmetic step did not come back");
+    }
+
+    @Test
+    void aDelayActionHoldsTheRestOfTheListAndARuleDelayHoldsTheBranch() {
+        LogicRuntime rt = runtime(Map.of());
+        ApparatusInstance m = press();
+        MachineLogic logic = rt.attach(m, plan("""
+                [{"id": "a", "trigger": {"type": "custom_event", "params": {"event": "go"}},
+                  "actions": [{"type": "add_variable", "params": {"variable": "heat", "amount": 1}},
+                              {"type": "delay", "params": {"ticks": 2}},
+                              {"type": "add_variable", "params": {"variable": "heat", "amount": 10}},
+                              {"type": "add_variable", "params": {"variable": "heat", "amount": 100}}]},
+                 {"id": "b", "trigger": {"type": "custom_event", "params": {"event": "later"}}, "delay": 2,
+                  "conditions": [{"type": "variable_compare", "params": {"variable": "locked", "op": "eq", "value": false}}],
+                  "actions": [{"type": "set_variable", "params": {"variable": "mode", "value": "hard"}}]}]
+                """), new FakeHost()).orElseThrow();
+        rt.beginTick(1);
+        event(rt, logic, "go");
+        event(rt, logic, "later");
+        m.setVariable("locked", true); // the condition was already checked when the rule fired
+        assertEquals(1, heat(m));
+        rt.tick(logic);
+        rt.tick(logic);
+        assertEquals(111, heat(m));
+        assertEquals("hard", m.variables().value("mode").orElseThrow());
+    }
+
+    @Test
+    void worldActionsGoThroughThePortAsTheOwnerWithinTheRadius() {
+        LogicRuntime rt = runtime(Map.of());
+        FakeHost host = new FakeHost();
+        ApparatusInstance m = press();
+        MachineLogic logic = rt.attach(m, plan("""
+                [{"id": "a", "trigger": {"type": "custom_event", "params": {"event": "go"}},
+                  "actions": [{"type": "place_block", "params": {"offset": [0, 1, 0], "block": {"block": "minecraft:stone"}}},
+                              {"type": "break_block", "params": {"offset": [9, 0, 0]}},
+                              {"type": "add_variable", "params": {"variable": "heat", "amount": 1}}]}]
+                """), host).orElseThrow();
+        rt.beginTick(1);
+        host.world.answer = WorldActionPort.WorldActionOutcome.DENIED_NO_OWNER;
+        event(rt, logic, "go");
+        assertEquals(List.of("place_block@10,65,-5 owner=false"), host.world.calls, "the 9-block offset never reaches the world");
+        assertEquals(List.of("FA-RT-051", "FA-RT-054"), codes());
+        assertEquals(1, heat(m), "actions on the machine itself need no owner");
+    }
+
+    @Test
+    void anItemMachineWithoutAValidHolderSkipsSpatialActionsOnly() {
+        LogicRuntime rt = runtime(Map.of());
+        FakeHost host = new FakeHost();
+        host.spatial = false;
+        ApparatusInstance m = press();
+        MachineLogic logic = rt.attach(m, plan("""
+                [{"id": "a", "trigger": {"type": "custom_event", "params": {"event": "go"}},
+                  "actions": [{"type": "play_sound", "params": {"sound": "minecraft:block.anvil.land"}},
+                              {"type": "add_variable", "params": {"variable": "heat", "amount": 1}}]}]
+                """), host).orElseThrow();
+        rt.beginTick(1);
+        event(rt, logic, "go");
+        assertEquals(List.of("FA-RT-057"), codes());
+        assertTrue(host.world.calls.isEmpty());
+        assertEquals(1, heat(m));
+    }
+
+    @Test
+    void spawningStopsAtTheEntityCap() {
+        LogicRuntime rt = runtime(Map.of());
+        FakeHost host = new FakeHost();
+        host.world.entities = 15;
+        MachineLogic logic = rt.attach(press(), plan("""
+                [{"id": "a", "trigger": {"type": "custom_event", "params": {"event": "go"}},
+                  "actions": [{"type": "spawn_entity", "params": {"entity": "minecraft:pig", "offset": [0, 1, 0], "count": 2}}]}]
+                """), host).orElseThrow();
+        rt.beginTick(1);
+        event(rt, logic, "go");
+        assertEquals(List.of("FA-RT-055"), codes());
+        assertTrue(host.world.calls.isEmpty());
+    }
+
+    @Test
+    void intervalTriggersCountOnlyWhileTheMachineTicks() {
+        LogicRuntime rt = runtime(Map.of());
+        ApparatusInstance m = press();
+        MachineLogic logic = rt.attach(m, plan("""
+                [{"id": "a", "trigger": {"type": "interval", "params": {"period_ticks": 20}},
+                  "actions": [{"type": "add_variable", "params": {"variable": "heat", "amount": 1}}]}]
+                """), new FakeHost()).orElseThrow();
+        assertTrue(logic.needsTick());
+        for (int t = 1; t <= 45; t++) {
+            rt.beginTick(t * 100L); // server time jumps (unloaded gaps): only the machine's own ticks count
+            rt.tick(logic);
+        }
+        assertEquals(2, heat(m));
+    }
+
+    @Test
+    void lifecycleEventsFireTheirTriggersAfterTheEngineTick() {
+        LogicRuntime rt = runtime(Map.of());
+        ApparatusInstance m = press();
+        rt.attach(m, plan("""
+                [{"id": "a", "trigger": {"type": "state_changed", "params": {"to": "paused"}},
+                  "actions": [{"type": "set_variable", "params": {"variable": "mode", "value": "hard"}}]}]
+                """), new FakeHost()).orElseThrow();
+        ((dev.affonso.foundryapparatus.core.runtime.storage.ItemResourceStorage) m.storage("input").orElseThrow())
+                .insert(dev.affonso.foundryapparatus.core.runtime.storage.ItemVariant.of("minecraft:iron_ingot"), 1, false);
+        rt.beginTick(1);
+        for (int t = 0; t < 3; t++) {
+            engine.tick(m, RuntimeTestSupport.exampleIndex(), EnvironmentSnapshot.NONE, true);
+        }
+        assertEquals("PAUSED", m.state().name());
+        assertEquals("hard", m.variables().value("mode").orElseThrow());
+    }
+
+    @Test
+    void aReloadDropsOnlyTheDelayedStepsThatAreGone() {
+        LogicRuntime rt = runtime(Map.of());
+        ApparatusInstance m = press();
+        MachineLogic logic = rt.attach(m, plan("""
+                [{"id": "a", "trigger": {"type": "custom_event", "params": {"event": "go"}},
+                  "actions": [{"id": "x", "delay": 5, "type": "add_variable", "params": {"variable": "heat", "amount": 1}},
+                              {"id": "y", "delay": 5, "type": "add_variable", "params": {"variable": "heat", "amount": 10}}]}]
+                """), new FakeHost()).orElseThrow();
+        rt.beginTick(1);
+        event(rt, logic, "go");
+        MachineLogic after = rt.rebind(logic, plan("""
+                [{"id": "a", "trigger": {"type": "custom_event", "params": {"event": "go"}},
+                  "actions": [{"id": "y", "delay": 5, "type": "add_variable", "params": {"variable": "heat", "amount": 10}}]}]
+                """));
+        assertEquals(List.of("FA-RT-056"), codes());
+        assertEquals(1, rt.pendingScheduledSteps());
+        for (int t = 0; t < 5; t++) {
+            rt.tick(after);
+        }
+        assertEquals(10, heat(m));
+    }
+
+    /** A random source that always rolls {@code roll} (0..1). */
+    private LogicRuntime runtimeRolling(double roll) {
+        RandomGenerator fixed = new RandomGenerator() {
+            @Override
+            public long nextLong() {
+                return 0;
+            }
+
+            @Override
+            public double nextDouble() {
+                return roll;
+            }
+        };
+        return new LogicRuntime(LogicSafetyLimits.defaults(), fixed, reports::add);
+    }
+
+    @Test
+    void chanceRollsTheInjectedRandomAndAFailedRollStillCoolsDown() {
+        String rules = """
+                [{"id": "a", "trigger": {"type": "custom_event", "params": {"event": "go"}}, "chance": 50, "cooldown_ticks": 10,
+                  "actions": [{"type": "add_variable", "params": {"variable": "heat", "amount": 1}}]}]
+                """;
+        ApparatusInstance lucky = press();
+        LogicRuntime pass = runtimeRolling(0.49);
+        MachineLogic lp = pass.attach(lucky, plan(rules), new FakeHost()).orElseThrow();
+        pass.beginTick(1);
+        event(pass, lp, "go");
+        assertEquals(1, heat(lucky), "49 < 50: fires");
+
+        ApparatusInstance unlucky = press();
+        double[] roll = {0.5};
+        LogicRuntime fail = new LogicRuntime(LogicSafetyLimits.defaults(), new RandomGenerator() {
+            @Override
+            public long nextLong() {
+                return 0;
+            }
+
+            @Override
+            public double nextDouble() {
+                return roll[0];
+            }
+        }, reports::add);
+        MachineLogic lf = fail.attach(unlucky, plan(rules), new FakeHost()).orElseThrow();
+        fail.beginTick(1);
+        event(fail, lf, "go");
+        assertEquals(0, heat(unlucky), "50 is not below 50: does not fire");
+        roll[0] = 0.0;
+        fail.beginTick(5);
+        event(fail, lf, "go");
+        assertEquals(0, heat(unlucky), "the failed roll started the cooldown");
+        fail.beginTick(11);
+        event(fail, lf, "go");
+        assertEquals(1, heat(unlucky));
+    }
+
+    @Test
+    void anAreaFarFromTheMachineIsRefusedEvenWithASmallRadius() {
+        LogicRuntime rt = runtime(Map.of("logic.max_action_radius", 4));
+        FakeHost host = new FakeHost();
+        MachineLogic logic = rt.attach(press(), plan("""
+                [{"id": "a", "trigger": {"type": "custom_event", "params": {"event": "go"}},
+                  "actions": [{"type": "damage_entities", "params": {"area": {"center": [4, 0, 0], "radius": 1}, "amount": 2}},
+                              {"type": "damage_entities", "params": {"area": {"center": [3, 0, 0], "radius": 1}, "amount": 2}}]}]
+                """), host).orElseThrow();
+        rt.beginTick(1);
+        event(rt, logic, "go");
+        assertEquals(List.of("FA-RT-054"), codes(), "4 + 1 is beyond the limit of 4; 3 + 1 is not");
+        assertEquals(List.of("damage_entities"), host.world.calls);
+    }
+
+    @Test
+    void aDueStepOutOfBudgetWaitsInTheSavedQueueInsteadOfBeingLost() {
+        StringBuilder actions = new StringBuilder();
+        for (int i = 0; i < 64; i++) {
+            actions.append(",{\"type\": \"add_variable\", \"params\": {\"variable\": \"heat\", \"amount\": 0}}");
+        }
+        LogicRuntime rt = runtime(Map.of());
+        ApparatusInstance m = press();
+        MachineLogic logic = rt.attach(m, plan("[{\"id\": \"a\", \"trigger\": {\"type\": \"custom_event\", \"params\": {\"event\": \"go\"}}, "
+                + "\"actions\": [{\"id\": \"late\", \"delay\": 1, \"type\": \"add_variable\", \"params\": {\"variable\": \"heat\", \"amount\": 10}}]},"
+                + "{\"id\": \"b\", \"trigger\": {\"type\": \"custom_event\", \"params\": {\"event\": \"burn\"}}, \"actions\": ["
+                + actions.substring(1) + "]}]"), new FakeHost()).orElseThrow();
+        rt.beginTick(1);
+        event(rt, logic, "go");
+        rt.beginTick(2);
+        event(rt, logic, "burn"); // spends the machine's 64 steps before its tick
+        rt.tick(logic);
+        assertEquals(0, heat(m), "no budget left: the due step waits");
+        assertEquals(1, rt.pendingScheduledSteps());
+        @SuppressWarnings("unchecked")
+        List<Object> saved = (List<Object>) m.saveTree(1).get("scheduled_actions");
+        assertEquals(0, ((Map<?, ?>) saved.get(0)).get("remaining_ticks"), "saved as due, not lost");
+        rt.beginTick(3);
+        rt.tick(logic);
+        assertEquals(10, heat(m));
+        assertEquals(0, rt.pendingScheduledSteps());
+    }
+
+    @Test
+    void aTriggerWaitsAtMostOnceForTheServerBudget() {
+        LogicRuntime rt = runtime(Map.of("logic.max_global_steps_per_tick", 1, "logic.min_trigger_cooldown_ticks", 0));
+        String rule = """
+                [{"id": "a", "trigger": {"type": "custom_event", "params": {"event": "go"}}, "cooldown_ticks": 0,
+                  "actions": [{"type": "add_variable", "params": {"variable": "heat", "amount": 1}}]}]
+                """;
+        ApparatusInstance a = press();
+        ApparatusInstance b = press();
+        MachineLogic la = rt.attach(a, plan(rule), new FakeHost()).orElseThrow();
+        MachineLogic lb = rt.attach(b, plan(rule), new FakeHost()).orElseThrow();
+        rt.beginTick(1);
+        event(rt, la, "go");
+        for (int i = 0; i < 50; i++) {
+            event(rt, lb, "go");
+        }
+        rt.beginTick(2);
+        rt.beginTick(3);
+        assertEquals(1, heat(b), "fifty firings while the budget was spent waited as one");
+    }
+
+    @Test
+    void delayedStepsAskTheHostToSaveTheMachine() {
+        int[] dirty = {0};
+        CarrierHostCallbacks counting = new CarrierHostCallbacks() {
+            @Override
+            public void onVisualStateChanged(dev.affonso.foundryapparatus.core.runtime.ApparatusOperationalState state, boolean formed) {
+            }
+
+            @Override
+            public void onPersistDirty() {
+                dirty[0]++;
+            }
+
+            @Override
+            public void onCapabilitiesChanged() {
+            }
+
+            @Override
+            public void onComparatorSignalChanged() {
+            }
+        };
+        ApparatusInstance m = engine.createInstance(machine("example:thermal_press"), 1, counting, Optional.empty());
+        LogicRuntime rt = runtime(Map.of());
+        MachineLogic logic = rt.attach(m, plan("""
+                [{"id": "a", "trigger": {"type": "custom_event", "params": {"event": "go"}},
+                  "actions": [{"delay": 2, "type": "spawn_particles", "params": {"particle": "minecraft:smoke"}},
+                              {"delay": 2, "type": "set_variable", "params": {"variable": "locked", "value": true}}]}]
+                """), new FakeHost()).orElseThrow();
+        rt.beginTick(1);
+        int before = dirty[0];
+        event(rt, logic, "go");
+        assertEquals(before + 1, dirty[0], "scheduling the saved step (not the particles) marks the machine");
+        rt.tick(logic);
+        assertTrue(dirty[0] > before + 1, "its remaining ticks changed");
+        rt.tick(logic);
+        int after = dirty[0];
+        rt.tick(logic);
+        assertEquals(after, dirty[0], "nothing saved is waiting any more");
+    }
+
+    @Test
+    void aStructureThatComesApartDropsItsDelayedStepsThenFiresDisassembled() {
+        LogicRuntime rt = runtime(Map.of());
+        ApparatusInstance m = press();
+        MachineLogic logic = rt.attach(m, plan("""
+                [{"id": "a", "trigger": {"type": "custom_event", "params": {"event": "go"}},
+                  "actions": [{"delay": 5, "type": "add_variable", "params": {"variable": "heat", "amount": 10}}]},
+                 {"id": "b", "trigger": {"type": "disassembled"},
+                  "actions": [{"type": "add_variable", "params": {"variable": "heat", "amount": 1}}]}]
+                """), new FakeHost()).orElseThrow();
+        rt.beginTick(1);
+        event(rt, logic, "go");
+        m.setFormed(false);
+        assertEquals(0, rt.pendingScheduledSteps(), "nothing delayed runs at a structure that came apart");
+        for (int t = 0; t < 6; t++) {
+            rt.tick(logic);
+        }
+        assertEquals(1, heat(m), "only the disassembled rule ran");
+    }
+
+    @Test
+    void aMachineWithoutLogicHasNoListenerAndAReadOnlyOneGetsNone() {
+        ApparatusInstance m = press();
+        assertFalse(m.hasLifecycleListener());
+        LogicRuntime rt = runtime(Map.of());
+        MachineLogic logic = rt.attach(m, plan("[]"), new FakeHost()).orElseThrow();
+        assertTrue(m.hasLifecycleListener());
+        assertFalse(logic.needsTick(), "no delays, no intervals: nothing to tick");
+        rt.detach(logic);
+        assertFalse(m.hasLifecycleListener());
+    }
+
+    /** Every built-in trigger has a source and every built-in action runs or is listed as not executed yet. */
+    @Test
+    void everyBuiltInTypeIsCovered() {
+        Set<String> triggers = new HashSet<>();
+        Set<String> actions = new HashSet<>();
+        BuiltinVocabulary.descriptors().forEach(d -> {
+            if (d instanceof TriggerDescriptor t) {
+                triggers.add(t.id().path());
+            } else if (d instanceof ActionDescriptor a) {
+                actions.add(a.id().path());
+            }
+        });
+        Set<String> sources = new HashSet<>(LogicRuntime.CORE_TRIGGERS);
+        sources.addAll(LogicRuntime.WORLD_TRIGGERS);
+        assertEquals(triggers, sources);
+
+        LogicRuntime rt = runtime(Map.of());
+        FakeHost host = new FakeHost();
+        for (String action : actions) {
+            if (action.equals("delay")) {
+                continue; // structural: compiled into the plan
+            }
+            ApparatusInstance m = press();
+            JsonObject empty = (JsonObject) JsoncParser.parse("e.json", "{}", 4).value().orElseThrow();
+            var step = new ExecutableLogicPlan.ActionStep("0000000000000000",
+                    new ExecutableLogicPlan.CompiledEntry(Identifier.of("foundry_apparatus", action), empty, Map.of()), List.of());
+            var trigger = new ExecutableLogicPlan.CompiledTrigger("1111111111111111",
+                    new ExecutableLogicPlan.CompiledEntry(Identifier.parse("foundry_apparatus:custom_event"), empty, Map.of()), 0, 100,
+                    List.of(step));
+            MachineLogic logic = rt.attach(m, new ExecutableLogicPlan(m.definitionId(),
+                    Map.of(Identifier.parse("foundry_apparatus:custom_event"), List.of(trigger))), host).orElseThrow();
+            logic.trace().enable(4, 0);
+            rt.beginTick(1000);
+            rt.fire(logic, Identifier.parse("foundry_apparatus:custom_event"), p -> true);
+            var outcome = logic.trace().last(1).get(0).actionOutcomes().get(0);
+            assertNotEquals("unknown", outcome.blockedCode(), action + " has no executor");
+            assertEquals(LogicRuntime.NOT_EXECUTED_YET.contains(action), outcome.blockedCode().equals("not-executed-yet"), action);
+        }
+    }
+}

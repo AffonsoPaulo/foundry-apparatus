@@ -66,16 +66,11 @@ public final class ScheduledActionQueue {
         List<ScheduledAction> due = new ArrayList<>();
         for (int i = 0; i < entries.size(); i++) {
             ScheduledAction a = entries.get(i);
-            ScheduledAction next = new ScheduledAction(a.stepId(), a.remainingTicks() - 1, a.game(), a.depth(), a.anchor());
+            ScheduledAction next = new ScheduledAction(a.stepId(), Math.max(0, a.remainingTicks() - 1), a.game(), a.depth(), a.anchor());
             entries.set(i, next);
-        }
-        Iterator<ScheduledAction> it = entries.iterator();
-        while (it.hasNext()) {
-            ScheduledAction a = it.next();
-            if (a.remainingTicks() <= 0) {
-                due.add(a);
-                it.remove();
-                global.pending.decrementAndGet();
+            // a due step stays queued (and saved) until it actually runs: see remove
+            if (next.remainingTicks() == 0) {
+                due.add(next);
             }
         }
         return due;
@@ -97,6 +92,22 @@ public final class ScheduledActionQueue {
     }
 
     /** Drops every step (the machine was broken, disassembled or its item destroyed). */
+    /** A due step ran (or its step is gone): it leaves the queue and frees its share of the global cap. */
+    public void remove(ScheduledAction action) {
+        for (int i = 0; i < entries.size(); i++) {
+            if (entries.get(i) == action) {
+                entries.remove(i);
+                global.pending.decrementAndGet();
+                return;
+            }
+        }
+    }
+
+    /** Whether a saved ({@code game}) step is waiting: the machine must be saved as its remaining ticks change. */
+    public boolean hasGameSteps() {
+        return entries.stream().anyMatch(ScheduledAction::game);
+    }
+
     public void cancelAll() {
         release();
     }

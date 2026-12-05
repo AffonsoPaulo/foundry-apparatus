@@ -37,16 +37,56 @@ public record ExecutableLogicPlan(Identifier machineId, Map<Identifier, List<Com
      * One firing root.
      *
      * @param stepId stable id (hash of logic id and step path), used by persisted scheduled actions
+     * @param delayTicks the rule-level delay as written (already expressed in {@code body} as {@link DelayStep}s around
+     *        each branch; informational)
+     * @param cooldownTicks the declared {@code cooldown_ticks}, or -1 for the server's minimum
      */
-    public record CompiledTrigger(String stepId, CompiledEntry trigger, int delayTicks, double chance, List<PlanNode> body) {
+    public record CompiledTrigger(String stepId, CompiledEntry trigger, int delayTicks, double chance, int cooldownTicks, List<PlanNode> body) {
         public CompiledTrigger {
             body = List.copyOf(body);
+        }
+
+        public CompiledTrigger(String stepId, CompiledEntry trigger, int delayTicks, double chance, List<PlanNode> body) {
+            this(stepId, trigger, delayTicks, chance, -1, body);
         }
     }
 
     /** A step of the plan tree. */
-    public sealed interface PlanNode permits ConditionStep, ActionStep {
+    public sealed interface PlanNode permits ConditionStep, ActionStep, DelayStep {
         String stepId();
+    }
+
+    /**
+     * Runs {@code then} after {@code ticks}: a delayed action (its own {@code delay}), a rule-level delay around a
+     * branch, a {@code delay} action in a rule list (the rest of the list waits), or a Node Graph {@code delay} node (its
+     * successors wait). {@code stepId} is what a saved step names; {@code game} says whether it is saved at all (at least
+     * one non-cosmetic action inside).
+     */
+    public record DelayStep(String stepId, int ticks, boolean game, List<PlanNode> then) implements PlanNode {
+        public DelayStep {
+            then = List.copyOf(then);
+        }
+    }
+
+    /** Every {@link DelayStep} of the plan by step id (what a saved step resumes into). */
+    public Map<String, DelayStep> delaySteps() {
+        Map<String, DelayStep> out = new TreeMap<>();
+        stepsByTrigger.values().forEach(list -> list.forEach(t -> t.body().forEach(n -> collect(n, out))));
+        return out;
+    }
+
+    private static void collect(PlanNode node, Map<String, DelayStep> out) {
+        switch (node) {
+            case ConditionStep c -> {
+                c.whenTrue().forEach(n -> collect(n, out));
+                c.whenFalse().forEach(n -> collect(n, out));
+            }
+            case ActionStep a -> a.then().forEach(n -> collect(n, out));
+            case DelayStep d -> {
+                out.putIfAbsent(d.stepId(), d);
+                d.then().forEach(n -> collect(n, out));
+            }
+        }
     }
 
     public record ConditionStep(String stepId, CompiledEntry condition, List<PlanNode> whenTrue, List<PlanNode> whenFalse)
@@ -68,8 +108,8 @@ public record ExecutableLogicPlan(Identifier machineId, Map<Identifier, List<Com
         StringBuilder sb = new StringBuilder();
         stepsByTrigger.forEach((type, triggers) -> {
             for (CompiledTrigger t : triggers) {
-                sb.append("on ").append(entry(t.trigger())).append(" delay=").append(t.delayTicks())
-                        .append(" chance=").append(t.chance()).append('\n');
+                sb.append("on ").append(entry(t.trigger())).append(" chance=").append(t.chance())
+                        .append(" cooldown=").append(t.cooldownTicks()).append('\n');
                 t.body().forEach(n -> shape(n, 1, sb));
             }
         });
@@ -90,6 +130,10 @@ public record ExecutableLogicPlan(Identifier machineId, Map<Identifier, List<Com
             case ActionStep a -> {
                 sb.append(indent).append("do ").append(entry(a.action())).append('\n');
                 a.then().forEach(n -> shape(n, depth + 1, sb));
+            }
+            case DelayStep d -> {
+                sb.append(indent).append("wait ").append(d.ticks()).append(d.game() ? "" : " (cosmetic)").append('\n');
+                d.then().forEach(n -> shape(n, depth + 1, sb));
             }
         }
     }

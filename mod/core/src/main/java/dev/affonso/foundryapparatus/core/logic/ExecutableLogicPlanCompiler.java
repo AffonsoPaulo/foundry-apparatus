@@ -11,6 +11,7 @@ import dev.affonso.foundryapparatus.core.logic.ExecutableLogicPlan.ActionStep;
 import dev.affonso.foundryapparatus.core.logic.ExecutableLogicPlan.CompiledEntry;
 import dev.affonso.foundryapparatus.core.logic.ExecutableLogicPlan.CompiledTrigger;
 import dev.affonso.foundryapparatus.core.logic.ExecutableLogicPlan.ConditionStep;
+import dev.affonso.foundryapparatus.core.logic.ExecutableLogicPlan.DelayStep;
 import dev.affonso.foundryapparatus.core.logic.ExecutableLogicPlan.PlanNode;
 import dev.affonso.foundryapparatus.core.model.LogicDefinition;
 import dev.affonso.foundryapparatus.core.model.LogicDefinition.LogicEdgeSpec;
@@ -152,9 +153,10 @@ public final class ExecutableLogicPlanCompiler {
             case StructuredRuleSet rules -> {
                 for (StructuredRule rule : rules.rules()) {
                     String path = "rule/" + rule.id();
-                    List<PlanNode> body = chain(logicKey, path, rule.conditions(), 0, rule.actions(), rule.elseActions(), variables);
+                    List<PlanNode> body = chain(logicKey, path, rule.conditions(), 0, rule.actions(), rule.elseActions(), rule.delayTicks(),
+                            variables);
                     CompiledTrigger t = new CompiledTrigger(stepId(logicKey, path), entry(rule.trigger(), variables), rule.delayTicks(),
-                            rule.chance(), body);
+                            rule.chance(), rule.cooldownTicks().orElse(-1), body);
                     byTrigger.computeIfAbsent(rule.trigger().type(), k -> new ArrayList<>()).add(t);
                 }
             }
@@ -169,7 +171,8 @@ public final class ExecutableLogicPlanCompiler {
                     }
                     String path = "node/" + node.id();
                     List<PlanNode> body = successors(logicKey, graph, nodes, node.id(), "out", variables, memo);
-                    CompiledTrigger t = new CompiledTrigger(stepId(logicKey, path), entry(node.entry(), variables), 0, 100, body);
+                    CompiledTrigger t = new CompiledTrigger(stepId(logicKey, path), entry(node.entry(), variables), 0, 100,
+                            node.cooldownTicks().orElse(-1), body);
                     byTrigger.computeIfAbsent(node.entry().type(), k -> new ArrayList<>()).add(t);
                 }
             }
@@ -178,23 +181,65 @@ public final class ExecutableLogicPlanCompiler {
     }
 
     private List<PlanNode> chain(String key, String path, List<TypedEntry> conditions, int index, List<TypedEntry> actions,
-            List<TypedEntry> elseActions, List<VariableDefinition> variables) {
+            List<TypedEntry> elseActions, int ruleDelay, List<VariableDefinition> variables) {
         if (index == conditions.size()) {
-            return actions(key, path + "/actions", actions, variables);
+            return branch(key, path + "/actions", actions, ruleDelay, variables);
         }
         return List.of(new ConditionStep(stepId(key, path + "/conditions/" + index), entry(conditions.get(index), variables),
-                chain(key, path, conditions, index + 1, actions, elseActions, variables),
-                actions(key, path + "/else_actions", elseActions, variables)));
+                chain(key, path, conditions, index + 1, actions, elseActions, ruleDelay, variables),
+                branch(key, path + "/else_actions", elseActions, ruleDelay, variables)));
     }
 
-    private List<PlanNode> actions(String key, String path, List<TypedEntry> actions, List<VariableDefinition> variables) {
+    /** A rule branch; a rule-level delay waits around the whole branch (step path = the branch, contract 4.3). */
+    private List<PlanNode> branch(String key, String path, List<TypedEntry> actions, int ruleDelay, List<VariableDefinition> variables) {
+        List<PlanNode> list = actions(key, path, actions, 0, variables);
+        if (ruleDelay <= 0 || list.isEmpty()) {
+            return list;
+        }
+        return List.of(new DelayStep(stepId(key, path), ruleDelay, game(list), list));
+    }
+
+    private List<PlanNode> actions(String key, String path, List<TypedEntry> actions, int from, List<VariableDefinition> variables) {
         List<PlanNode> result = new ArrayList<>();
-        for (int i = 0; i < actions.size(); i++) {
+        for (int i = from; i < actions.size(); i++) {
+            TypedEntry action = actions.get(i);
             // contract vocabulary 4.3: an action's own id ("@id") keeps the step valid when actions are reordered
-            String step = actions.get(i).stepId().map(id -> "@" + id).orElse(Integer.toString(i));
-            result.add(new ActionStep(stepId(key, path + "/" + step), entry(actions.get(i), variables), List.of()));
+            String step = action.stepId().map(id -> "@" + id).orElse(Integer.toString(i));
+            String id = stepId(key, path + "/" + step);
+            if (action.type().equals(DELAY)) {
+                // a delay action: the rest of the list waits
+                List<PlanNode> rest = actions(key, path, actions, i + 1, variables);
+                if (!rest.isEmpty()) {
+                    result.add(new DelayStep(id, delayTicks(action), game(rest), rest));
+                }
+                return result;
+            }
+            ActionStep act = new ActionStep(id, entry(action, variables), List.of());
+            result.add(action.delayTicks() > 0 ? new DelayStep(id, action.delayTicks(), game(List.of(act)), List.of(act)) : act);
         }
         return result;
+    }
+
+    private static final Identifier DELAY = Identifier.of("foundry_apparatus", "delay");
+
+    private static int delayTicks(TypedEntry delay) {
+        return delay.params().get("ticks").orElse(null) instanceof dev.affonso.foundryapparatus.core.json.JsonValue.JsonNumber n
+                ? Math.max(1, (int) Math.min(Integer.MAX_VALUE, n.value().doubleValue())) : 1;
+    }
+
+    /** Whether a delayed part must be saved: it holds at least one action that is not cosmetic (unknown types count as game). */
+    private boolean game(List<PlanNode> nodes) {
+        for (PlanNode n : nodes) {
+            boolean g = switch (n) {
+                case ActionStep a -> vocabulary.findAction(a.action().type()).map(d -> !d.cosmetic()).orElse(true) || game(a.then());
+                case ConditionStep c -> game(c.whenTrue()) || game(c.whenFalse());
+                case DelayStep d -> d.game();
+            };
+            if (g) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private List<PlanNode> successors(String key, NodeGraphDefinition graph, Map<String, LogicNodeSpec> nodes, String from,
@@ -221,6 +266,13 @@ public final class ExecutableLogicPlanCompiler {
             return cached;
         }
         String id = stepId(key, "node/" + target.id());
+        if (target.kind() == NodeKind.ACTION && target.entry().type().equals(DELAY)) {
+            // a Node Graph delay node: its successors wait (contract 4.3)
+            List<PlanNode> then = successors(key, graph, nodes, target.id(), "out", variables, memo);
+            PlanNode wait = new DelayStep(id, delayTicks(target.entry()), game(then), then);
+            memo.put(target.id(), wait);
+            return wait;
+        }
         PlanNode compiled = target.kind() == NodeKind.CONDITION
                 ? new ConditionStep(id, entry(target.entry(), variables),
                         successors(key, graph, nodes, target.id(), "true", variables, memo),
