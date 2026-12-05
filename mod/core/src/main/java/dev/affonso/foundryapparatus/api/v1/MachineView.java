@@ -7,10 +7,10 @@ import java.util.OptionalDouble;
 public interface MachineView {
 
     /**
-     * A machine variable as a number (booleans read as 0 or 1).
+     * A machine variable as a number (booleans read as 0 or 1; text variables are not readable here).
      *
      * @param name the variable name
-     * @return its value, or empty when the machine has no such variable
+     * @return its value, or empty when the machine has no such variable or it holds text
      */
     OptionalDouble variable(String name);
 

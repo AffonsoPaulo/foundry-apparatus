@@ -33,6 +33,34 @@ class FailedExtensionValidationTest {
         return ctx.out().diagnostics().stream().map(ValidationDiagnostic::code).toList();
     }
 
+    private static ValidationContext context() {
+        ExtensionRegistry registry = ExtensionRegistry.freeze(List.of(BuiltInFoundryExtension.provider(),
+                ExtensionRegistryGovernanceTest.addon("brokenmod", r -> {
+                    throw new IllegalStateException("boom");
+                })));
+        LoadEnvironment d = LoadEnvironment.defaults();
+        return ValidationContext.create(new LoadEnvironment(d.mcVersion(), d.platform(), Set.of("brokenmod", "othermod"),
+                LoadEnvironment.BUILD_FEATURES, registry.resourceTypes(), registry.vocabulary()), DefensiveLimits.defaults());
+    }
+
+    private static List<String> storageOfType(String type) {
+        ValidationContext ctx = context();
+        String machine = "{\"schema_version\": 1, \"id\": \"mypack:tank\", \"display_name\": \"Tank\", \"carrier\": {\"type\": "
+                + "\"single_block\"}, \"storages\": [{\"id\": \"mana\", \"resource_type\": \"" + type + "\", \"capacity\": 1000}]}";
+        var parsed = new dev.affonso.foundryapparatus.core.validation.ApparatusValidator(ctx)
+                .machine((JsonObject) JsoncParser.parse("tank.json", machine, 64).value().orElseThrow(), "machines/tank.json");
+        new dev.affonso.foundryapparatus.core.validation.CrossReferenceValidator(ctx)
+                .validate(parsed.stream().map(p -> p.definition()).toList(), List.of(), java.util.Map.of(), java.util.Map.of());
+        return ctx.out().diagnostics().stream().filter(x -> x.location().fieldPath().contains("storages"))
+                .map(ValidationDiagnostic::code).toList();
+    }
+
+    @Test
+    void aStorageOfAFailedExtensionsTypeIsUnavailable() {
+        assertEquals(List.of("FA-COMPAT-001"), storageOfType("brokenmod:mana"));
+        assertEquals(List.of("FA-REF-001"), storageOfType("othermod:mana"));
+    }
+
     @Test
     void aFailedExtensionsTypesAreUnavailable() {
         assertEquals(List.of("FA-COMPAT-001"), check("brokenmod:mana_full"));

@@ -275,8 +275,8 @@
       "code": "FA-COMPAT-001",
       "severity": "WARNING",
       "category": "compat",
-      "message": "'{value}' belongs to optional mod '{mod}', which is not installed; the dependent element was disabled.",
-      "suggestion": "Install '{mod}' or guard the element with a mod_loaded load condition.",
+      "message": "'{value}' belongs to optional mod '{mod}', which is not installed or could not register its content; the dependent element was disabled.",
+      "suggestion": "Install '{mod}' (if it is installed, fix the FA-API error reported for it), or guard the element with a mod_loaded load condition.",
       "docs_slug": "fa-compat-001",
       "since": "0.1.0",
       "scope": "shared"
