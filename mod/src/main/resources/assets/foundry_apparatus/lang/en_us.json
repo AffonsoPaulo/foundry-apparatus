@@ -252,5 +252,8 @@
   "tooltip.foundry_apparatus.contents": "Stored contents:",
   "tooltip.foundry_apparatus.contents.items": "%s items",
   "tooltip.foundry_apparatus.contents.recipe": "  A recipe in progress",
-  "tooltip.foundry_apparatus.contents.xp": "%s experience"
+  "tooltip.foundry_apparatus.contents.xp": "%s experience",
+  "command.foundry_apparatus.inspect.no_machine": "Look at a machine, or hold an item machine in your main hand.",
+  "command.foundry_apparatus.give.too_large": "Filled, %s would hold %s bytes, over the %s byte limit of a machine item.",
+  "command.foundry_apparatus.give.done_filled": "Gave %s, filled"
 }

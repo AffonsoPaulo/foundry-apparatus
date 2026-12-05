@@ -90,6 +90,53 @@ public final class AuthoringCommandGameTests {
         helper.succeed();
     }
 
+    /** {@code give <machine> filled}: every native storage at capacity, carried by the item and back once placed (T033). */
+    @GameTest(template = "empty_3x3x3")
+    public static void giveFilledFillsEveryStorage(GameTestHelper helper) {
+        ServerPlayer player = UtilityCommandGameTests.player(helper);
+        UtilityCommandGameTests.Capture out = new UtilityCommandGameTests.Capture();
+        helper.assertTrue(UtilityCommandGameTests.run(helper, player, 4, out, "foundry give fatest:all_resources filled") > 0, out.text());
+        var item = BuiltInRegistries.ITEM.get(ResourceLocation.parse("fatest:all_resources"));
+        net.minecraft.world.item.ItemStack stack = net.minecraft.world.item.ItemStack.EMPTY;
+        for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
+            if (player.getInventory().getItem(i).is(item)) {
+                stack = player.getInventory().getItem(i);
+            }
+        }
+        helper.assertTrue(stack.has(dev.affonso.foundryapparatus.mod.block.ApparatusContentsHandler.STATE), "the item carries contents");
+        helper.assertTrue(stack.getMaxStackSize() == 1, "a filled item does not stack");
+        BlockPos pos = new BlockPos(1, 1, 1);
+        helper.setBlock(pos, BuiltInRegistries.BLOCK.get(ResourceLocation.parse("fatest:all_resources")));
+        var entity = (dev.affonso.foundryapparatus.mod.block.ApparatusHostBlockEntity) helper.getBlockEntity(pos);
+        entity.applyComponentsFromItemStack(stack);
+        var storages = entity.instance().orElseThrow().storages();
+        var ore = (dev.affonso.foundryapparatus.core.runtime.storage.ItemResourceStorage) storages.get("ore");
+        var water = (dev.affonso.foundryapparatus.core.runtime.storage.FluidResourceStorage) storages.get("water");
+        var energy = (dev.affonso.foundryapparatus.core.runtime.storage.EnergyResourceStorage) storages.get("energy");
+        var xp = (dev.affonso.foundryapparatus.core.runtime.storage.XpResourceStorage) storages.get("xp");
+        helper.assertTrue(ore.totalCount() == 64, "the item input holds a full stack of what the recipe uses: " + ore.totalCount());
+        helper.assertTrue(water.droplets() > 0 && water.droplets() == water.capacityDroplets(), "the tank is full: " + water.droplets());
+        helper.assertTrue(energy.stored() == 10_000, "the energy is full: " + energy.stored());
+        helper.assertTrue(xp.points() == 100, "the experience is full: " + xp.points());
+        helper.succeed();
+    }
+
+    /** {@code machine inspect} with no machine in sight reads the item machine in the main hand (T033). */
+    @GameTest(template = "empty_3x3x3")
+    public static void inspectReadsTheItemMachineInHand(GameTestHelper helper) {
+        ServerPlayer player = UtilityCommandGameTests.player(helper);
+        player.setXRot(-90); // looking up, at nothing
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,
+                new net.minecraft.world.item.ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.parse("fatest:pocket_press"))));
+        UtilityCommandGameTests.Capture out = new UtilityCommandGameTests.Capture();
+        helper.assertTrue(UtilityCommandGameTests.run(helper, player, 2, out, "foundry machine inspect") > 0, out.text());
+        helper.assertTrue(out.text().contains("fatest:pocket_press"), out.text());
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, net.minecraft.world.item.ItemStack.EMPTY);
+        UtilityCommandGameTests.Capture none = new UtilityCommandGameTests.Capture();
+        helper.assertTrue(UtilityCommandGameTests.run(helper, player, 2, none, "foundry machine inspect") <= 0, "nothing to inspect");
+        helper.succeed();
+    }
+
     @GameTest(template = "empty_3x3x3")
     public static void theJoinNoticeAppearsOnlyForProblems(GameTestHelper helper) {
         SourceSpan span = new SourceSpan("machines/a.json", 3, 5, "/storages/0");

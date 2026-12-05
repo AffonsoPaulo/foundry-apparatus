@@ -84,10 +84,12 @@ public final class AuthoringCommands {
             root.then(node);
         }
         root.then(Commands.literal("give").requires(s -> s.hasPermission(4))
-                .then(Commands.argument("machine", StringArgumentType.greedyString())
+                .then(Commands.argument("machine", net.minecraft.commands.arguments.ResourceLocationArgument.id())
                         .suggests((c, b) -> SharedSuggestionProvider.suggest(RuntimeSnapshotHolder.active().map(a -> a.snapshot().startupModels()
                                 .machines().keySet().stream().map(Identifier::toString).toList()).orElse(List.of()), b))
-                        .executes(c -> give(c.getSource(), StringArgumentType.getString(c, "machine")))));
+                        .executes(c -> give(c.getSource(), net.minecraft.commands.arguments.ResourceLocationArgument.getId(c, "machine").toString(), false))
+                        .then(Commands.literal("filled").executes(c -> give(c.getSource(),
+                                net.minecraft.commands.arguments.ResourceLocationArgument.getId(c, "machine").toString(), true)))));
     }
 
     // ------------------------------------------------------------------------------------------ diagnostics
@@ -230,12 +232,17 @@ public final class AuthoringCommands {
         ServerPlayer player = source.getPlayerOrException();
         Optional<BlockPos> pos = UtilityCommands.lookedAt(player);
         Optional<ApparatusInstance> found = pos.flatMap(p -> UtilityCommands.machineAt(player, p));
+        if (found.isEmpty() && player.getMainHandItem().getItem() instanceof dev.affonso.foundryapparatus.mod.item.ApparatusItem item) {
+            // Not looking at a machine: the item machine in the main hand.
+            found = dev.affonso.foundryapparatus.mod.item.ItemMachines.resolve(player.serverLevel(), player.getMainHandItem(), item.machineId())
+                    .flatMap(dev.affonso.foundryapparatus.mod.item.ItemMachine::instance);
+        }
         if (found.isEmpty()) {
             if (pos.isPresent() && player.level().getBlockState(pos.get()).getBlock() instanceof dev.affonso.foundryapparatus.mod.lifecycle.PlaceholderBlock) {
                 source.sendFailure(tr("inspect.placeholder", "FA-RT-001: this is a placeholder kept for content whose definition is gone. See /foundry purge-missing."));
                 return 0;
             }
-            source.sendFailure(tr("recipe_why.no_machine", "Look at a machine first."));
+            source.sendFailure(tr("inspect.no_machine", "Look at a machine, or hold an item machine in your main hand."));
             return 0;
         }
         ApparatusInstance m = found.get();
@@ -288,7 +295,7 @@ public final class AuthoringCommands {
         };
     }
 
-    static int give(CommandSourceStack source, String raw) throws CommandSyntaxException {
+    static int give(CommandSourceStack source, String raw, boolean filled) throws CommandSyntaxException {
         ServerPlayer player = source.getPlayerOrException();
         ResourceLocation id = ResourceLocation.tryParse(raw.trim());
         Item item = id == null ? Items.AIR : BuiltInRegistries.ITEM.get(id);
@@ -298,11 +305,87 @@ public final class AuthoringCommands {
             return 0;
         }
         ItemStack stack = new ItemStack(item);
+        if (filled) {
+            Identifier machineId = Identifier.of(id.getNamespace(), id.getPath());
+            RuntimeSnapshotHolder.Active active = RuntimeSnapshotHolder.active().orElseThrow();
+            dev.affonso.foundryapparatus.core.model.ApparatusDefinition definition = active.machine(machineId).orElseThrow();
+            ApparatusInstance copy = active.engine().createInstance(definition, active.generation(),
+                    dev.affonso.foundryapparatus.core.runtime.port.CarrierHostCallbacks.NONE, Optional.empty());
+            fill(copy, active.index().all(machineId), player.level().registryAccess());
+            java.util.Map<String, Object> tree = new java.util.LinkedHashMap<>(copy.saveTree(
+                    net.minecraft.SharedConstants.getCurrentVersion().getDataVersion().getVersion()));
+            tree.remove(dev.affonso.foundryapparatus.core.runtime.persistence.EnvelopeCodec.OWNER_UUID); // whoever places or uses it owns it
+            net.minecraft.nbt.CompoundTag state = dev.affonso.foundryapparatus.mod.persistence.EnvelopeNbt.encode(tree, player.level().registryAccess());
+            int limit = dev.affonso.foundryapparatus.mod.item.ItemMachine.stateLimit(machineId);
+            if (state.sizeInBytes() > limit) {
+                source.sendFailure(tr("give.too_large", "Filled, %s would hold %s bytes, over the %s byte limit of a machine item.",
+                        raw.trim(), state.sizeInBytes(), limit));
+                return 0;
+            }
+            stack.set(dev.affonso.foundryapparatus.mod.block.ApparatusContentsHandler.STATE,
+                    net.minecraft.world.item.component.CustomData.of(state));
+            stack.set(net.minecraft.core.component.DataComponents.MAX_STACK_SIZE, 1); // like a broken machine that keeps its contents
+        }
         Component name = stack.getHoverName();
         if (!player.getInventory().add(stack)) {
             player.drop(stack, false);
         }
-        source.sendSuccess(() -> UtilityCommands.title(tr("give.done", "Gave %s", name)), true);
+        source.sendSuccess(() -> UtilityCommands.title(filled ? tr("give.done_filled", "Gave %s, filled", name)
+                : tr("give.done", "Gave %s", name)), true);
         return 1;
+    }
+
+    /**
+     * Fills every native storage to capacity for testing ({@code /foundry give <machine> filled}): energy and experience
+     * to capacity; fluid and item storages with the first fluid or item, among the machine's recipe inputs, that they
+     * accept (water for a fluid storage no recipe fills); redstone storages are left alone, and an item storage that no
+     * recipe input fits stays empty.
+     */
+    static void fill(ApparatusInstance machine, List<dev.affonso.foundryapparatus.core.runtime.recipe.SourcedMachineRecipe> recipes,
+            net.minecraft.core.HolderLookup.Provider registries) {
+        List<String> fluids = new ArrayList<>();
+        List<String> items = new ArrayList<>();
+        for (var recipe : recipes) {
+            for (var entry : recipe.recipe().inputs()) {
+                if (entry.resource().isEmpty() || entry.resource().get().tag()) {
+                    continue;
+                }
+                String rid = entry.resource().get().id().toString();
+                if (entry.type().toString().equals("foundry_apparatus:fluid") && !fluids.contains(rid)) {
+                    fluids.add(rid);
+                } else if (entry.type().toString().equals("foundry_apparatus:item") && !items.contains(rid)) {
+                    items.add(rid);
+                }
+            }
+        }
+        if (!fluids.contains("minecraft:water")) {
+            fluids.add("minecraft:water");
+        }
+        for (ResourceStorage storage : machine.storages().values()) {
+            switch (storage) {
+                case dev.affonso.foundryapparatus.core.runtime.storage.EnergyResourceStorage e -> e.insert(Long.MAX_VALUE, false);
+                case dev.affonso.foundryapparatus.core.runtime.storage.XpResourceStorage x -> x.insert(Long.MAX_VALUE, false);
+                case dev.affonso.foundryapparatus.core.runtime.storage.FluidResourceStorage f -> {
+                    for (String fluid : fluids) {
+                        ResourceLocation rl = ResourceLocation.tryParse(fluid);
+                        if (rl != null && BuiltInRegistries.FLUID.containsKey(rl)
+                                && f.insert(dev.affonso.foundryapparatus.mod.persistence.MinecraftVariants.toVariant(BuiltInRegistries.FLUID.get(rl)), Long.MAX_VALUE, false) > 0) {
+                            break;
+                        }
+                    }
+                }
+                case dev.affonso.foundryapparatus.core.runtime.storage.ItemResourceStorage i -> {
+                    for (String it : items) {
+                        ResourceLocation rl = ResourceLocation.tryParse(it);
+                        if (rl != null && BuiltInRegistries.ITEM.containsKey(rl)
+                                && i.insert(dev.affonso.foundryapparatus.mod.persistence.MinecraftVariants.toVariant(new ItemStack(BuiltInRegistries.ITEM.get(rl)), registries), Long.MAX_VALUE, false) > 0) {
+                            break;
+                        }
+                    }
+                }
+                default -> {
+                }
+            }
+        }
     }
 }
