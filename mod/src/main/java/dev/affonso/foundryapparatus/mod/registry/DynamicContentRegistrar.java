@@ -48,6 +48,8 @@ public final class DynamicContentRegistrar {
     private static final Map<ResourceLocation, Block> AUXILIARY_BLOCKS = new LinkedHashMap<>();
     /** The pack's own creative tabs, in display order. */
     private static final List<dev.affonso.foundryapparatus.core.model.CreativeTabDefinition> CREATIVE_TABS = new java.util.ArrayList<>();
+    /** Who made the pack folder's content (its pack.json); read at startup with the tabs. */
+    private static dev.affonso.foundryapparatus.core.model.PackIdentity PACK = dev.affonso.foundryapparatus.core.model.PackIdentity.NONE;
 
     /** The auxiliary blocks that are hatches, in registration order. */
     public static List<AuxiliaryBlock> hatchBlocks() {
@@ -56,6 +58,7 @@ public final class DynamicContentRegistrar {
     }
     private static final List<AuxiliaryItemDefinition> AUXILIARY_ITEMS = new ArrayList<>();
     private static final List<Item> ITEMS = new ArrayList<>();
+    private static final Set<Item> ITEM_SET = new java.util.HashSet<>();
     private static final List<ApparatusDefinition> ITEM_MACHINES = new ArrayList<>();
     private static final List<dev.affonso.foundryapparatus.mod.lifecycle.PlaceholderBlock> PLACEHOLDER_BLOCKS = new ArrayList<>();
     private static dev.affonso.foundryapparatus.core.runtime.lifecycle.PlaceholderPlan placeholders =
@@ -69,6 +72,7 @@ public final class DynamicContentRegistrar {
         if (!BLOCKS.isEmpty() || !AUXILIARY_BLOCKS.isEmpty() || !ITEM_MACHINES.isEmpty()) {
             return;
         }
+        PACK = startup.startupModels().pack();
         CREATIVE_TABS.clear();
         CREATIVE_TABS.addAll(startup.startupModels().creativeTabs().values().stream()
                 .sorted(java.util.Comparator.comparingInt(dev.affonso.foundryapparatus.core.model.CreativeTabDefinition::order)
@@ -119,12 +123,14 @@ public final class DynamicContentRegistrar {
                     block.presentation(), dev.affonso.foundryapparatus.mod.item.ItemLook.descriptionId("block", block.definitionId())));
             register.accept(location(block), item);
             ITEMS.add(item);
+            ITEM_SET.add(item);
         }
         for (ApparatusDefinition definition : ITEM_MACHINES) {
             Item item = new dev.affonso.foundryapparatus.mod.item.ApparatusItem(definition,
                     (dev.affonso.foundryapparatus.core.model.CarrierDefinition.ItemCarrier) definition.carrier());
             register.accept(location(definition), item);
             ITEMS.add(item);
+            ITEM_SET.add(item);
         }
         AUXILIARY_BLOCKS.forEach((id, block) -> {
             var look = block instanceof dev.affonso.foundryapparatus.mod.block.AuxiliaryBlock aux ? aux.presentation()
@@ -138,11 +144,13 @@ public final class DynamicContentRegistrar {
             };
             register.accept(id, item);
             ITEMS.add(item);
+            ITEM_SET.add(item);
         });
         for (AuxiliaryItemDefinition definition : AUXILIARY_ITEMS) {
             Item item = new AuxiliaryItem(definition);
             register.accept(ResourceLocation.fromNamespaceAndPath(definition.header().id().namespace(), definition.header().id().path()), item);
             ITEMS.add(item);
+            ITEM_SET.add(item);
         }
         // Placeholders are not listed in the creative tab: they only keep what the world already holds.
         for (var p : placeholders.placeholders()) {
@@ -199,7 +207,7 @@ public final class DynamicContentRegistrar {
         ResourceLocation previous = null;
         if (!unlisted.isEmpty() || CREATIVE_TABS.isEmpty()) {
             register.accept(CREATIVE_TAB, CreativeModeTab.builder()
-                    .title(Component.translatableWithFallback("itemGroup.foundry_apparatus.main", "Foundry Apparatus"))
+                    .title(Component.translatableWithFallback(dev.affonso.foundryapparatus.mod.pack.VirtualClientResourcePack.DEFAULT_TAB_KEY, PACK.tabTitle()))
                     .icon(() -> unlisted.isEmpty() ? new ItemStack(Items.FURNACE) : new ItemStack(unlisted.get(0)))
                     .displayItems((parameters, output) -> unlisted.forEach(output::accept))
                     .build());
@@ -226,6 +234,16 @@ public final class DynamicContentRegistrar {
             return Optional.empty();
         }
         return BuiltInRegistries.ITEM.getOptional(ResourceLocation.fromNamespaceAndPath(id.namespace(), id.path())).filter(i -> i != Items.AIR);
+    }
+
+    /** The pack folder's identity, as read at startup. */
+    public static dev.affonso.foundryapparatus.core.model.PackIdentity pack() {
+        return PACK;
+    }
+
+    /** Whether {@code item} is content of the pack folder (a machine, block or item it registered). */
+    public static boolean isPackItem(Item item) {
+        return ITEM_SET.contains(item);
     }
 
     /** The pack's tabs, in display order (for tests). */

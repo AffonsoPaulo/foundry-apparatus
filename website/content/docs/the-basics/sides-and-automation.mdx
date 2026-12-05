@@ -247,11 +247,13 @@ Experience storages also get their own tab in the [side configuration](#letting-
 
 With The One Probe's default settings, items and tanks only show while you hold the probe and sneak; energy always shows. That is The One Probe's own setting (`needsProbe` in `config/theoneprobe-common.toml`), not something Foundry Apparatus controls.
 
-Below the name, Jade shows which mod a block comes from. Your machines use your pack's namespace (`mypack:...`), which is not a mod, so they are credited to **Foundry Apparatus**. To show your pack's name instead, add this key to your [language file](/docs/getting-started/the-pack-folder) (`assets/mypack/lang/en_us.json`):
+Below the name, Jade shows which mod a block comes from. Your machines use your pack's namespace (`mypack:...`), which is not a mod, so they are credited to **Foundry Apparatus**, or to **My Pack · Foundry Apparatus** once you [name your pack](/docs/getting-started/the-pack-folder#naming-your-pack-packjson) in `pack.json`.
+
+For a different text in one language, set the key in your language file (`assets/mypack/lang/en_us.json`):
 
 ```json
 {
-  "jade.modName.mypack": "My Pack · Foundry Apparatus"
+  "jade.modName.mypack": "My Pack"
 }
 ```
 

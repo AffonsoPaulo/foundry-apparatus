@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://foundryapparatus.affonso.dev/schemas/v1/pack.schema.json",
+  "title": "Foundry Apparatus pack identity",
+  "description": "The pack folder's optional pack.json, at its root: who made the content and how it is credited where other mods show a block's or item's origin. Read at startup; never compared between client and server.",
+  "type": "object",
+  "required": [
+    "schema_version"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "schema_version": {
+      "description": "The contract version of this file.",
+      "const": 1
+    },
+    "name": {
+      "description": "The pack's display name. Content is credited as \"<name> · Foundry Apparatus\"; without a name, as \"Foundry Apparatus\".",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "author": {
+      "description": "Who made the pack. Shown in the mod list.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "namespaces": {
+      "description": "The namespaces credited to this pack. Default: every namespace of the pack folder.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z0-9_.-]+$",
+        "not": {
+          "enum": [
+            "minecraft",
+            "foundry_apparatus"
+          ]
+        }
+      }
+    },
+    "attribution": {
+      "description": "How content is credited. false shows the pack's name alone and drops the tooltip line; an object sets each part.",
+      "oneOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "description": "false shows the pack's name alone (Jade, the default creative tab) and drops the tooltip line.",
+              "type": "boolean",
+              "default": true
+            },
+            "format": {
+              "description": "The credit text; {pack} is replaced by the name.",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "pattern": "[{]pack[}]",
+              "default": "{pack} · Foundry Apparatus"
+            },
+            "tooltip": {
+              "description": "Whether item tooltips end with the credit line.",
+              "type": "boolean",
+              "default": true
+            }
+          }
+        }
+      ]
+    }
+  }
+}

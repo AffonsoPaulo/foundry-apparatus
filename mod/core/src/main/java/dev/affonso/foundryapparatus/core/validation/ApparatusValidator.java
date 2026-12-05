@@ -5,6 +5,7 @@ import dev.affonso.foundryapparatus.core.api.Identifier;
 import dev.affonso.foundryapparatus.core.json.JsonPointer;
 import dev.affonso.foundryapparatus.core.json.JsonValue;
 import dev.affonso.foundryapparatus.core.json.JsonValue.JsonArray;
+import dev.affonso.foundryapparatus.core.json.JsonValue.JsonBoolean;
 import dev.affonso.foundryapparatus.core.json.JsonValue.JsonObject;
 import dev.affonso.foundryapparatus.core.json.JsonValue.JsonString;
 import dev.affonso.foundryapparatus.core.json.SourceSpan;
@@ -894,6 +895,65 @@ public final class ApparatusValidator {
         }
         return Optional.of(new dev.affonso.foundryapparatus.core.model.CreativeTabDefinition(header.get(), displayName.get(), icon, order,
                 contents));
+    }
+
+    /**
+     * The pack folder's optional root {@code pack.json}: name, author, the namespaces it speaks for and how content is
+     * credited. A bad field is reported and left at its default; the identity is never dropped for it.
+     */
+    public dev.affonso.foundryapparatus.core.model.PackIdentity packIdentity(JsonObject root) {
+        ObjectReader r = ctx.reader(root);
+        if (!reader.checkSchemaVersion(r)) {
+            return dev.affonso.foundryapparatus.core.model.PackIdentity.NONE;
+        }
+        r.allow("name", "author", "namespaces", "attribution");
+        Optional<String> name = shortText(r, "name");
+        Optional<String> author = shortText(r, "author");
+        List<String> namespaces = new ArrayList<>();
+        for (String ns : r.strings("namespaces", false)) {
+            if (!Identifier.isValidNamespace(ns) || ns.equals("foundry_apparatus") || ns.equals("minecraft")) {
+                r.domain("namespaces", "'" + ns + "'", "a namespace of your pack (lowercase letters, digits, _ . -; not minecraft or foundry_apparatus)");
+            } else if (namespaces.contains(ns)) {
+                r.domain("namespaces", "'" + ns + "'", "each namespace listed once");
+            } else {
+                namespaces.add(ns);
+            }
+        }
+        boolean attribution = true;
+        String format = dev.affonso.foundryapparatus.core.model.PackIdentity.DEFAULT_FORMAT;
+        boolean tooltip = true;
+        Optional<JsonValue> raw = r.raw("attribution");
+        if (raw.isPresent() && raw.get() instanceof JsonBoolean flag) {
+            attribution = flag.value();
+        } else if (raw.isPresent() && raw.get() instanceof JsonObject object) {
+            ObjectReader a = r.child(object);
+            a.allow("enabled", "format", "tooltip");
+            attribution = a.bool("enabled", true);
+            Optional<String> written = shortText(a, "format");
+            if (written.isPresent() && !written.get().contains("{pack}")) {
+                a.domain("format", "'" + written.get() + "'", "text containing {pack}, where the pack's name goes");
+            } else if (written.isPresent()) {
+                format = written.get();
+            }
+            tooltip = a.bool("tooltip", true);
+            a.finish();
+        } else if (raw.isPresent()) {
+            ctx.out().report(DiagnosticCodes.FA_SCH_002, r.spanOf("attribution"), Map.of("field", "attribution", "expected", "true, false or an object"));
+        }
+        if (!attribution && name.isEmpty()) {
+            r.domain("attribution", "false", "a pack name: without one, content stays credited to Foundry Apparatus");
+        }
+        r.finish();
+        return new dev.affonso.foundryapparatus.core.model.PackIdentity(name, author, namespaces, attribution, format, tooltip);
+    }
+
+    private static Optional<String> shortText(ObjectReader r, String field) {
+        Optional<String> text = r.nonEmptyString(field, false);
+        if (text.isPresent() && text.get().length() > dev.affonso.foundryapparatus.core.model.PackIdentity.MAX_TEXT) {
+            r.domain(field, text.get().length() + " characters", "at most " + dev.affonso.foundryapparatus.core.model.PackIdentity.MAX_TEXT + " characters");
+            return Optional.empty();
+        }
+        return text;
     }
 
     // ------------------------------------------------------------------------------------------ blocks and items
