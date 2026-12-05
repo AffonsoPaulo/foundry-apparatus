@@ -170,6 +170,8 @@ Look at a machine and type:
 
 (`/foundry debug` does the same.) You see what the machine is doing and why: its state (`running`, `idle`, `paused` and the reason), whether a multiblock is formed, the recipe in progress with its ticks, what every storage holds (items, mB, FE, experience points, redstone signal), [upgrade](/docs/the-basics/machines#upgrades) multipliers and the owner. Any block of a multiblock works.
 
+To look inside an [item machine](/docs/the-basics/item-machines), hold it in your main hand and type the same command while you're not looking at a machine.
+
 ## Give a machine
 
 ```text
@@ -177,6 +179,21 @@ Look at a machine and type:
 ```
 
 Gives you the machine's item. It needs permission level 4, like the vanilla `/give`, and only accepts machines of your pack (press Tab for the list).
+
+To test a recipe without collecting its ingredients first, add `filled`:
+
+```text
+/foundry give mypack:electric_furnace filled
+```
+
+The item comes with every storage full:
+
+- **energy and experience:** filled to capacity;
+- **tanks:** filled with the first fluid that one of the machine's recipes uses and the tank accepts, or with water if no recipe fills it;
+- **item slots:** filled with the first item that one of the machine's recipes uses and the slot accepts. A slot that no recipe input fits stays empty;
+- **redstone storages:** left alone.
+
+Place the machine (or, for an item machine, just use it) and it starts with those contents. Like a [broken machine that keeps its contents](/docs/the-basics/machines#how-it-breaks-and-how-strong-it-is), a filled item doesn't stack.
 
 ## `/foundry purge-missing`
 
