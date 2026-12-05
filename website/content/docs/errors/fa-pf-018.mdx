@@ -1,0 +1,62 @@
+---
+title: "FA-PF-018"
+description: "A player_interact rule wants an item in hand while sneaking: a sneaking player holding an item uses the item instead of clicking the machine."
+since: "0.1.0"
+---
+
+<DiagnosticFacts code="FA-PF-018" />
+
+## Why this happens
+
+When a player **sneaks** and right-clicks a block while holding anything, Minecraft skips the block and uses the item instead. That's how you place a block against a chest without opening it. So a `player_interact` rule that asks for an `item` **and** `"sneaking": true` waits for a click the machine never receives.
+
+Only a few items are made to let sneaking clicks through, such as some mods' wrenches. With any other item, the rule does not run.
+
+## How to fix
+
+1. **React to normal clicks with the item:** remove `"sneaking": true`. This rule runs when a player clicks the machine holding coal:
+
+    ```json
+    {
+      "id": "feed",
+      "trigger": {
+        "type": "foundry_apparatus:player_interact",
+        "params": {
+          "item": "minecraft:coal"
+        }
+      },
+      "actions": [
+        {
+          "type": "foundry_apparatus:emit_event",
+          "params": {
+            "event": "fed"
+          }
+        }
+      ]
+    }
+    ```
+
+2. **React to sneaking clicks with an empty hand:** keep `"sneaking": true` and remove `item`:
+
+    ```json
+    {
+      "id": "reset",
+      "trigger": {
+        "type": "foundry_apparatus:player_interact",
+        "params": {
+          "sneaking": true
+        }
+      },
+      "actions": [
+        {
+          "type": "foundry_apparatus:set_variable",
+          "params": {
+            "variable": "heat",
+            "value": 0
+          }
+        }
+      ]
+    }
+    ```
+
+Then save the file and run `/reload` in game.

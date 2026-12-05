@@ -262,8 +262,11 @@ public final class CrossReferenceValidator {
     }
 
     private static MachineScope scopeOf(ApparatusDefinition machine) {
+        boolean ownBlock = machine.carrier() instanceof dev.affonso.foundryapparatus.core.model.CarrierDefinition.SingleBlockCarrier
+                || machine.carrier() instanceof dev.affonso.foundryapparatus.core.model.CarrierDefinition.MultiblockCarrier m
+                        && m.mode() == dev.affonso.foundryapparatus.core.model.CarrierDefinition.FormationMode.CONTROLLER;
         return new MachineScope(machine.id(), machine.variables(), machine.storages(), machine.upgrades().slots(),
-                Optional.of(carrierOf(machine.carrier())));
+                Optional.of(carrierOf(machine.carrier())), ownBlock);
     }
 
     /** The vocabulary's view of a machine shape. */

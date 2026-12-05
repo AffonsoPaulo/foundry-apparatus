@@ -269,6 +269,9 @@ public final class PreFlightChecker {
 
     private static final Identifier NEIGHBOR_CHANGED = Identifier.of("foundry_apparatus", "neighbor_changed");
 
+
+    private static final Identifier PLAYER_INTERACT = Identifier.of("foundry_apparatus", "player_interact");
+
     /**
      * {@code FA-PF-017}: a {@code neighbor_changed} offset that is not one of the six blocks touching the machine. The game
      * only tells a block about changes next to it, so such a rule can never fire.
@@ -292,6 +295,18 @@ public final class PreFlightChecker {
         }
     }
 
+    /**
+     * A click rule that wants a held item while sneaking: a sneaking player holding anything uses the item instead of the
+     * block, so the machine never sees that click ({@code FA-PF-018}).
+     */
+    private void checkSneakingClick(dev.affonso.foundryapparatus.core.model.TypedEntry trigger) {
+        if (PLAYER_INTERACT.equals(trigger.type())
+                && trigger.params().get("sneaking").orElse(null) instanceof dev.affonso.foundryapparatus.core.json.JsonValue.JsonBoolean b && b.value()
+                && trigger.params().get("item").orElse(null) instanceof dev.affonso.foundryapparatus.core.json.JsonValue.JsonString item) {
+            ctx.out().report(DiagnosticCodes.FA_PF_018, b.span(), Map.of("item", item.value()));
+        }
+    }
+
     private void checkLogic(LogicDefinition logic) {
         switch (logic) {
             case StructuredRuleSet rules -> {
@@ -299,6 +314,7 @@ public final class PreFlightChecker {
                 for (StructuredRule rule : rules.rules()) {
                     checkSpatial(rule.trigger());
                     checkNeighborOffset(rule.trigger());
+                    checkSneakingClick(rule.trigger());
                     rule.conditions().forEach(this::checkSpatial);
                     rule.actions().forEach(this::checkSpatial);
                     rule.elseActions().forEach(this::checkSpatial);
@@ -318,6 +334,7 @@ public final class PreFlightChecker {
                     checkSpatial(n.entry());
                     if (n.kind() == NodeKind.TRIGGER) {
                         checkNeighborOffset(n.entry());
+                        checkSneakingClick(n.entry());
                     }
                     if (n.kind() == NodeKind.ACTION && n.entry().type().equals(DELAY_NODE)
                             && n.entry().params().get("ticks").orElse(null) instanceof dev.affonso.foundryapparatus.core.json.JsonValue.JsonNumber t

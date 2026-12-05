@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "id": "case:click",
+  "rules": [
+    {
+      "id": "sneak_feed",
+      "trigger": {
+        "type": "foundry_apparatus:player_interact",
+        "params": {
+          "item": "minecraft:coal",
+          "sneaking": true
+        }
+      },
+      "actions": [
+        {
+          "type": "foundry_apparatus:emit_event",
+          "params": {
+            "event": "fed"
+          }
+        }
+      ]
+    }
+  ]
+}

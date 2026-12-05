@@ -1,0 +1,156 @@
+{
+  "schema_version": 1,
+  "id": "fatest:logic_frame",
+  "display_name": "Logic Frame",
+  "carrier": {
+    "type": "multiblock",
+    "mode": "controller",
+    "controller_properties": {
+      "hardness": 3,
+      "blast_resistance": 6
+    },
+    "pattern": {
+      "layers": [
+        [
+          "CKC"
+        ]
+      ]
+    },
+    "key": {
+      "C": {
+        "block": "minecraft:iron_block"
+      },
+      "K": {
+        "controller": true
+      }
+    },
+    "allowed_rotations": [
+      "horizontal"
+    ]
+  },
+  "storages": [
+    {
+      "id": "input",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "in"
+    }
+  ],
+  "variables": [
+    {
+      "name": "formed",
+      "type": "number",
+      "min": 0,
+      "max": 1000,
+      "default": 0
+    },
+    {
+      "name": "apart",
+      "type": "number",
+      "min": 0,
+      "max": 1000,
+      "default": 0
+    },
+    {
+      "name": "signals",
+      "type": "number",
+      "min": 0,
+      "max": 1000,
+      "default": 0
+    },
+    {
+      "name": "above",
+      "type": "number",
+      "min": 0,
+      "max": 1000,
+      "default": 0
+    }
+  ],
+  "logic": {
+    "rules": [
+      {
+        "id": "formed",
+        "trigger": {
+          "type": "formed"
+        },
+        "actions": [
+          {
+            "type": "add_variable",
+            "params": {
+              "variable": "formed",
+              "amount": 1
+            }
+          }
+        ]
+      },
+      {
+        "id": "apart",
+        "trigger": {
+          "type": "disassembled"
+        },
+        "actions": [
+          {
+            "type": "add_variable",
+            "params": {
+              "variable": "apart",
+              "amount": 1
+            }
+          },
+          {
+            "type": "place_block",
+            "params": {
+              "offset": [
+                0,
+                1,
+                0
+              ],
+              "block": {
+                "block": "minecraft:stone"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "id": "signal",
+        "trigger": {
+          "type": "redstone_changed",
+          "params": {
+            "rising_edge": true
+          }
+        },
+        "actions": [
+          {
+            "type": "add_variable",
+            "params": {
+              "variable": "signals",
+              "amount": 1
+            }
+          }
+        ]
+      },
+      {
+        "id": "above",
+        "trigger": {
+          "type": "neighbor_changed",
+          "params": {
+            "offset": [
+              0,
+              1,
+              0
+            ]
+          }
+        },
+        "actions": [
+          {
+            "type": "add_variable",
+            "params": {
+              "variable": "above",
+              "amount": 1
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

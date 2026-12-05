@@ -44,8 +44,14 @@ public final class VocabularyValidator {
     public enum Kind { TRIGGER, CONDITION, ACTION, WIDGET }
 
     /** Variables and storages of the machine an entry is evaluated for. */
+    /** @param ownBlock whether the machine has a block of its own (single block, controller multiblock) */
     public record MachineScope(Identifier machineId, List<VariableDefinition> variables, List<StorageSlotSpec> storages,
-            int upgradeSlots, Optional<Carrier> carrier) {
+            int upgradeSlots, Optional<Carrier> carrier, boolean ownBlock) {
+        public MachineScope(Identifier machineId, List<VariableDefinition> variables, List<StorageSlotSpec> storages,
+                int upgradeSlots, Optional<Carrier> carrier) {
+            this(machineId, variables, storages, upgradeSlots, carrier, carrier.map(c -> c != Carrier.ITEM).orElse(true));
+        }
+
         public MachineScope(Identifier machineId, List<VariableDefinition> variables, List<StorageSlotSpec> storages) {
             this(machineId, variables, storages, 0);
         }
@@ -136,11 +142,21 @@ public final class VocabularyValidator {
                     "expected", descriptor.kindName() + " for " + carrierName(carrier) + " machines ('" + entry.type() + "' only works on "
                             + String.join(" and ", supported.stream().sorted().map(VocabularyValidator::carrierName).toList()) + " machines)"));
         }
+        if (supported.contains(carrier) && carrier == Carrier.MULTIBLOCK && !scope.get().ownBlock()
+                && entry.type().namespace().equals("foundry_apparatus") && OWN_BLOCK_ONLY.contains(entry.type().path())) {
+            ctx.out().report(DiagnosticCodes.FA_SCH_002, typeSpan, Map.of("field", "type",
+                    "expected", descriptor.kindName() + " a multiblock without a controller can use ('" + entry.type()
+                            + "' needs a block of the machine's own: a single block or a multiblock's controller)"));
+        }
         if (carrier != Carrier.ITEM && entry.params().get("anchor").orElse(null) instanceof JsonString a && a.value().equals("holder")) {
             ctx.out().report(DiagnosticCodes.FA_SCH_004, a.span(), Map.of("field", "anchor", "value", "'holder'",
                     "constraint", "'machine' or 'target' ('holder' is the player carrying an item machine)"));
         }
     }
+
+    /** Triggers and actions that need the machine's own block: redstone and neighbours reach it, light and signal leave it. */
+    static final java.util.Set<String> OWN_BLOCK_ONLY = java.util.Set.of("redstone_changed", "neighbor_changed", "set_redstone_output",
+            "set_light_level");
 
     private static String carrierName(Carrier carrier) {
         return carrier.name().toLowerCase(java.util.Locale.ROOT);

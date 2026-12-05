@@ -12,6 +12,7 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -368,17 +369,14 @@ public final class LogicRuntimeGameTests {
     public static void landingBlocksAndThrownItemsFireTheirRules(GameTestHelper helper) {
         ApparatusInstance machine = place(helper, Direction.NORTH).instance().orElseThrow();
         helper.runAfterDelay(20, () -> { // past the first look of the item area
-            helper.setBlock(POS.above(2), net.minecraft.world.level.block.Blocks.SAND); // under the test's roof
-            // the test world runs neither the sand's block tick nor entity ticks (no player nearby): do what they do
-            var sand = net.minecraft.world.entity.item.FallingBlockEntity.fall(helper.getLevel(), helper.absolutePos(POS.above(2)),
-                    net.minecraft.world.level.block.Blocks.SAND.defaultBlockState());
+            // under the test's barrier roof (sand placed higher lands on the roof); it falls onto the machine by itself
+            helper.setBlock(POS.above(2), net.minecraft.world.level.block.Blocks.SAND);
             var diamond = new net.minecraft.world.entity.item.ItemEntity(helper.getLevel(), helper.absolutePos(POS).getX() + 0.5,
                     helper.absolutePos(POS).getY() + 2.4, helper.absolutePos(POS).getZ() + 2.8, new net.minecraft.world.item.ItemStack(
                             net.minecraft.world.item.Items.DIAMOND)); // thrown from outside the area (south of it), flying in
             diamond.setDeltaMovement(0, 0.1, -0.22);
             diamond.setPickUpDelay(32767);
             helper.getLevel().addFreshEntity(diamond);
-            tickEntities(helper, 50, sand, diamond); // the sand lands: places the block and is discarded, as in a ticking chunk
             helper.runAfterDelay(60, () -> {
                 helper.assertTrue(helper.getBlockState(POS.above()).is(net.minecraft.world.level.block.Blocks.SAND), "the sand fell onto the machine");
                 helper.assertTrue(number(machine, "landed") == 1, "the sand landed once, got " + number(machine, "landed"));
@@ -421,18 +419,120 @@ public final class LogicRuntimeGameTests {
         });
     }
 
-    /** Ticks entities once per game tick for {@code ticks} ticks (the test world does not tick them without a player). */
-    private static void tickEntities(GameTestHelper helper, int ticks, net.minecraft.world.entity.Entity... entities) {
-        if (ticks <= 0) {
-            return;
-        }
-        helper.runAfterDelay(1, () -> {
-            for (var e : entities) {
-                if (!e.isRemoved()) {
-                    e.tick();
-                }
-            }
-            tickEntities(helper, ticks - 1, entities);
+
+    /**
+     * Breaking a structure block fires {@code disassembled} after the break, never inside it: its {@code place_block} runs
+     * on a following tick, once; re-forming fires {@code formed} again.
+     */
+    @GameTest(template = "empty_3x3x3", timeoutTicks = 120)
+    public static void structureRulesRunAfterTheBlockChange(GameTestHelper helper) {
+        BlockPos controller = new BlockPos(1, 1, 1);
+        helper.setBlock(controller.west(), Blocks.IRON_BLOCK);
+        helper.setBlock(controller.east(), Blocks.IRON_BLOCK);
+        helper.setBlock(controller, BuiltInRegistries.BLOCK.get(ResourceLocation.parse("fatest:logic_frame")));
+        helper.runAfterDelay(4, () -> {
+            var host = (dev.affonso.foundryapparatus.mod.block.MultiblockHostBlockEntity) helper.getBlockEntity(controller);
+            ApparatusInstance machine = host.instance().orElseThrow();
+            machine.setOwnerUuid(java.util.Optional.of(java.util.UUID.randomUUID())); // world actions run as the owner
+            helper.assertTrue(host.isFormed(), "formed by itself");
+            helper.assertTrue(machine.variables().value("formed").orElseThrow().equals(1.0), "formed fired once");
+            helper.setBlock(controller.east(), Blocks.AIR);
+            helper.assertTrue(machine.variables().value("apart").orElseThrow().equals(0.0), "not inside the block change");
+            helper.assertBlockPresent(Blocks.AIR, controller.above());
+            helper.runAfterDelay(3, () -> {
+                helper.assertTrue(machine.variables().value("apart").orElseThrow().equals(1.0), "disassembled fired once after it");
+                helper.assertBlockPresent(Blocks.STONE, controller.above());
+                helper.setBlock(controller.east(), Blocks.IRON_BLOCK);
+                helper.runAfterDelay(3, () -> {
+                    helper.assertTrue(host.isFormed() && machine.variables().value("formed").orElseThrow().equals(2.0), "formed again");
+                    // a controller hears redstone and its neighbours like a single block
+                    helper.setBlock(controller.north(), Blocks.REDSTONE_BLOCK);
+                    helper.setBlock(controller.above(), Blocks.GLASS);
+                    helper.runAfterDelay(3, () -> {
+                        helper.assertTrue(number(machine, "signals") == 1, "rising edge at the controller, got " + number(machine, "signals"));
+                        helper.assertTrue(number(machine, "above") >= 1, "the block above changed");
+                        helper.succeed();
+                    });
+                });
+            });
+        });
+    }
+
+    /**
+     * Click filters as players meet them: an item tag matches any of its items, {@code sneaking} tells sneaking clicks from
+     * normal ones, and an item machine's {@code item_used} rules see whether the player was sneaking.
+     */
+    @GameTest(template = "empty_3x3x3", timeoutTicks = 80)
+    public static void clickFiltersAndItemUseMatchWhatThePlayerDid(GameTestHelper helper) {
+        helper.setBlock(POS, BuiltInRegistries.BLOCK.get(ResourceLocation.parse("fatest:logic_switch")));
+        ApparatusInstance machine = ((SingleApparatusBlockEntity) helper.getBlockEntity(POS)).instance().orElseThrow();
+        var player = helper.makeMockServerPlayerInLevel();
+        BlockPos at = helper.absolutePos(POS.south());
+        player.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BIRCH_PLANKS));
+        helper.useBlock(POS, player); // birch planks are in #minecraft:planks
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, net.minecraft.world.item.ItemStack.EMPTY);
+        player.setShiftKeyDown(true);
+        helper.useBlock(POS, player); // a sneaking click with an empty hand
+        ItemStack wand = new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.parse("fatest:logic_wand")));
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, wand);
+        wand.use(helper.getLevel(), player, net.minecraft.world.InteractionHand.MAIN_HAND); // sneaking
+        player.setShiftKeyDown(false);
+        wand.use(helper.getLevel(), player, net.minecraft.world.InteractionHand.MAIN_HAND);
+        wand.use(helper.getLevel(), player, net.minecraft.world.InteractionHand.MAIN_HAND); // same tick: cooling down
+        helper.runAfterDelay(3, () -> {
+            helper.assertTrue(number(machine, "planks") == 1, "the tagged item matched once, got " + number(machine, "planks"));
+            helper.assertTrue(number(machine, "sneaks") == 1, "one sneaking click, got " + number(machine, "sneaks"));
+            helper.assertTrue(number(machine, "clicks") == 0, "no stick click");
+            ApparatusInstance held = dev.affonso.foundryapparatus.mod.item.ItemMachines.resolve(helper.getLevel(), wand,
+                    dev.affonso.foundryapparatus.core.api.Identifier.parse("fatest:logic_wand")).orElseThrow().instance().orElseThrow();
+            helper.assertTrue(number(held, "sneak_uses") == 1 && number(held, "uses") == 1,
+                    "uses told apart: " + number(held, "uses") + " / " + number(held, "sneak_uses"));
+            // a second use in the same tick waited out the server's 2-tick minimum cooldown; now it counts
+            wand.use(helper.getLevel(), player, net.minecraft.world.InteractionHand.MAIN_HAND);
+            // the real click path, past the cooldown: sneaking with an item in hand, the game uses the item and never
+            // asks the machine (the premise of FA-PF-018)
+            player.setShiftKeyDown(true);
+            player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(net.minecraft.world.item.Items.STICK));
+            BlockPos abs = helper.absolutePos(POS);
+            player.gameMode.useItemOn(player, helper.getLevel(), player.getMainHandItem(), net.minecraft.world.InteractionHand.MAIN_HAND,
+                    new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(abs), Direction.SOUTH, abs, false));
+            helper.runAfterDelay(2, () -> {
+                helper.assertTrue(number(held, "uses") == 2, "a use after the cooldown counts, got " + number(held, "uses"));
+                helper.assertTrue(number(machine, "sneaks") == 1, "a sneaking click holding a stick never reached the machine, got "
+                        + number(machine, "sneaks"));
+                player.setShiftKeyDown(false); // the same path without sneaking does reach it
+                player.gameMode.useItemOn(player, helper.getLevel(), player.getMainHandItem(), net.minecraft.world.InteractionHand.MAIN_HAND,
+                        new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(abs), Direction.SOUTH, abs, false));
+                helper.runAfterDelay(2, () -> {
+                    helper.assertTrue(number(machine, "clicks") == 1, "a normal stick click reached it, got " + number(machine, "clicks"));
+                    helper.succeed();
+                });
+            });
+        });
+    }
+
+    /**
+     * An empty structure without a controller is forgotten as it comes apart: its {@code disassembled} rule still runs,
+     * on the next tick, as its owner.
+     */
+    @GameTest(template = "empty_3x3x3", timeoutTicks = 80)
+    public static void anEmptyStructureStillRunsItsDisassembledRule(GameTestHelper helper) {
+        BlockPos center = new BlockPos(1, 1, 1);
+        helper.setBlock(center, Blocks.LAPIS_BLOCK);
+        helper.setBlock(center.west(), Blocks.GOLD_BLOCK);
+        helper.setBlock(center.east(), Blocks.GOLD_BLOCK);
+        var store = dev.affonso.foundryapparatus.mod.machine.StructureMachines.of(helper.getLevel());
+        var machine = store.formedAt(helper.absolutePos(center).asLong()).orElseThrow(() -> new AssertionError("formed"));
+        machine.instance().orElseThrow().setOwnerUuid(java.util.Optional.of(java.util.UUID.randomUUID()));
+        helper.runAfterDelay(2, () -> {
+            helper.setBlock(center.east(), Blocks.AIR);
+            helper.assertTrue(store.formedAt(helper.absolutePos(center).asLong()).isEmpty(), "came apart");
+            helper.assertBlockPresent(Blocks.AIR, center.above());
+            helper.runAfterDelay(3, () -> {
+                helper.assertBlockPresent(Blocks.STONE, center.above());
+                helper.succeed();
+            });
         });
     }
 }

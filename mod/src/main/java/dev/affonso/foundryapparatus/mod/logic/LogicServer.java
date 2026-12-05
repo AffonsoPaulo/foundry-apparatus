@@ -41,8 +41,6 @@ public final class LogicServer {
     private static net.minecraft.server.MinecraftServer server;
     /** Machines with explosion, lightning or landing rules, with their host (where they are): only these hear world events. */
     private static final Map<MachineLogic, LogicRuntime.Host> EVENT_LISTENERS = new IdentityHashMap<>();
-    /** World events reach no rule farther than this from the machine (largest radius plus the largest area offset). */
-    static final int EVENT_REACH = 32 + 64;
     private static long tick;
 
     private LogicServer() {
@@ -183,10 +181,13 @@ public final class LogicServer {
         if (runtime == null || EVENT_LISTENERS.isEmpty()) {
             return;
         }
+        int reach = runtime.worldEventReach();
         for (Map.Entry<MachineLogic, LogicRuntime.Host> e : EVENT_LISTENERS.entrySet()) {
             MachineLogicHost host = (MachineLogicHost) e.getValue();
             net.minecraft.core.BlockPos anchor = host.anchor();
-            if (host.level() == level && anchor != null && anchor.closerThan(at, EVENT_REACH) && runtime.subscribes(e.getKey(), trigger)) {
+            // a cube, like the rules' own ranges (a sphere would miss their corners)
+            if (host.level() == level && anchor != null && Math.abs(anchor.getX() - at.getX()) <= reach && Math.abs(anchor.getY() - at.getY()) <= reach
+                    && Math.abs(anchor.getZ() - at.getZ()) <= reach && runtime.subscribes(e.getKey(), trigger)) {
                 runtime.worldEvent(e.getKey(), trigger, at.asLong(), extra);
             }
         }

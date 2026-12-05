@@ -652,6 +652,16 @@
       "scope": "shared"
     },
     {
+      "code": "FA-PF-018",
+      "severity": "WARNING",
+      "category": "preflight",
+      "message": "A player_interact rule wants '{item}' in hand while sneaking: a sneaking player holding an item uses the item instead of clicking the machine, so the rule does not fire (only items made to let sneaking clicks through, such as some wrenches, reach it).",
+      "suggestion": "Remove \"sneaking\": true to react to normal clicks with that item, or remove \"item\" to react to sneaking clicks with an empty hand.",
+      "docs_slug": "fa-pf-018",
+      "since": "0.1.0",
+      "scope": "shared"
+    },
+    {
       "code": "FA-RT-001",
       "severity": "ERROR",
       "category": "runtime",
