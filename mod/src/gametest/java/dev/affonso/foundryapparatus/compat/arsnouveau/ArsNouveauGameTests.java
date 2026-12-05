@@ -92,6 +92,45 @@ public final class ArsNouveauGameTests {
         });
     }
 
+    /** Jars fill only what fits, and never create or lose Source. */
+    @GameTest(template = "empty_3x3x3", timeoutTicks = 100)
+    public static void aJarFillsOnlyWhatFits(GameTestHelper helper) {
+        if (skip(helper)) {
+            return;
+        }
+        ExtensionResourceStorage source = source(place(helper));
+        source.insert(Optional.empty(), 4950, false);
+        BlockPos jar = POS.east();
+        ArsProbe.placeJar(helper, jar, 3000);
+        helper.runAfterDelay(40, () -> {
+            helper.assertTrue(source.amount() == 5000, "filled to the capacity: " + source.amount());
+            helper.assertTrue(ArsProbe.jarSource(helper, jar) == 2950, "the jar gave only 50: " + ArsProbe.jarSource(helper, jar));
+            helper.succeed();
+        });
+    }
+
+    /** Jars feed only exposed input storages, within the storage's per-tick input limit. */
+    @GameTest(template = "empty_3x3x3", timeoutTicks = 100)
+    public static void jarsFollowTheStorageRules(GameTestHelper helper) {
+        if (skip(helper)) {
+            return;
+        }
+        helper.setBlock(POS, BuiltInRegistries.BLOCK.get(ResourceLocation.parse("fatest:source_limited")));
+        ApparatusInstance machine = ((SingleApparatusBlockEntity) helper.getBlockEntity(POS)).instance().orElseThrow();
+        BlockPos jar = POS.east();
+        ArsProbe.placeJar(helper, jar, 3000);
+        helper.runAfterDelay(45, () -> {
+            long fed = ((ExtensionResourceStorage) machine.storage("fed").orElseThrow()).amount();
+            long outbox = ((ExtensionResourceStorage) machine.storage("outbox").orElseThrow()).amount();
+            long sealed = ((ExtensionResourceStorage) machine.storage("sealed").orElseThrow()).amount();
+            helper.assertTrue(fed > 0 && fed % 20 == 0 && fed <= 100, "20 per transfer into the limited input: " + fed);
+            helper.assertTrue(outbox == 0, "an output storage is never fed: " + outbox);
+            helper.assertTrue(sealed == 0, "an internal storage is never fed: " + sealed);
+            helper.assertTrue(fed + ArsProbe.jarSource(helper, jar) == 3000, "nothing created or lost");
+            helper.succeed();
+        });
+    }
+
     /** A recipe consumes Source from the storage. */
     @GameTest(template = "empty_3x3x3", timeoutTicks = 100)
     public static void aRecipeConsumesSource(GameTestHelper helper) {

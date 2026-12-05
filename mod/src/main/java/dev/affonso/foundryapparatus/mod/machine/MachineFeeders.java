@@ -13,9 +13,13 @@ import net.minecraft.server.level.ServerLevel;
  */
 public final class MachineFeeders {
 
-    /** Fills one machine; runs on the server thread. */
+    /**
+     * Fills one machine; runs on the server thread. {@code unsided} gives the machine's storages as an unsided neighbour
+     * sees them (storage direction, {@code automation.exposed} and per-tick limits applied); compute it only when needed.
+     */
     public interface Feeder {
-        void feed(ServerLevel level, BlockPos pos, ApparatusInstance machine);
+        void feed(ServerLevel level, BlockPos pos, ApparatusInstance machine,
+                java.util.function.Supplier<dev.affonso.foundryapparatus.mod.block.FaceAccess> unsided);
     }
 
     private static final List<Feeder> FEEDERS = new CopyOnWriteArrayList<>();
@@ -27,13 +31,14 @@ public final class MachineFeeders {
         FEEDERS.add(feeder);
     }
 
-    public static void feed(ServerLevel level, BlockPos pos, ApparatusInstance machine) {
+    public static void feed(ServerLevel level, BlockPos pos, ApparatusInstance machine,
+            java.util.function.Supplier<dev.affonso.foundryapparatus.mod.block.FaceAccess> unsided) {
         if (FEEDERS.isEmpty() || machine.isReadOnlyProtected()) {
             return;
         }
         for (Feeder feeder : FEEDERS) {
             try {
-                feeder.feed(level, pos, machine);
+                feeder.feed(level, pos, machine, unsided);
             } catch (RuntimeException | LinkageError e) {
                 FEEDERS.remove(feeder);
                 org.slf4j.LoggerFactory.getLogger("Foundry Apparatus").error("Foundry Apparatus: integration feeder switched off", e);

@@ -5,8 +5,8 @@ since: 0.1.0
 ---
 
 With [Ars Nouveau](https://www.curseforge.com/minecraft/mc-mods/ars-nouveau) installed, your machines can hold
-**Source**, Ars Nouveau's magical energy. Nearby Source jars feed them by themselves, Ars's relays and wands move Source
-in and out, and your [recipes](/docs/the-basics/recipes) can use Source as an input.
+**Source**, Ars Nouveau's magical energy. Nearby Source jars feed them by themselves, Source relays linked with the
+Dominion Wand move Source in and out, and your [recipes](/docs/the-basics/recipes) can use Source as an input.
 
 Nothing needs to be installed besides Ars Nouveau itself: Foundry Apparatus turns this on by itself when Ars Nouveau is
 there.
@@ -50,11 +50,11 @@ A Source storage works like an energy buffer:
 
 - `capacity` is in Source, the same unit Ars Nouveau's jars show (a jar holds 10,000).
 - There is only one kind of Source, so anything that offers Source can fill it.
-- [Sides](/docs/the-basics/sides-and-automation), the storage's `direction`, `automation.exposed` and the per-tick
-  limits apply to Ars's relays and wands exactly as they do to pipes.
-- When the machine breaks, Source follows the same
-  [on_break](/docs/the-basics/machines#what-happens-to-the-contents-when-it-breaks) rules as energy: by default it stays
-  in the machine's item.
+- The storage's `direction`, `automation.exposed` and per-tick limits apply to relays and jars exactly as they do to
+  pipes. Relays reach the machine from a distance, without a face, so [side modes](/docs/the-basics/sides-and-automation)
+  don't apply to them.
+- When the machine breaks, Source follows the machine's
+  [on_break](/docs/the-basics/machines#what-happens-to-the-contents-when-it-breaks) rules.
 
 ## Jars feed the machine
 
@@ -69,9 +69,9 @@ tune this:
 | `integrations.ars_nouveau.source_transfer_interval_ticks` | `10` | How often a machine takes Source from jars, in ticks. |
 | `integrations.ars_nouveau.source_provider_radius` | `6` | How far, in blocks, a machine looks for jars. |
 
-A machine takes at most 1,000 Source per transfer, and only what fits. Machines don't all look for jars on the same tick,
-so many machines next to each other don't slow the server down at once. A storage with `"exposed": false` is never fed
-by jars.
+A machine takes at most 1,000 Source per transfer, and only what fits. A storage with `max_input_per_tick` takes at most
+that much per transfer, and a storage with `"exposed": false` or `"direction": "out"` is never fed by jars. Machines
+don't all look for jars on the same tick, so many machines next to each other don't slow the server down at once.
 
 ## Source in recipes
 

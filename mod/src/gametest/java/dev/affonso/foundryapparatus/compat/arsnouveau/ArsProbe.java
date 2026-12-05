@@ -34,6 +34,11 @@ final class ArsProbe {
         if (source.amount() != 3800) {
             return "a direct set is ignored: " + source.amount();
         }
+        // Ars's relays ask with no side
+        ISourceCap unsided = helper.getLevel().getCapability(CapabilityRegistry.SOURCE_CAPABILITY, pos, null);
+        if (unsided == null || unsided.extractSource(800, false) != 800 || source.amount() != 3000) {
+            return "a relay (no side) drains it too: " + source.amount();
+        }
         return "";
     }
 

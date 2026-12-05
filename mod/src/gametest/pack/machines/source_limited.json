@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "id": "fatest:source_limited",
+  "load_conditions": [
+    {
+      "type": "mod_loaded",
+      "mod": "ars_nouveau"
+    }
+  ],
+  "display_name": "Source Rules Test Machine",
+  "carrier": {
+    "type": "single_block"
+  },
+  "storages": [
+    {
+      "id": "fed",
+      "resource_type": "foundry_apparatus:source",
+      "capacity": 5000,
+      "direction": "in",
+      "automation": {
+        "max_input_per_tick": 20
+      }
+    },
+    {
+      "id": "outbox",
+      "resource_type": "foundry_apparatus:source",
+      "capacity": 1000,
+      "direction": "out"
+    },
+    {
+      "id": "sealed",
+      "resource_type": "foundry_apparatus:source",
+      "capacity": 1000,
+      "direction": "in",
+      "automation": {
+        "exposed": false
+      }
+    }
+  ]
+}

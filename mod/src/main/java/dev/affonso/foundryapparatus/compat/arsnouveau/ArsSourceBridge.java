@@ -9,8 +9,6 @@ import dev.affonso.foundryapparatus.api.v1.mc.FoundryMcExtension;
 import dev.affonso.foundryapparatus.api.v1.mc.McExtensionRegistrar;
 import dev.affonso.foundryapparatus.core.model.StorageSlotSpec;
 import dev.affonso.foundryapparatus.core.runtime.ApparatusInstance;
-import dev.affonso.foundryapparatus.core.runtime.storage.ExtensionResourceStorage;
-import dev.affonso.foundryapparatus.core.runtime.storage.ResourceStorage;
 import dev.affonso.foundryapparatus.mod.machine.MachineFeeders;
 import dev.affonso.foundryapparatus.platform.neoforge.api.v1.NeoForgeConnectorBindings;
 import java.util.List;
@@ -41,49 +39,56 @@ public final class ArsSourceBridge implements FoundryMcExtension {
         MachineFeeders.register(ArsSourceBridge::pullFromJars);
     }
 
-    static int setting(String key, int fallback) {
-        try {
-            return dev.affonso.foundryapparatus.platform.neoforge.config.FoundryConfig.settings().integrationLimit(key);
-        } catch (RuntimeException e) {
-            return fallback; // config not loaded yet
-        }
+    static int setting(String key) {
+        return dev.affonso.foundryapparatus.platform.PlatformServices.get().settings().integrationLimit(key);
     }
 
-    static void pullFromJars(ServerLevel level, BlockPos pos, ApparatusInstance machine) {
-        int interval = Math.max(1, setting("integrations.ars_nouveau.source_transfer_interval_ticks", 10));
+    /**
+     * Takes Source from jars into the machine's Source storages, as an unsided neighbour: the storage's direction,
+     * {@code automation.exposed} and per-tick input limit apply, so a storage limited to 20 per tick takes at most 20 per
+     * transfer.
+     */
+    static void pullFromJars(ServerLevel level, BlockPos pos, ApparatusInstance machine,
+            java.util.function.Supplier<dev.affonso.foundryapparatus.mod.block.FaceAccess> unsided) {
+        int interval = Math.max(1, setting("integrations.ars_nouveau.source_transfer_interval_ticks"));
         if (Math.floorMod(level.getGameTime() + pos.asLong(), interval) != 0) {
             return;
         }
-        int radius = setting("integrations.ars_nouveau.source_provider_radius", 6);
+        boolean takesSource = false;
         for (StorageSlotSpec spec : machine.definition().storages()) {
-            if (!spec.resourceType().equals(ArsSourceType.ID) || spec.direction() == StorageSlotSpec.Direction.OUT || !spec.automation().exposed()) {
+            takesSource |= spec.resourceType().equals(ArsSourceType.ID) && spec.direction() != StorageSlotSpec.Direction.OUT;
+        }
+        if (!takesSource) {
+            return; // no lookups for machines without a Source input
+        }
+        List<ExternalConnectorBridge.Connection> tanks = dev.affonso.foundryapparatus.mod.block.FaceConnections.of(unsided.get(),
+                ArsSourceType.ID, Optional.empty());
+        long want = 0;
+        for (ExternalConnectorBridge.Connection c : tanks) {
+            want += c.storage().insert(Optional.of(ArsSourceType.ID), MAX_PER_TRANSFER - want, true);
+        }
+        if (want <= 0) {
+            return;
+        }
+        long taken = 0;
+        for (var provider : SourceUtil.canTakeSource(pos, level, setting("integrations.ars_nouveau.source_provider_radius"))) {
+            if (taken >= want || !provider.isValid()) {
                 continue;
             }
-            ResourceStorage storage = machine.storage(spec.id()).orElse(null);
-            if (!(storage instanceof ExtensionResourceStorage source)) {
-                continue;
-            }
-            long want = Math.min(MAX_PER_TRANSFER, source.insert(Optional.of(ArsSourceType.ID), MAX_PER_TRANSFER, true));
-            if (want <= 0) {
-                continue;
-            }
-            long taken = 0;
-            for (var provider : SourceUtil.canTakeSource(pos, level, radius)) {
-                if (taken >= want || !provider.isValid()) {
-                    continue;
-                }
-                var jar = provider.getSource();
-                int before = jar.getSource();
-                jar.removeSource((int) Math.min(want - taken, before));
-                taken += Math.max(0, before - jar.getSource()); // what the jar really gave
-            }
-            if (taken > 0) {
-                long added = source.insert(Optional.of(ArsSourceType.ID), taken, false);
-                if (added < taken) { // never happens: the room was checked this tick, on this thread
-                    org.slf4j.LoggerFactory.getLogger("Foundry Apparatus").warn("Ars Source: {} source over the storage's room", taken - added);
-                }
-                machine.wake();
-            }
+            var jar = provider.getSource();
+            int before = jar.getSource();
+            jar.removeSource((int) Math.min(want - taken, before));
+            taken += Math.max(0, before - jar.getSource()); // what the jar really gave
+        }
+        long left = taken;
+        for (ExternalConnectorBridge.Connection c : tanks) {
+            left -= c.storage().insert(Optional.of(ArsSourceType.ID), left, false);
+        }
+        if (left > 0) { // never happens: the room was checked this tick, on this thread
+            org.slf4j.LoggerFactory.getLogger("Foundry Apparatus").warn("Ars Source: {} source over the storages' room", left);
+        }
+        if (taken > 0) {
+            machine.wake();
         }
     }
 
