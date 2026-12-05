@@ -1,0 +1,99 @@
+name: Release
+
+# Publishes the mod when a version tag (vX.Y.Z) is pushed (ADR 0011). Nothing runs on branches or pull requests.
+# Later specs extend this workflow: API artifacts (004), npm, VS Code and editor packages (005), the target matrix (006),
+# the documentation portal (008) and Fabric jars (009).
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  mod:
+    name: Mod (1.21.1-neoforge)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mod
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+
+      # Same toolchain as CI: JDK 21 compiles, JDK 25 runs Gradle (Stonecutter 0.10).
+      - name: Set up JDKs 21 and 25
+        uses: actions/setup-java@v6.3.0
+        with:
+          distribution: temurin
+          java-version: |
+            21
+            25
+
+      - name: Validate Gradle wrapper
+        uses: gradle/actions/wrapper-validation@v6.4.1
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6.4.1
+
+      # The tag must name the version the build will write into the jar.
+      - name: Check the tag against mod.version
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          version="$(sed -n 's/^mod\.version *= *"\(.*\)"/\1/p' stonecutter.properties.toml)"
+          if [ "$tag" != "$version" ]; then
+            echo "::error::Tag v$tag does not match mod.version $version in mod/stonecutter.properties.toml"
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      # The previous release's tick budget (M7): this release's scene may add at most 10% more per tick.
+      - name: Read the previous release's tick budget
+        run: |
+          previous="$(gh release list --repo "$GITHUB_REPOSITORY" --exclude-drafts --exclude-pre-releases --limit 20 \
+            --json tagName --jq '.[].tagName' | grep -vx "$GITHUB_REF_NAME" | head -n 1 || true)"
+          if [ -n "$previous" ] && gh release download "$previous" --repo "$GITHUB_REPOSITORY" --pattern tick-budget.json \
+              --dir "$RUNNER_TEMP/previous" 2>/dev/null; then
+            added="$(jq -r '.added_ms' "$RUNNER_TEMP/previous/tick-budget.json")"
+            echo "FA_TICK_BASELINE_MS=$added" >> "$GITHUB_ENV"
+            echo "Comparing against $previous: $added ms per tick added"
+          else
+            echo "No previous release with a tick budget: nothing to compare against"
+          fi
+
+      - name: Run core tests
+        run: ./gradlew :core:test --console=plain
+
+      - name: Build anchor target (1.21.1-neoforge)
+        run: ./gradlew ":1.21.1-neoforge:build" --console=plain
+
+      - name: Run GameTests (1.21.1-neoforge)
+        run: ./gradlew ":1.21.1-neoforge:runGameTestServer" --console=plain
+
+      # Release notes are the CHANGELOG.md section of this version, from its heading to the next one.
+      - name: Extract the release notes
+        run: |
+          awk -v head="## [$VERSION]" '
+            index($0, head) == 1 { found = 1; next }
+            found && index($0, "## [") == 1 { exit }
+            found { print }
+          ' ../CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          if [ ! -s "$RUNNER_TEMP/notes.md" ]; then
+            echo "::error::CHANGELOG.md has no section '## [$VERSION]'"
+            exit 1
+          fi
+
+      - name: Publish the release
+        run: |
+          jar="versions/1.21.1-neoforge/build/libs/foundry_apparatus-${VERSION}+mc1.21.1-neoforge.jar"
+          test -f "$jar"
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "Foundry Apparatus $VERSION" \
+            --notes-file "$RUNNER_TEMP/notes.md" "$jar" run/gametest/tick-budget.json
