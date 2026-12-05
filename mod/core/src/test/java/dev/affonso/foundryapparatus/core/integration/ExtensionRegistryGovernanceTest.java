@@ -262,6 +262,21 @@ class ExtensionRegistryGovernanceTest {
         assertTrue(registry.resourceTypes().ids().stream().noneMatch(id -> id.namespace().equals("odd")));
     }
 
+    /** The contract's deprecation path: a deprecated element reports FA-API-008 once per owner, and the call still works. */
+    @Test
+    void fa008ADeprecatedElementIsReportedOncePerOwner() {
+        ExtensionRegistry registry = run(addon("oldmod", r -> {
+            ExtensionRegistry.reportDeprecatedUse(r, "registerOldThing", "registerThing");
+            ExtensionRegistry.reportDeprecatedUse(r, "registerOtherOldThing", "registerThing");
+            r.registerResourceType(type("oldmod:mana"));
+        }), addon("othermod", r -> ExtensionRegistry.reportDeprecatedUse(r, "registerOldThing", "registerThing")));
+        assertEquals(List.of("FA-API-008", "FA-API-008"), codes(registry), registry.problems()::toString);
+        ValidationDiagnostic d = registry.diagnostics().get(0);
+        assertEquals(DiagnosticSeverity.WARNING, d.severity());
+        assertTrue(d.message().contains("registerOldThing"), d.message());
+        assertTrue(registry.resourceTypes().find(Identifier.parse("oldmod:mana")).isPresent(), "a warning, not a rejection");
+    }
+
     @Test
     void governanceFindingsAreErrorsAtTheExtensionsLocation() {
         ExtensionRegistry registry = run(addon("thief", r -> r.registerCondition(condition("minecraft:raining"))));

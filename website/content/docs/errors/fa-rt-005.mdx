@@ -16,7 +16,13 @@ Those kept contents share one budget: `item_state.max_bytes` in [`config/foundry
 - the items drop next to the machine, the first time it runs after loading;
 - fluids, energy and addon contents can't drop as items, so they always stay kept.
 
+A storage that holds an item the game can no longer read (its mod was removed) never gives up its items this way, so nothing is erased without dropping.
+
 This message is a warning, written to the server log with the machine and its position.
+
+<Callout type="warn">
+Dropped items despawn after 5 minutes. If a pack update renames or removes a big storage by mistake, players near the machine should pick its items up; fixing the file afterwards doesn't bring them back.
+</Callout>
 
 ## How to fix
 

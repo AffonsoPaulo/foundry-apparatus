@@ -186,11 +186,14 @@ public final class UpgradeGameTests {
         tree.put("storages", java.util.Map.of(
                 "old_bin", java.util.Map.of("slots", List.of(java.util.Map.of("slot", 0L, "variant", MinecraftVariants.toVariant(huge, access), "count", 1L))),
                 "older_bin", java.util.Map.of("slots", List.of(java.util.Map.of("slot", 0L, "variant", MinecraftVariants.toVariant(small, access), "count", 3L)))));
-        instance.loadTree(tree); // neither storage exists in the mixer: both are preserved
+        // through the real save encoding, as when the chunk loads
+        var saved = dev.affonso.foundryapparatus.mod.persistence.EnvelopeNbt.encode(tree, access);
+        instance.loadTree(dev.affonso.foundryapparatus.mod.persistence.EnvelopeNbt.decode(saved, access)); // neither storage exists in the mixer
         helper.assertTrue(instance.preservedStorages().size() == 2, "both removed storages are preserved: " + instance.preservedStorages().keySet());
         helper.succeedWhen(() -> {
             List<ItemEntity> drops = helper.getLevel().getEntitiesOfClass(ItemEntity.class, new AABB(helper.absolutePos(POS)).inflate(3));
-            helper.assertTrue(drops.stream().anyMatch(e -> e.getItem().is(Items.PAPER)), "the oversized preserved paper drops next to the mixer");
+            helper.assertTrue(drops.stream().anyMatch(e -> e.getItem().is(Items.PAPER)
+                    && e.getItem().getHoverName().getString().length() == 70_000), "the oversized preserved paper drops next to the mixer, name intact");
             helper.assertTrue(drops.stream().noneMatch(e -> e.getItem().is(Items.STICK)), "what fits the budget stays preserved");
             helper.assertTrue(instance.preservedStorages().keySet().equals(java.util.Set.of("older_bin")),
                     "only the oversized storage left the save: " + instance.preservedStorages().keySet());

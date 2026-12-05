@@ -191,6 +191,8 @@ public final class ExtensionRegistry {
         final AtomicBoolean frozen = new AtomicBoolean();
         /** Who registered each key first, for FA-API-003. */
         final Map<String, String> providerOf = new LinkedHashMap<>();
+        /** Owners already told they use a deprecated element: {@code FA-API-008} is reported once per owner. */
+        final java.util.Set<String> deprecationReported = new java.util.HashSet<>();
         final java.util.Set<String> failedOwners = new java.util.TreeSet<>();
 
         Window(DiagnosticCatalog catalog) {
@@ -257,6 +259,16 @@ public final class ExtensionRegistry {
         }
     }
 
+    /**
+     * Reports that {@code registrar}'s owner used a deprecated API element ({@code FA-API-008}, once per owner). Every
+     * deprecated {@link ExtensionRegistrar} method calls this before doing its work; nothing in API v1 is deprecated yet.
+     */
+    static void reportDeprecatedUse(ExtensionRegistrar registrar, String element, String replacement) {
+        if (registrar instanceof Staging staging) {
+            staging.deprecated(element, replacement);
+        }
+    }
+
     /** One extension's registrar: it stages, and its content joins the registry only if {@code register} returns. */
     private static final class Staging implements ExtensionRegistrar {
         final Window window;
@@ -276,6 +288,16 @@ public final class ExtensionRegistry {
         @Override
         public String ownerModId() {
             return owner;
+        }
+
+        /** The first use of a deprecated element by this registrar's owner reports {@code FA-API-008}; later uses don't. */
+        void deprecated(String element, String replacement) {
+            synchronized (window) {
+                if (window.deprecationReported.add(owner)) {
+                    // the message has no owner field: name the mod with the element, so two mods are two findings
+                    window.report(DiagnosticCodes.FA_API_008, Map.of("element", element + " (used by " + owner + ")", "replacement", replacement));
+                }
+            }
         }
 
         @Override

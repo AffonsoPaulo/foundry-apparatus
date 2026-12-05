@@ -233,6 +233,27 @@ class PreservedStoragesRoundTripTest {
         ApparatusInstance d = furnaceWithMana();
         d.loadTree(resaved);
         assertEquals(java.util.Set.of("mana"), d.preservedStorages().keySet(), "the dropped items are gone from the save");
+        assertTrue(d.needsPreservedBudgetCheck(), "every load is measured again");
+        c.loadTree(tree);
+        assertTrue(c.needsPreservedBudgetCheck(), "loading again into a checked machine re-arms the check");
+    }
+
+    /** An entry that isn't a readable item (its mod is gone, so it stays raw) keeps its whole storage: nothing is erased. */
+    @Test
+    void aStorageWithAnUnreadableItemIsNeverTrimmed() {
+        install(true, false);
+        ApparatusInstance a = furnaceWithMana();
+        Map<String, Object> tree = new LinkedHashMap<>(a.saveTree(DATA_VERSION));
+        Map<String, Object> storages = new LinkedHashMap<>((Map<String, Object>) tree.getOrDefault("storages", Map.of()));
+        storages.put("old_bin", Map.of("slots", List.of(
+                Map.of("slot", 0L, "variant", ItemVariant.of("minecraft:raw_iron"), "count", 5L),
+                Map.of("slot", 1L, "variant", Map.of("id", "gonemod:gem"), "count", 2L))));
+        tree.put("storages", storages);
+        ApparatusInstance b = furnaceWithMana();
+        b.loadTree(tree);
+        Map<String, Object> before = b.preservedStorages().get("old_bin").payload();
+        assertTrue(b.trimPreservedItems(payload -> 1000, 0).isEmpty(), "nothing taken");
+        assertEquals(before, b.preservedStorages().get("old_bin").payload(), "and nothing erased");
     }
 
     @Test
