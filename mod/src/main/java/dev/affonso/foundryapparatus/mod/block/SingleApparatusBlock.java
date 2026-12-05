@@ -56,6 +56,8 @@ public class SingleApparatusBlock extends BaseEntityBlock implements MachineBloc
     private final String displayName;
     private final dev.affonso.foundryapparatus.core.model.ItemPresentation presentation;
     private final RotationMode rotation;
+    /** Outline and collision from the JSON boxes; absent for a full cube. */
+    private final Optional<BlockShapes> shapes;
     protected final boolean hasGui;
     /** The block shows its operational state ({@code status} property): the visual declares per-state looks. */
     private final boolean showsStatus;
@@ -69,6 +71,7 @@ public class SingleApparatusBlock extends BaseEntityBlock implements MachineBloc
         this.presentation = definition.presentation();
         this.displayName = definition.displayName();
         this.rotation = rotationOf(definition);
+        this.shapes = BlockShapes.of(placedProperties(definition));
         this.hasGui = definition.guiRef().isPresent() || definition.inlineGui().isPresent();
         this.showsStatus = definition.visual().hasOperationalStates();
         this.emitsRedstone = definition.storages().stream().anyMatch(s -> s.resourceType().equals(ResourceTypeDescriptor.REDSTONE)
@@ -147,6 +150,18 @@ public class SingleApparatusBlock extends BaseEntityBlock implements MachineBloc
     }
 
     @Override
+    protected net.minecraft.world.phys.shapes.VoxelShape getShape(BlockState state, net.minecraft.world.level.BlockGetter level, BlockPos pos,
+            net.minecraft.world.phys.shapes.CollisionContext context) {
+        return shapes.map(s -> s.outline(front(state))).orElseGet(() -> super.getShape(state, level, pos, context));
+    }
+
+    @Override
+    protected net.minecraft.world.phys.shapes.VoxelShape getCollisionShape(BlockState state, net.minecraft.world.level.BlockGetter level,
+            BlockPos pos, net.minecraft.world.phys.shapes.CollisionContext context) {
+        return shapes.map(s -> s.collision(front(state))).orElseGet(() -> super.getCollisionShape(state, level, pos, context));
+    }
+
+    @Override
     protected BlockState rotate(BlockState state, Rotation rotate) {
         return facingProperty(rotation).filter(state::hasProperty)
                 .map(property -> state.setValue(property, rotate.rotate(state.getValue(property)))).orElse(state);
@@ -191,12 +206,18 @@ public class SingleApparatusBlock extends BaseEntityBlock implements MachineBloc
             light[status.ordinal()] = state != null && state.lightLevel().isPresent() ? state.lightLevel().getAsInt() : physical.lightLevel();
         }
         BlockBehaviour.Properties properties = BlockBehaviour.Properties.of()
+                .sound(BlockSounds.of(physical.sound()))
+                .mapColor(BlockSounds.mapColor(physical.mapColor()))
                 .strength((float) physical.hardness(), (float) physical.blastResistance())
                 .lightLevel(state -> state.hasProperty(MachineStatus.PROPERTY) ? light[state.getValue(MachineStatus.PROPERTY).ordinal()]
                         : physical.lightLevel())
                 .pushReaction(PushReaction.BLOCK);
         if (physical.requiresCorrectTool()) {
             properties = properties.requiresCorrectToolForDrops();
+        }
+        if (!physical.occludes()) {
+            // a partial or see-through block must not hide its neighbours' faces, nor suffocate or block the view
+            properties = properties.noOcclusion().isSuffocating((state, level, pos) -> false).isViewBlocking((state, level, pos) -> false);
         }
         return properties;
     }

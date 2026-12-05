@@ -123,15 +123,89 @@ public final class DefinitionReader {
             return BlockPhysicalProperties.DEFAULT;
         }
         ObjectReader r = parent.child(o.get())
-                .allow("hardness", "blast_resistance", "light_level", "mining_tool", "requires_correct_tool");
+                .allow("hardness", "blast_resistance", "light_level", "mining_tool", "requires_correct_tool", "sound", "map_color",
+                        "shape", "collision", "render_layer");
         BlockPhysicalProperties d = BlockPhysicalProperties.DEFAULT;
         double hardness = r.number("hardness", false, 0, Double.MAX_VALUE).orElse(d.hardness());
         double blast = r.number("blast_resistance", false, 0, Double.MAX_VALUE).orElse(d.blastResistance());
         int light = r.integer("light_level", 0, 15, d.lightLevel());
         Optional<String> tool = r.enumValue("mining_tool", false, List.of("pickaxe", "axe", "shovel", "hoe"));
         boolean correct = r.bool("requires_correct_tool", d.requiresCorrectTool());
+        BlockPhysicalProperties.BlockSound sound = blockSound(r).orElse(d.sound());
+        String mapColor = r.enumValue("map_color", false, BlockPhysicalProperties.MAP_COLORS).orElse(d.mapColor());
+        List<BlockPhysicalProperties.Box> shape = r.raw("shape").orElse(null) instanceof JsonString full
+                ? (full.value().equals("full") ? List.of() : invalidShape(r, "shape", full.value()))
+                : boxes(r, "shape").orElse(d.shape());
+        Optional<List<BlockPhysicalProperties.Box>> collision = d.collision();
+        if (r.raw("collision").orElse(null) instanceof JsonString word) {
+            switch (word.value()) {
+                case "same" -> collision = Optional.empty();
+                case "none" -> collision = Optional.of(List.of());
+                default -> r.domain("collision", word.value(), "\"same\", \"none\" or a list of boxes");
+            }
+        } else if (r.has("collision")) {
+            collision = boxes(r, "collision");
+        }
+        String renderLayer = r.enumValue("render_layer", false, BlockPhysicalProperties.RENDER_LAYERS).orElse(d.renderLayer());
         r.finish();
-        return new BlockPhysicalProperties(hardness, blast, light, tool, correct);
+        return new BlockPhysicalProperties(hardness, blast, light, tool, correct, sound, mapColor, shape, collision, renderLayer);
+    }
+
+    private static List<BlockPhysicalProperties.Box> invalidShape(ObjectReader r, String name, String value) {
+        r.domain(name, value, "\"full\" or a list of boxes");
+        return List.of();
+    }
+
+    /** {@code sound}: a preset name, or an object with {@code base}, single events, {@code volume} and {@code pitch}. */
+    private static Optional<BlockPhysicalProperties.BlockSound> blockSound(ObjectReader r) {
+        if (r.raw("sound").orElse(null) instanceof JsonString) {
+            return r.enumValue("sound", false, BlockPhysicalProperties.SOUND_PRESETS).map(BlockPhysicalProperties.BlockSound::of);
+        }
+        Optional<JsonObject> o = r.object("sound", false);
+        if (o.isEmpty()) {
+            return Optional.empty();
+        }
+        ObjectReader s = r.child(o.get()).allow("base", "break", "place", "step", "hit", "fall", "volume", "pitch");
+        String base = s.enumValue("base", false, BlockPhysicalProperties.SOUND_PRESETS)
+                .orElse(BlockPhysicalProperties.DEFAULT.sound().preset());
+        java.util.Map<String, Identifier> events = new java.util.LinkedHashMap<>();
+        for (String event : BlockPhysicalProperties.SOUND_EVENTS) {
+            s.identifier(event, false).ifPresent(id -> events.put(event, id));
+        }
+        double volume = s.number("volume", false, 0, 10).orElse(1.0);
+        double pitch = s.number("pitch", false, 0, 10).orElse(1.0);
+        s.finish();
+        return Optional.of(new BlockPhysicalProperties.BlockSound(base, events, volume, pitch));
+    }
+
+    /** A list of boxes, each {@code [minX, minY, minZ, maxX, maxY, maxZ]} in pixels from 0 to 16, min below max. */
+    private static Optional<List<BlockPhysicalProperties.Box>> boxes(ObjectReader r, String name) {
+        Optional<JsonValue.JsonArray> array = r.array(name, false);
+        if (array.isEmpty()) {
+            return Optional.empty();
+        }
+        List<BlockPhysicalProperties.Box> result = new ArrayList<>();
+        for (JsonValue element : array.get().elements()) {
+            double[] v = new double[6];
+            boolean ok = element instanceof JsonValue.JsonArray box && box.elements().size() == 6;
+            if (ok) {
+                List<JsonValue> parts = ((JsonValue.JsonArray) element).elements();
+                for (int i = 0; i < 6 && ok; i++) {
+                    ok = parts.get(i) instanceof JsonNumber n && n.value().doubleValue() >= 0 && n.value().doubleValue() <= 16;
+                    if (ok) {
+                        v[i] = ((JsonNumber) parts.get(i)).value().doubleValue();
+                    }
+                }
+                ok = ok && v[0] < v[3] && v[1] < v[4] && v[2] < v[5];
+            }
+            if (!ok) {
+                r.out().report(DiagnosticCodes.FA_SCH_004, element.span(), java.util.Map.of("field", name, "value", "box",
+                        "constraint", "[minX, minY, minZ, maxX, maxY, maxZ] in pixels from 0 to 16, each min below its max"));
+                continue;
+            }
+            result.add(new BlockPhysicalProperties.Box(v[0], v[1], v[2], v[3], v[4], v[5]));
+        }
+        return Optional.of(List.copyOf(result));
     }
 
     /**

@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "id": "fatest:shaped_press",
+  "display_name": "Shaped Press Test Machine",
+  "carrier": {
+    "type": "single_block",
+    "properties": {
+      "sound": "copper",
+      "map_color": "color_orange",
+      "render_layer": "cutout",
+      "shape": [[0, 0, 0, 16, 16, 8]],
+      "collision": "none"
+    }
+  }
+}

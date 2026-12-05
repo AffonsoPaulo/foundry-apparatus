@@ -417,6 +417,248 @@
         },
         "requires_correct_tool": {
           "type": "boolean"
+        },
+        "sound": {
+          "description": "A vanilla sound preset, or an object that replaces single sound events.",
+          "oneOf": [
+            {
+              "enum": [
+                "stone",
+                "metal",
+                "wood",
+                "glass",
+                "gravel",
+                "grass",
+                "sand",
+                "snow",
+                "wool",
+                "anvil",
+                "lantern",
+                "chain",
+                "copper",
+                "copper_bulb",
+                "copper_grate",
+                "netherite_block",
+                "deepslate",
+                "deepslate_bricks",
+                "polished_deepslate",
+                "amethyst",
+                "calcite",
+                "tuff",
+                "bone_block",
+                "nether_bricks",
+                "mud_bricks",
+                "heavy_core",
+                "vault",
+                "honey_block",
+                "slime_block",
+                "bamboo_wood",
+                "cherry_wood",
+                "nether_wood",
+                "moss",
+                "sculk"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "base": {
+                  "enum": [
+                    "stone",
+                    "metal",
+                    "wood",
+                    "glass",
+                    "gravel",
+                    "grass",
+                    "sand",
+                    "snow",
+                    "wool",
+                    "anvil",
+                    "lantern",
+                    "chain",
+                    "copper",
+                    "copper_bulb",
+                    "copper_grate",
+                    "netherite_block",
+                    "deepslate",
+                    "deepslate_bricks",
+                    "polished_deepslate",
+                    "amethyst",
+                    "calcite",
+                    "tuff",
+                    "bone_block",
+                    "nether_bricks",
+                    "mud_bricks",
+                    "heavy_core",
+                    "vault",
+                    "honey_block",
+                    "slime_block",
+                    "bamboo_wood",
+                    "cherry_wood",
+                    "nether_wood",
+                    "moss",
+                    "sculk"
+                  ]
+                },
+                "break": {
+                  "$ref": "#/$defs/identifier"
+                },
+                "place": {
+                  "$ref": "#/$defs/identifier"
+                },
+                "step": {
+                  "$ref": "#/$defs/identifier"
+                },
+                "hit": {
+                  "$ref": "#/$defs/identifier"
+                },
+                "fall": {
+                  "$ref": "#/$defs/identifier"
+                },
+                "volume": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 10
+                },
+                "pitch": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 10
+                }
+              },
+              "additionalProperties": false
+            }
+          ],
+          "default": "metal"
+        },
+        "map_color": {
+          "description": "Colour of the block on maps.",
+          "enum": [
+            "none",
+            "grass",
+            "sand",
+            "wool",
+            "fire",
+            "ice",
+            "metal",
+            "plant",
+            "snow",
+            "clay",
+            "dirt",
+            "stone",
+            "water",
+            "wood",
+            "quartz",
+            "color_orange",
+            "color_magenta",
+            "color_light_blue",
+            "color_yellow",
+            "color_light_green",
+            "color_pink",
+            "color_gray",
+            "color_light_gray",
+            "color_cyan",
+            "color_purple",
+            "color_blue",
+            "color_brown",
+            "color_green",
+            "color_red",
+            "color_black",
+            "gold",
+            "diamond",
+            "lapis",
+            "emerald",
+            "podzol",
+            "nether",
+            "terracotta_white",
+            "terracotta_orange",
+            "terracotta_magenta",
+            "terracotta_light_blue",
+            "terracotta_yellow",
+            "terracotta_light_green",
+            "terracotta_pink",
+            "terracotta_gray",
+            "terracotta_light_gray",
+            "terracotta_cyan",
+            "terracotta_purple",
+            "terracotta_blue",
+            "terracotta_brown",
+            "terracotta_green",
+            "terracotta_red",
+            "terracotta_black",
+            "crimson_nylium",
+            "crimson_stem",
+            "crimson_hyphae",
+            "warped_nylium",
+            "warped_stem",
+            "warped_hyphae",
+            "warped_wart_block",
+            "deepslate",
+            "raw_iron",
+            "glow_lichen"
+          ],
+          "default": "metal"
+        },
+        "shape": {
+          "description": "\"full\" or outline boxes; a non-full shape stops hiding neighbouring faces.",
+          "oneOf": [
+            {
+              "const": "full"
+            },
+            {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "array",
+                "minItems": 6,
+                "maxItems": 6,
+                "items": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 16
+                },
+                "description": "[minX, minY, minZ, maxX, maxY, maxZ] in pixels, with the front facing north."
+              }
+            }
+          ],
+          "default": "full"
+        },
+        "collision": {
+          "description": "\"same\" as the shape, \"none\", or its own boxes.",
+          "oneOf": [
+            {
+              "enum": [
+                "same",
+                "none"
+              ]
+            },
+            {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "array",
+                "minItems": 6,
+                "maxItems": 6,
+                "items": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 16
+                },
+                "description": "[minX, minY, minZ, maxX, maxY, maxZ] in pixels, with the front facing north."
+              }
+            }
+          ],
+          "default": "same"
+        },
+        "render_layer": {
+          "description": "How the block's model is drawn. Models of your own also need a matching \"render_type\".",
+          "enum": [
+            "solid",
+            "cutout",
+            "cutout_mipped",
+            "translucent"
+          ],
+          "default": "solid"
         }
       },
       "additionalProperties": false

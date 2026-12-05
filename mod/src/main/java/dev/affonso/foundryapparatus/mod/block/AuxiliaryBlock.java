@@ -14,12 +14,27 @@ public final class AuxiliaryBlock extends Block {
     private final String displayName;
     private final dev.affonso.foundryapparatus.core.model.ItemPresentation presentation;
     private final java.util.Optional<dev.affonso.foundryapparatus.core.model.AuxiliaryDefinitions.HatchSpec> hatch;
+    private final java.util.Optional<BlockShapes> shapes;
 
     public AuxiliaryBlock(AuxiliaryBlockDefinition definition) {
         super(SingleApparatusBlock.properties(definition.properties()));
         this.displayName = definition.displayName();
         this.hatch = definition.hatch();
         this.presentation = definition.presentation();
+        this.shapes = BlockShapes.of(definition.properties());
+    }
+
+    @Override
+    protected net.minecraft.world.phys.shapes.VoxelShape getShape(net.minecraft.world.level.block.state.BlockState state,
+            net.minecraft.world.level.BlockGetter level, net.minecraft.core.BlockPos pos, net.minecraft.world.phys.shapes.CollisionContext context) {
+        return shapes.map(s -> s.outline(net.minecraft.core.Direction.NORTH)).orElseGet(() -> super.getShape(state, level, pos, context));
+    }
+
+    @Override
+    protected net.minecraft.world.phys.shapes.VoxelShape getCollisionShape(net.minecraft.world.level.block.state.BlockState state,
+            net.minecraft.world.level.BlockGetter level, net.minecraft.core.BlockPos pos, net.minecraft.world.phys.shapes.CollisionContext context) {
+        return shapes.map(s -> s.collision(net.minecraft.core.Direction.NORTH))
+                .orElseGet(() -> super.getCollisionShape(state, level, pos, context));
     }
 
     /** How this block's item looks in inventories. */
