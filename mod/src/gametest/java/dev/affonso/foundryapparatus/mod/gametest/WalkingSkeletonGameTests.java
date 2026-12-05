@@ -9,7 +9,7 @@ import dev.affonso.foundryapparatus.core.model.RecipeDefinition.MachineRecipe;
 import dev.affonso.foundryapparatus.core.model.StorageSlotSpec.Direction;
 import dev.affonso.foundryapparatus.core.runtime.ApparatusInstance;
 import dev.affonso.foundryapparatus.core.runtime.recipe.RecipeExecutor;
-import dev.affonso.foundryapparatus.core.runtime.recipe.UpgradeModifierAggregator.UpgradeModifiers;
+import dev.affonso.foundryapparatus.core.runtime.scaling.ScalingProfile;
 import dev.affonso.foundryapparatus.core.runtime.storage.EnergyResourceStorage;
 import dev.affonso.foundryapparatus.core.runtime.storage.ItemResourceStorage;
 import dev.affonso.foundryapparatus.core.runtime.storage.ItemVariant;
@@ -134,9 +134,9 @@ public final class WalkingSkeletonGameTests {
         in.insert(MinecraftVariants.toVariant(new ItemStack(Items.SHEARS), registries), 1, false);
 
         for (int cycle = 1; cycle <= 2; cycle++) {
-            helper.assertTrue(executor.canStart(storages, recipe, UpgradeModifiers.NONE).success(), "cycle " + cycle + " must start");
-            helper.assertTrue(executor.start(storages, recipe, UpgradeModifiers.NONE).success(), "cycle " + cycle + " start");
-            helper.assertTrue(executor.complete(storages, recipe, UpgradeModifiers.NONE).success(), "cycle " + cycle + " complete");
+            helper.assertTrue(executor.canStart(storages, recipe, ScalingProfile.IDENTITY).success(), "cycle " + cycle + " must start");
+            helper.assertTrue(executor.start(storages, recipe, ScalingProfile.IDENTITY).success(), "cycle " + cycle + " start");
+            helper.assertTrue(executor.complete(storages, recipe, ScalingProfile.IDENTITY).success(), "cycle " + cycle + " complete");
         }
         helper.assertTrue(out.count(bucket::equals) == 3, "remainder buckets must merge with the inserted bucket");
         ItemStack shears = in.extract(v -> v.id().equals(Identifier.parse("minecraft:shears")), 1, true).stream()

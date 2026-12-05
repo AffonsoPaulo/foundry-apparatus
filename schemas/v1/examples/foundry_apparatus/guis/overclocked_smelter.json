@@ -6,7 +6,8 @@
   "widgets": [
     { "id": "input", "type": "foundry_apparatus:item_slot", "x": 44, "y": 34, "width": 18, "height": 18, "target_binding": "input" },
     { "id": "progress", "type": "foundry_apparatus:progress_bar", "x": 68, "y": 35, "width": 24, "height": 16 },
-    { "id": "output", "type": "foundry_apparatus:item_slot", "x": 98, "y": 34, "width": 18, "height": 18, "target_binding": "output" },
+    { "id": "output", "type": "foundry_apparatus:item_slot", "x": 98, "y": 25, "width": 18, "height": 18, "target_binding": "output" },
+    { "id": "output_2", "type": "foundry_apparatus:item_slot", "x": 98, "y": 45, "width": 18, "height": 18, "target_binding": "output" },
     { "id": "upgrade_1", "type": "foundry_apparatus:upgrade_slot", "x": 124, "y": 25, "width": 18, "height": 18, "params": { "slot": 0 } },
     { "id": "upgrade_2", "type": "foundry_apparatus:upgrade_slot", "x": 124, "y": 45, "width": 18, "height": 18, "params": { "slot": 1 } },
     { "id": "energy", "type": "foundry_apparatus:resource_gauge", "x": 152, "y": 16, "width": 16, "height": 54, "target_binding": "energy" },

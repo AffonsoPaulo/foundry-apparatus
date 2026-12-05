@@ -7,13 +7,13 @@
   },
   "storages": [
     { "id": "input", "resource_type": "foundry_apparatus:item", "slots": 1, "slot_limit": 256, "direction": "in" },
-    { "id": "output", "resource_type": "foundry_apparatus:item", "slots": 1, "direction": "out" },
+    { "id": "output", "resource_type": "foundry_apparatus:item", "slots": 2, "direction": "out" },
     { "id": "energy", "resource_type": "foundry_apparatus:energy", "capacity": 100000, "direction": "in" }
   ],
   "gui": "example:overclocked_smelter",
   "upgrades": {
     "slots": 2,
-    "accepts": ["example:speed_upgrade"],
+    "accepts": ["example:speed_upgrade", "example:batch_upgrade"],
     "limits": {
       "max_speed": 8,
       "min_efficiency": 0.5

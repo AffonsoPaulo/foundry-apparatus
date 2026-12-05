@@ -1319,7 +1319,7 @@
           }
         },
         "max_parallelism": {
-          "description": "How many batches of one recipe the machine runs at once before upgrades (not active yet). Upgrades add on top, up to 256.",
+          "description": "How many batches of one recipe the machine runs at once before upgrades. Upgrades add on top, up to 256.",
           "type": "integer",
           "minimum": 1,
           "maximum": 256,
@@ -1389,7 +1389,7 @@
           ]
         },
         "limits": {
-          "description": "Caps of the combined effect of the installed upgrades (not active yet). Not to be confused with 'upgrade_limits', which caps how many of one upgrade item the machine holds.",
+          "description": "Caps of the combined effect of the installed upgrades (max_capacity is not active yet). Not to be confused with 'upgrade_limits', which caps how many of one upgrade item the machine holds.",
           "type": "object",
           "properties": {
             "max_speed": {
@@ -1423,7 +1423,7 @@
         }
       },
       "additionalProperties": false,
-      "description": "Upgrade slots, which upgrades go in and how many of each, plus caps of the combined effects, parallelism and overclock (these three are not active yet). Upgrade slots hold the pack's upgrade items (items of kind 'upgrade'); they stay out of recipes, automation, the side configuration and the comparator, and follow the machine's on_break rule for items."
+      "description": "Upgrade slots, which upgrades go in and how many of each, plus caps of the combined effects, parallelism and overclock (overclock is not active yet). Upgrade slots hold the pack's upgrade items (items of kind 'upgrade'); they stay out of recipes, automation, the side configuration and the comparator, and follow the machine's on_break rule for items."
     }
   }
 }

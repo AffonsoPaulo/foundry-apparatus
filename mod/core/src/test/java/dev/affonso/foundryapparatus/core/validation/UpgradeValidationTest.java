@@ -77,6 +77,6 @@ class UpgradeValidationTest {
                 {"schema_version": 1, "id": "mypack:turbo", "display_name": "Turbo", "kind": "upgrade",
                  "upgrade": {"speed": 0.5, "efficiency": 0.1, "bonus_chance": 0.1, "capacity": 2, "parallelism": 2}}
                 """);
-        assertEquals(List.of("/upgrade/bonus_chance", "/upgrade/capacity", "/upgrade/parallelism"), pointers(s, "FA-COMPAT-006"));
+        assertEquals(List.of("/upgrade/capacity"), pointers(s, "FA-COMPAT-006"), "bonus chance and parallelism work; capacity waits");
     }
 }

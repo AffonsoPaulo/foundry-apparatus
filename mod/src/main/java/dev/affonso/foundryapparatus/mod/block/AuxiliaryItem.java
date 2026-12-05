@@ -35,6 +35,11 @@ public final class AuxiliaryItem extends Item {
         upgrade.ifPresent(spec -> {
             spec.speed().ifPresent(v -> lines.add(effect("speed", v)));
             spec.efficiency().ifPresent(v -> lines.add(effect("efficiency", -v)));
+            spec.bonusChance().ifPresent(v -> lines.add(Component.translatable("item.foundry_apparatus.upgrade.bonus_chance",
+                    (v >= 0 ? "+" : "-") + dev.affonso.foundryapparatus.mod.menu.RuntimeMenuNumbers.plain(Math.abs(v)))
+                    .withStyle(v >= 0 ? net.minecraft.ChatFormatting.GREEN : net.minecraft.ChatFormatting.RED)));
+            spec.parallelism().ifPresent(v -> lines.add(Component.translatable("item.foundry_apparatus.upgrade.parallelism", "+" + v)
+                    .withStyle(net.minecraft.ChatFormatting.GREEN)));
         });
     }
 

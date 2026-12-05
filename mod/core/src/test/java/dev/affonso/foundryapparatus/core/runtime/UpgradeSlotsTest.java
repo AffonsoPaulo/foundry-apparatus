@@ -58,7 +58,7 @@ class UpgradeSlotsTest {
         engine.rebindSnapshot(mixer, lower, 2, exampleIndex());
         assertEquals(3, upgrades(mixer).totalCount(), "3 stay under the new limit");
         assertTrue(mixer.hasPreservedUpgrades(), "the other 5 wait to drop at the machine");
-        assertEquals(1.75, mixer.modifiers().speedMultiplier(), 1e-9, "the modifiers follow the 3 left");
+        assertEquals(1.75, mixer.modifiers().speed(), 1e-9, "the modifiers follow the 3 left");
     }
 
     @Test
@@ -67,11 +67,11 @@ class UpgradeSlotsTest {
         assertEquals(1, upgrades(mixer).slotCount());
         assertEquals(0, upgrades(mixer).insert(ItemVariant.of("minecraft:dirt"), 1, false));
         assertEquals(2, upgrades(mixer).insert(SPEED, 2, false));
-        assertEquals(1.5, mixer.modifiers().speedMultiplier(), 1e-9); // 1 + 2 × 0.25
+        assertEquals(1.5, mixer.modifiers().speed(), 1e-9); // 1 + 2 × 0.25
         upgrades(mixer).extract(v -> true, 1, false);
-        assertEquals(1.25, mixer.modifiers().speedMultiplier(), 1e-9);
+        assertEquals(1.25, mixer.modifiers().speed(), 1e-9);
         upgrades(mixer).extract(v -> true, 1, false);
-        assertEquals(1.0, mixer.modifiers().speedMultiplier(), 1e-9);
+        assertEquals(1.0, mixer.modifiers().speed(), 1e-9);
     }
 
     @Test
@@ -131,7 +131,7 @@ class UpgradeSlotsTest {
         ApparatusInstance b = mixer(engine());
         assertTrue(b.loadTree(tree).isEmpty(), "no storage reported as removed");
         assertEquals(3, upgrades(b).totalCount());
-        assertEquals(1.75, b.modifiers().speedMultiplier(), 1e-9, "loading recomputes the modifiers");
+        assertEquals(1.75, b.modifiers().speed(), 1e-9, "loading recomputes the modifiers");
         assertEquals(tree, b.saveTree(3955));
     }
 
@@ -184,7 +184,8 @@ class UpgradeSlotsTest {
         assertTrue(shrink.guiChanged(), "open menus close when the slot count changes");
         assertEquals(64, mixer.upgrades().orElseThrow().totalCount());
         assertEquals("over_capacity", mixer.preservedStorages().get(ApparatusInstance.UPGRADES).reason());
-        assertEquals(1.0 + 64 * 0.25, mixer.modifiers().speedMultiplier(), 1e-9, "only installed upgrades count");
+        // 64 installed upgrades of +0.25 would make 17, capped by the default max_speed of 16 (upgrades.limits)
+        assertEquals(16.0, mixer.modifiers().speed(), 1e-9, "only installed upgrades count, within max_speed");
 
         // the next world load must keep both the installed and the preserved upgrades
         ApparatusInstance reloaded = engine.createInstance(withUpgradeSlots(two, 1), 2, CarrierHostCallbacks.NONE, Optional.empty());
@@ -204,7 +205,7 @@ class UpgradeSlotsTest {
         ApparatusRuntimeEngine.RebindResult gone = engine.rebindSnapshot(mixer, withUpgradeSlots(two, 0), 3, exampleIndex());
         assertTrue(gone.guiChanged());
         assertTrue(mixer.upgrades().isEmpty());
-        assertEquals(1.0, mixer.modifiers().speedMultiplier(), 1e-9);
+        assertEquals(1.0, mixer.modifiers().speed(), 1e-9);
         assertFalse(engine.rebindSnapshot(mixer, withUpgradeSlots(two, 0), 4, exampleIndex()).guiChanged(), "no change, no close");
     }
 }

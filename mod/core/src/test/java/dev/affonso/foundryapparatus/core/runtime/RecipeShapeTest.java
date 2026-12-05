@@ -16,7 +16,7 @@ import dev.affonso.foundryapparatus.core.runtime.port.ItemBehavior;
 import dev.affonso.foundryapparatus.core.runtime.port.ResourceResolver;
 import dev.affonso.foundryapparatus.core.runtime.port.TagLookup;
 import dev.affonso.foundryapparatus.core.runtime.recipe.RecipeExecutor;
-import dev.affonso.foundryapparatus.core.runtime.recipe.UpgradeModifierAggregator.UpgradeModifiers;
+import dev.affonso.foundryapparatus.core.runtime.scaling.ScalingProfile;
 import dev.affonso.foundryapparatus.core.runtime.storage.ItemResourceStorage;
 import dev.affonso.foundryapparatus.core.runtime.storage.ItemVariant;
 import dev.affonso.foundryapparatus.core.runtime.storage.ResourceStorage;
@@ -77,11 +77,11 @@ class RecipeShapeTest {
     }
 
     private boolean craft(MachineRecipe recipe) {
-        if (!executor.canStart(storages, recipe, UpgradeModifiers.NONE).success()) {
+        if (!executor.canStart(storages, recipe, ScalingProfile.IDENTITY).success()) {
             return false;
         }
-        assertTrue(executor.start(storages, recipe, UpgradeModifiers.NONE).success());
-        assertTrue(executor.complete(storages, recipe, UpgradeModifiers.NONE).success());
+        assertTrue(executor.start(storages, recipe, ScalingProfile.IDENTITY).success());
+        assertTrue(executor.complete(storages, recipe, ScalingProfile.IDENTITY).success());
         return true;
     }
 
@@ -147,12 +147,12 @@ class RecipeShapeTest {
         put(0, "minecraft:iron_ingot");
         put(3, "minecraft:iron_ingot");
         put(4, "minecraft:iron_ingot");
-        assertTrue(executor.canStart(storages, recipe, UpgradeModifiers.NONE).success());
-        assertTrue(executor.start(storages, recipe, UpgradeModifiers.NONE).success());
+        assertTrue(executor.canStart(storages, recipe, ScalingProfile.IDENTITY).success());
+        assertTrue(executor.start(storages, recipe, ScalingProfile.IDENTITY).success());
         assertEquals(3, grid.count(v -> true), "'end' (the default) leaves the items in place while the recipe runs");
-        assertTrue(executor.endInputsPresent(storages, recipe, UpgradeModifiers.NONE));
+        assertTrue(executor.endInputsPresent(storages, recipe, ScalingProfile.IDENTITY));
         grid.extractFromSlot(4, 1, false);
-        assertFalse(executor.endInputsPresent(storages, recipe, UpgradeModifiers.NONE), "taking one out cancels the recipe");
+        assertFalse(executor.endInputsPresent(storages, recipe, ScalingProfile.IDENTITY), "taking one out cancels the recipe");
     }
 
     private MachineRecipe shapeless(String ingredients) {

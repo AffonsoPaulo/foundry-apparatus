@@ -7,6 +7,9 @@ before 1.0.0, any release may change the pack format without a migration.
 
 ### Added
 
+- **Parallel batches.** A machine with `upgrades.max_parallelism` (and upgrades with `parallelism`) runs several batches of one recipe at once: as many as its inputs allow and its outputs fit, everything multiplied except catalysts, tools and redstone levels, each batch rolling its own chances. Recipes opt out with `"allow_parallel": false`; shaped grid recipes always run one batch.
+- **Upgrade caps and bonus chance work.** `upgrades.limits` (`max_speed`, `min_efficiency`, `max_bonus_chance`) now caps the installed upgrades, and an upgrade's `bonus_chance` adds percentage points to chance outputs. `/foundry inspect` shows the bonus and the batch limit.
+
 - **Machine logic is on.** Machines now run their `logic`: rules react to recipes, variables, clicks, redstone, neighbours, the weather and time of day, areas, explosions, lightning and landing blocks, and change variables, storages, redstone, light and the world (as the owner) under the server's limits. A new guide, *Machine Logic*, walks through it.
 - A structure without a controller that forms by itself now belongs to the player who placed its last block, so its logic can change the world.
 - Machine logic's `damage_entities` and `apply_effect` act as the machine's owner: the damage is credited to the owner, each target is checked against protection where it stands (not only at the area's center), and with PvP off (or between players on the same team that can't hurt each other) players are spared from damage and harmful effects. Helpful effects still apply.
@@ -76,6 +79,7 @@ before 1.0.0, any release may change the pack format without a migration.
 
 ### Changed
 
+- **Upgrades now have default caps:** recipes run at most 16 times faster and energy never drops below a quarter (it was 10%), unless the machine sets its own `upgrades.limits`.
 - Logic comparisons use `op` with `eq`, `ne`, `lt`, `le`, `gt` or `ge` (was `operator` with `==`, `<`…), and
   `state_changed` uses `from`/`to` (was `state`). Old files are reported with `FA-SCH-011` and `FA-SCH-002`.
 - `upgrades.overclock` follows the contract: `max_tiers` (`0` to `8`) is required, `speed_per_tier` is more than `1`

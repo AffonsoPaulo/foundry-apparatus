@@ -116,7 +116,7 @@ public final class EnvelopeCodec {
                 Identifier recipe = Identifier.tryParse(string(a.get("recipe_id"), "recipe_id"))
                         .orElseThrow(() -> new IllegalArgumentException("invalid active_recipe.recipe_id"));
                 active = Optional.of(new ActiveRecipeState(recipe, intValue(a.get("elapsed"), "elapsed"),
-                        intValue(a.get("duration"), "duration"), intOr(a.get("batch_count"), 1), intOr(a.get("overclock_tier"), 0)));
+                        intValue(a.get("duration"), "duration"), Math.max(1, Math.min(256, intOr(a.get("batch_count"), 1))), Math.max(0, Math.min(8, intOr(a.get("overclock_tier"), 0)))));
             }
             List<Object> scheduled = tree.get(SCHEDULED_ACTIONS) instanceof List<?> l ? new ArrayList<>(l) : List.of();
             Map<String, PreservedStorage> preserved = new LinkedHashMap<>();

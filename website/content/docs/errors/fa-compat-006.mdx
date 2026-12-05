@@ -8,14 +8,14 @@ since: "0.1.0"
 
 ## Why this happened
 
-You used a field that is part of the file format but whose feature is not active in this version yet, such as screen widgets that show machine variables. The field was checked and kept, so your file is ready; the game simply ignores it until a release turns the feature on.
+You used a field that is part of the file format but whose feature is not active in this version yet, such as machine overclock. The field was checked and kept, so your file is ready; the game simply ignores it until a release turns the feature on.
 
 ## Wrong
 
 Nothing is wrong in the file. The message only lets you know:
 
 ```text
-guis/fluid_mixer.json:83:5 /widgets/6/type [FA-COMPAT-006] Feature 'variable_widgets' used by 'variable widget' is not active in this build; the field was accepted and ignored.
+machines/overclocked_smelter.json:22:18 /upgrades/overclock [FA-COMPAT-006] Feature 'scaling' used by 'scaling' is not active in this build; the field was accepted and ignored.
 ```
 
 ## Fixed

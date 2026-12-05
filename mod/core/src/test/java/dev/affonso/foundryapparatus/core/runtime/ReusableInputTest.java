@@ -16,7 +16,7 @@ import dev.affonso.foundryapparatus.core.runtime.port.ItemBehavior;
 import dev.affonso.foundryapparatus.core.runtime.port.ResourceResolver;
 import dev.affonso.foundryapparatus.core.runtime.port.TagLookup;
 import dev.affonso.foundryapparatus.core.runtime.recipe.RecipeExecutor;
-import dev.affonso.foundryapparatus.core.runtime.recipe.UpgradeModifierAggregator.UpgradeModifiers;
+import dev.affonso.foundryapparatus.core.runtime.scaling.ScalingProfile;
 import dev.affonso.foundryapparatus.core.runtime.storage.ItemResourceStorage;
 import dev.affonso.foundryapparatus.core.runtime.storage.ItemVariant;
 import dev.affonso.foundryapparatus.core.runtime.storage.ResourceStorage;
@@ -66,11 +66,11 @@ class ReusableInputTest {
     }
 
     private boolean craft(MachineRecipe recipe) {
-        if (!executor.canStart(storages, recipe, UpgradeModifiers.NONE).success()) {
+        if (!executor.canStart(storages, recipe, ScalingProfile.IDENTITY).success()) {
             return false;
         }
-        assertTrue(executor.start(storages, recipe, UpgradeModifiers.NONE).success());
-        assertTrue(executor.complete(storages, recipe, UpgradeModifiers.NONE).success());
+        assertTrue(executor.start(storages, recipe, ScalingProfile.IDENTITY).success());
+        assertTrue(executor.complete(storages, recipe, ScalingProfile.IDENTITY).success());
         return true;
     }
 

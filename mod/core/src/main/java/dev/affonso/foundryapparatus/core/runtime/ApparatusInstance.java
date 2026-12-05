@@ -11,8 +11,7 @@ import dev.affonso.foundryapparatus.core.runtime.persistence.VersionedSaveEnvelo
 import dev.affonso.foundryapparatus.core.runtime.persistence.VersionedSaveEnvelope.PreservedStorage;
 import dev.affonso.foundryapparatus.core.runtime.port.CarrierHostCallbacks;
 import dev.affonso.foundryapparatus.core.runtime.recipe.UpgradeCatalog;
-import dev.affonso.foundryapparatus.core.runtime.recipe.UpgradeModifierAggregator;
-import dev.affonso.foundryapparatus.core.runtime.recipe.UpgradeModifierAggregator.UpgradeModifiers;
+import dev.affonso.foundryapparatus.core.runtime.scaling.ScalingProfile;
 import dev.affonso.foundryapparatus.core.runtime.storage.ItemResourceStorage;
 import dev.affonso.foundryapparatus.core.runtime.storage.RedstoneResourceStorage;
 import dev.affonso.foundryapparatus.core.runtime.storage.ResourceStorage;
@@ -50,7 +49,7 @@ public final class ApparatusInstance {
     private boolean formed = true;
     private boolean readOnlyProtected;
     private Map<String, Object> rawProtectedTree = Map.of();
-    private UpgradeModifiers modifiers = UpgradeModifiers.NONE;
+    private ScalingProfile modifiers = ScalingProfile.IDENTITY;
     /** The machine's upgrade slots ({@code null} without {@code upgrades.slots}); kept apart from {@link #storages()}. */
     private ItemResourceStorage upgrades;
     private UpgradeCatalog catalog = UpgradeCatalog.EMPTY;
@@ -159,7 +158,7 @@ public final class ApparatusInstance {
         return lastMatchedRecipeId;
     }
 
-    public UpgradeModifiers modifiers() {
+    public ScalingProfile modifiers() {
         return modifiers;
     }
 
@@ -305,7 +304,7 @@ public final class ApparatusInstance {
     }
 
     /** Upgrade items changed; recomputed by the host through {@code UpgradeModifierAggregator}. */
-    public void setModifiers(UpgradeModifiers newModifiers) {
+    public void setModifiers(ScalingProfile newModifiers) {
         if (!modifiers.equals(newModifiers)) {
             modifiers = newModifiers;
             wake();
@@ -417,16 +416,14 @@ public final class ApparatusInstance {
 
     /** Recomputes the upgrade modifiers from what the upgrade slots hold (each item of a stack counts). */
     void recomputeModifiers() {
-        if (upgrades == null) {
-            setModifiers(UpgradeModifiers.NONE);
-            return;
-        }
         List<Map.Entry<dev.affonso.foundryapparatus.core.model.AuxiliaryDefinitions.UpgradeModifierSpec, Long>> installed = new ArrayList<>();
-        for (int i = 0; i < upgrades.slotCount(); i++) {
-            upgrades.slot(i).ifPresent(stack -> catalog.spec(stack.variant().id())
-                    .ifPresent(spec -> installed.add(Map.entry(spec, stack.count()))));
+        if (upgrades != null) {
+            for (int i = 0; i < upgrades.slotCount(); i++) {
+                upgrades.slot(i).ifPresent(stack -> catalog.spec(stack.variant().id())
+                        .ifPresent(spec -> installed.add(Map.entry(spec, stack.count()))));
+            }
         }
-        setModifiers(UpgradeModifierAggregator.aggregateCounted(installed));
+        setModifiers(dev.affonso.foundryapparatus.core.runtime.scaling.ScalingProfileCalculator.compute(definition.upgrades(), installed));
     }
 
     /**
