@@ -168,6 +168,8 @@ public final class ExtensionRegistry {
         /** Keyed by kind and id: a condition and an action may share an id. */
         final Map<String, Word> words = new LinkedHashMap<>();
         final List<ValidationDiagnostic> diagnostics = new CopyOnWriteArrayList<>();
+        /** Identical findings are kept once: an addon retrying a late call every tick must not grow the list. */
+        final java.util.Set<ValidationDiagnostic> seen = java.util.concurrent.ConcurrentHashMap.newKeySet();
         final AtomicBoolean frozen = new AtomicBoolean();
         /** Who registered each key first, for FA-API-003. */
         final Map<String, String> providerOf = new LinkedHashMap<>();
@@ -177,7 +179,10 @@ public final class ExtensionRegistry {
         }
 
         void report(String code, Map<String, ?> args) {
-            diagnostics.add(catalog.create(code, LOCATION, args));
+            ValidationDiagnostic d = catalog.create(code, LOCATION, args);
+            if (seen.add(d)) {
+                diagnostics.add(d);
+            }
         }
 
         void run(ExtensionProvider provider) {

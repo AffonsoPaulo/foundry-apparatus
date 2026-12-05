@@ -37,9 +37,14 @@ class ExtensionRegistryTest {
     void theResultDoesNotDependOnTheDiscoveryOrder() {
         var a = ExtensionRegistryGovernanceTest.addon("alpha", r -> r.registerResourceType(ExtensionRegistryGovernanceTest.type("alpha:mana")));
         var b = ExtensionRegistryGovernanceTest.addon("beta", r -> r.registerResourceType(ExtensionRegistryGovernanceTest.type("beta:steam")));
-        ExtensionRegistry one = ExtensionRegistry.freeze(List.of(a, BuiltInFoundryExtension.provider(), b));
-        ExtensionRegistry two = ExtensionRegistry.freeze(List.of(b, a, BuiltInFoundryExtension.provider()));
+        var c = ExtensionRegistryGovernanceTest.addon("gamma", r -> r.registerResourceType(ExtensionRegistryGovernanceTest.type("other:x")));
+        var d = ExtensionRegistryGovernanceTest.addon("delta", r -> {
+            throw new IllegalStateException("delta broke");
+        });
+        ExtensionRegistry one = ExtensionRegistry.freeze(List.of(a, d, BuiltInFoundryExtension.provider(), b, c));
+        ExtensionRegistry two = ExtensionRegistry.freeze(List.of(c, b, d, a, BuiltInFoundryExtension.provider()));
         assertEquals(one.resourceTypes().ids(), two.resourceTypes().ids());
+        assertEquals(2, one.problems().size(), one.problems()::toString);
         assertEquals(one.problems(), two.problems());
     }
 }

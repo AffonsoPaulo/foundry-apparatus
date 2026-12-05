@@ -177,6 +177,7 @@ class ExtensionRegistryGovernanceTest {
         AtomicReference<ExtensionRegistrar> kept = new AtomicReference<>();
         ExtensionRegistry registry = run(addon("late", kept::set));
         RegistrationResult result = kept.get().registerResourceType(type("late:mana"));
+        kept.get().registerResourceType(type("late:mana")); // retried: still one finding
         assertEquals(RegistrationResult.rejected("FA-API-004"), result);
         assertEquals(List.of("FA-API-004"), codes(registry));
         assertFalse(registry.resourceTypes().find(Identifier.parse("late:mana")).isPresent());

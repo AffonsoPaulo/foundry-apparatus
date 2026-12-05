@@ -104,11 +104,14 @@ public final class RuntimeSnapshotHolder {
 
     /** Validation pass 1 over the pack folder; runs once, when the first registry is populated. */
     /** Refused extension registrations, set once by the loader glue when the registry freezes. */
-    private static volatile List<ValidationDiagnostic> extensionFindings = List.of();
+    private static volatile java.util.function.Supplier<List<ValidationDiagnostic>> extensionFindings = List::of;
 
-    /** The loader glue hands over the extension registry's diagnostics ({@code FA-API-*}) for the report. */
-    public static void extensionFindings(List<ValidationDiagnostic> findings) {
-        extensionFindings = List.copyOf(findings);
+    /**
+     * The loader glue hands over where to read the extension registry's diagnostics ({@code FA-API-*}). Read at every pass 2,
+     * so a late registration ({@code FA-API-004}) appears from the next load on.
+     */
+    public static void extensionFindings(java.util.function.Supplier<List<ValidationDiagnostic>> findings) {
+        extensionFindings = findings;
     }
 
     public static synchronized LoadSnapshot loadStartup(Path root, LoadEnvironment environment) {
@@ -362,8 +365,9 @@ public final class RuntimeSnapshotHolder {
                     : Optional.of("needs extra data (such as a colour or a block)");
         });
         // Refused extension registrations (FA-API-*) belong in the same report as the pack's problems.
-        if (!extensionFindings.isEmpty()) {
-            pass2 = FoundryPackLoader.withFindings(pass2, pass2.pass(), extensionFindings, java.util.Set.of());
+        List<ValidationDiagnostic> extensionFound = extensionFindings.get();
+        if (!extensionFound.isEmpty()) {
+            pass2 = FoundryPackLoader.withFindings(pass2, pass2.pass(), extensionFound, java.util.Set.of());
         }
         List<SourcedMachineRecipe> indexed = new ArrayList<>();
         pass2.reloadable().recipes().forEach((id, recipe) -> {
