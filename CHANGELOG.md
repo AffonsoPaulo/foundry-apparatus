@@ -7,6 +7,8 @@ before 1.0.0, any release may change the pack format without a migration.
 
 ### Added
 
+- `/foundry trace on|off|[limit]` records what a machine's logic does and prints its last runs: the rule, each condition's answer, each action done or blocked with its code, and the time taken. Operators tracing a machine also get its runtime warnings in chat.
+- New warning `FA-PF-017`: a `neighbor_changed` rule whose `offset` does not touch the machine, so it can never fire.
 - Machine logic reacts to explosions and lightning nearby, falling blocks landing in an area and items thrown into an area, optionally only items lying in a given fluid (still off for players).
 - Machine logic reacts to the time of day being reached, weather changes and entities entering an area (checked on staggered ticks, never firing just because the machine loaded), and the `entity_count` condition now honours its `entity` filter (still off for players).
 - Machine logic reacts to redstone changes (with level ranges and rising edges), neighbouring block changes, clicks on the machine (optionally with a given item) and uses of an item machine (still off for players). Rules raised by world updates run at the start of the next tick, never in the middle of the update.

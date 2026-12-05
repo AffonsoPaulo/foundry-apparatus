@@ -402,6 +402,25 @@ public final class LogicRuntimeGameTests {
         });
     }
 
+    /** /foundry trace: recording on, a real run described rule by rule, and off frees it. */
+    @GameTest(template = "empty_3x3x3", timeoutTicks = 100)
+    public static void traceRecordsRunsAndTurnsOff(GameTestHelper helper) {
+        ApparatusInstance machine = place(helper, Direction.NORTH).instance().orElseThrow();
+        helper.runAfterDelay(2, () -> {
+            helper.assertTrue(dev.affonso.foundryapparatus.mod.logic.LogicServer.traceOn(machine, null), "the machine runs logic");
+            helper.setBlock(POS.west(), Blocks.REDSTONE_BLOCK); // the "pulse" rule
+            helper.runAfterDelay(3, () -> {
+                var logic = dev.affonso.foundryapparatus.mod.logic.LogicServer.logicOf(machine).orElseThrow();
+                java.util.List<String> lines = dev.affonso.foundryapparatus.mod.command.TraceCommand.describe(logic.trace().last(10));
+                helper.assertTrue(lines.stream().anyMatch(l -> l.contains("· pulse ·")), "the pulse run is listed: " + lines);
+                helper.assertTrue(lines.contains("  do add_variable: done"), "its action is listed: " + lines);
+                dev.affonso.foundryapparatus.mod.logic.LogicServer.traceOff(machine);
+                helper.assertTrue(!logic.trace().allocated(), "trace off frees the buffer");
+                helper.succeed();
+            });
+        });
+    }
+
     /** Ticks entities once per game tick for {@code ticks} ticks (the test world does not tick them without a player). */
     private static void tickEntities(GameTestHelper helper, int ticks, net.minecraft.world.entity.Entity... entities) {
         if (ticks <= 0) {

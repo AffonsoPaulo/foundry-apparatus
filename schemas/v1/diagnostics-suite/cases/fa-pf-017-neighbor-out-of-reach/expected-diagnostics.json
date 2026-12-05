@@ -1,0 +1,8 @@
+{
+  "$schema": "../../expected-diagnostics.schema.json",
+  "description": "A neighbor_changed rule watches a block two above the machine, which the game never reports to it.",
+  "applicability": ["fs", "zip", "browser"],
+  "diagnostics": [
+    {"code": "FA-PF-017", "file": "logic/watch.json", "fieldPath": "/rules/0/trigger/params/offset", "suggestion": "Use one of the six offsets touching the machine ([0, 1, 0], [0, -1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]), or leave offset out to react to any neighbour. To watch a block farther away, use an interval rule with a block_at condition."}
+  ]
+}

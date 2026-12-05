@@ -267,12 +267,38 @@ public final class PreFlightChecker {
     private static final dev.affonso.foundryapparatus.core.api.Identifier DELAY_NODE =
             dev.affonso.foundryapparatus.core.api.Identifier.of("foundry_apparatus", "delay");
 
+    private static final Identifier NEIGHBOR_CHANGED = Identifier.of("foundry_apparatus", "neighbor_changed");
+
+    /**
+     * {@code FA-PF-017}: a {@code neighbor_changed} offset that is not one of the six blocks touching the machine. The game
+     * only tells a block about changes next to it, so such a rule can never fire.
+     */
+    private void checkNeighborOffset(dev.affonso.foundryapparatus.core.model.TypedEntry trigger) {
+        if (!NEIGHBOR_CHANGED.equals(trigger.type())
+                || !(trigger.params().get("offset").orElse(null) instanceof dev.affonso.foundryapparatus.core.json.JsonValue.JsonArray offset)
+                || offset.elements().size() != 3) {
+            return;
+        }
+        long distance = 0;
+        for (var element : offset.elements()) {
+            if (!(element instanceof dev.affonso.foundryapparatus.core.json.JsonValue.JsonNumber n) || !n.isLong()) {
+                return; // the schema reports malformed offsets
+            }
+            distance += Math.abs(n.longValue());
+        }
+        if (distance != 1) {
+            ctx.out().report(DiagnosticCodes.FA_PF_017, offset.span(), Map.of("offset", offset.elements().stream()
+                    .map(e -> ((dev.affonso.foundryapparatus.core.json.JsonValue.JsonNumber) e).lexeme()).collect(java.util.stream.Collectors.joining(", ", "[", "]"))));
+        }
+    }
+
     private void checkLogic(LogicDefinition logic) {
         switch (logic) {
             case StructuredRuleSet rules -> {
                 int limit = ctx.limits().runtimeDefaults().maxDelayTicks();
                 for (StructuredRule rule : rules.rules()) {
                     checkSpatial(rule.trigger());
+                    checkNeighborOffset(rule.trigger());
                     rule.conditions().forEach(this::checkSpatial);
                     rule.actions().forEach(this::checkSpatial);
                     rule.elseActions().forEach(this::checkSpatial);
@@ -290,6 +316,9 @@ public final class PreFlightChecker {
                 int limit = ctx.limits().runtimeDefaults().maxDelayTicks();
                 for (LogicNodeSpec n : graph.nodes()) {
                     checkSpatial(n.entry());
+                    if (n.kind() == NodeKind.TRIGGER) {
+                        checkNeighborOffset(n.entry());
+                    }
                     if (n.kind() == NodeKind.ACTION && n.entry().type().equals(DELAY_NODE)
                             && n.entry().params().get("ticks").orElse(null) instanceof dev.affonso.foundryapparatus.core.json.JsonValue.JsonNumber t
                             && t.isLong() && t.longValue() > limit) {
