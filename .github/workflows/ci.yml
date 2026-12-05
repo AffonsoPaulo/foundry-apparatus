@@ -57,6 +57,9 @@ jobs:
       - name: Run GameTests with Mekanism (1.21.1-neoforge)
         run: ./gradlew ":1.21.1-neoforge:runGameTestServer" -Pfoundry.gametest.mods=mekanism --console=plain
 
+      - name: Run GameTests with Ars Nouveau (1.21.1-neoforge)
+        run: ./gradlew ":1.21.1-neoforge:runGameTestServer" -Pfoundry.gametest.mods=ars_nouveau --console=plain
+
       # The tick budget scene's numbers, kept so a release can compare against the previous one (FA_TICK_BASELINE_MS).
       - name: Keep the tick budget result
         if: always()

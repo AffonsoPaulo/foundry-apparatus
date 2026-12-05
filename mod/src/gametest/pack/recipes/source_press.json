@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "id": "fatest:source_press",
+  "load_conditions": [
+    {
+      "type": "mod_loaded",
+      "mod": "ars_nouveau"
+    }
+  ],
+  "type": "foundry_apparatus:machine_recipe",
+  "machines": [
+    "fatest:source_press"
+  ],
+  "duration": 10,
+  "inputs": [
+    {
+      "type": "foundry_apparatus:item",
+      "id": "minecraft:cobblestone",
+      "amount": 1
+    },
+    {
+      "type": "foundry_apparatus:source",
+      "id": "foundry_apparatus:source",
+      "amount": 100,
+      "storage": "source"
+    }
+  ],
+  "outputs": [
+    {
+      "type": "foundry_apparatus:item",
+      "id": "minecraft:stone",
+      "amount": 1
+    }
+  ]
+}
