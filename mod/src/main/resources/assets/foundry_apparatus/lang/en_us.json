@@ -224,6 +224,7 @@
   "item.foundry_apparatus.multiblock_capture_wand.help2": "Sneak + right-click: controller",
   "item.foundry_apparatus.multiblock_capture_wand.help3": "Then: /foundry capture export <machine id>",
   "item.foundry_apparatus.upgrade.bonus_chance": "%s%% on chance outputs",
+  "item.foundry_apparatus.upgrade.capacity": "%s%% storage capacity",
   "item.foundry_apparatus.upgrade.efficiency": "%s%% energy use",
   "item.foundry_apparatus.upgrade.parallelism": "%s parallel batches",
   "item.foundry_apparatus.upgrade.speed": "%s%% speed",

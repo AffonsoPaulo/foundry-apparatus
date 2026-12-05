@@ -735,9 +735,6 @@ public final class ApparatusValidator {
             return UpgradeConfig.EffectLimits.DEFAULT;
         }
         ObjectReader l = r.child(o.get()).allow("max_speed", "min_efficiency", "max_bonus_chance", "max_capacity");
-        if (l.has("max_capacity")) { // the capacity upgrade is not active yet; the other limits are
-            ctx.gate().use(FeatureGate.Construct.SCALING, l.spanOf("max_capacity")).ifPresent(ctx.out()::add);
-        }
         UpgradeConfig.EffectLimits d = UpgradeConfig.EffectLimits.DEFAULT;
         double speed = bounded(l, "max_speed", 1.0, true, Double.MAX_VALUE, "at least 1").orElse(d.maxSpeed());
         double efficiency = bounded(l, "min_efficiency", 0.0, false, 1.0, "greater than 0 and at most 1").orElse(d.minEfficiency());
@@ -1291,9 +1288,6 @@ public final class ApparatusValidator {
                         Map.of("field", "upgrade", "expected", "nothing ('upgrade' is only allowed when kind is 'upgrade')"));
             } else {
                 ObjectReader u = r.child(upgradeObject.get()).allow("speed", "efficiency", "bonus_chance", "capacity", "parallelism");
-                if (u.has("capacity")) { // accepted, applied once the capacity upgrade ships
-                    ctx.gate().use(FeatureGate.Construct.SCALING, u.spanOf("capacity")).ifPresent(ctx.out()::add);
-                }
                 OptionalLong p = u.integer("parallelism", false, 0, MAX_PARALLELISM);
                 upgrade = Optional.of(new UpgradeModifierSpec(u.number("speed", false), u.number("efficiency", false),
                         bounded(u, "bonus_chance", 0.0, true, 100.0, "between 0 and 100"),

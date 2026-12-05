@@ -237,4 +237,20 @@ public final class CapabilityGameTests {
                 "the bottom gives the output items out");
         helper.succeed();
     }
+
+    /** Capacity upgrades are what pipes see: three +100% upgrades make the 8,000 mB water tank hold 32,000 mB. */
+    @GameTest(template = "empty_3x3x3")
+    public static void pipesSeeTheUpgradedCapacity(GameTestHelper helper) {
+        BlockPos pos = new BlockPos(1, 1, 1);
+        helper.setBlock(pos, block("example:fluid_mixer").defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.EAST));
+        var instance = ((dev.affonso.foundryapparatus.mod.block.SingleApparatusBlockEntity) helper.getBlockEntity(pos)).instance().orElseThrow();
+        helper.assertTrue(instance.upgrades().orElseThrow().insert(
+                dev.affonso.foundryapparatus.core.runtime.storage.ItemVariant.of("example:capacity_upgrade"), 3, false) == 3,
+                "three capacity upgrades go in");
+        IFluidHandler back = capability(helper, Capabilities.FluidHandler.BLOCK, pos, Direction.WEST);
+        int filled = back.fill(new FluidStack(Fluids.WATER, 40_000), IFluidHandler.FluidAction.EXECUTE);
+        helper.assertTrue(filled == 32_000, "the tank takes 32,000 mB, took " + filled);
+        helper.assertTrue(back.getTankCapacity(0) == 32_000 || back.getTankCapacity(1) == 32_000, "and reports it");
+        helper.succeed();
+    }
 }

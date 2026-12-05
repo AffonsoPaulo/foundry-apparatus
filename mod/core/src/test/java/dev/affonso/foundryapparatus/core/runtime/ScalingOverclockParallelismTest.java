@@ -256,6 +256,51 @@ class ScalingOverclockParallelismTest {
         assertEquals(0, loaded.activeRecipe().orElseThrow().overclockTier());
     }
 
+    // ------------------------------------------------------------------------------------------ capacity
+
+    @Test
+    void capacityUpgradesAddUpToTheMachinesCap() {
+        UpgradeModifierSpec tank = new UpgradeModifierSpec(OptionalDouble.empty(), OptionalDouble.empty(), OptionalDouble.empty(),
+                OptionalDouble.of(0.5), OptionalInt.empty());
+        UpgradeConfig defaults = config(1, UpgradeConfig.EffectLimits.DEFAULT);
+        assertEquals(2.5, ScalingProfileCalculator.compute(defaults, List.of(Map.entry(tank, 3L))).capacity(), 1e-9);
+        assertEquals(4.0, ScalingProfileCalculator.compute(defaults, List.of(Map.entry(tank, 10L))).capacity(), 1e-9, "max_capacity 4");
+        assertEquals(2.0, ScalingProfileCalculator.compute(config(1, new UpgradeConfig.EffectLimits(16, 0.25, 50, 2)),
+                List.of(Map.entry(tank, 10L))).capacity(), 1e-9, "the pack's own cap");
+    }
+
+    /** Taking a capacity upgrade out never destroys anything: the storage stays over-full and only refuses more. */
+    @Test
+    void aSmallerCapacityKeepsWhatIsAlreadyStored() {
+        ApparatusInstance furnace = engine().createInstance(machine("example:electric_furnace"), 1, CarrierHostCallbacks.NONE, Optional.empty());
+        EnergyResourceStorage energy = (EnergyResourceStorage) furnace.storage("energy").orElseThrow();
+        furnace.setModifiers(new ScalingProfile(1, 1, 0, 1, 2.0));
+        assertEquals(20_000, energy.capacity());
+        assertEquals(15_000, energy.insert(15_000, false));
+        furnace.setModifiers(ScalingProfile.IDENTITY);
+        assertEquals(10_000, energy.capacity());
+        assertEquals(15_000, energy.stored(), "nothing removed");
+        assertEquals(0, energy.insert(100, false), "nothing more fits");
+        assertEquals(6_000, energy.extract(6_000, false));
+        assertEquals(1_000, energy.insert(5_000, false), "room again below the capacity");
+    }
+
+    /** A save with capacity upgrades and contents above the base capacity loads whole: upgrades load first. */
+    @Test
+    void contentsAboveTheBaseCapacityLoadWithTheirUpgrades() {
+        ApparatusRuntimeEngine engine = engine();
+        ApparatusInstance mixer = engine.createInstance(machine("example:fluid_mixer"), 1, CarrierHostCallbacks.NONE, Optional.empty());
+        assertEquals(3, mixer.upgrades().orElseThrow().insert(ItemVariant.of("example:capacity_upgrade"), 3, false));
+        FluidResourceStorage water = (FluidResourceStorage) mixer.storage("water_in").orElseThrow();
+        assertEquals(FluidUnits.fromMillibuckets(32_000), water.capacityDroplets(), "8,000 mB times 4");
+        water.insert(FluidVariant.of("minecraft:water"), FluidUnits.fromMillibuckets(30_000), false);
+
+        ApparatusInstance loaded = engine.createInstance(machine("example:fluid_mixer"), 1, CarrierHostCallbacks.NONE, Optional.empty());
+        loaded.loadTree(mixer.saveTree(1));
+        assertEquals(FluidUnits.fromMillibuckets(30_000), ((FluidResourceStorage) loaded.storage("water_in").orElseThrow()).droplets());
+        assertTrue(loaded.preservedStorages().isEmpty(), "nothing set aside as over capacity: " + loaded.preservedStorages().keySet());
+    }
+
     // ------------------------------------------------------------------------------------------ overclock
 
     private static ApparatusDefinition withOverclock(ApparatusDefinition d, Optional<String> preset, OptionalDouble speed,

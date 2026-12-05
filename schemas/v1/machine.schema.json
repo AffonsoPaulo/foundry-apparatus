@@ -1389,7 +1389,7 @@
           ]
         },
         "limits": {
-          "description": "Caps of the combined effect of the installed upgrades (max_capacity is not active yet). Not to be confused with 'upgrade_limits', which caps how many of one upgrade item the machine holds.",
+          "description": "Caps of the combined effect of the installed upgrades. Not to be confused with 'upgrade_limits', which caps how many of one upgrade item the machine holds.",
           "type": "object",
           "properties": {
             "max_speed": {

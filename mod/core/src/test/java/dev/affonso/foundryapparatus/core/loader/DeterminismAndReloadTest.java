@@ -38,7 +38,7 @@ class DeterminismAndReloadTest {
     void officialPackLoadsWithoutErrorsOrWarnings() throws IOException {
         LoadSnapshot s = startup(copyExamples(temp.resolve("pack"), false));
         assertTrue(notInfo(s).isEmpty(), () -> "unexpected: " + notInfo(s));
-        assertEquals(19, s.startup().entries().size()); // 13 machines, 2 blocks, 4 items
+        assertEquals(20, s.startup().entries().size()); // 13 machines, 2 blocks, 5 items
         assertEquals(5, s.startup().assets().size()); // 2 models, 1 GUI texture, 2 block textures
         assertEquals(15, s.reloadable().recipes().size());
         assertEquals(15, s.reloadable().packFolderRecipeJson().size());
