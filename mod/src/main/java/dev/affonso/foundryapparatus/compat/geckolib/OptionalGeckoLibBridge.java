@@ -13,6 +13,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import software.bernie.geckolib.animatable.GeoAnimatable;
+import software.bernie.geckolib.cache.GeckoLibCache;
 import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
 import software.bernie.geckolib.animation.AnimatableManager;
 import software.bernie.geckolib.animation.AnimationController;
@@ -35,8 +36,12 @@ public final class OptionalGeckoLibBridge implements SkeletalModels.Bridge {
 
     /** One animatable per machine on screen; forgotten with the block entity. */
     private final Map<BlockEntity, Machine> machines = new WeakHashMap<>();
-    /** One renderer per skeletal declaration (model, animations, texture). */
+    /** One model and one renderer per skeletal declaration (model, animations, texture). */
+    private final Map<VisualDefinition.Skeletal, Model> models = new HashMap<>();
     private final Map<VisualDefinition.Skeletal, GeoObjectRenderer<Machine>> renderers = new HashMap<>();
+    /** Declarations whose files GeckoLib did not load, already logged once. */
+    private final Set<VisualDefinition.Skeletal> warned = new java.util.HashSet<>();
+    private static final org.slf4j.Logger LOGGER = org.slf4j.LoggerFactory.getLogger("Foundry Apparatus");
 
     public OptionalGeckoLibBridge() {
     }
@@ -44,7 +49,16 @@ public final class OptionalGeckoLibBridge implements SkeletalModels.Bridge {
     @Override
     public boolean render(BlockEntity machine, VisualDefinition.Skeletal skeletal, String status, Set<String> events, Direction facing,
             PoseStack pose, MultiBufferSource buffers, int light, int overlay, float partialTick) {
-        GeoObjectRenderer<Machine> renderer = renderers.computeIfAbsent(skeletal, s -> new GeoObjectRenderer<>(new Model(s)));
+        Model model = models.computeIfAbsent(skeletal, Model::new);
+        // Checked before drawing: GeckoLib pushes the pose before it looks the model up, so a missing file would leave the
+        // pose stack unbalanced (a crash at the end of the frame). The cache is a map lookup, rebuilt on resource reload.
+        if (!GeckoLibCache.getBakedModels().containsKey(model.model) || !GeckoLibCache.getBakedAnimations().containsKey(model.animations)) {
+            if (warned.add(skeletal)) {
+                LOGGER.warn("GeckoLib has no model '{}' or animations '{}' loaded; the block model is drawn instead", model.model, model.animations);
+            }
+            return false;
+        }
+        GeoObjectRenderer<Machine> renderer = renderers.computeIfAbsent(skeletal, s -> new GeoObjectRenderer<>(model));
         Machine animatable = machines.get(machine);
         if (animatable == null || animatable.skeletal != skeletal) { // a reload with a new declaration starts fresh
             animatable = new Machine(skeletal);
@@ -56,27 +70,24 @@ public final class OptionalGeckoLibBridge implements SkeletalModels.Bridge {
                 animatable.manager().tryTriggerAnimation(CONTROLLER, event);
             }
         }
-        try {
-            pose.pushPose();
-            // Turned about the block's bottom centre like GeckoLib's own block renderer; the object renderer then adds its
-            // (0.5, 0.51, 0.5) offset, so the 0.01 lift is taken back here.
-            pose.translate(0.5, 0, 0.5);
-            switch (facing) {
-                case SOUTH -> pose.mulPose(Axis.YP.rotationDegrees(180));
-                case WEST -> pose.mulPose(Axis.YP.rotationDegrees(90));
-                case EAST -> pose.mulPose(Axis.YP.rotationDegrees(270));
-                case UP -> pose.mulPose(Axis.XP.rotationDegrees(90));
-                case DOWN -> pose.mulPose(Axis.XN.rotationDegrees(90));
-                default -> { }
-            }
-            pose.translate(-0.5, -0.01, -0.5);
-            renderer.render(pose, animatable, buffers, null, null, light, partialTick);
-            return true;
-        } catch (RuntimeException missing) { // the model or animation file is not loaded
-            return false;
-        } finally {
-            pose.popPose();
+        // Drawn on a detached copy of the pose: whatever happens inside GeckoLib, the caller's stack stays balanced.
+        PoseStack local = new PoseStack();
+        local.last().pose().set(pose.last().pose());
+        local.last().normal().set(pose.last().normal());
+        // Turned about the block's bottom centre like GeckoLib's own block renderer; the object renderer then adds its
+        // (0.5, 0.51, 0.5) offset, so the 0.01 lift is taken back here.
+        local.translate(0.5, 0, 0.5);
+        switch (facing) {
+            case SOUTH -> local.mulPose(Axis.YP.rotationDegrees(180));
+            case WEST -> local.mulPose(Axis.YP.rotationDegrees(90));
+            case EAST -> local.mulPose(Axis.YP.rotationDegrees(270));
+            case UP -> local.mulPose(Axis.XP.rotationDegrees(90));
+            case DOWN -> local.mulPose(Axis.XN.rotationDegrees(90));
+            default -> { }
         }
+        local.translate(-0.5, -0.01, -0.5);
+        renderer.render(local, animatable, buffers, null, null, light, partialTick);
+        return true;
     }
 
     /** The client-only animatable of one machine. */
@@ -116,8 +127,8 @@ public final class OptionalGeckoLibBridge implements SkeletalModels.Bridge {
 
     /** Resources straight from the declaration: {@code model} and {@code animations} as written, the texture as a block texture. */
     static final class Model extends GeoModel<Machine> {
-        private final ResourceLocation model;
-        private final ResourceLocation animations;
+        final ResourceLocation model;
+        final ResourceLocation animations;
         private final ResourceLocation texture;
 
         Model(VisualDefinition.Skeletal skeletal) {

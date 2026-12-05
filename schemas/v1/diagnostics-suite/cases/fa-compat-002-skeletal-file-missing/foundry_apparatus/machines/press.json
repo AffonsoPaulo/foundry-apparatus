@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "id": "case:press",
+  "display_name": "Press",
+  "carrier": {
+    "type": "single_block"
+  },
+  "visual": {
+    "skeletal": {
+      "provider": "geckolib",
+      "model": "case:geo/press.geo.json",
+      "animations": "case:animations/press.animation.json",
+      "texture": "minecraft:block/iron_block"
+    }
+  }
+}

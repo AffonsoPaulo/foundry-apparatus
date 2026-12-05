@@ -231,7 +231,7 @@ Four more fields bring a machine to life:
   - the `texture`, like any block texture (`"mypack:block/press"` is `assets/mypack/textures/block/press.png`);
   - which animation loops in each state (`states`) and which plays once on each `play_animation` event (`events`).
 
-  The model turns with the machine's facing the same way GeckoLib's own blocks do. Players without GeckoLib see the `fallback`: `static` (the normal block model, the default) or `animated_parts`. GeckoLib is only needed on players' games, never on the server. When the side loading your pack has no GeckoLib, the validator tells you with a warning ([`FA-COMPAT-001`](/docs/errors/fa-compat-001)), so you know the fallback is what you will see there.
+  The model turns with the machine's facing the same way GeckoLib's own blocks do. Any GeckoLib 4 for Minecraft 1.21.1 works (4.6 or newer). If a file you named is not in your pack, the validator reports it ([`FA-COMPAT-002`](/docs/errors/fa-compat-002)) and players with GeckoLib see the normal block model instead. Players without GeckoLib see the `fallback`: `static` (the normal block model, the default) or `animated_parts`. GeckoLib is only needed on players' games, never on the server. When the side loading your pack has no GeckoLib, the validator tells you with a warning ([`FA-COMPAT-001`](/docs/errors/fa-compat-001)), so you know the fallback is what you will see there.
 
   ```json
   "skeletal": {

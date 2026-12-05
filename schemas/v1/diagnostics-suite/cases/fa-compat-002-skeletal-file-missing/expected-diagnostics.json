@@ -1,0 +1,9 @@
+{
+  "$schema": "../../expected-diagnostics.schema.json",
+  "description": "A GeckoLib model names an animation file that is not in the pack; the fallback is drawn.",
+  "applicability": ["fs", "zip", "browser"],
+  "diagnostics": [
+    {"code": "FA-PF-003", "file": "machines/press.json", "fieldPath": "/id", "suggestion": "Add a recipe targeting 'case:press' or a logic rule."},
+    {"code": "FA-COMPAT-002", "file": "machines/press.json", "fieldPath": "/visual/skeletal/animations", "suggestion": "Add the asset under foundry_apparatus/assets/ or fix the reference."}
+  ]
+}

@@ -87,6 +87,11 @@ public final class ApparatusPartRenderer<T extends ApparatusHostBlockEntity> imp
                 if (bridge.get().render(entity, skeletal.get(), status, events, facing, pose, buffers, light, overlay, partialTick)) {
                     return; // drawn by the provider: no parts on top
                 }
+                // The provider's files are not loaded, and the chunk no longer draws the block model (the render shape
+                // hides it on this client): draw it here, so the machine never turns invisible.
+                var dispatcher = Minecraft.getInstance().getBlockRenderer();
+                dispatcher.getModelRenderer().renderModel(pose.last(), buffers.getBuffer(net.minecraft.client.renderer.ItemBlockRenderTypes.getRenderType(blockState, false)),
+                        blockState, dispatcher.getBlockModel(blockState), 1, 1, 1, light, overlay);
             }
             if (!skeletal.get().fallbackToParts()) {
                 return; // fallback 'static': the block model alone

@@ -471,6 +471,9 @@ public final class DefinitionReader {
         Optional<Identifier> animations = k.identifier("animations", true);
         Optional<Identifier> skeletalTexture = k.identifier("texture", true);
         skeletalTexture.ifPresent(t -> refs.add(new VisualDefinition.AssetReference(t, "texture", k.spanOf("texture"))));
+        // The model and animation files are named by their full path: a missing one is reported like any other asset.
+        skeletalModel.ifPresent(m -> refs.add(new VisualDefinition.AssetReference(m, "file", k.spanOf("model"))));
+        animations.ifPresent(a -> refs.add(new VisualDefinition.AssetReference(a, "file", k.spanOf("animations"))));
         Map<String, String> stateAnimations = new LinkedHashMap<>();
         Map<String, String> eventAnimations = new LinkedHashMap<>();
         k.object("states", false).ifPresent(states -> {

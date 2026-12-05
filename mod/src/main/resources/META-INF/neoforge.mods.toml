@@ -37,6 +37,6 @@ side = "BOTH"
 [[dependencies.${id}]]
 modId = "geckolib"
 type = "optional"
-versionRange = "[4.9,5)"
+versionRange = "[4.6,5)" # every GeckoLib 4 for 1.21.1: the bridge uses only classes present since 4.6
 ordering = "AFTER"
 side = "CLIENT"

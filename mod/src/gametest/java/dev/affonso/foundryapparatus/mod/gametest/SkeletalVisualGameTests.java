@@ -33,6 +33,9 @@ public final class SkeletalVisualGameTests {
         helper.assertTrue(RuntimeSnapshotHolder.active().orElseThrow().snapshot().diagnostics().stream()
                 .anyMatch(d -> d.code().equals("FA-COMPAT-001") && d.location().relativePath().endsWith("skeletal_press.json")),
                 "reported: the provider mod is not installed");
+        helper.assertTrue(RuntimeSnapshotHolder.active().orElseThrow().snapshot().diagnostics().stream()
+                .noneMatch(d -> d.code().equals("FA-COMPAT-002") && d.location().relativePath().endsWith("skeletal_press.json")),
+                "the model and animation files in the pack are found");
         BlockPos pos = new BlockPos(1, 1, 1);
         helper.setBlock(pos, BuiltInRegistries.BLOCK.get(ResourceLocation.parse("fatest:skeletal_press")));
         helper.assertTrue(helper.getBlockState(pos).getRenderShape() == RenderShape.MODEL, "the block model stays");

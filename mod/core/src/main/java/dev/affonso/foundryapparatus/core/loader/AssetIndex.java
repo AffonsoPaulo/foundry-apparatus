@@ -65,6 +65,7 @@ public final class AssetIndex {
             case "model" -> "assets/" + id.namespace() + "/models/" + id.path() + ".json";
             case "texture" -> "assets/" + id.namespace() + "/textures/" + id.path() + ".png";
             case "gui_sprite" -> "assets/" + id.namespace() + "/textures/gui/sprites/" + id.path() + ".png";
+            case "file" -> "assets/" + id.namespace() + "/" + id.path(); // a full path, such as geo/press.geo.json
             default -> throw new IllegalArgumentException("Unknown asset kind: " + kind);
         };
     }
