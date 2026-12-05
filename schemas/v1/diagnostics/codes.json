@@ -1005,8 +1005,8 @@
       "code": "FA-API-010",
       "severity": "ERROR",
       "category": "api",
-      "message": "Binding for resource type '{resourceType}' owned by another mod.",
-      "suggestion": "Only the owning mod may bind '{resourceType}'.",
+      "message": "Binding for resource type '{resourceType}' from '{mod}' was ignored: {reason}.",
+      "suggestion": "A mod may bind only resource types it registered itself, once each; fix the binding in '{mod}'.",
       "docs_slug": "fa-api-010",
       "since": "0.1.0",
       "scope": "mod"

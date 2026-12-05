@@ -1,6 +1,6 @@
 ---
 title: "FA-API-010"
-description: "Binding for resource type '…' owned by another mod."
+description: "Binding for resource type '…' from '…' was ignored: …."
 since: "0.1.0"
 ---
 
@@ -8,6 +8,6 @@ since: "0.1.0"
 
 ## How to fix
 
-Only the owning mod may bind '…'.
+A mod may bind only resource types it registered itself, once each; fix the binding in '…'.
 
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+This comes from an addon's code, not from your pack files: report it to the addon's author.
