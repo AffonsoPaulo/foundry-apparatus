@@ -6,7 +6,9 @@ import java.util.Optional;
 /**
  * The contents of one machine storage of an addon resource type: an amount of at most one substance (a chemical, a kind of
  * mana) up to a capacity. Amounts are never negative; implementations use checked {@code long} arithmetic. Foundry wraps
- * every call: if one throws, only that step is skipped ({@code FA-API-009}).
+ * every call: if one throws, only that step is skipped ({@code FA-API-009}). Foundry enforces the storage's direction for
+ * pipes and players itself: {@link #extract} must always work, because loading saved contents and undoing a failed recipe
+ * empty the storage first.
  */
 public interface ExtensionStorage {
 

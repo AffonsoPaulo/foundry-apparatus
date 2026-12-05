@@ -359,8 +359,8 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
                         }
                     }
                     case "resource_gauge" -> {
-                        if (ResourceTypeDescriptor.FLUID.equals(type) || ResourceTypeDescriptor.ENERGY.equals(type)
-                                || ResourceTypeDescriptor.ITEM.equals(type) || ResourceTypeDescriptor.XP.equals(type)) {
+                        // every type with contents: the native four and addon types (redstone is a signal, not contents)
+                        if (!ResourceTypeDescriptor.REDSTONE.equals(type)) {
                             // an experience gauge keeps its levels per click in the slot field, per shift-click in the limit
                             // field and what players may do in the target field (1 = put in, 2 = take out)
                             int levels = clampLevels(integer(w.params(), "xp_levels").orElse(1));

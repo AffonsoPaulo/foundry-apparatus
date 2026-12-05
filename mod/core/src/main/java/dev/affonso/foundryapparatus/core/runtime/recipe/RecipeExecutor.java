@@ -733,7 +733,7 @@ public final class RecipeExecutor {
             case EnergyResourceStorage energy -> energy.extract(amount, false);
             case XpResourceStorage xp -> xp.extract(amount, false);
             case RedstoneResourceStorage ignored -> 0;
-            case dev.affonso.foundryapparatus.core.runtime.storage.ExtensionResourceStorage ext -> ext.extract(amount, false);
+            case dev.affonso.foundryapparatus.core.runtime.storage.ExtensionResourceStorage ext -> available(s, e) == 0 ? 0 : ext.extract(amount, false); // only the substance the entry names
         };
     }
 

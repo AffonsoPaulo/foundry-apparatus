@@ -101,12 +101,21 @@ public final class ExtensionResourceStorage extends ResourceStorage {
 
     @Override
     public Map<String, Object> toPayload() {
-        if (isEmpty()) {
+        long held = guarded("amount", delegate::amount, -1L);
+        if (held < 0) {
+            return lastPayload; // the addon failed: keep what was saved last rather than nothing
+        }
+        if (held == 0) {
             lastPayload = null;
             return null;
         }
         Map<String, Object> contents = guarded("encode", () -> codec.encode(delegate), null);
-        if (contents == null) {
+        Optional<String> bad = contents == null ? Optional.empty() : unsupported(contents);
+        if (bad.isPresent()) {
+            ExtensionDispatch.defaultFaultSink().accept(new ExtensionDispatch.Fault(owner, resourceTypeId(),
+                    "encode of storage '" + storageId() + "': " + bad.get()));
+        }
+        if (contents == null || bad.isPresent()) {
             return lastPayload; // the codec failed: keep what was saved last rather than nothing
         }
         Map<String, Object> payload = new LinkedHashMap<>();
@@ -124,7 +133,9 @@ public final class ExtensionResourceStorage extends ResourceStorage {
      *         untouched in {@code preserved_storages}
      */
     public boolean read(Map<String, Object> payload) {
-        clear();
+        if (!clear()) {
+            return false; // the addon kept some contents: decoding on top would duplicate them
+        }
         if (payload == null || payload.isEmpty()) {
             return true;
         }
@@ -139,8 +150,7 @@ public final class ExtensionResourceStorage extends ResourceStorage {
             return false;
         }
         lastPayload = new LinkedHashMap<>(payload);
-        mutated();
-        return true;
+        return true; // like native storages, loading does not notify the listener
     }
 
     /** Transactions restore their own snapshots through here; an unreadable snapshot leaves the storage empty. */
@@ -150,10 +160,44 @@ public final class ExtensionResourceStorage extends ResourceStorage {
         return null;
     }
 
-    private void clear() {
+    /** Empties the storage; {@code false} (and a fault) when the addon kept something. */
+    private boolean clear() {
         long held = amount();
         if (held > 0) {
             guarded("extract", () -> delegate.extract(held, false), 0L);
         }
+        if (amount() > 0) {
+            ExtensionDispatch.defaultFaultSink().accept(new ExtensionDispatch.Fault(owner, resourceTypeId(),
+                    "storage '" + storageId() + "' could not be emptied before loading; its saved contents were kept aside"));
+            return false;
+        }
+        return true;
+    }
+
+    /** What the save can't hold, or empty: values must be text, booleans, numbers, maps and same-kind lists. */
+    static Optional<String> unsupported(Object value) {
+        return switch (value) {
+            case null -> Optional.of("a null value");
+            case String s -> Optional.empty();
+            case Boolean b -> Optional.empty();
+            case Integer i -> Optional.empty();
+            case Long l -> Optional.empty();
+            case Double d -> Optional.empty();
+            case Float f -> Optional.empty();
+            case Short s -> Optional.empty();
+            case Byte b -> Optional.empty();
+            case Map<?, ?> map -> map.entrySet().stream().map(e -> e.getKey() == null ? Optional.of("a null key")
+                    : unsupported(e.getValue())).flatMap(Optional::stream).findFirst();
+            case java.util.List<?> list -> {
+                Optional<String> inner = list.stream().map(ExtensionResourceStorage::unsupported).flatMap(Optional::stream).findFirst();
+                if (inner.isPresent()) {
+                    yield inner;
+                }
+                long kinds = list.stream().map(Object::getClass).map(c -> Map.class.isAssignableFrom(c) ? Map.class
+                        : java.util.List.class.isAssignableFrom(c) ? java.util.List.class : c).distinct().count();
+                yield kinds > 1 ? Optional.of("a list mixing kinds of values") : Optional.empty();
+            }
+            default -> Optional.of("a value of type " + value.getClass().getName());
+        };
     }
 }

@@ -1178,6 +1178,8 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
                 case ENERGY -> graphics.blitSprite(sprite("energy", style.fillSprite()), x + 1, y + 1, w.width() - 2, w.height() - 2);
                 case ITEM -> graphics.blitSprite(sprite("item_bar", style.fillSprite()), x + 1, y + 1, w.width() - 2, w.height() - 2);
                 case XP -> graphics.blitSprite(sprite("xp_bar", style.fillSprite()), x + 1, y + 1, w.width() - 2, w.height() - 2);
+                // addon contents: the generic bar, which the layout's fill_sprite can replace with the addon's look
+                case ADDON -> graphics.blitSprite(sprite("item_bar", style.fillSprite()), x + 1, y + 1, w.width() - 2, w.height() - 2);
             }
             graphics.disableScissor();
         }

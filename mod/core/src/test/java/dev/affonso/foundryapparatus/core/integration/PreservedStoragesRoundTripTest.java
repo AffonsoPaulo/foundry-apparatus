@@ -269,4 +269,58 @@ class PreservedStoragesRoundTripTest {
             }
         };
     }
+
+    @Test
+    void aCodecReturningValuesTheSaveCannotHoldKeepsTheLastGoodSave() {
+        List<ExtensionDispatch.Fault> faults = new ArrayList<>();
+        ExtensionDispatch.defaultFaultSink(faults::add);
+        boolean[] broken = {false};
+        ResourceCodec codec = new ResourceCodec() {
+            @Override
+            public int version() {
+                return 1;
+            }
+
+            @Override
+            public Map<String, Object> encode(ExtensionStorage storage) {
+                Map<String, Object> m = new LinkedHashMap<>();
+                m.put("amount", broken[0] ? (Object) Optional.of(storage.amount()) : (Object) storage.amount());
+                return m;
+            }
+
+            @Override
+            public boolean decode(ExtensionStorage target, Map<String, Object> contents, int version) {
+                return true;
+            }
+        };
+        ExtensionResourceStorage s = new ExtensionResourceStorage("mana", MANA,
+                dev.affonso.foundryapparatus.core.model.StorageSlotSpec.Direction.BOTH, "manamod", new ManaStorage(100), codec);
+        s.insert(Optional.empty(), 10, false);
+        Map<String, Object> good = s.toPayload();
+        assertEquals(Map.of("amount", 10L), good.get("contents"));
+        broken[0] = true;
+        s.insert(Optional.empty(), 5, false);
+        assertEquals(good, s.toPayload());
+        assertEquals(1, faults.size());
+        assertTrue(faults.get(0).detail().contains("java.util.Optional"), faults.get(0).detail());
+    }
+
+    @Test
+    void contentsAreNotLoadedOnTopOfWhatTheAddonWouldNotGiveUp() {
+        install(true, false);
+        List<ExtensionDispatch.Fault> faults = new ArrayList<>();
+        ExtensionDispatch.defaultFaultSink(faults::add);
+        ManaStorage stubborn = new ManaStorage(100) {
+            @Override
+            public long extract(long n, boolean simulate) {
+                return 0; // ignores the storage contract
+            }
+        };
+        stubborn.insert(Optional.empty(), 30, false);
+        ExtensionResourceStorage s = new ExtensionResourceStorage("mana", MANA,
+                dev.affonso.foundryapparatus.core.model.StorageSlotSpec.Direction.IN, "manamod", stubborn, manaCodec());
+        assertFalse(s.read(Map.of("addon_type", "manamod:mana", "codec_version", 1, "contents", Map.of())));
+        assertEquals(30, s.amount());
+        assertEquals(1, faults.size());
+    }
 }

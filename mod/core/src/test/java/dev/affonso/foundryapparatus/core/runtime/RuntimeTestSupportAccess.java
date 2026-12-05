@@ -42,7 +42,11 @@ public final class RuntimeTestSupportAccess {
 
     /** An example machine with one more storage. */
     public static ApparatusDefinition withExtraStorage(String machineId, String storageId, Identifier type, long capacity) {
-        ApparatusDefinition def = machine(machineId);
+        return withExtraStorage(machine(machineId), storageId, type, capacity);
+    }
+
+    /** A machine with one more storage. */
+    public static ApparatusDefinition withExtraStorage(ApparatusDefinition def, String storageId, Identifier type, long capacity) {
         List<StorageSlotSpec> storages = new ArrayList<>(def.storages());
         storages.add(StorageSlotSpec.of(storageId, type, capacity, StorageSlotSpec.Direction.BOTH, List.of(), def.storages().get(0).span()));
         return new ApparatusDefinition(def.header(), def.previousIds(), def.displayName(), def.carrier(), storages, def.onBreak(),
