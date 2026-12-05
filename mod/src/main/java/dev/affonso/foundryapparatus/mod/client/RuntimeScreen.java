@@ -290,7 +290,7 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
                     sound();
                     return true;
                 }
-                int face = SidePanel.faceAt(x, y, w.x(), grid(w), w.width(), gridHeight(w));
+                int face = SidePanel.faceAt(x, y, w.x(), grid(w), w.width(), gridHeight(w), panelOptions(w));
                 if (face < 0) {
                     return false;
                 }
@@ -487,6 +487,64 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
             }
             case MACHINE -> colors.sideTab();
         };
+    }
+
+    private static SidePanel.Options panelOptions(MenuLayout.Widget w) {
+        return SidePanel.Options.decode(w.direction(), w.icon(), w.tooltip());
+    }
+
+    /** The storage colour shown next to the name: the selected storage's, or none when the faces mix storages. */
+    private int indicatorColor() {
+        return switch (grouping) {
+            case STORAGE -> storageColor(selectedStorage) & 0xFFFFFF;
+            case TYPE -> {
+                List<SideGrouping.Member> group = group();
+                yield group.size() == 1 ? storageColor(group.get(0).id()) & 0xFFFFFF : -1;
+            }
+            case MACHINE -> -1;
+        };
+    }
+
+    /**
+     * What a face shows inside its cell, read from the client's own world (no packet): the block next to that side of
+     * the machine ({@code neighbor}, turned with the machine) or the machine's own face ({@code machine_face}).
+     */
+    private SidePanel.FacePicture facePicture(int face, String content) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || menu.pos() == null) {
+            return null;
+        }
+        net.minecraft.core.BlockPos pos = menu.pos();
+        net.minecraft.world.level.block.state.BlockState machine = mc.level.getBlockState(pos);
+        net.minecraft.core.Direction front = machine.getBlock() instanceof dev.affonso.foundryapparatus.mod.block.SingleApparatusBlock b
+                ? b.front(machine) : net.minecraft.core.Direction.NORTH;
+        net.minecraft.core.Direction side = null;
+        for (net.minecraft.core.Direction d : net.minecraft.core.Direction.values()) {
+            if (dev.affonso.foundryapparatus.mod.block.Faces.relative(front, d).name().equals(SidePanel.FACES[face])) {
+                side = d;
+            }
+        }
+        if (side == null) {
+            return null;
+        }
+        net.minecraft.core.BlockPos at = content.equals("neighbor") ? pos.relative(side) : pos;
+        net.minecraft.world.level.block.state.BlockState state = mc.level.getBlockState(at);
+        if (state.isAir()) {
+            return null;
+        }
+        var shaper = mc.getBlockRenderer().getBlockModelShaper();
+        net.minecraft.client.renderer.texture.TextureAtlasSprite sprite = shaper.getParticleIcon(state);
+        int tint = 0xFFFFFF;
+        var quads = shaper.getBlockModel(state).getQuads(state, content.equals("neighbor") ? side.getOpposite() : side,
+                net.minecraft.util.RandomSource.create(42L));
+        if (!quads.isEmpty()) {
+            var quad = quads.get(0);
+            sprite = quad.getSprite();
+            if (quad.isTinted()) {
+                tint = mc.getBlockColors().getColor(state, mc.level, at, quad.getTintIndex()) & 0xFFFFFF;
+            }
+        }
+        return new SidePanel.FacePicture(sprite, tint);
     }
 
     /** What each face shows for the selected group: its colour and the direction glyph ({@code NONE}: no glyph). */
@@ -737,8 +795,10 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
                         colors.status(menu.status().state()) & 0xFFFFFF);
                 case SIDE_CONFIG_PANEL -> {
                     if (!selectedStorage.isEmpty()) {
+                        SidePanel.Options options = panelOptions(w);
                         SidePanel.render(graphics, font, this::sprite, wx, topPos + grid(w), w.width(), gridHeight(w), wy,
-                                groupName(selectedStorage).getString(), colors, faces());
+                                groupName(selectedStorage).getString(), indicatorColor(), colors, faces(), options,
+                                f -> facePicture(f, options.content()));
                         autoButtons(graphics, w, mouseX - leftPos, mouseY - topPos);
                     }
                 }
@@ -958,7 +1018,7 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
                                         autoOn(toggle == 1) ? "gui.foundry_apparatus.side.on" : "gui.foundry_apparatus.side.off")),
                                 Component.translatable("gui.foundry_apparatus.side.auto_" + key + ".hint").withStyle(ChatFormatting.GRAY));
                     }
-                    int face = SidePanel.faceAt(mouseX - leftPos, mouseY - topPos, w.x(), grid(w), w.width(), gridHeight(w));
+                    int face = SidePanel.faceAt(mouseX - leftPos, mouseY - topPos, w.x(), grid(w), w.width(), gridHeight(w), panelOptions(w));
                     yield face < 0 || selectedStorage.isEmpty() ? List.of() : faceTooltip(face);
                 }
                 default -> List.of();

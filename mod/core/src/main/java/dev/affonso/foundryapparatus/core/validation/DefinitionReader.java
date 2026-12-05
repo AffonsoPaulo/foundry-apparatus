@@ -620,12 +620,64 @@ public final class DefinitionReader {
                 w.domain("height", String.valueOf(wh.getAsLong()), "at least " + SIDE_PANEL_WITH_AUTO_BUTTONS
                         + " so the Eject and Pull buttons fit below the faces (or set params.auto_buttons to 'none')");
             }
+            if (type.map(t -> t.toString().equals("foundry_apparatus:side_config_panel")).orElse(false)) {
+                sidePanelParams(w, params);
+            }
             if (id.isPresent() && type.isPresent() && x.isPresent() && y.isPresent() && ww.isPresent() && wh.isPresent()) {
                 widgets.add(new GuiWidgetDefinition(id.get(), type.get(), (int) x.getAsLong(), (int) y.getAsLong(),
                         (int) ww.getAsLong(), (int) wh.getAsLong(), binding, params, style, w.object().span()));
             }
         }
         return widgets;
+    }
+
+    private static final List<String> PANEL_FACES = List.of("front", "back", "left", "right", "top", "bottom");
+
+    /** The side panel's own rules: {@code free} needs a position for every face, {@code icon} needs {@code face_icons}. */
+    private static void sidePanelParams(ObjectReader w, JsonObject params) {
+        boolean free = params.get("layout").orElse(null) instanceof JsonString l && l.value().equals("free");
+        Optional<String> positions = params.get("face_positions").filter(v -> v instanceof JsonString).map(v -> ((JsonString) v).value());
+        if (free) {
+            String problem = facePositionsProblem(positions.orElse(""));
+            if (problem != null) {
+                w.domain("params", "'face_positions'", "with layout 'free', every face placed as 'front:x,y;back:x,y;…' (" + problem + ")");
+            }
+        } else if (positions.isPresent()) {
+            w.domain("params", "'face_positions'", "only with layout 'free'; it has no effect otherwise");
+        }
+        boolean icon = params.get("face_content").orElse(null) instanceof JsonString c && c.value().equals("icon");
+        if (icon && params.get("face_icons").isEmpty()) {
+            w.domain("params", "'face_content'", "'icon' together with face_icons, the sprite prefix ('<prefix>front', '<prefix>back'…)");
+        }
+    }
+
+    /** Null when the text places all six faces at 0–512, else what is wrong. */
+    static String facePositionsProblem(String text) {
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        for (String entry : text.split(";")) {
+            if (entry.isBlank()) {
+                continue;
+            }
+            String[] kv = entry.trim().split(":");
+            String face = kv[0].trim().toLowerCase(Locale.ROOT);
+            if (kv.length != 2 || !PANEL_FACES.contains(face)) {
+                return "'" + entry.trim() + "' is not face:x,y";
+            }
+            String[] n = kv[1].split(",");
+            try {
+                if (n.length != 2 || Integer.parseInt(n[0].trim()) < 0 || Integer.parseInt(n[1].trim()) < 0
+                        || Integer.parseInt(n[0].trim()) > 512 || Integer.parseInt(n[1].trim()) > 512) {
+                    return "'" + entry.trim() + "' needs two numbers from 0 to 512";
+                }
+            } catch (NumberFormatException e) {
+                return "'" + entry.trim() + "' needs two numbers from 0 to 512";
+            }
+            if (!seen.add(face)) {
+                return "'" + face + "' placed twice";
+            }
+        }
+        List<String> missing = PANEL_FACES.stream().filter(f -> !seen.contains(f)).toList();
+        return missing.isEmpty() ? null : "missing " + String.join(", ", missing);
     }
 
     private Optional<GuiPanelDefinition> guiPanel(ObjectReader p, Set<String> widgetIds, Set<String> panelIds) {

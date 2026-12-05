@@ -215,7 +215,10 @@
           "x": 61,
           "y": 14,
           "width": 54,
-          "height": 66
+          "height": 66,
+          "params": {
+            "indicator": "name"
+          }
         }
       ]
     }

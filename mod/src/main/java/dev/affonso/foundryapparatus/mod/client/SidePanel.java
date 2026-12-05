@@ -31,15 +31,79 @@ final class SidePanel {
     /** The storage name is drawn this far above the widget. */
     static final int HEADING = 10;
 
+    /** The vertical cross: back below bottom. */
+    private static final int[][] CROSS = {{1, 1}, {1, 3}, {0, 1}, {2, 1}, {1, 0}, {1, 2}};
+
     private SidePanel() {
     }
 
-    private static int gridX(int x, int width) {
-        return x + (width - GRID) / 2;
+    /**
+     * How the author set the panel up ({@code side_config_panel} parameters), decoded from the widget.
+     *
+     * @param content what each face shows: {@code neighbor}, {@code letter}, {@code machine_face}, {@code icon} or {@code none}
+     * @param cells each face's top-left corner in the grid, in pixels, in {@link #FACES} order
+     * @param showName whether the storage's name is drawn above the faces
+     * @param indicator how the storage's colour is shown next to its name: {@code none}, {@code square} or {@code name}
+     * @param iconPrefix sprite prefix for {@code icon} faces ({@code <prefix><face>})
+     * @param title an optional title above the name
+     */
+    record Options(String content, int[][] cells, int gridWidth, int gridHeight, boolean showName, String indicator, String iconPrefix,
+            String title) {
+
+        static final Options DEFAULT = decode("", "", "");
+
+        /** From the widget's encoded options ({@code c=…;l=…;s=…;i=…;p=…}), icon prefix and title. */
+        static Options decode(String encoded, String iconPrefix, String title) {
+            java.util.Map<String, String> o = new java.util.HashMap<>();
+            for (String part : encoded.split(";")) {
+                int eq = part.indexOf('=');
+                if (eq > 0) {
+                    o.put(part.substring(0, eq), part.substring(eq + 1));
+                }
+            }
+            int[][] cells = new int[6][2];
+            String layout = o.getOrDefault("l", "mekanism");
+            int[][] grid = layout.equals("cross") ? CROSS : CELLS;
+            for (int i = 0; i < 6; i++) {
+                cells[i][0] = grid[i][0] * PITCH;
+                cells[i][1] = grid[i][1] * PITCH;
+            }
+            if (layout.equals("free") && o.containsKey("p")) {
+                String[] n = o.get("p").split(",");
+                for (int i = 0; i < 6 && 2 * i + 1 < n.length; i++) {
+                    cells[i][0] = parse(n[2 * i]);
+                    cells[i][1] = parse(n[2 * i + 1]);
+                }
+            }
+            int w = 0;
+            int h = 0;
+            for (int[] c : cells) {
+                w = Math.max(w, c[0] + PITCH);
+                h = Math.max(h, c[1] + PITCH);
+            }
+            return new Options(o.getOrDefault("c", "neighbor"), cells, w, h, !"0".equals(o.get("s")), o.getOrDefault("i", "none"),
+                    iconPrefix, title);
+        }
+
+        private static int parse(String s) {
+            try {
+                return Math.max(0, Math.min(512, Integer.parseInt(s.trim())));
+            } catch (NumberFormatException e) {
+                return 0;
+            }
+        }
     }
 
-    private static int gridY(int y, int height) {
-        return y + Math.max(0, (height - GRID) / 2);
+    /** What a face draws inside its coloured cell: a sprite from the block atlas, with a tint (white for none). */
+    record FacePicture(TextureAtlasSprite sprite, int tint) {
+    }
+
+    private static int gridX(int x, int width, Options o) {
+        return x + (width - o.gridWidth()) / 2;
+    }
+
+    private static int gridY(int y, int height, Options o) {
+        return y + Math.max(0, (height - o.gridHeight()) / 2);
     }
 
     /** What one face shows: its colour ({@code 0xRRGGBB}) and the direction glyph ({@code IN}, {@code OUT}, {@code BOTH}, {@code NONE}). */
@@ -49,25 +113,71 @@ final class SidePanel {
     /** Draws the group's name above the widget and its six faces, each in its colour with its direction glyph. */
     static void render(GuiGraphics graphics, Font font, BiFunction<String, String, ResourceLocation> sprites, int x, int y, int width,
             int height, String name, ThemeColors colors, List<Face> faces) {
-        render(graphics, font, sprites, x, y, width, height, y, name, colors, faces);
+        render(graphics, font, sprites, x, y, width, height, y, name, -1, colors, faces, Options.DEFAULT, f -> null);
     }
 
-    /** As above, with the name drawn above {@code headingY} instead of above the grid's area. */
+    /**
+     * As above, with the name drawn above {@code headingY}, the storage colour for the indicator ({@code -1} when the
+     * faces mix storages), the author's options and what each face shows inside its cell.
+     */
     static void render(GuiGraphics graphics, Font font, BiFunction<String, String, ResourceLocation> sprites, int x, int y, int width,
-            int height, int headingY, String name, ThemeColors colors, List<Face> faces) {
-        String fitted = font.plainSubstrByWidth(name, Math.max(8, width));
-        graphics.drawString(font, fitted, x + (width - font.width(fitted)) / 2, headingY - HEADING, colors.title(), false);
-        int gx = gridX(x, width);
-        int gy = gridY(y, height);
+            int height, int headingY, String name, int nameColor, ThemeColors colors, List<Face> faces, Options options,
+            java.util.function.IntFunction<FacePicture> pictures) {
+        int line = headingY - HEADING;
+        if (!options.title().isEmpty()) {
+            String title = font.plainSubstrByWidth(options.title(), Math.max(8, width));
+            graphics.drawString(font, title, x + (width - font.width(title)) / 2, line - (options.showName() ? font.lineHeight + 1 : 0),
+                    colors.title(), false);
+        }
+        if (options.showName()) {
+            boolean square = options.indicator().equals("square") && nameColor >= 0;
+            String fitted = font.plainSubstrByWidth(name, Math.max(8, width - (square ? 10 : 0)));
+            int textWidth = font.width(fitted) + (square ? 10 : 0);
+            int tx = x + (width - textWidth) / 2;
+            if (square) {
+                graphics.fill(tx, line, tx + 7, line + 7, 0xFF000000 | nameColor);
+                tx += 10;
+            }
+            int color = options.indicator().equals("name") && nameColor >= 0 ? 0xFF000000 | nameColor : colors.title();
+            graphics.drawString(font, fitted, tx, line, color, false);
+        }
+        int gx = gridX(x, width, options);
+        int gy = gridY(y, height, options);
         ResourceLocation face = sprites.apply("face", "");
         for (int i = 0; i < FACES.length && i < faces.size(); i++) {
-            int cx = gx + CELLS[i][0] * PITCH + 1;
-            int cy = gy + CELLS[i][1] * PITCH + 1;
+            int cx = gx + options.cells()[i][0] + 1;
+            int cy = gy + options.cells()[i][1] + 1;
             Face f = faces.get(i);
             int tint = f.color();
             graphics.setColor(((tint >> 16) & 0xFF) / 255f, ((tint >> 8) & 0xFF) / 255f, (tint & 0xFF) / 255f, 1f);
             graphics.blitSprite(face, cx, cy, CELL, CELL);
             graphics.setColor(1f, 1f, 1f, 1f);
+            switch (options.content()) {
+                case "neighbor", "machine_face" -> {
+                    FacePicture picture = pictures.apply(i);
+                    if (picture != null) {
+                        int t = picture.tint();
+                        graphics.setColor(((t >> 16) & 0xFF) / 255f, ((t >> 8) & 0xFF) / 255f, (t & 0xFF) / 255f, 1f);
+                        graphics.blit(cx + 2, cy + 2, 0, CELL - 4, CELL - 4, picture.sprite());
+                        graphics.setColor(1f, 1f, 1f, 1f);
+                    }
+                }
+                case "icon" -> {
+                    ResourceLocation icon = ResourceLocation.tryParse(options.iconPrefix() + FACES[i].toLowerCase(Locale.ROOT));
+                    if (icon != null) {
+                        graphics.blitSprite(icon, cx, cy, CELL, CELL);
+                    }
+                }
+                case "letter" -> {
+                    String letter = Component.translatable("gui.foundry_apparatus.face." + FACES[i].toLowerCase(Locale.ROOT)).getString();
+                    letter = letter.isEmpty() ? "?" : letter.substring(0, 1).toUpperCase(Locale.ROOT);
+                    graphics.drawString(font, letter, cx + (CELL - font.width(letter)) / 2, cy + (CELL - font.lineHeight) / 2 + 1,
+                            0xFFFFFFFF, true);
+                    continue; // the letter takes the glyph's place
+                }
+                default -> {
+                }
+            }
             if (!f.glyph().equals("NONE")) {
                 ResourceLocation glyph = sprites.apply("mode_" + f.glyph().toLowerCase(Locale.ROOT), "");
                 TextureAtlasSprite atlas = Minecraft.getInstance().getGuiSprites().getSprite(glyph);
@@ -80,11 +190,15 @@ final class SidePanel {
 
     /** The face under the point, or {@code -1}. */
     static int faceAt(double mx, double my, int x, int y, int width, int height) {
-        int gx = gridX(x, width);
-        int gy = gridY(y, height);
+        return faceAt(mx, my, x, y, width, height, Options.DEFAULT);
+    }
+
+    static int faceAt(double mx, double my, int x, int y, int width, int height, Options options) {
+        int gx = gridX(x, width, options);
+        int gy = gridY(y, height, options);
         for (int i = 0; i < FACES.length; i++) {
-            int cx = gx + CELLS[i][0] * PITCH + 1;
-            int cy = gy + CELLS[i][1] * PITCH + 1;
+            int cx = gx + options.cells()[i][0] + 1;
+            int cy = gy + options.cells()[i][1] + 1;
             if (mx >= cx && my >= cy && mx < cx + CELL && my < cy + CELL) {
                 return i;
             }

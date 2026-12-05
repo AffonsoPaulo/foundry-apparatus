@@ -176,6 +176,59 @@ widget's height, so the widget must be at least 66 pixels tall; the validator re
 
 Put one `side_config_button` per storage (each with its storage's color from `storage_styles`) and you have a side configuration like Industrial Foregoing. A button opens the configuration for its storage's group, as set by [`side_config_group`](/docs/the-basics/sides-and-automation#one-tab-per-storage-or-one-for-the-whole-machine): with the default `type`, one button per kind of resource is enough, like Mekanism.
 
+### What the faces show
+
+Each face of the panel is a small square in the color of its mode. By default it also shows the block that is next to that side of the machine in the world, like Mekanism: the pipe on the back, the dirt below, the other machine on the left. The picture turns with the machine, so "left" is always the machine's left. It is read from the player's own world, so it costs no extra network traffic and updates on its own when a block changes.
+
+Change what the faces show with `face_content` in `params`:
+
+| `face_content` | Each face shows |
+| --- | --- |
+| `neighbor` | The block next to that side (the default) |
+| `machine_face` | The machine's own texture on that side |
+| `letter` | The first letter of the face's name (F, B, L, R, T, B) |
+| `icon` | Your own sprite: `face_icons` is a prefix, and the face adds its name, as in `mypack:side/front` |
+| `none` | Only the color and the mode arrow |
+
+```json
+"params": {
+  "face_content": "icon",
+  "face_icons": "mypack:side/"
+}
+```
+
+### Arranging the faces
+
+`layout` decides where the six faces go:
+
+- `mekanism` (the default): a cross with the back in the bottom-right corner, so it fits in three rows.
+- `cross`: the unfolded cube, with the back below the bottom.
+- `free`: you place each face yourself with `face_positions`, in pixels from the top-left of the grid. Every face must be placed:
+
+```json
+"params": {
+  "layout": "free",
+  "face_positions": "top:18,0;left:0,18;front:18,18;right:36,18;bottom:18,36;back:54,36"
+}
+```
+
+### Title, name and color
+
+The storage's name is drawn above the faces. Three more options shape that area:
+
+- `show_name`: `false` hides the name.
+- `indicator`: how the storage's [color](#storage-names-and-colors) is shown next to the name: `none` (the default), `square` (a small square before the name) or `name` (the name itself in that color).
+- `title`: a line of your own above the name, such as `"Items Config"`.
+
+```json
+"params": {
+  "title": "Items Config",
+  "indicator": "square"
+}
+```
+
+Using `face_positions` without `"free"`, `"free"` without every face, or `"icon"` without `face_icons` is reported by the validator.
+
 ## The automatic side buttons
 
 When a machine lets players [configure its sides](/docs/the-basics/sides-and-automation#letting-players-choose) and your screen places no `side_config_panel` of its own, the screen gets the standard one by itself. It is built from the same pieces as this page: a column of `side_config_button` [tabs](/docs/digging-deeper/styles-and-themes#buttons-and-tabs) under the right edge (one per group of [`side_config_group`](/docs/the-basics/sides-and-automation#one-tab-per-storage-or-one-for-the-whole-machine), in its color) and a panel with the six faces that opens beside them.
