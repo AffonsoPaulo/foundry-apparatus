@@ -1,0 +1,114 @@
+---
+title: Logic
+description: Every trigger, condition and action a machine's logic can use (foundry_apparatus/logic/*.json, or the "logic" of a machine), read straight from the official schema.
+since: 0.1.0
+---
+
+Logic makes a machine react: when something happens (a **trigger**), and if some checks pass (the **conditions**), it does something (the **actions**). It can live in its own file in `foundry_apparatus/logic/` (machines point at it with `logic_refs`), or directly inside a machine file as `"logic": { ... }`. These tables are generated from the official schema, [`logic.schema.json`](/schemas/v1/logic.schema.json).
+
+<Callout type="warn">
+  Logic is accepted and fully validated in this version, so you can write and check it today. Machines start running it in a later release; until then, the validator reports `FA-COMPAT-006` (information only) on each `logic`.
+</Callout>
+
+## A first rule
+
+This rule adds 10 to the machine's [`heat` variable](/docs/the-basics/machines#variables) every time it finishes a recipe:
+
+```json
+{
+  "schema_version": 1,
+  "id": "mypack:heat_rules",
+  "rules": [
+    {
+      "id": "heat_up",
+      "trigger": {
+        "type": "foundry_apparatus:recipe_completed"
+      },
+      "actions": [
+        {
+          "type": "foundry_apparatus:add_variable",
+          "params": {
+            "variable": "heat",
+            "amount": 10
+          }
+        }
+      ]
+    }
+  ]
+}
+```
+
+Every entry is written the same way: a `type`, and its `params` when it has any. You can drop the `foundry_apparatus:` part of a built-in type (`"recipe_completed"`), but the full name is clearer.
+
+## Fields every file has
+
+<SchemaFields file="common.schema.json" def="definition_header" />
+
+## Rules
+
+A logic file has either `rules` or a `node_graph`, never both. Each rule is one trigger, its conditions and its actions:
+
+<SchemaFields file="logic.schema.json" def="rule" />
+
+Each action of `actions` and `else_actions` can also carry two fields next to `type`:
+
+- `delay`: ticks to wait before this action runs. Above `6000` ticks (5 minutes) the validator warns with [`FA-PF-012`](/docs/errors/fa-pf-012), because a server may refuse longer waits.
+- `id`: a name for the action, unique within its list (`a-z`, `0-9` and `_`, up to 32 characters). Give one to every delayed action: if you later reorder the list, a wait that was already running still finds the right action.
+
+```json
+{
+  "id": "smoke_after_work",
+  "trigger": {
+    "type": "foundry_apparatus:recipe_completed"
+  },
+  "cooldown_ticks": 40,
+  "actions": [
+    {
+      "id": "smoke",
+      "delay": 20,
+      "type": "foundry_apparatus:spawn_particles",
+      "params": {
+        "particle": "minecraft:smoke",
+        "count": 8
+      }
+    }
+  ]
+}
+```
+
+## Node graphs
+
+A node graph says the same thing as rules, as boxes joined by arrows, which visual editors can draw. Use the `foundry_apparatus:delay` action node to wait between two steps.
+
+<SchemaFields file="logic.schema.json" def="node_graph" />
+
+Each node:
+
+<SchemaFields file="logic.schema.json" def="node" />
+
+## Values you will meet
+
+- **Positions** (`offset`) are `[dx, dy, dz]`: whole numbers from `-32` to `32`, counted from the machine and turned with it, so `[0, 0, 1]` is always the block in front. The server may refuse positions farther than its [`logic.max_action_radius`](/docs/digging-deeper/configuration) (8 by default).
+- **Areas** (`area`) are a cube around a point:
+
+<SchemaFields file="common.schema.json" def="area" />
+
+- **Comparisons** (`op`) are `eq`, `ne`, `lt`, `le`, `gt` or `ge` (equal, not equal, less than, less or equal, greater than, greater or equal). Only `eq` and `ne` work on `boolean` and `string` variables.
+- **Reading a variable**: most numbers, and the `value` of `set_variable` and `variable_compare`, can be `{"var": "heat"}` instead of a fixed value.
+- **Anchors** (`anchor`) say what positions are counted from: `machine` (the default), `target` (what the player aimed at) or `holder` (the player carrying an [item machine](/docs/the-basics/item-machines), item machines only).
+
+## Triggers
+
+Some triggers only make sense for some machine shapes: an item machine has no neighbors, a single block is never "formed". Using one on the wrong shape is reported as [`FA-SCH-002`](/docs/errors/fa-sch-002).
+
+<LogicVocabulary kind="trigger" />
+
+## Conditions
+
+<LogicVocabulary kind="condition" />
+
+## Actions
+
+Actions that change the world around the machine (placing or breaking blocks, hurting entities, explosions) run with the identity of the machine's owner, and do nothing when the machine has no owner. Particles, sounds and animations only show on the players' screens and are never saved.
+
+<LogicVocabulary kind="action" />

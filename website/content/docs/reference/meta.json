@@ -4,6 +4,7 @@
     "machine-schema",
     "recipe-schema",
     "gui-schema",
+    "logic-schema",
     "block-schema",
     "item-schema",
     "creative-tab-schema",

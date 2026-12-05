@@ -6,6 +6,7 @@ import { Tab, Tabs } from 'fumadocs-ui/components/tabs';
 import type { MDXComponents } from 'mdx/types';
 import { DiagnosticFacts, ErrorIndex } from './diagnostics';
 import { SchemaFields } from './schema-fields';
+import { LogicVocabulary } from './logic-vocabulary';
 
 export function getMDXComponents(components?: MDXComponents) {
   return {
@@ -21,6 +22,7 @@ export function getMDXComponents(components?: MDXComponents) {
     DiagnosticFacts,
     ErrorIndex,
     SchemaFields,
+    LogicVocabulary,
     ...components,
   } satisfies MDXComponents;
 }
