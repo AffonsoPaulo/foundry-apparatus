@@ -40,11 +40,20 @@ public sealed interface CarrierDefinition
     }
 
     /** A machine occupying one block. */
+    /** Which way a placed machine's front looks: at the player, away from them, out of the clicked face, or always north. */
+    enum PlacementFacing { PLAYER, AWAY, CLICKED_FACE, FIXED }
+
     record SingleBlockCarrier(
             BlockPhysicalProperties properties,
             RotationMode rotation,
             Map<RelativeFace, SideMode> defaultSides,
-            boolean allowPlayerSideConfig) implements CarrierDefinition {
+            boolean allowPlayerSideConfig,
+            PlacementFacing placementFacing) implements CarrierDefinition {
+
+        public SingleBlockCarrier(BlockPhysicalProperties properties, RotationMode rotation, Map<RelativeFace, SideMode> defaultSides,
+                boolean allowPlayerSideConfig) {
+            this(properties, rotation, defaultSides, allowPlayerSideConfig, PlacementFacing.PLAYER);
+        }
 
         public SingleBlockCarrier {
             EnumMap<RelativeFace, SideMode> copy = new EnumMap<>(RelativeFace.class);
@@ -135,7 +144,15 @@ public sealed interface CarrierDefinition
             Optional<AssemblyToolRequirement> assemblyTool,
             boolean wallSharing,
             boolean allowPlayerSideConfig,
-            List<TransformedPatternVariant> variants) implements CarrierDefinition {
+            List<TransformedPatternVariant> variants,
+            PlacementFacing placementFacing) implements CarrierDefinition {
+
+        public MultiblockCarrier(FormationMode mode, Optional<BlockPhysicalProperties> controllerProperties, StructurePattern pattern,
+                Set<RotationMode> allowedRotations, boolean allowMirror, Optional<AssemblyToolRequirement> assemblyTool,
+                boolean wallSharing, boolean allowPlayerSideConfig, List<TransformedPatternVariant> variants) {
+            this(mode, controllerProperties, pattern, allowedRotations, allowMirror, assemblyTool, wallSharing, allowPlayerSideConfig,
+                    variants, PlacementFacing.PLAYER);
+        }
 
         public MultiblockCarrier {
             allowedRotations = Collections.unmodifiableSet(allowedRotations.isEmpty()

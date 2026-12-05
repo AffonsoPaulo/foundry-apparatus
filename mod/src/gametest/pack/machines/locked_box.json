@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "id": "fatest:locked_box",
+  "display_name": "Locked Box Test Machine",
+  "carrier": {
+    "type": "single_block",
+    "placement_facing": "away"
+  },
+  "storages": [
+    { "id": "items", "resource_type": "foundry_apparatus:item", "slots": 1 }
+  ],
+  "interaction": {
+    "max_distance": 3,
+    "requires": { "item": "minecraft:stick", "owner_only": true }
+  }
+}

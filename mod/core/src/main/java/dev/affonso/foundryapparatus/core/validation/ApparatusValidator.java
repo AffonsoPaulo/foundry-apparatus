@@ -11,6 +11,7 @@ import dev.affonso.foundryapparatus.core.json.JsonValue.JsonString;
 import dev.affonso.foundryapparatus.core.json.SourceSpan;
 import dev.affonso.foundryapparatus.core.model.ApparatusDefinition;
 import dev.affonso.foundryapparatus.core.model.BreakRules;
+import dev.affonso.foundryapparatus.core.model.InteractionRules;
 import dev.affonso.foundryapparatus.core.model.ProcessingRules;
 import dev.affonso.foundryapparatus.core.model.XpFluidSpec;
 import dev.affonso.foundryapparatus.core.model.ApparatusDefinition.UpgradeConfig;
@@ -92,7 +93,7 @@ public final class ApparatusValidator {
         }
         Optional<DefinitionReader.HeaderParts> parts = reader.header(r);
         r.allow("previous_ids", "display_name", "tooltip", "rarity", "name_color", "carrier", "storages", "on_break", "variables", "gui", "logic",
-                "logic_refs", "visual", "upgrades", "processing", "tier");
+                "logic_refs", "visual", "upgrades", "processing", "tier", "interaction");
         List<IdentityValidator.PreviousId> previous = List.of();
         if (parts.isPresent()) {
             identity.checkDeclaration(parts.get().id(), root, relativePath);
@@ -154,6 +155,7 @@ public final class ApparatusValidator {
             }
         }
         ProcessingRules processing = processing(r);
+        InteractionRules interaction = interaction(r, carrier);
         if (carrier.isPresent() && !processing.redstone().equals(ProcessingRules.RedstoneControl.DEFAULT)
                 && (carrier.get() instanceof ItemCarrier || carrier.get() instanceof CarrierDefinition.MultiblockCarrier mb
                         && mb.mode() == CarrierDefinition.FormationMode.CONTROLLERLESS)) {
@@ -183,8 +185,59 @@ public final class ApparatusValidator {
         String digest = StartupDigest.machine(header.get().id(), previousIds, displayName.get(), carrier.get(), storages,
                 onBreak, visual, presentation);
         ApparatusDefinition definition = new ApparatusDefinition(header.get(), previousIds, displayName.get(), carrier.get(),
-                storages, onBreak, variables, guiRef, inlineGui, logic, logicRefs, visual, upgrades, processing, presentation, digest);
+                storages, onBreak, variables, guiRef, inlineGui, logic, logicRefs, visual, upgrades, processing, presentation, interaction, digest);
         return Optional.of(new Parsed<>(definition, new IdentityValidator.IdentityEntry(header.get().id(), previous)));
+    }
+
+    /**
+     * {@code interaction}: how the screen opens ({@code open_screen}, blocks only), from how far ({@code max_distance}) and
+     * who may open it ({@code requires}: {@code item} or {@code tag}, {@code owner_only}, {@code permission_level}, and the
+     * {@code message} shown when refused). Item machines use their carrier's {@code open_screen} and are always in reach.
+     */
+    private InteractionRules interaction(ObjectReader r, Optional<CarrierDefinition> carrier) {
+        Optional<JsonObject> raw = r.object("interaction", false);
+        if (raw.isEmpty()) {
+            return InteractionRules.DEFAULT;
+        }
+        if (carrier.isPresent() && carrier.get() instanceof ItemCarrier) {
+            r.domain("interaction", "'interaction'", "an item machine opens with its carrier's 'open_screen' and is always in its "
+                    + "holder's reach: 'interaction' has no effect");
+        }
+        boolean structure = carrier.isPresent() && carrier.get() instanceof CarrierDefinition.MultiblockCarrier mb
+                && mb.mode() == CarrierDefinition.FormationMode.CONTROLLERLESS;
+        ObjectReader i = r.child(raw.get()).allow("open_screen", "max_distance", "requires");
+        InteractionRules d = InteractionRules.DEFAULT;
+        CarrierDefinition.ScreenOpening opening = i.enumValue("open_screen", false, List.of("use", "sneak_use", "never"))
+                .map(v -> CarrierDefinition.ScreenOpening.valueOf(v.toUpperCase(Locale.ROOT))).orElse(d.openScreen());
+        if (structure && i.has("open_screen")) {
+            i.domain("open_screen", "'open_screen'", "a controllerless multiblock opens from the cells marked \"interact\": "
+                    + "'open_screen' has no effect");
+        }
+        double distance = i.number("max_distance", false, 1, 64).orElse(d.maxDistance());
+        Optional<Identifier> item = Optional.empty();
+        Optional<Identifier> tag = Optional.empty();
+        boolean owner = false;
+        int level = 0;
+        Optional<String> message = Optional.empty();
+        Optional<JsonObject> req = i.object("requires", false);
+        if (req.isPresent()) {
+            ObjectReader q = i.child(req.get()).allow("item", "tag", "owner_only", "permission_level", "message");
+            item = q.identifier("item", false);
+            tag = q.identifier("tag", false);
+            if (item.isPresent() && tag.isPresent()) {
+                q.domain("tag", "'tag'", "name the held item by 'item' or by 'tag', not both");
+            }
+            owner = q.bool("owner_only", false);
+            level = q.integer("permission_level", 0, 4, 0);
+            message = q.nonEmptyString("message", false);
+            q.finish();
+        }
+        if (opening == CarrierDefinition.ScreenOpening.SNEAK_USE && (item.isPresent() || tag.isPresent())) {
+            i.domain("open_screen", "'sneak_use'", "sneaking with an item in hand uses the item, not the block: a machine that "
+                    + "requires a held item opens with \"use\"");
+        }
+        i.finish();
+        return new InteractionRules(opening, distance, item, tag, owner, level, message);
     }
 
     /**
@@ -632,17 +685,27 @@ public final class ApparatusValidator {
     }
 
     private SingleBlockCarrier singleBlock(ObjectReader r) {
-        r.allow("properties", "rotation", "default_sides", "allow_player_side_config");
+        r.allow("properties", "rotation", "default_sides", "allow_player_side_config", "placement_facing");
         BlockPhysicalProperties properties = reader.blockProperties(r, "properties");
         RotationMode rotation = rotation(r, "rotation").orElse(RotationMode.HORIZONTAL);
         Map<RelativeFace, SideMode> sides = sideMap(r, "default_sides");
         boolean playerConfig = r.bool("allow_player_side_config", true);
-        return new SingleBlockCarrier(properties, rotation, sides, playerConfig);
+        CarrierDefinition.PlacementFacing facing = placementFacing(r);
+        if (rotation == RotationMode.NONE && r.has("placement_facing")) {
+            r.domain("placement_facing", "'placement_facing'", "a machine with \"rotation\": \"none\" never turns: 'placement_facing' has no effect");
+        }
+        return new SingleBlockCarrier(properties, rotation, sides, playerConfig, facing);
+    }
+
+    /** {@code placement_facing}: {@code player} (default), {@code away}, {@code clicked_face} or {@code fixed}. */
+    private static CarrierDefinition.PlacementFacing placementFacing(ObjectReader r) {
+        return r.enumValue("placement_facing", false, List.of("player", "away", "clicked_face", "fixed"))
+                .map(v -> CarrierDefinition.PlacementFacing.valueOf(v.toUpperCase(Locale.ROOT))).orElse(CarrierDefinition.PlacementFacing.PLAYER);
     }
 
     private MultiblockCarrier multiblock(ObjectReader r) {
         r.allow("mode", "controller_properties", "pattern", "key", "allowed_rotations", "allow_mirror", "assembly_tool",
-                "wall_sharing", "allow_player_side_config");
+                "wall_sharing", "allow_player_side_config", "placement_facing");
         Optional<FormationMode> mode = r.enumValue("mode", true, List.of("controller", "controllerless"))
                 .map(m -> FormationMode.valueOf(m.toUpperCase(Locale.ROOT)));
         Optional<BlockPhysicalProperties> controllerProperties = Optional.empty();
@@ -696,12 +759,16 @@ public final class ApparatusValidator {
             }
             playerConfig = false;
         }
+        CarrierDefinition.PlacementFacing facing = placementFacing(r);
+        if (mode.isPresent() && mode.get() == FormationMode.CONTROLLERLESS && r.has("placement_facing")) {
+            r.domain("placement_facing", "'placement_facing'", "a controllerless multiblock places no block of its own: 'placement_facing' has no effect");
+        }
         if (mode.isEmpty() || pattern.isEmpty()) {
             return null;
         }
         Set<RotationMode> effective = rotations.isEmpty() ? EnumSet.of(RotationMode.HORIZONTAL) : rotations;
         return new MultiblockCarrier(mode.get(), controllerProperties, pattern.get(), effective, mirror, tool, wallSharing,
-                playerConfig, MultiblockCarrier.computeVariants(pattern.get(), effective, mirror));
+                playerConfig, MultiblockCarrier.computeVariants(pattern.get(), effective, mirror), facing);
     }
 
     private Map<Character, PatternKeyEntry> patternKey(ObjectReader r, Optional<FormationMode> mode) {

@@ -88,7 +88,9 @@ public interface MenuHost {
 
     /** Whether {@code player}, who used the machine at {@code pos}, can still use its screen. */
     default boolean reachable(net.minecraft.world.entity.player.Player player, net.minecraft.core.BlockPos pos) {
-        return player.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) <= 64.0;
+        double reach = instance().map(i -> i.definition().interaction().maxDistance())
+                .orElse(dev.affonso.foundryapparatus.core.model.InteractionRules.DEFAULT.maxDistance());
+        return player.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) <= reach * reach;
     }
 
     /** Whether the screen may put {@code incoming} into the machine (beyond the storages' own rules). */
