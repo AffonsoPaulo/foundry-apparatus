@@ -210,6 +210,64 @@
             }
           }
         ]
+      },
+      {
+        "id": "signal",
+        "trigger": {
+          "type": "variable_changed",
+          "params": {
+            "variable": "charge",
+            "op": "eq",
+            "value": 20
+          }
+        },
+        "actions": [
+          {
+            "type": "set_redstone_output",
+            "params": {
+              "level": 9,
+              "duration_ticks": 40
+            }
+          }
+        ]
+      },
+      {
+        "id": "lamp_on",
+        "trigger": {
+          "type": "variable_changed",
+          "params": {
+            "variable": "charge",
+            "op": "eq",
+            "value": 21
+          }
+        },
+        "actions": [
+          {
+            "type": "set_light_level",
+            "params": {
+              "level": 12
+            }
+          }
+        ]
+      },
+      {
+        "id": "lamp_off",
+        "trigger": {
+          "type": "variable_changed",
+          "params": {
+            "variable": "charge",
+            "op": "eq",
+            "value": 22
+          }
+        },
+        "actions": [
+          {
+            "type": "set_light_level",
+            "params": {
+              "level": 0
+            }
+          }
+        ]
       }
     ]
   }

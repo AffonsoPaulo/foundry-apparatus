@@ -107,6 +107,7 @@ public final class LogicServer {
         ExecutableLogicPlan plan = active.snapshot().reloadable().logicPlans().get(machine.definitionId());
         if (plan == null) {
             detach(old);
+            machine.clearLogicOutputs(); // the logic is gone: its redstone and light stop with it
             return null;
         }
         if (old == null) {

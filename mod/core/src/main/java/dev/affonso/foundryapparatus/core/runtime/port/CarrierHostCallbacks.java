@@ -17,6 +17,10 @@ public interface CarrierHostCallbacks {
     /** Triggers a neighbour comparator update. */
     void onComparatorSignalChanged();
 
+    /** The light level machine logic set changed ({@code -1}: none); the host updates the world's light. */
+    default void onLogicLightChanged(int level) {
+    }
+
     /** Callbacks that do nothing (tests, detached instances). */
     CarrierHostCallbacks NONE = new CarrierHostCallbacks() {
         @Override

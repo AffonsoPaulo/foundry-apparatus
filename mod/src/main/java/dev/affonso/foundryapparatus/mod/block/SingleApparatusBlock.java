@@ -65,6 +65,7 @@ public class SingleApparatusBlock extends BaseEntityBlock implements MachineBloc
     private final boolean showsStatus;
     /** A redstone storage that emits ({@code out} or {@code both}) makes the block a signal source. */
     private final boolean emitsRedstone;
+    private final boolean hasLogic;
 
     public SingleApparatusBlock(ApparatusDefinition definition) {
         super(constructing(definition));
@@ -79,7 +80,9 @@ public class SingleApparatusBlock extends BaseEntityBlock implements MachineBloc
         this.shapes = BlockShapes.of(placedProperties(definition));
         this.hasGui = definition.guiRef().isPresent() || definition.inlineGui().isPresent();
         this.showsStatus = definition.visual().hasOperationalStates();
-        this.emitsRedstone = definition.storages().stream().anyMatch(s -> s.resourceType().equals(ResourceTypeDescriptor.REDSTONE)
+        // machines with logic may set a redstone or light level (set_redstone_output, set_light_level)
+        this.hasLogic = definition.logic().isPresent() || !definition.logicRefs().isEmpty();
+        this.emitsRedstone = hasLogic || definition.storages().stream().anyMatch(s -> s.resourceType().equals(ResourceTypeDescriptor.REDSTONE)
                 && s.direction() != StorageSlotSpec.Direction.IN);
         BlockState initial = stateDefinition.any();
         Optional<DirectionProperty> facing = facingProperty(rotation);
@@ -325,11 +328,26 @@ public class SingleApparatusBlock extends BaseEntityBlock implements MachineBloc
         return RenderShape.MODEL;
     }
 
+    /** Machines with logic: their light can change without a block state change (the level logic set). */
+    @Override
+    public boolean hasDynamicLightEmission(BlockState state) {
+        return hasLogic;
+    }
+
+    @Override
+    public int getLightEmission(BlockState state, net.minecraft.world.level.BlockGetter level, BlockPos pos) {
+        int own = state.getLightEmission();
+        return hasLogic ? Math.max(own, dev.affonso.foundryapparatus.platform.PlatformServices.get().dynamicLight(level, pos)) : own;
+    }
+
     /** Breaking the machine spills what its {@code on_break} rules drop (what they keep travels in the item: see the loot table). */
     @Override
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
         if (!state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof ApparatusHostBlockEntity entity) {
             ApparatusContentsHandler.spill(entity);
+        }
+        if (hasLogic && !state.is(newState.getBlock()) && level instanceof net.minecraft.server.level.ServerLevel server) {
+            dev.affonso.foundryapparatus.platform.PlatformServices.get().setDynamicLight(server, pos, 0); // the light leaves with the block
         }
         super.onRemove(state, level, pos, newState, movedByPiston);
     }
