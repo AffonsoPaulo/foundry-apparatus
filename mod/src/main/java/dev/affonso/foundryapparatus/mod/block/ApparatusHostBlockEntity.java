@@ -171,6 +171,79 @@ public abstract class ApparatusHostBlockEntity extends BlockEntity
         return definition().map(d -> d.visual().animatedParts()).orElse(java.util.List.of());
     }
 
+    /** Server side: what this machine's animated parts last told clients (null until needed). */
+    private dev.affonso.foundryapparatus.core.runtime.visual.PartDriveSync.Sender driveSender;
+    /** The visual {@link #driveVariables} was computed for; null variables: its parts need nothing from the server. */
+    private dev.affonso.foundryapparatus.core.model.VisualDefinition driveVisual;
+    private List<String> driveVariables;
+    /** {@code play_animation} events fired this tick, sent with the next snapshot. */
+    private final java.util.List<String> animationEvents = new java.util.ArrayList<>();
+    /** Client side: the last progress, variables and events received for the animated parts. */
+    private final dev.affonso.foundryapparatus.core.runtime.visual.PartDriveSync.Receiver driveReceiver =
+            new dev.affonso.foundryapparatus.core.runtime.visual.PartDriveSync.Receiver();
+
+    /** The last snapshot sent for the animated parts (for tests and {@code /foundry inspect}). */
+    private dev.affonso.foundryapparatus.core.runtime.visual.PartDriveSync.Snapshot lastDriveSnapshot;
+
+    public Optional<dev.affonso.foundryapparatus.core.runtime.visual.PartDriveSync.Snapshot> lastDriveSnapshot() {
+        return Optional.ofNullable(lastDriveSnapshot);
+    }
+
+    /** Names of the animation events this machine has sent since it loaded (for tests and inspection). */
+    private final java.util.Set<String> eventsSent = new java.util.TreeSet<>();
+
+    public java.util.Set<String> animationEventsSent() {
+        return java.util.Collections.unmodifiableSet(eventsSent);
+    }
+
+    /** Machine logic ran {@code play_animation} on this machine. */
+    public void queueAnimationEvent(String event) {
+        if (dev.affonso.foundryapparatus.core.runtime.visual.PartDriveSync.sendable(event)
+                && animationEvents.size() < dev.affonso.foundryapparatus.core.runtime.visual.PartDriveSync.MAX_EVENTS) {
+            animationEvents.add(event);
+        }
+    }
+
+    public dev.affonso.foundryapparatus.core.runtime.visual.PartDriveSync.Receiver driveReceiver() {
+        return driveReceiver;
+    }
+
+    /** Sends the parts' progress, variables and events to players tracking this chunk, when they need it. */
+    private void syncPartDrives(net.minecraft.server.level.ServerLevel level, BlockPos pos, ApparatusInstance machine) {
+        var visual = machine.definition().visual();
+        if (visual != driveVisual) { // computed once per definition (a reload brings a new one), not every tick
+            driveVisual = visual;
+            driveVariables = dev.affonso.foundryapparatus.core.runtime.visual.PartDriveSync.needed(visual)
+                    ? List.copyOf(dev.affonso.foundryapparatus.core.runtime.visual.PartDriveSync.variables(visual)) : null;
+        }
+        if (driveVariables == null) {
+            animationEvents.clear();
+            return;
+        }
+        if (driveSender == null) {
+            driveSender = new dev.affonso.foundryapparatus.core.runtime.visual.PartDriveSync.Sender();
+        }
+        Map<String, Double> vars = new java.util.LinkedHashMap<>();
+        for (String name : driveVariables) {
+            machine.variables().value(name).filter(v -> v instanceof Number).ifPresent(v -> vars.put(name, ((Number) v).doubleValue()));
+        }
+        var snapshot = driveSender.next(level.getGameTime(), machine.activeRecipe(),
+                machine.state() == dev.affonso.foundryapparatus.core.runtime.ApparatusOperationalState.RUNNING, vars, List.copyOf(animationEvents));
+        animationEvents.clear();
+        snapshot.ifPresent(s -> {
+            lastDriveSnapshot = s;
+            if (eventsSent.size() < 64) {
+                eventsSent.addAll(s.events());
+            }
+        });
+        snapshot.ifPresent(s -> {
+            var payload = new dev.affonso.foundryapparatus.mod.visual.PartDrivesPayload(pos.asLong(), s);
+            for (net.minecraft.server.level.ServerPlayer player : level.getChunkSource().chunkMap.getPlayers(new net.minecraft.world.level.ChunkPos(pos), false)) {
+                dev.affonso.foundryapparatus.platform.PlatformServices.get().sendToPlayer(player, payload);
+            }
+        });
+    }
+
     /** Client-only animation state of this block, kept by the part renderer and dropped with the block entity. */
     private Object partAnimations;
 
@@ -430,6 +503,9 @@ public abstract class ApparatusHostBlockEntity extends BlockEntity
             host.put(SIDE_CONFIG, new CompoundTag());
         }
         writeHostExtra(host);
+        if (driveSender != null) {
+            driveSender.resend(); // a player is receiving this block: the parts' drives follow next tick
+        }
         core.built().ifPresent(m -> {
             if (m.logicLight() > 0) {
                 host.putInt(LOGIC_LIGHT, m.logicLight());
@@ -604,9 +680,15 @@ public abstract class ApparatusHostBlockEntity extends BlockEntity
             entity.core.logicTick(); // delayed steps and intervals run even while recipes sleep
         }
         if (instance.isEmpty() || instance.get().isDormant() || !entity.running()) {
+            if (instance.isPresent() && level instanceof net.minecraft.server.level.ServerLevel server) {
+                entity.syncPartDrives(server, pos, instance.get());
+            }
             return; // no environment lookups for idle machines (or an unformed multiblock)
         }
         dev.affonso.foundryapparatus.mod.machine.MachineCore.tick(instance.get(), level, pos);
+        if (level instanceof net.minecraft.server.level.ServerLevel server) {
+            entity.syncPartDrives(server, pos, instance.get());
+        }
     }
 
     @Override

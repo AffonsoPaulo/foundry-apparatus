@@ -10,7 +10,6 @@ import dev.affonso.foundryapparatus.mod.block.ApparatusHostBlockEntity;
 import dev.affonso.foundryapparatus.mod.block.MachineStatus;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -88,11 +87,18 @@ public final class ApparatusPartRenderer<T extends ApparatusHostBlockEntity> imp
         long ticks = Math.min(MAX_CATCH_UP_TICKS, Math.max(0, now - animations.lastTick));
         animations.lastTick = now;
         String status = state.hasProperty(MachineStatus.PROPERTY) ? state.getValue(MachineStatus.PROPERTY).getSerializedName() : "idle";
-        PartAnimationEvaluator.Inputs inputs = new PartAnimationEvaluator.Inputs(status, 0, Map.of(), Set.of());
-        for (int i = 0; i < parts.size(); i++) {
-            for (long t = 0; t < ticks; t++) {
+        var drives = entity.driveReceiver();
+        for (long t = 0; t < ticks; t++) {
+            long at = now - ticks + 1 + t;
+            // events play on the first tick computed after they arrived
+            PartAnimationEvaluator.Inputs inputs = new PartAnimationEvaluator.Inputs(status, drives.progress(at), drives.variables(),
+                    t == 0 ? drives.takeEvents(now) : Set.of());
+            for (int i = 0; i < parts.size(); i++) {
                 animations.evaluators.get(i).tick(animations.states.get(i), inputs);
             }
+        }
+        if (ticks == 0 && !animate) {
+            drives.takeEvents(now); // held still: events received meanwhile do not pile up
         }
         double yaw = 0;
         double pitch = 0;

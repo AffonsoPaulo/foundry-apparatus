@@ -1,0 +1,79 @@
+{
+  "schema_version": 1,
+  "id": "fatest:kicker",
+  "display_name": "Kicker Test Machine",
+  "carrier": {
+    "type": "single_block"
+  },
+  "storages": [
+    {
+      "id": "energy",
+      "resource_type": "foundry_apparatus:energy",
+      "capacity": 1000,
+      "direction": "in"
+    }
+  ],
+  "variables": [
+    {
+      "name": "rpm",
+      "type": "number",
+      "min": 0,
+      "max": 1200,
+      "default": 0
+    }
+  ],
+  "logic": {
+    "rules": [
+      {
+        "id": "kick",
+        "trigger": {
+          "type": "variable_changed",
+          "params": {
+            "variable": "rpm",
+            "op": "gt",
+            "value": 500
+          }
+        },
+        "actions": [
+          {
+            "id": "play",
+            "type": "play_animation",
+            "params": {
+              "event": "kick"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "visual": {
+    "animated_parts": [
+      {
+        "id": "leg",
+        "model": "minecraft:block/lightning_rod",
+        "animations": [
+          {
+            "kind": "rotate",
+            "axis": "y",
+            "speed": 2,
+            "drive": {
+              "type": "variable",
+              "variable": "rpm",
+              "min": 0,
+              "max": 1200
+            }
+          },
+          {
+            "kind": "oscillate",
+            "axis": "x",
+            "amplitude": 10,
+            "drive": {
+              "type": "event",
+              "event": "kick"
+            }
+          }
+        ]
+      }
+    ]
+  }
+}
