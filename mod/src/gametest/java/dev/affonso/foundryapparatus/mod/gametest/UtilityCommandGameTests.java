@@ -31,7 +31,7 @@ public final class UtilityCommandGameTests {
     }
 
     /** Collects what a command sends back. */
-    private static final class Capture implements CommandSource {
+    static final class Capture implements CommandSource {
         final List<Component> messages = new ArrayList<>();
 
         @Override
@@ -72,7 +72,7 @@ public final class UtilityCommandGameTests {
         }
     }
 
-    private static ServerPlayer player(GameTestHelper helper) {
+    static ServerPlayer player(GameTestHelper helper) {
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
         BlockPos at = helper.absolutePos(new BlockPos(1, 1, 0));
         player.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0, 0); // facing south, towards z = 1
@@ -80,7 +80,7 @@ public final class UtilityCommandGameTests {
     }
 
     /** Runs {@code command} as {@code player} with permission {@code level}; returns the command's result. */
-    private static int run(GameTestHelper helper, ServerPlayer player, int level, Capture out, String command) {
+    static int run(GameTestHelper helper, ServerPlayer player, int level, Capture out, String command) {
         CommandSourceStack source = new CommandSourceStack(out, player.position(), new Vec2(player.getXRot(), player.getYRot()),
                 helper.getLevel(), level, player.getName().getString(), player.getDisplayName(), helper.getLevel().getServer(), player);
         return helper.getLevel().getServer().getCommands().getDispatcher().getRoot() == null ? 0
