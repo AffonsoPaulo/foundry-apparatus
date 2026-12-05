@@ -151,7 +151,7 @@ public final class ExecutableLogicPlanCompiler {
         switch (logic) {
             case StructuredRuleSet rules -> {
                 for (StructuredRule rule : rules.rules()) {
-                    String path = "rules/" + rule.id();
+                    String path = "rule/" + rule.id();
                     List<PlanNode> body = chain(logicKey, path, rule.conditions(), 0, rule.actions(), rule.elseActions(), variables);
                     CompiledTrigger t = new CompiledTrigger(stepId(logicKey, path), entry(rule.trigger(), variables), rule.delayTicks(),
                             rule.chance(), body);
@@ -167,7 +167,7 @@ public final class ExecutableLogicPlanCompiler {
                     if (node.kind() != NodeKind.TRIGGER) {
                         continue;
                     }
-                    String path = "graph/" + node.id();
+                    String path = "node/" + node.id();
                     List<PlanNode> body = successors(logicKey, graph, nodes, node.id(), "out", variables, memo);
                     CompiledTrigger t = new CompiledTrigger(stepId(logicKey, path), entry(node.entry(), variables), 0, 100, body);
                     byTrigger.computeIfAbsent(node.entry().type(), k -> new ArrayList<>()).add(t);
@@ -190,7 +190,9 @@ public final class ExecutableLogicPlanCompiler {
     private List<PlanNode> actions(String key, String path, List<TypedEntry> actions, List<VariableDefinition> variables) {
         List<PlanNode> result = new ArrayList<>();
         for (int i = 0; i < actions.size(); i++) {
-            result.add(new ActionStep(stepId(key, path + "/" + i), entry(actions.get(i), variables), List.of()));
+            // contract vocabulary 4.3: an action's own id ("@id") keeps the step valid when actions are reordered
+            String step = actions.get(i).stepId().map(id -> "@" + id).orElse(Integer.toString(i));
+            result.add(new ActionStep(stepId(key, path + "/" + step), entry(actions.get(i), variables), List.of()));
         }
         return result;
     }
@@ -218,7 +220,7 @@ public final class ExecutableLogicPlanCompiler {
         if (cached != null) {
             return cached;
         }
-        String id = stepId(key, "graph/" + target.id());
+        String id = stepId(key, "node/" + target.id());
         PlanNode compiled = target.kind() == NodeKind.CONDITION
                 ? new ConditionStep(id, entry(target.entry(), variables),
                         successors(key, graph, nodes, target.id(), "true", variables, memo),
@@ -259,12 +261,7 @@ public final class ExecutableLogicPlanCompiler {
 
     /** First 16 hex digits of SHA-256({@code logicKey + "#" + path}). */
     public static String stepId(String logicKey, String path) {
-        try {
-            byte[] hash = MessageDigest.getInstance("SHA-256").digest((logicKey + "#" + path).getBytes(StandardCharsets.UTF_8));
-            return java.util.HexFormat.of().formatHex(hash, 0, 8);
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException(e);
-        }
+        return dev.affonso.foundryapparatus.core.runtime.logic.StepIdHasher.stepId(logicKey, path);
     }
 
     private void error(SourceSpan span, String detail) {

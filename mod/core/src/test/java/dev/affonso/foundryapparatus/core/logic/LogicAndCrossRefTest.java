@@ -153,7 +153,7 @@ class LogicAndCrossRefTest {
         String b = compiler.compile(m.id(), "mypack:graph", g, m.variables()).shape();
         assertEquals(a, b);
         assertTrue(a.contains("{variable=0}"), a);
-        assertEquals(ExecutableLogicPlanCompiler.stepId("mypack:rules", "rules/heat"),
+        assertEquals(ExecutableLogicPlanCompiler.stepId("mypack:rules", "rule/heat"),
                 compiler.compile(m.id(), "mypack:rules", r, m.variables()).stepsByTrigger().values().iterator().next().get(0).stepId());
         assertEquals(16, ExecutableLogicPlanCompiler.stepId("x", "y").length());
     }

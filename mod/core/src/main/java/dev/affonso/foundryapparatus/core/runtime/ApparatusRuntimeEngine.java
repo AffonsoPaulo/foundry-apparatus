@@ -149,6 +149,9 @@ public final class ApparatusRuntimeEngine {
         }
         instance.setActiveRecipe(Optional.empty());
         instance.setLastMatchedRecipeId(Optional.of(recipe.get().id()));
+        if (instance.hasLifecycleListener()) {
+            instance.publish(dev.affonso.foundryapparatus.core.runtime.logic.ApparatusLifecycleEvents.Event.recipe(dev.affonso.foundryapparatus.core.runtime.logic.ApparatusLifecycleEvents.Kind.RECIPE_COMPLETED, recipe.get().id()));
+        }
         // Re-evaluate on the next tick without waiting for an event.
         instance.setStatus(ApparatusOperationalState.IDLE, StatusReasonCode.NONE, Optional.empty());
     }
@@ -209,6 +212,9 @@ public final class ApparatusRuntimeEngine {
                 instance.setActiveRecipe(Optional.of(new ActiveRecipeState(candidate.id(), 0, duration, 1, 0)));
                 instance.setLastMatchedRecipeId(Optional.of(candidate.id()));
                 instance.setStatus(ApparatusOperationalState.RUNNING, StatusReasonCode.NONE, Optional.empty());
+                if (instance.hasLifecycleListener()) {
+                    instance.publish(dev.affonso.foundryapparatus.core.runtime.logic.ApparatusLifecycleEvents.Event.recipe(dev.affonso.foundryapparatus.core.runtime.logic.ApparatusLifecycleEvents.Kind.RECIPE_STARTED, candidate.id()));
+                }
                 return;
             }
             if (best == null || rank(check) > rank(best)) {
