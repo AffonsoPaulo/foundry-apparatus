@@ -186,11 +186,12 @@ To test a recipe without collecting its ingredients first, add `filled`:
 /foundry give mypack:electric_furnace filled
 ```
 
-The item comes with every storage full:
+The item comes with every input storage full, and every output empty, so the first recipe can run right away:
 
 - **energy and experience:** filled to capacity;
 - **tanks:** filled with the first fluid that one of the machine's recipes uses and the tank accepts, or with water if no recipe fills it;
 - **item slots:** filled with the first item that one of the machine's recipes uses and the slot accepts. A slot that no recipe input fits stays empty;
+- **outputs** (`"direction": "out"`): left empty;
 - **redstone storages:** left alone.
 
 Place the machine (or, for an item machine, just use it) and it starts with those contents. Like a [broken machine that keeps its contents](/docs/the-basics/machines#how-it-breaks-and-how-strong-it-is), a filled item doesn't stack.

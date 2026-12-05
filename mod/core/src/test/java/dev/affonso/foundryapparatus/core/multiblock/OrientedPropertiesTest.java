@@ -44,4 +44,15 @@ class OrientedPropertiesTest {
         BlockMatchInfo top = new BlockMatchInfo(Identifier.parse("minecraft:oak_stairs"), Set.of(), Map.of("facing", "south", "half", "top"), false, false);
         assertFalse(MultiblockMatcher.matches(machine, stairs, top, PatternTransform.IDENTITY, true), "other properties still count");
     }
+
+    @Test
+    void directionNamedPropertiesTurnToo() {
+        Identifier machine = Identifier.parse("mypack:m");
+        PatternKeyEntry fence = new PatternKeyEntry(java.util.Optional.of(Identifier.parse("minecraft:oak_fence")), java.util.Optional.empty(),
+                Map.of("north", "true"), false, false, null);
+        BlockMatchInfo eastOnly = new BlockMatchInfo(Identifier.parse("minecraft:oak_fence"), Set.of(),
+                Map.of("north", "false", "east", "true"), false, false);
+        assertFalse(MultiblockMatcher.matches(machine, fence, eastOnly), "unturned: the north side is wanted");
+        assertTrue(MultiblockMatcher.matches(machine, fence, eastOnly, QUARTER, false), "turned a quarter: north reads east");
+    }
 }

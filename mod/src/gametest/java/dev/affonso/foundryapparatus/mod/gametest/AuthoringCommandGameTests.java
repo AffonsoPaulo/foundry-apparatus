@@ -90,7 +90,7 @@ public final class AuthoringCommandGameTests {
         helper.succeed();
     }
 
-    /** {@code give <machine> filled}: every native storage at capacity, carried by the item and back once placed (T033). */
+    /** {@code give <machine> filled}: every input storage at capacity, outputs empty, carried by the item and back once placed (T033). */
     @GameTest(template = "empty_3x3x3")
     public static void giveFilledFillsEveryStorage(GameTestHelper helper) {
         ServerPlayer player = UtilityCommandGameTests.player(helper);
@@ -115,10 +115,34 @@ public final class AuthoringCommandGameTests {
         var energy = (dev.affonso.foundryapparatus.core.runtime.storage.EnergyResourceStorage) storages.get("energy");
         var xp = (dev.affonso.foundryapparatus.core.runtime.storage.XpResourceStorage) storages.get("xp");
         helper.assertTrue(ore.totalCount() == 64, "the item input holds a full stack of what the recipe uses: " + ore.totalCount());
+        // (the experience and item outputs are checked below: they stay empty)
         helper.assertTrue(water.droplets() > 0 && water.droplets() == water.capacityDroplets(), "the tank is full: " + water.droplets());
         helper.assertTrue(energy.stored() == 10_000, "the energy is full: " + energy.stored());
-        helper.assertTrue(xp.points() == 100, "the experience is full: " + xp.points());
+        var result = (dev.affonso.foundryapparatus.core.runtime.storage.ItemResourceStorage) storages.get("result");
+        helper.assertTrue(xp.points() == 0, "the experience output stays empty: " + xp.points());
+        helper.assertTrue(result.totalCount() == 0, "the item output stays empty: " + result.totalCount());
         helper.succeed();
+    }
+
+    /** A filled machine runs its first recipe right away: inputs full, outputs empty. */
+    @GameTest(template = "empty_3x3x3", timeoutTicks = 600) // a smelting recipe takes up to 200 ticks
+    public static void aFilledMachineRunsRightAway(GameTestHelper helper) {
+        ServerPlayer player = UtilityCommandGameTests.player(helper);
+        UtilityCommandGameTests.Capture out = new UtilityCommandGameTests.Capture();
+        helper.assertTrue(UtilityCommandGameTests.run(helper, player, 4, out, "foundry give example:electric_furnace filled") > 0, out.text());
+        var item = BuiltInRegistries.ITEM.get(ResourceLocation.parse("example:electric_furnace"));
+        net.minecraft.world.item.ItemStack stack = net.minecraft.world.item.ItemStack.EMPTY;
+        for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
+            if (player.getInventory().getItem(i).is(item)) {
+                stack = player.getInventory().getItem(i);
+            }
+        }
+        BlockPos pos = new BlockPos(1, 1, 1);
+        helper.setBlock(pos, BuiltInRegistries.BLOCK.get(ResourceLocation.parse("example:electric_furnace")));
+        var entity = (dev.affonso.foundryapparatus.mod.block.ApparatusHostBlockEntity) helper.getBlockEntity(pos);
+        entity.applyComponentsFromItemStack(stack);
+        var output = (dev.affonso.foundryapparatus.core.runtime.storage.ItemResourceStorage) entity.instance().orElseThrow().storages().get("output");
+        helper.succeedWhen(() -> helper.assertTrue(output.totalCount() > 0, "the first ingot comes out"));
     }
 
     /** {@code machine inspect} with no machine in sight reads the item machine in the main hand (T033). */

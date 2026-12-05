@@ -129,11 +129,14 @@ public final class MultiblockMatcher {
             return false;
         }
         for (Map.Entry<String, String> wanted : entry.properties().entrySet()) {
+            String key = wanted.getKey();
             String value = wanted.getValue();
-            if (anyOrientation && (direction(value) != null || isAxis(wanted.getKey(), value))) {
+            boolean directionalKey = direction(key) != null; // fences, walls, panes: "north": "true"
+            if (anyOrientation && (direction(value) != null || isAxis(key, value) || directionalKey)) {
                 continue;
             }
-            if (!oriented(wanted.getKey(), value, transform).equals(found.properties().get(wanted.getKey()))) {
+            String foundKey = directionalKey ? oriented("facing", key, transform) : key;
+            if (!oriented(key, value, transform).equals(found.properties().get(foundKey))) {
                 return false;
             }
         }
