@@ -1,0 +1,94 @@
+package dev.affonso.foundryapparatus.core.integration;
+
+import dev.affonso.foundryapparatus.api.v1.ConditionResult;
+import dev.affonso.foundryapparatus.api.v1.CustomActionFactory;
+import dev.affonso.foundryapparatus.api.v1.CustomConditionFactory;
+import dev.affonso.foundryapparatus.api.v1.MachineActions;
+import dev.affonso.foundryapparatus.api.v1.MachineView;
+import dev.affonso.foundryapparatus.core.api.Identifier;
+import dev.affonso.foundryapparatus.core.json.JsonValue.JsonObject;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.function.Consumer;
+
+/**
+ * Runs addon conditions and actions (spec 004 T005b). Every call into addon code is wrapped: an exception or a missing class
+ * becomes a {@link Fault} ({@code FA-API-009}) and only that step is skipped (a condition reads as unknown, an action as not
+ * applied). Built-in vocabulary never comes through here: the core evaluates it itself.
+ */
+public final class ExtensionDispatch {
+
+    /** A failure inside addon code. */
+    public record Fault(String owner, Identifier step, String detail) {
+    }
+
+    private static volatile ExtensionRegistry registry;
+    private static volatile Consumer<Fault> defaultFaults = f -> { };
+
+    private ExtensionDispatch() {
+    }
+
+    /** The frozen registry addon logic is looked up in; installed once by the loader glue. */
+    public static void install(ExtensionRegistry frozen) {
+        registry = Objects.requireNonNull(frozen, "frozen");
+    }
+
+    /** Where faults from callers without their own reporting go (recipe conditions). */
+    public static void defaultFaultSink(Consumer<Fault> sink) {
+        defaultFaults = Objects.requireNonNull(sink, "sink");
+    }
+
+    public static Consumer<Fault> defaultFaultSink() {
+        return defaultFaults;
+    }
+
+    /** Test hook: forget the installed registry. */
+    public static void reset() {
+        registry = null;
+        defaultFaults = f -> { };
+    }
+
+    /**
+     * Evaluates an addon condition.
+     *
+     * @return empty when {@code type} is not an addon condition; otherwise the result ({@link ConditionResult#UNKNOWN} on a fault)
+     */
+    public static Optional<ConditionResult> condition(Identifier type, JsonObject params, MachineView machine, Consumer<Fault> faults) {
+        ExtensionRegistry r = registry;
+        Optional<CustomConditionFactory> factory = r == null ? Optional.empty() : r.customCondition(type);
+        if (factory.isEmpty()) {
+            return Optional.empty();
+        }
+        try {
+            ConditionResult result = factory.get().test(params, machine);
+            return Optional.of(result == null ? ConditionResult.UNKNOWN : result);
+        } catch (Exception | LinkageError e) {
+            faults.accept(new Fault(r.owner(type).orElse("?"), type, describe(e)));
+            return Optional.of(ConditionResult.UNKNOWN);
+        }
+    }
+
+    /**
+     * Runs an addon action.
+     *
+     * @return empty when {@code type} is not an addon action; otherwise whether it did something ({@code false} on a fault)
+     */
+    public static Optional<Boolean> action(Identifier type, JsonObject params, MachineActions machine, Consumer<Fault> faults) {
+        ExtensionRegistry r = registry;
+        Optional<CustomActionFactory> factory = r == null ? Optional.empty() : r.customAction(type);
+        if (factory.isEmpty()) {
+            return Optional.empty();
+        }
+        try {
+            return Optional.of(factory.get().execute(params, machine));
+        } catch (Exception | LinkageError e) {
+            faults.accept(new Fault(r.owner(type).orElse("?"), type, describe(e)));
+            return Optional.of(false);
+        }
+    }
+
+    private static String describe(Throwable e) {
+        String message = e.getMessage();
+        return e.getClass().getSimpleName() + (message == null || message.isBlank() ? "" : ": " + message);
+    }
+}

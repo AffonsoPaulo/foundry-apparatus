@@ -807,12 +807,18 @@ public final class LogicRuntime {
 
             @Override
             public OptionalDouble resourceAmount(String storage) {
-                return m.storage(storage).map(LogicRuntime::amount).orElse(OptionalDouble.empty());
+                return m.storage(storage).map(dev.affonso.foundryapparatus.core.runtime.InstanceMachineView::amount).orElse(OptionalDouble.empty());
             }
 
             @Override
             public Optional<EnvironmentSnapshot> environment() {
                 return Optional.of(logic.host.environment());
+            }
+
+            @Override
+            public Tri extension(Identifier type, JsonObject params) {
+                return dev.affonso.foundryapparatus.core.integration.ExtensionDispatch.condition(type, params, view(logic),
+                        fault -> extensionFault(logic, fault)).map(Tri::of).orElse(Tri.UNKNOWN);
             }
 
             @Override
@@ -844,19 +850,6 @@ public final class LogicRuntime {
         };
     }
 
-    private static OptionalDouble amount(dev.affonso.foundryapparatus.core.runtime.storage.ResourceStorage s) {
-        return switch (s) {
-            case dev.affonso.foundryapparatus.core.runtime.storage.ItemResourceStorage i -> OptionalDouble.of(i.totalCount());
-            case dev.affonso.foundryapparatus.core.runtime.storage.FluidResourceStorage f ->
-                    OptionalDouble.of(dev.affonso.foundryapparatus.core.runtime.storage.FluidUnits.toMillibucketsFloor(f.droplets()));
-            case dev.affonso.foundryapparatus.core.runtime.storage.EnergyResourceStorage e -> OptionalDouble.of(e.stored());
-            case dev.affonso.foundryapparatus.core.runtime.storage.XpResourceStorage x -> OptionalDouble.of(x.points());
-            case dev.affonso.foundryapparatus.core.runtime.storage.RedstoneResourceStorage r ->
-                    OptionalDouble.of(Math.max(r.receivedPower(), r.emittedPower()));
-            default -> OptionalDouble.empty();
-        };
-    }
-
     // ------------------------------------------------------------------------------------------ actions
 
     private void act(MachineLogic logic, ActionStep step, List<ActionOutcome> out) {
@@ -865,7 +858,13 @@ public final class LogicRuntime {
         String blocked = "";
         boolean applied = false;
         if (!type.namespace().equals(NS)) {
-            blocked = "not-built-in";
+            Optional<Boolean> done = dev.affonso.foundryapparatus.core.integration.ExtensionDispatch.action(type, p, view(logic),
+                    fault -> extensionFault(logic, fault));
+            if (done.isEmpty()) {
+                blocked = "not-built-in";
+            } else {
+                applied = done.get();
+            }
         } else {
             switch (type.path()) {
                 case "set_variable" -> applied = variable(logic, ButtonOperation.Kind.SET, p, 0, scalar(p.get("value").orElse(null)));
@@ -1097,6 +1096,18 @@ public final class LogicRuntime {
             case JsonString s -> s.value();
             case null, default -> null;
         };
+    }
+
+    /** What addon logic sees of this machine; its {@code emitEvent} fires the machine's {@code custom_event} trigger. */
+    private dev.affonso.foundryapparatus.core.runtime.InstanceMachineView view(MachineLogic logic) {
+        return new dev.affonso.foundryapparatus.core.runtime.InstanceMachineView(logic.machine,
+                event -> fire(logic, Identifier.of(NS, "custom_event"), q -> event.equals(str(q, "event"))));
+    }
+
+    /** A failure inside addon code: only that step is skipped ({@code FA-API-009}, rate-limited like every logic report). */
+    private void extensionFault(MachineLogic logic, dev.affonso.foundryapparatus.core.integration.ExtensionDispatch.Fault fault) {
+        report("FA-API-009", logic, "extension '" + fault.owner() + "' failed in " + fault.step() + ": " + fault.detail()
+                + "; only that step was skipped");
     }
 
     private void report(String code, MachineLogic logic, String detail) {

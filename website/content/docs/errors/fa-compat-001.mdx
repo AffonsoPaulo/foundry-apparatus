@@ -1,6 +1,6 @@
 ---
 title: "FA-COMPAT-001"
-description: "'…' belongs to optional mod '…', which is not installed; the dependent element was disabled."
+description: "'…' belongs to optional mod '…', which is not installed or could not register its content; the dependent element was disabled."
 since: "0.1.0"
 ---
 
@@ -8,6 +8,6 @@ since: "0.1.0"
 
 ## How to fix
 
-Install '…' or guard the element with a mod_loaded load condition.
+Install '…' (if it is installed, fix the FA-API error reported for it), or guard the element with a mod_loaded load condition.
 
 Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).

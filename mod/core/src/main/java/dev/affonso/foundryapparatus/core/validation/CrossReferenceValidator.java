@@ -330,7 +330,8 @@ public final class CrossReferenceValidator {
         if (ctx.environment().resourceTypes().find(type).isPresent()) {
             return true;
         }
-        if (!BUILTIN_NAMESPACES.contains(type.namespace()) && !ctx.environment().loadedModIds().contains(type.namespace())) {
+        if (ctx.environment().resourceTypes().unavailableNamespaces().contains(type.namespace())
+                || !BUILTIN_NAMESPACES.contains(type.namespace()) && !ctx.environment().loadedModIds().contains(type.namespace())) {
             ctx.out().report(DiagnosticCodes.FA_COMPAT_001, span, Map.of("value", type, "mod", type.namespace()));
             return false;
         }

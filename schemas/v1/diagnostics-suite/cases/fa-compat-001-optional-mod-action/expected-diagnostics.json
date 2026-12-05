@@ -3,6 +3,6 @@
   "description": "A rule uses an action from an optional mod that is not installed; the action is disabled with a warning.",
   "applicability": ["fs", "zip", "browser"],
   "diagnostics": [
-    {"code": "FA-COMPAT-001", "file": "machines/press.json", "fieldPath": "/logic/rules/0/actions/0/type", "suggestion": "Install 'create' or guard the element with a mod_loaded load condition."}
+    {"code": "FA-COMPAT-001", "file": "machines/press.json", "fieldPath": "/logic/rules/0/actions/0/type", "suggestion": "Install 'create' (if it is installed, fix the FA-API error reported for it), or guard the element with a mod_loaded load condition."}
   ]
 }

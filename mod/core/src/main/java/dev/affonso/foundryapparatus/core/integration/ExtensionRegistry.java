@@ -45,6 +45,7 @@ public final class ExtensionRegistry {
             .comparing((ExtensionProvider p) -> p.ownerModId().orElse(""))
             .thenComparing(ExtensionProvider::providerClassName);
 
+    private final java.util.Set<String> failedOwners;
     private final ResourceTypeRegistry resourceTypes;
     private final VocabularyRegistry vocabulary;
     private final Map<Identifier, String> owners;
@@ -56,10 +57,12 @@ public final class ExtensionRegistry {
     private final DiagnosticCatalog catalog;
 
     private ExtensionRegistry(Window window) {
-        this.resourceTypes = ResourceTypeRegistry.of(window.types.values().stream().map(t -> t.descriptor).toList());
+        this.failedOwners = java.util.Set.copyOf(window.failedOwners);
+        this.resourceTypes = ResourceTypeRegistry.of(window.types.values().stream().map(t -> t.descriptor).toList())
+                .withUnavailableNamespaces(failedOwners);
         List<VocabularyDescriptor> words = new ArrayList<>();
         window.words.values().forEach(w -> words.add(w.descriptor));
-        this.vocabulary = VocabularyRegistry.of(words);
+        this.vocabulary = VocabularyRegistry.of(words).withUnavailableNamespaces(failedOwners);
         Map<Identifier, String> o = new TreeMap<>();
         Map<Identifier, ResourceTypeDefinition> defs = new TreeMap<>();
         window.types.forEach((id, t) -> {
@@ -145,6 +148,11 @@ public final class ExtensionRegistry {
         return diagnostics().stream().map(d -> d.code() + " " + d.message()).toList();
     }
 
+    /** Mods whose extension was rejected whole ({@code FA-API-001}, {@code FA-API-006}). */
+    public java.util.Set<String> failedOwners() {
+        return failedOwners;
+    }
+
     /** Whether the window is closed. Always {@code true} once {@link #freeze} returned. */
     public boolean frozen() {
         return frozen.get();
@@ -173,6 +181,7 @@ public final class ExtensionRegistry {
         final AtomicBoolean frozen = new AtomicBoolean();
         /** Who registered each key first, for FA-API-003. */
         final Map<String, String> providerOf = new LinkedHashMap<>();
+        final java.util.Set<String> failedOwners = new java.util.TreeSet<>();
 
         Window(DiagnosticCatalog catalog) {
             this.catalog = catalog;
@@ -196,10 +205,12 @@ public final class ExtensionRegistry {
             try {
                 required = provider.extension().requiredApiVersion();
             } catch (Exception | LinkageError e) {
+                failedOwners.add(owner);
                 report(DiagnosticCodes.FA_API_006, Map.of("mod", owner, "detail", describe(e)));
                 return;
             }
             if (required == null || !required.runsOn(FoundryApiV1.API_VERSION)) {
+                failedOwners.add(owner);
                 report(DiagnosticCodes.FA_API_001, Map.of("mod", owner, "required", String.valueOf(required),
                         "provided", FoundryApiV1.API_VERSION.toString()));
                 return;
@@ -210,6 +221,7 @@ public final class ExtensionRegistry {
             } catch (Exception | LinkageError e) {
                 // the extension's own refusals stay in the report; what it staged is dropped
                 staging.closed = true;
+                failedOwners.add(owner);
                 report(DiagnosticCodes.FA_API_006, Map.of("mod", owner, "detail", describe(e)));
                 return;
             }
