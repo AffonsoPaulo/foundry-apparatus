@@ -569,7 +569,15 @@ public final class ApparatusInstance {
     private int recheckIn;
 
     void recheckIn(int ticks) {
-        recheckIn = Math.max(1, ticks);
+        recheckIn = Math.max(0, ticks);
+    }
+
+    /**
+     * Whether the machine has nothing to do until something wakes it: dormant, and not counting down to look at an addon
+     * condition again. Hosts skip ticking such a machine; a dormant machine that is counting down still needs its ticks.
+     */
+    public boolean isAsleepUntilWoken() {
+        return dormant && recheckIn <= 0;
     }
 
     /** Counts one tick down; {@code true} when the dormant machine should look again now. */

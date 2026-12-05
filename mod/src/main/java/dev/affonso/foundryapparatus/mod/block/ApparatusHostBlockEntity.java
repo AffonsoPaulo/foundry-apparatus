@@ -755,7 +755,7 @@ public abstract class ApparatusHostBlockEntity extends BlockEntity
         if (instance.isPresent() && !instance.get().isReadOnlyProtected()) {
             entity.core.logicTick(); // delayed steps and intervals run even while recipes sleep
         }
-        if (instance.isEmpty() || instance.get().isDormant() || !entity.running()) {
+        if (instance.isEmpty() || instance.get().isAsleepUntilWoken() || !entity.running()) {
             if (instance.isPresent() && level instanceof net.minecraft.server.level.ServerLevel server) {
                 entity.syncPartDrives(server, pos, instance.get());
             }

@@ -299,9 +299,8 @@ public final class ApparatusRuntimeEngine {
             instance.setStatus(ApparatusOperationalState.PAUSED, best.reason(), best.storageId());
         }
         instance.setDormant(true);
-        if (addonHeld) {
-            instance.recheckIn(ADDON_CONDITION_RECHECK_TICKS);
-        }
+        // set either way: a countdown left over from an earlier evaluation never wakes the machine for nothing
+        instance.recheckIn(addonHeld ? ADDON_CONDITION_RECHECK_TICKS : 0);
     }
 
     /** How long a machine held back by an addon condition sleeps before checking again (spec 004). */

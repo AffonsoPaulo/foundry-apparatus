@@ -373,7 +373,7 @@ public final class StructureMachines extends SavedData {
             if (!instance.get().isReadOnlyProtected()) {
                 machine.core().logicTick();
             }
-            if (!instance.get().isDormant()) {
+            if (!instance.get().isAsleepUntilWoken()) {
                 MachineCore.tick(instance.get(), level, pos);
             }
             if (!instance.get().isReadOnlyProtected()) {
