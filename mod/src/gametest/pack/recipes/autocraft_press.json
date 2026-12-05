@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "id": "fatest:autocraft_press",
+  "type": "foundry_apparatus:machine_recipe",
+  "machines": ["fatest:autocraft_press"],
+  "duration": 5,
+  "inputs": [
+    { "type": "foundry_apparatus:item", "id": "minecraft:cobblestone", "amount": 100 }
+  ],
+  "outputs": [
+    { "type": "foundry_apparatus:item", "id": "minecraft:stone", "amount": 1 },
+    { "type": "foundry_apparatus:item", "id": "minecraft:gravel", "amount": 1, "chance": 50 },
+    {
+      "one_of": [
+        { "type": "foundry_apparatus:item", "id": "minecraft:flint", "amount": 1, "chance": 50 },
+        { "type": "foundry_apparatus:item", "id": "minecraft:sand", "amount": 1, "chance": 50 }
+      ]
+    }
+  ]
+}
