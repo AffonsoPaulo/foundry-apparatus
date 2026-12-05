@@ -384,6 +384,43 @@
             "variant": false,
             "marks": false
           }
+        },
+        "window": {
+          "description": "Show the panel as a window. true: a window the player can drag by its title bar (the top 12 pixels), with a close button when it opens from a button. An object sets each piece.",
+          "oneOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "movable": {
+                  "type": "boolean",
+                  "description": "Dragged by its title bar; where the player leaves it is remembered on their computer. Default true."
+                },
+                "title": {
+                  "type": "string",
+                  "description": "Text on the title bar (a translation key or plain text)."
+                },
+                "close_button": {
+                  "type": "boolean",
+                  "description": "A close button on the title bar. Default true for a panel that opens from a button."
+                },
+                "pin_button": {
+                  "type": "boolean",
+                  "description": "A pin button: a pinned window stays open when others open and opens again with the screen. Default false."
+                },
+                "open_animation": {
+                  "enum": [
+                    "instant",
+                    "expand"
+                  ],
+                  "description": "'expand' grows the window out of the button that opened it. Default 'instant'."
+                }
+              }
+            }
+          ]
         }
       },
       "oneOf": [

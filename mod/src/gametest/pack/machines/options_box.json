@@ -3,8 +3,19 @@
   "id": "fatest:options_box",
   "display_name": "Side Panel Options Test Machine",
   "gui": "fatest:options_box",
-  "carrier": { "type": "single_block" },
+  "carrier": {
+    "type": "single_block"
+  },
   "storages": [
-    { "id": "input", "resource_type": "foundry_apparatus:item", "slots": 1 }
+    {
+      "id": "input",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1
+    },
+    {
+      "id": "extra",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1
+    }
   ]
 }

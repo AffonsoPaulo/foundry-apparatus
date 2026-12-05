@@ -114,6 +114,11 @@ public final class RuntimeMenu extends AbstractContainerMenu {
         boolean shown(int layer, int x, int y);
     }
 
+    /** A slot drawn on a panel layer ({@code -1}: the main panel), moved with its panel on the client. */
+    public interface LayeredSlot {
+        int layer();
+    }
+
     @Nullable private SlotVisibility slotVisibility;
 
     public void setSlotVisibility(@Nullable SlotVisibility visibility) {
@@ -127,7 +132,7 @@ public final class RuntimeMenu extends AbstractContainerMenu {
     }
 
     /** A player inventory slot that, like the machine slots, hides with the panel it is drawn on. */
-    static final class PanelSlot extends Slot {
+    static final class PanelSlot extends Slot implements LayeredSlot {
         private final RuntimeMenu menu;
         private final int layer;
         private final boolean locked;
@@ -137,6 +142,11 @@ public final class RuntimeMenu extends AbstractContainerMenu {
             this.menu = menu;
             this.layer = layer;
             this.locked = locked;
+        }
+
+        @Override
+        public int layer() {
+            return layer;
         }
 
         /** The item machine whose screen this is: it cannot be taken, swapped or replaced while the screen is open. */
@@ -287,6 +297,11 @@ public final class RuntimeMenu extends AbstractContainerMenu {
 
     public MenuLayout layout() {
         return layout;
+    }
+
+    /** The machine whose screen this is. */
+    public Identifier machineId() {
+        return machineId;
     }
 
     public BlockPos pos() {

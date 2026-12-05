@@ -91,9 +91,22 @@ public record GuiLayoutDefinition(Optional<DefinitionHeader> header, int width, 
     /** An extra panel. Exactly one of {@code placement} and {@code anchor} is set. */
     public record GuiPanelDefinition(String id, Show show, Optional<Placement> placement, Optional<Anchor> anchor,
             OptionalInt width, OptionalInt height, Optional<Identifier> backgroundTexture, Optional<WidgetStyle> style,
-            List<GuiWidgetDefinition> widgets, SourceSpan span) {
+            List<GuiWidgetDefinition> widgets, Optional<Window> window, SourceSpan span) {
 
         public enum Show { ALWAYS, TOGGLE }
+
+        /**
+         * A panel shown as a window: a title bar (the top {@code 12} pixels) it is dragged by when {@code movable},
+         * optional close and pin buttons on the bar, and an opening that grows out of the button that opened it.
+         */
+        public record Window(boolean movable, String title, boolean closeButton, boolean pinButton, boolean expand) {
+        }
+
+        public GuiPanelDefinition(String id, Show show, Optional<Placement> placement, Optional<Anchor> anchor, OptionalInt width,
+                OptionalInt height, Optional<Identifier> backgroundTexture, Optional<WidgetStyle> style, List<GuiWidgetDefinition> widgets,
+                SourceSpan span) {
+            this(id, show, placement, anchor, width, height, backgroundTexture, style, widgets, Optional.empty(), span);
+        }
 
         /** Easy presets: beside the main panel, over the player inventory, or over the machine area above it. */
         public enum Placement { LEFT, RIGHT, INVENTORY, CONTENT }

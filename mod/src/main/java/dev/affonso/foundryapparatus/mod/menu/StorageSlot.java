@@ -15,7 +15,7 @@ import net.minecraft.world.item.ItemStack;
  * replace it. Outside clicks it reads the storage (its full count is shown). On the client it holds what the server
  * synchronizes, without vanilla's stack-size cap.
  */
-public final class StorageSlot extends Slot {
+public final class StorageSlot extends Slot implements RuntimeMenu.LayeredSlot {
 
     private final RuntimeMenu menu;
     private final String storageId;
@@ -215,5 +215,10 @@ public final class StorageSlot extends Slot {
         public void clearContent() {
             stack = ItemStack.EMPTY;
         }
+    }
+
+    @Override
+    public int layer() {
+        return layer;
     }
 }
