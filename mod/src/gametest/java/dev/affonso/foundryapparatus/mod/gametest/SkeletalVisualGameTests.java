@@ -42,4 +42,19 @@ public final class SkeletalVisualGameTests {
         helper.assertTrue(!dev.affonso.foundryapparatus.mod.visual.SkeletalSupport.active(), "nothing draws skeletal models here");
         helper.succeed();
     }
+
+    /** Spec 003 T046: unknown particles and particles that need data are reported when the pack loads, not skipped silently. */
+    @GameTest(template = "empty_3x3x3")
+    public static void particlesThatCannotBeShownAreReported(GameTestHelper helper) {
+        var found = RuntimeSnapshotHolder.active().orElseThrow().snapshot().diagnostics().stream()
+                .filter(d -> d.code().equals("FA-RT-062") && d.location().relativePath().endsWith("particle_press.json")).toList();
+        helper.assertTrue(found.size() == 2, "two problems: " + found);
+        helper.assertTrue(found.stream().anyMatch(d -> d.message().contains("minecraft:dust") && d.message().contains("extra data")
+                && d.location().fieldPath().equals("/visual/particles/1/particle")), "dust needs a colour: " + found);
+        helper.assertTrue(found.stream().anyMatch(d -> d.message().contains("minecraft:no_such_particle") && d.message().contains("not a particle")),
+                "unknown particle: " + found);
+        helper.assertTrue(RuntimeSnapshotHolder.active().orElseThrow().machine(dev.affonso.foundryapparatus.core.api.Identifier.of("fatest", "particle_press"))
+                .isPresent(), "the machine stays: particles are cosmetic");
+        helper.succeed();
+    }
 }

@@ -48,7 +48,7 @@ public final class OptionalGeckoLibBridge implements SkeletalModels.Bridge {
 
     @Override
     public boolean render(BlockEntity machine, VisualDefinition.Skeletal skeletal, String status, Set<String> events, Direction facing,
-            PoseStack pose, MultiBufferSource buffers, int light, int overlay, float partialTick) {
+            boolean animate, PoseStack pose, MultiBufferSource buffers, int light, int overlay, float partialTick) {
         Model model = models.computeIfAbsent(skeletal, Model::new);
         // Checked before drawing: GeckoLib pushes the pose before it looks the model up, so a missing file would leave the
         // pose stack unbalanced (a crash at the end of the frame). The cache is a map lookup, rebuilt on resource reload.
@@ -65,6 +65,7 @@ public final class OptionalGeckoLibBridge implements SkeletalModels.Bridge {
             machines.put(machine, animatable);
         }
         animatable.status = status;
+        animatable.hold(!animate);
         for (String event : events) {
             if (skeletal.events().containsKey(event)) {
                 animatable.manager().tryTriggerAnimation(CONTROLLER, event);
@@ -95,6 +96,19 @@ public final class OptionalGeckoLibBridge implements SkeletalModels.Bridge {
         final VisualDefinition.Skeletal skeletal;
         final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
         volatile String status = "idle";
+        /** While held, the animation clock stops where it was, so the model keeps its pose. */
+        private double heldAt = Double.NaN;
+        private double offset;
+
+        void hold(boolean held) {
+            double now = RenderUtil.getCurrentTick();
+            if (held && Double.isNaN(heldAt)) {
+                heldAt = now - offset;
+            } else if (!held && !Double.isNaN(heldAt)) {
+                offset = now - heldAt; // resume from the held pose, without a jump
+                heldAt = Double.NaN;
+            }
+        }
 
         Machine(VisualDefinition.Skeletal skeletal) {
             this.skeletal = skeletal;
@@ -121,7 +135,7 @@ public final class OptionalGeckoLibBridge implements SkeletalModels.Bridge {
 
         @Override
         public double getTick(Object object) {
-            return RenderUtil.getCurrentTick();
+            return Double.isNaN(heldAt) ? RenderUtil.getCurrentTick() - offset : heldAt;
         }
     }
 

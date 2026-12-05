@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "id": "fatest:particle_press",
+  "display_name": "Particle Press Test Machine",
+  "carrier": {
+    "type": "single_block"
+  },
+  "visual": {
+    "particles": [
+      { "particle": "minecraft:smoke" },
+      { "particle": "minecraft:dust" },
+      { "particle": "minecraft:no_such_particle" }
+    ]
+  }
+}

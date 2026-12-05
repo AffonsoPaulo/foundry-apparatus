@@ -1310,6 +1310,16 @@
       "docs_slug": "fa-rt-061",
       "since": "0.1.0",
       "scope": "mod"
+    },
+    {
+      "code": "FA-RT-062",
+      "severity": "WARNING",
+      "category": "runtime",
+      "message": "Particle '{particle}' {detail}; it is not shown.",
+      "suggestion": "Use a simple particle the game knows, such as minecraft:smoke or minecraft:flame; particles that need extra data (dust colours, block or item particles) cannot be used here.",
+      "docs_slug": "fa-rt-062",
+      "since": "0.1.0",
+      "scope": "mod"
     }
   ]
 }

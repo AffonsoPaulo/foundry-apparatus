@@ -344,6 +344,15 @@ public final class RuntimeSnapshotHolder {
         LoadSnapshot pass2 = LOADER.resolveExternalReferences(FoundryPackLoader.withRecipes(pass1, recipes, extra),
                 KnownIdCatalogBuilder.build(), DefensiveLimits.defaults());
         pass2 = ComponentValuePass.apply(pass2, components::error);
+        pass2 = dev.affonso.foundryapparatus.core.runtime.lifecycle.ParticlePass.apply(pass2, particle -> {
+            var type = net.minecraft.core.registries.BuiltInRegistries.PARTICLE_TYPE.getOptional(
+                    net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(particle.namespace(), particle.path()));
+            if (type.isEmpty()) {
+                return Optional.of("is not a particle the game knows");
+            }
+            return type.get() instanceof net.minecraft.core.particles.SimpleParticleType ? Optional.empty()
+                    : Optional.of("needs extra data (such as a colour or a block)");
+        });
         List<SourcedMachineRecipe> indexed = new ArrayList<>();
         pass2.reloadable().recipes().forEach((id, recipe) -> {
             if (recipe instanceof MachineRecipe machineRecipe) {
