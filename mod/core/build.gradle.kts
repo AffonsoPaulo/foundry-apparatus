@@ -101,6 +101,8 @@ tasks.test {
     // ./gradlew :core:test -PcorpusWrite=true rewrites the corpus expected files (review every change by hand).
     systemProperty("foundry.corpus.write", providers.gradleProperty("corpusWrite").getOrElse("false"))
     inputs.dir(rootDir.parentFile.resolve("schemas/v1")).withPropertyName("schemas")
+    // Architecture and localization tests read the mod's sources and language file.
+    inputs.dir(rootDir.resolve("src/main")).withPropertyName("modSources")
 }
 
 // ----------------------------------------------------------------------------------------------
