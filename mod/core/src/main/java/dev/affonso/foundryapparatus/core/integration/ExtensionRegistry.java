@@ -41,8 +41,10 @@ public final class ExtensionRegistry {
     /** Where extension diagnostics point: they come from mods, not from a pack file. */
     public static final SourceSpan LOCATION = SourceSpan.file("<extensions>");
 
+    /** Foundry's own extension first, then by owner and class name: the same order on every machine, whatever discovery returns. */
     private static final Comparator<ExtensionProvider> ORDER = Comparator
-            .comparing((ExtensionProvider p) -> p.ownerModId().orElse(""))
+            .comparing((ExtensionProvider p) -> !isBuiltIn(p.providerClassName()))
+            .thenComparing((ExtensionProvider p) -> p.ownerModId().orElse(""))
             .thenComparing(ExtensionProvider::providerClassName);
 
     private final java.util.Set<String> failedOwners;
@@ -73,6 +75,9 @@ public final class ExtensionRegistry {
         Map<Identifier, CustomActionFactory> a = new TreeMap<>();
         window.words.forEach((key, w) -> {
             o.putIfAbsent(w.descriptor.id(), w.owner);
+            if (w.builtIn) {
+                return; // run by the core itself, not dispatched as addon code
+            }
             if (w.factory instanceof CustomConditionFactory f) {
                 c.put(w.descriptor.id(), f);
             } else if (w.factory instanceof CustomActionFactory f) {
@@ -128,14 +133,14 @@ public final class ExtensionRegistry {
         return Optional.ofNullable(typeDefinitions.get(id));
     }
 
-    /** A condition registered by an addon (built-in conditions are evaluated by the core and not listed). */
+    /** A condition run as extension code: an addon's, or one of Foundry's optional integration modules (the built-in ones are evaluated by the core and not listed). */
     public Optional<CustomConditionFactory> customCondition(Identifier id) {
-        return Optional.ofNullable(conditions.get(id)).filter(f -> !BuiltInFoundryExtension.OWNER.equals(owners.get(id)));
+        return Optional.ofNullable(conditions.get(id));
     }
 
-    /** An action registered by an addon (built-in actions are run by the core and not listed). */
+    /** An action run as extension code: an addon's, or one of Foundry's optional integration modules (the built-in ones are run by the core and not listed). */
     public Optional<CustomActionFactory> customAction(Identifier id) {
-        return Optional.ofNullable(actions.get(id)).filter(f -> !BuiltInFoundryExtension.OWNER.equals(owners.get(id)));
+        return Optional.ofNullable(actions.get(id));
     }
 
     /** Every refusal so far, in order; registrations attempted after the freeze are appended ({@code FA-API-004}). */
@@ -167,7 +172,12 @@ public final class ExtensionRegistry {
     private record Type(String owner, ResourceTypeDefinition definition, ResourceTypeDescriptor descriptor) {
     }
 
-    private record Word(String owner, VocabularyDescriptor descriptor, Object factory) {
+    /** Words the core runs itself: only Foundry's built-in extension, never its optional integration modules. */
+    private static boolean isBuiltIn(String providerName) {
+        return BuiltInFoundryExtension.class.getName().equals(providerName);
+    }
+
+    private record Word(String owner, VocabularyDescriptor descriptor, Object factory, boolean builtIn) {
     }
 
     private static final class Window {
@@ -204,13 +214,13 @@ public final class ExtensionRegistry {
             ApiVersion required;
             try {
                 required = provider.extension().requiredApiVersion();
-            } catch (Exception | LinkageError e) {
-                failedOwners.add(owner);
+            } catch (Throwable e) { // an addon's StackOverflowError or AssertionError must not stop the game either
+                fail(owner, name);
                 report(DiagnosticCodes.FA_API_006, Map.of("mod", owner, "detail", describe(e)));
                 return;
             }
             if (required == null || !required.runsOn(FoundryApiV1.API_VERSION)) {
-                failedOwners.add(owner);
+                fail(owner, name);
                 report(DiagnosticCodes.FA_API_001, Map.of("mod", owner, "required", String.valueOf(required),
                         "provided", FoundryApiV1.API_VERSION.toString()));
                 return;
@@ -218,10 +228,10 @@ public final class ExtensionRegistry {
             Staging staging = new Staging(this, owner, name);
             try {
                 provider.extension().register(staging);
-            } catch (Exception | LinkageError e) {
+            } catch (Throwable e) {
                 // the extension's own refusals stay in the report; what it staged is dropped
                 staging.closed = true;
-                failedOwners.add(owner);
+                fail(owner, name);
                 report(DiagnosticCodes.FA_API_006, Map.of("mod", owner, "detail", describe(e)));
                 return;
             }
@@ -229,6 +239,16 @@ public final class ExtensionRegistry {
             staging.types.forEach(types::put);
             staging.words.forEach(words::put);
             staging.claims.forEach(providerOf::put);
+        }
+
+        /**
+         * Marks an owner's types and words unavailable. Never Foundry's own namespace because of one of its optional
+         * integration modules: a broken module loses only what it registered, never the built-in types.
+         */
+        private void fail(String owner, String providerName) {
+            if (!BuiltInFoundryExtension.OWNER.equals(owner) || isBuiltIn(providerName)) {
+                failedOwners.add(owner);
+            }
         }
 
         private static String describe(Throwable e) {
@@ -273,7 +293,7 @@ public final class ExtensionRegistry {
                     || definition.storageFactory().isPresent() != definition.codec().isPresent()) {
                 return malformed(id, "a storage factory and a codec go together");
             }
-            if (definition.storageFactory().isEmpty() && !BuiltInFoundryExtension.OWNER.equals(owner)) {
+            if (definition.storageFactory().isEmpty() && !isBuiltIn(providerName)) {
                 return malformed(id, "an addon resource type needs a storage factory and a codec");
             }
             ResourceTypeDescriptor stamped = new ResourceTypeDescriptor(d.id(), d.authoringUnit(), d.supportsTags(),
@@ -313,7 +333,7 @@ public final class ExtensionRegistry {
             if (refused.isPresent()) {
                 return refused.get();
             }
-            words.put(kind + " " + id, new Word(owner, descriptor, factory));
+            words.put(kind + " " + id, new Word(owner, descriptor, factory, isBuiltIn(providerName)));
             claims.put(kind + " " + id, providerName);
             return RegistrationResult.ACCEPTED;
         }

@@ -1,0 +1,128 @@
+---
+title: Extending Foundry
+description: For mod developers. Add your own resource types and logic to Foundry Apparatus from your mod, and how Foundry finds them.
+since: 0.1.0
+---
+
+This page is for **mod developers**. If you build a pack, you don't need it: everything here is about adding new
+things to Foundry from a mod's Java code. Pack authors then use what your mod adds in their JSON, like any other
+[resource type](/docs/the-basics/storages) or [condition](/docs/the-basics/recipes).
+
+<Callout type="warn">
+  The extension API is version 1 and still taking shape before Foundry 1.0. The declarative part (resource types,
+  conditions, actions) is the stable target; the part that ties your types to other mods' pipes may still change.
+</Callout>
+
+## What your mod can add
+
+From one extension class, your mod can register:
+
+- **Resource types**, such as `mymod:mana`, that machines can store, consume and produce. You provide the storage and
+  how its contents are saved.
+- **Conditions**, which recipes and machine logic can check.
+- **Actions**, which machine logic can run.
+- **Triggers and GUI widgets.** Foundry accepts them, and the validator knows their ids, but nothing runs them yet.
+
+Everything you register must use your mod's namespace: a mod with id `mymod` registers `mymod:...` only.
+
+## Writing the extension
+
+Make a class that implements `FoundryExtension`, with a public constructor that takes no arguments:
+
+```java title="src/main/java/com/example/mymod/MyFoundryExtension.java"
+package com.example.mymod;
+
+import dev.affonso.foundryapparatus.api.v1.ApiVersion;
+import dev.affonso.foundryapparatus.api.v1.ExtensionRegistrar;
+import dev.affonso.foundryapparatus.api.v1.FoundryApiV1;
+import dev.affonso.foundryapparatus.api.v1.FoundryExtension;
+
+public final class MyFoundryExtension implements FoundryExtension {
+
+    @Override
+    public ApiVersion requiredApiVersion() {
+        return FoundryApiV1.API_VERSION;
+    }
+
+    @Override
+    public void register(ExtensionRegistrar registrar) {
+        registrar.registerResourceType(new ManaType());
+        registrar.registerCondition(new FullMoonCondition());
+    }
+}
+```
+
+Then list it in a service file, so Foundry can find it. The file's name is the interface's full name, and its only
+line is your class's full name:
+
+```text title="src/main/resources/META-INF/services/dev.affonso.foundryapparatus.api.v1.FoundryExtension"
+com.example.mymod.MyFoundryExtension
+```
+
+That's all. You don't call Foundry from your mod's constructor or from your own registration events: Foundry calls
+you.
+
+## When and how Foundry runs it
+
+Foundry runs every extension **once**, while the game starts, before any block or item is registered:
+
+1. It finds every class listed in a `FoundryExtension` service file, in every installed mod.
+2. It works out which mod each class belongs to: the mod in the jar that contains it.
+3. It runs its own extension first, then yours and every other addon's, always in the same order (by mod id, then
+   class name). Client and server therefore always end up with the same content.
+4. It closes registration. A registrar you kept and call later refuses everything ([`FA-API-004`](/docs/errors/fa-api-004)).
+
+After that, pack authors can use your ids in their JSON, and the validator knows them.
+
+## When something goes wrong
+
+A broken addon never takes Foundry or other addons down with it. Each problem becomes an error in the startup
+report, which pack authors see in the log and with [`/foundry report`](/docs/digging-deeper/commands):
+
+| Problem | What happens | Error |
+|---|---|---|
+| Your extension asks for another API version | it doesn't run | [`FA-API-001`](/docs/errors/fa-api-001) |
+| An id outside your namespace | that registration is refused | [`FA-API-002`](/docs/errors/fa-api-002) |
+| The same id twice | the second is refused | [`FA-API-003`](/docs/errors/fa-api-003) |
+| The jar holds no mod, or several mods | the extension doesn't run | [`FA-API-005`](/docs/errors/fa-api-005) |
+| Its constructor or `register` throws | **nothing** it registered is kept, and its types are switched off like those of a missing mod | [`FA-API-006`](/docs/errors/fa-api-006) |
+| A malformed registration | that registration is refused | [`FA-API-007`](/docs/errors/fa-api-007) |
+
+<Callout>
+  Put one mod per jar. Foundry can only tell who owns an extension when the jar it lives in holds exactly one mod.
+</Callout>
+
+## How your types look and connect
+
+Your mod can also describe how its resource types are shown (name, amounts, gauge sprite, colour) and how they connect
+to other mods' pipes. That part touches Minecraft classes, so it lives in its own interface, `FoundryMcExtension`,
+with its own service file:
+
+```java title="src/main/java/com/example/mymod/MyFoundryMcExtension.java"
+package com.example.mymod;
+
+import dev.affonso.foundryapparatus.api.v1.mc.FoundryMcExtension;
+import dev.affonso.foundryapparatus.api.v1.mc.McExtensionRegistrar;
+import net.minecraft.network.chat.Component;
+
+public final class MyFoundryMcExtension implements FoundryMcExtension {
+
+    @Override
+    public void register(McExtensionRegistrar registrar) {
+        registrar.bindPresentation(MyIds.MANA, substance -> Component.translatable("mymod.resource.mana"));
+    }
+}
+```
+
+```text title="src/main/resources/META-INF/services/dev.affonso.foundryapparatus.api.v1.mc.FoundryMcExtension"
+com.example.mymod.MyFoundryMcExtension
+```
+
+<Callout type="warn">
+  Foundry accepts these bindings and checks them, but nothing uses them yet: screens, recipe viewers, Jade and pipes
+  start reading them in later versions.
+</Callout>
+
+It runs right after the extensions above. You may bind only types your own mod registered, once each
+([`FA-API-010`](/docs/errors/fa-api-010)). If your declarative extension failed, this one is skipped, since there is
+nothing to bind.

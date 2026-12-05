@@ -75,7 +75,7 @@ public final class McExtensionBindings {
         };
         try {
             extension.register(registrar);
-        } catch (Exception | LinkageError e) {
+        } catch (Throwable e) {
             boundPresentations.forEach(presentations::remove); // nothing this extension bound is kept
             boundConnectors.forEach(connectors::remove);
             presentations.reportCrash(owner, e.getClass().getSimpleName() + (e.getMessage() == null ? "" : ": " + e.getMessage()));
@@ -84,6 +84,31 @@ public final class McExtensionBindings {
             open[0] = false;
         }
         stagedTasks.forEach(task -> clientTasks.add(Map.entry(owner, task)));
+    }
+
+    /**
+     * Runs every discovered binding extension: an owner-less one is reported and skipped ({@code FA-API-005}), one that could
+     * not be created fails ({@code FA-API-006}), and one whose declarative extension failed is skipped (its types are
+     * disabled, so there is nothing to bind).
+     */
+    public void runDiscovered(List<dev.affonso.foundryapparatus.core.integration.ExtensionDiscovery.Found<FoundryMcExtension>> found,
+            java.util.Set<String> failedOwners) {
+        List<dev.affonso.foundryapparatus.core.integration.ExtensionDiscovery.Found<FoundryMcExtension>> ordered = new ArrayList<>(found);
+        ordered.sort(java.util.Comparator.comparing((dev.affonso.foundryapparatus.core.integration.ExtensionDiscovery.Found<FoundryMcExtension> f)
+                -> f.owner().orElse("")).thenComparing(f -> f.className()));
+        for (var f : ordered) {
+            if (f.owner().isEmpty()) {
+                presentations.reportOrphan(f.className());
+            } else if (failedOwners.contains(f.owner().get())) {
+                continue;
+            } else if (f.instance().isEmpty()) {
+                Throwable cause = f.failure().orElse(null);
+                presentations.reportCrash(f.owner().get(), cause == null ? "could not be created"
+                        : cause.getClass().getSimpleName() + (cause.getMessage() == null ? "" : ": " + cause.getMessage()));
+            } else {
+                run(f.owner().get(), f.instance().get());
+            }
+        }
     }
 
     /** Ends the binding window: later binds are rejected ({@code FA-API-004}). */
@@ -105,7 +130,7 @@ public final class McExtensionBindings {
         for (Map.Entry<String, Runnable> task : clientTasks) {
             try {
                 task.getValue().run();
-            } catch (Exception | LinkageError e) {
+            } catch (Throwable e) {
                 faults.accept(new ExtensionDispatch.Fault(task.getKey(), Identifier.of(task.getKey(), "client_setup"),
                         e.getClass().getSimpleName() + (e.getMessage() == null ? "" : ": " + e.getMessage())));
             }

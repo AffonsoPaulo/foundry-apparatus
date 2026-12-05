@@ -27,6 +27,10 @@ public final class FoundryApparatusNeoForgeClient {
                 dev.affonso.foundryapparatus.platform.PlatformServices.get().isModLoaded("geckolib"));
         modEventBus.addListener(ModelEvent.BakingCompleted.class,
                 event -> ClientAssetCheck.check(event.getModelManager(), event.getModels()));
+        // addons' client-only setup (spec 004 §3.1), once, on the physical client only
+        modEventBus.addListener(net.neoforged.fml.event.lifecycle.FMLClientSetupEvent.class, event -> event.enqueueWork(() ->
+                dev.affonso.foundryapparatus.platform.neoforge.event.NeoForgeLifecycleHooks.bindings()
+                        .runClientTasks(dev.affonso.foundryapparatus.mod.registry.ExtensionFaultLog::log)));
         modEventBus.addListener(RegisterMenuScreensEvent.class, event -> event.register(RuntimeMenu.type(), RuntimeScreen::new));
         // Animated parts (spec 003 US5): extra models for every part, and the renderer on the machine block entity types.
         modEventBus.addListener(ModelEvent.RegisterAdditional.class, event -> dev.affonso.foundryapparatus.mod.registry.RuntimeSnapshotHolder.startup()
