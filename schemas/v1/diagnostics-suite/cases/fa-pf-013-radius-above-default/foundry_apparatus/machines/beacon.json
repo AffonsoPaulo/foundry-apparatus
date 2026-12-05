@@ -1,0 +1,69 @@
+{
+  "schema_version": 1,
+  "id": "example:beacon",
+  "display_name": "Beacon",
+  "carrier": {
+    "type": "single_block"
+  },
+  "storages": [
+    {
+      "id": "energy",
+      "resource_type": "foundry_apparatus:energy",
+      "capacity": 1000,
+      "direction": "in"
+    }
+  ],
+  "variables": [
+    {
+      "name": "seen",
+      "type": "number",
+      "min": 0,
+      "max": 100,
+      "default": 0
+    }
+  ],
+  "logic": {
+    "rules": [
+      {
+        "id": "watch",
+        "trigger": {
+          "type": "foundry_apparatus:entity_in_area",
+          "params": {
+            "area": {
+              "radius": 12
+            }
+          }
+        },
+        "conditions": [
+          {
+            "type": "foundry_apparatus:all",
+            "params": {
+              "conditions": [
+                {
+                  "type": "foundry_apparatus:block_at",
+                  "params": {
+                    "offset": [
+                      0,
+                      -12,
+                      0
+                    ],
+                    "block": "minecraft:gold_block"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "actions": [
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "seen",
+              "amount": 1
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

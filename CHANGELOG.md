@@ -7,6 +7,8 @@ before 1.0.0, any release may change the pack format without a migration.
 
 ### Added
 
+- `FA-PF-013` warns when a logic radius, area center or offset goes beyond the server's default maximum action radius
+  (8 blocks), including conditions nested in `all`, `any` and `not`.
 - Four official examples for machine logic and scaling in the example pack: the Thermal Press (typed variables, variable
   bar and text, the three button operations and a recipe that waits on a variable), the Storm Altar (the same logic as
   rules and as a node graph), the Overclocked Smelter (upgrade caps, overclock, parallel batches and a recipe that opts

@@ -1,13 +1,34 @@
 ---
 title: "FA-PF-013"
-description: "Radius or area … exceeds the default maximum action radius …; the server may deny it at runtime."
+description: "Radius or offset … goes beyond the default maximum action radius …; a server with the default limit denies it at runtime."
 since: "0.1.0"
 ---
 
 <DiagnosticFacts code="FA-PF-013" />
 
+## Why this happens
+
+[Logic](/docs/reference/logic-schema) can reach blocks and entities around the machine: an `area` with a `radius` and a `center`, a single position like `"offset": [0, -1, 0]`, or a `radius` on triggers such as `explosion_nearby`. The file format accepts values up to 32 blocks, so one pack can serve servers with different rules.
+
+Each server decides how far logic may actually reach with `logic.max_action_radius` in [`foundry_apparatus-server.toml`](/docs/digging-deeper/configuration). The default is 8 blocks. A value beyond that limit is not an error, but on a server that keeps the default, that trigger, condition or action is denied when it runs, so it never does anything there.
+
+The validator checks every trigger, condition and action, including the conditions nested inside `all`, `any` and `not`.
+
 ## How to fix
 
-Use a radius of at most ….
+1. **The machine should work everywhere:** keep radii, area centers and offsets within 8 blocks:
 
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+    ```json
+    {
+      "type": "foundry_apparatus:entity_in_area",
+      "params": {
+        "area": {
+          "radius": 8
+        }
+      }
+    }
+    ```
+
+2. **Your pack ships its own server settings:** raise `logic.max_action_radius` in the server config to the largest value you use, and the server will run it. The warning stays as a reminder for servers that do not use your config.
+
+Then save the file and run `/reload` in game.

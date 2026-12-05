@@ -2,6 +2,11 @@ package dev.affonso.foundryapparatus.core.validation;
 
 import dev.affonso.foundryapparatus.core.api.Identifier;
 import dev.affonso.foundryapparatus.core.json.JsonPointer;
+import dev.affonso.foundryapparatus.core.json.JsonValue;
+import dev.affonso.foundryapparatus.core.json.JsonValue.JsonArray;
+import dev.affonso.foundryapparatus.core.json.JsonValue.JsonNumber;
+import dev.affonso.foundryapparatus.core.json.JsonValue.JsonObject;
+import dev.affonso.foundryapparatus.core.json.JsonValue.JsonString;
 import dev.affonso.foundryapparatus.core.json.SourceSpan;
 import dev.affonso.foundryapparatus.core.model.ApparatusDefinition;
 import dev.affonso.foundryapparatus.core.model.AuxiliaryDefinitions.AuxiliaryItemDefinition;
@@ -45,6 +50,7 @@ import java.util.TreeSet;
  *   <li>{@code FA-PF-005} pack assembly tool missing or without an acquisition recipe;</li>
  *   <li>{@code FA-PF-006} widget outside the GUI or overlapping another interactive widget;</li>
  *   <li>{@code FA-PF-007} recipes of one machine with identical inputs and equal priority;</li>
+ *   <li>{@code FA-PF-013} logic radii, area centers and offsets beyond the default {@code maxActionRadius};</li>
  *   <li>{@code FA-PF-008} dead logic: node graph nodes unreachable from any trigger, triggers without outgoing edges;</li>
  *   <li>{@code FA-PF-009} stateful item apparatus declaring {@code max_stack_size > 1};</li>
  *   <li>{@code FA-PF-012} rule delay above {@code runtime_defaults.maxDelayTicks} (ERROR).</li>
@@ -266,6 +272,10 @@ public final class PreFlightChecker {
             case StructuredRuleSet rules -> {
                 int limit = ctx.limits().runtimeDefaults().maxDelayTicks();
                 for (StructuredRule rule : rules.rules()) {
+                    checkSpatial(rule.trigger());
+                    rule.conditions().forEach(this::checkSpatial);
+                    rule.actions().forEach(this::checkSpatial);
+                    rule.elseActions().forEach(this::checkSpatial);
                     if (rule.delayTicks() > limit) {
                         ctx.out().report(DiagnosticCodes.FA_PF_012, at(rule.span(), "delay"), Map.of("value", rule.delayTicks(), "limit", limit));
                     }
@@ -279,11 +289,77 @@ public final class PreFlightChecker {
                 checkDeadNodes(graph);
                 int limit = ctx.limits().runtimeDefaults().maxDelayTicks();
                 for (LogicNodeSpec n : graph.nodes()) {
+                    checkSpatial(n.entry());
                     if (n.kind() == NodeKind.ACTION && n.entry().type().equals(DELAY_NODE)
                             && n.entry().params().get("ticks").orElse(null) instanceof dev.affonso.foundryapparatus.core.json.JsonValue.JsonNumber t
                             && t.isLong() && t.longValue() > limit) {
                         ctx.out().report(DiagnosticCodes.FA_PF_012, t.span(), Map.of("value", t.longValue(), "limit", limit));
                     }
+                }
+            }
+        }
+    }
+
+    /** Values above the schema maximum are already {@code FA-SCH-004} errors and are not warned about again. */
+    private static final long SCHEMA_MAX_RADIUS = 32;
+
+    private void checkSpatial(dev.affonso.foundryapparatus.core.model.TypedEntry entry) {
+        checkSpatial(entry.type(), entry.params());
+    }
+
+    /**
+     * {@code FA-PF-013}: radii, area centers and offsets beyond the server's default {@code maxActionRadius}. The schema
+     * allows up to 32, so this is only a warning: a server with a larger limit runs them, the default one denies them at
+     * runtime ({@code FA-RT-054}). Nested conditions of {@code all}/{@code any}/{@code not} are checked too.
+     */
+    private void checkSpatial(Identifier type, JsonObject params) {
+        var vocabulary = ctx.environment().vocabulary();
+        java.util.Optional<List<dev.affonso.foundryapparatus.core.api.ParameterDescriptor>> schema = vocabulary.findTrigger(type)
+                .map(d -> d.parameterSchema())
+                .or(() -> vocabulary.findCondition(type).map(d -> d.parameterSchema()))
+                .or(() -> vocabulary.findAction(type).map(d -> d.parameterSchema()));
+        if (schema.isEmpty()) {
+            return; // unknown types were already reported
+        }
+        int limit = ctx.limits().runtimeDefaults().logic().maxActionRadius();
+        for (var p : schema.get()) {
+            JsonValue value = params.get(p.name()).orElse(null);
+            switch (p.valueType()) {
+                case REL_POS -> overRadius(value, limit);
+                case AREA -> {
+                    if (value instanceof JsonObject area) {
+                        if (area.get("radius").orElse(null) instanceof JsonNumber r && r.isLong() && r.longValue() > limit && r.longValue() <= SCHEMA_MAX_RADIUS) {
+                            ctx.out().report(DiagnosticCodes.FA_PF_013, r.span(), Map.of("value", r.lexeme(), "limit", limit));
+                        }
+                        overRadius(area.get("center").orElse(null), limit);
+                    }
+                }
+                case INTEGER -> {
+                    if (p.name().equals("radius") && value instanceof JsonNumber r && r.isLong() && r.longValue() > limit && r.longValue() <= SCHEMA_MAX_RADIUS) {
+                        ctx.out().report(DiagnosticCodes.FA_PF_013, r.span(), Map.of("value", r.lexeme(), "limit", limit));
+                    }
+                }
+                default -> { }
+            }
+        }
+        List<JsonValue> nested = new ArrayList<>();
+        params.get("conditions").ifPresent(v -> { if (v instanceof JsonArray a) nested.addAll(a.elements()); });
+        params.get("condition").ifPresent(nested::add);
+        for (JsonValue n : nested) {
+            if (n instanceof JsonObject o && o.get("type").orElse(null) instanceof JsonString t) {
+                Identifier.tryParse(t.value()).ifPresent(id -> checkSpatial(id,
+                        o.get("params").orElse(null) instanceof JsonObject np ? np : new JsonObject(Map.of(), o.span())));
+            }
+        }
+    }
+
+    /** Reports the first component of a {@code [dx, dy, dz]} offset beyond the limit. */
+    private void overRadius(JsonValue value, int limit) {
+        if (value instanceof JsonArray a) {
+            for (JsonValue e : a.elements()) {
+                if (e instanceof JsonNumber n && n.isLong() && Math.abs(n.longValue()) > limit && Math.abs(n.longValue()) <= SCHEMA_MAX_RADIUS) {
+                    ctx.out().report(DiagnosticCodes.FA_PF_013, n.span(), Map.of("value", n.lexeme(), "limit", limit));
+                    return;
                 }
             }
         }

@@ -605,7 +605,7 @@
       "code": "FA-PF-013",
       "severity": "WARNING",
       "category": "preflight",
-      "message": "Radius or area {value} exceeds the default maximum action radius {limit}; the server may deny it at runtime.",
+      "message": "Radius or offset {value} goes beyond the default maximum action radius {limit}; a server with the default limit denies it at runtime.",
       "suggestion": "Use a radius of at most {limit}.",
       "docs_slug": "fa-pf-013",
       "since": "0.1.0",
