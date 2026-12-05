@@ -26,6 +26,7 @@ import dev.affonso.foundryapparatus.core.runtime.port.ResourceResolver;
 import dev.affonso.foundryapparatus.core.runtime.port.TagLookup;
 import dev.affonso.foundryapparatus.core.runtime.recipe.MachineRecipeIndex;
 import dev.affonso.foundryapparatus.core.runtime.recipe.RecipeExecutor;
+import dev.affonso.foundryapparatus.core.runtime.scaling.OverclockConfig;
 import dev.affonso.foundryapparatus.core.runtime.scaling.ScalingProfile;
 import dev.affonso.foundryapparatus.core.runtime.scaling.ScalingProfileCalculator;
 import dev.affonso.foundryapparatus.core.api.RecipeSourceOrigin;
@@ -253,6 +254,122 @@ class ScalingOverclockParallelismTest {
         loaded.loadTree(saved);
         assertEquals(1, loaded.activeRecipe().orElseThrow().batchCount());
         assertEquals(0, loaded.activeRecipe().orElseThrow().overclockTier());
+    }
+
+    // ------------------------------------------------------------------------------------------ overclock
+
+    private static ApparatusDefinition withOverclock(ApparatusDefinition d, Optional<String> preset, OptionalDouble speed,
+            OptionalDouble cost, int tiers) {
+        return new ApparatusDefinition(d.header(), d.previousIds(), d.displayName(), d.carrier(), d.storages(), d.onBreak(),
+                d.variables(), d.guiRef(), d.inlineGui(), d.logic(), d.logicRefs(), d.visual(),
+                new UpgradeConfig(1, 1, preset, speed, cost, OptionalInt.of(tiers), List.of(), OptionalInt.empty(), Map.of(),
+                        Optional.empty(), UpgradeConfig.EffectLimits.DEFAULT), d.startupFieldsDigest());
+    }
+
+    private static ApparatusInstance overclockedFurnace(ApparatusRuntimeEngine engine, String preset, int tiers, long energy) {
+        ApparatusInstance furnace = engine.createInstance(withOverclock(machine("example:electric_furnace"), Optional.of(preset),
+                OptionalDouble.empty(), OptionalDouble.empty(), tiers), 1, CarrierHostCallbacks.NONE, Optional.empty());
+        furnace.recomputeModifiers();
+        items(furnace, "input").insert(ItemVariant.of("minecraft:raw_iron"), 10, false);
+        ((EnergyResourceStorage) furnace.storage("energy").orElseThrow()).insert(energy, false);
+        return furnace;
+    }
+
+    private static MachineRecipe furnaceRecipe() {
+        return exampleIndex().all(Identifier.parse("example:electric_furnace")).get(0).recipe();
+    }
+
+    /** Contract §2.5: duration = ceil(base / (S × speed^t)), energy per tick = ceil(base × E × cost^t × K). */
+    @Test
+    void eachTierFollowsTheFormula() {
+        MachineRecipe recipe = furnaceRecipe(); // 100 ticks at 20 FE/t
+        UpgradeConfig standard = withOverclock(machine("example:electric_furnace"), Optional.of("standard"), OptionalDouble.empty(),
+                OptionalDouble.empty(), 3).upgrades();
+        UpgradeConfig perfect = withOverclock(machine("example:electric_furnace"), Optional.of("perfect"), OptionalDouble.empty(),
+                OptionalDouble.empty(), 3).upgrades();
+        UpgradeConfig custom = withOverclock(machine("example:electric_furnace"), Optional.empty(), OptionalDouble.of(1.5),
+                OptionalDouble.of(2.5), 3).upgrades();
+        for (Object[] row : new Object[][] {
+                {standard, 0, 100, 20.0}, {standard, 1, 50, 80.0}, {standard, 2, 25, 320.0},
+                {perfect, 2, 25, 80.0}, {custom, 2, 45, 125.0}}) {
+            ScalingProfile p = OverclockConfig.of((UpgradeConfig) row[0]).orElseThrow().at(ScalingProfile.IDENTITY, (int) row[1]);
+            assertEquals((int) row[2], p.duration(recipe.durationTicks()), "duration at tier " + row[1]);
+            assertEquals((double) row[3], RecipeExecutor.perTickEnergy(recipe, p, 1), "energy per tick at tier " + row[1]);
+        }
+        assertEquals(2 * 80.0, RecipeExecutor.perTickEnergy(recipe, OverclockConfig.of(perfect).orElseThrow().at(ScalingProfile.IDENTITY, 2), 2),
+                "batches multiply the energy per tick");
+        assertTrue(OverclockConfig.of(UpgradeConfig.NONE).isEmpty(), "no overclock without max_tiers");
+    }
+
+    @Test
+    void theTierIsTheHighestTheStoredEnergyPaysForTheWholeRecipe() {
+        ApparatusRuntimeEngine engine = engine();
+        // standard: tier t costs 2,000 × 2^t FE over the recipe
+        for (long[] c : new long[][] {{3_999, 0}, {4_000, 1}, {10_000, 2}}) {
+            ApparatusInstance furnace = overclockedFurnace(engine, "standard", 3, c[0]);
+            run(engine, furnace, exampleIndex(), 1);
+            ActiveRecipeState active = furnace.activeRecipe().orElseThrow();
+            assertEquals(c[1], active.overclockTier(), c[0] + " FE stored");
+            assertEquals(100 >> c[1], active.duration());
+        }
+    }
+
+    @Test
+    void aSteadyInflowAlsoPaysForATier() {
+        ApparatusRuntimeEngine engine = engine();
+        ApparatusInstance furnace = overclockedFurnace(engine, "standard", 3, 400);
+        for (int t = 0; t < 20; t++) { // each working tick ends at 320 FE and the next begins at 400: 80 FE flowed in
+            furnace.inflowMeter().begin(400);
+            furnace.inflowMeter().end(320);
+        }
+        run(engine, furnace, exampleIndex(), 1);
+        assertEquals(1, furnace.activeRecipe().orElseThrow().overclockTier(), "80 FE/t flowing in pays tier 1 (80 FE/t)");
+    }
+
+    @Test
+    void runningShortDropsATierAndKeepsTheShareDone() {
+        ApparatusRuntimeEngine engine = engine();
+        MachineRecipeIndex index = exampleIndex();
+        ApparatusInstance furnace = overclockedFurnace(engine, "standard", 3, 10_000);
+        run(engine, furnace, index, 11); // start + 10 ticks of 25: 40% done
+        ActiveRecipeState before = furnace.activeRecipe().orElseThrow();
+        assertEquals(2, before.overclockTier());
+        assertEquals(10, before.elapsed());
+        EnergyResourceStorage energy = (EnergyResourceStorage) furnace.storage("energy").orElseThrow();
+        energy.extract(energy.stored() - 100, false); // 100 FE: not enough for 320, enough for 80
+        run(engine, furnace, index, 1);
+        ActiveRecipeState after = furnace.activeRecipe().orElseThrow();
+        assertEquals(1, after.overclockTier());
+        assertEquals(50, after.duration());
+        assertEquals(20, after.elapsed(), "40% of the new duration");
+        assertEquals(100, energy.stored(), "dropping a tier uses nothing");
+        run(engine, furnace, index, 1);
+        assertEquals(21, furnace.activeRecipe().orElseThrow().elapsed());
+        assertEquals(20, energy.stored());
+    }
+
+    @Test
+    void recipesThatOptOutOrUseFluidPerTickStayAtTierZero() {
+        JsonObject json = (JsonObject) JsoncParser.parse("slow.json", """
+                {"schema_version": 1, "id": "mypack:slow", "type": "foundry_apparatus:machine_recipe",
+                 "machines": ["example:electric_furnace"], "duration": 100, "allow_overclock": false,
+                 "inputs": [{"type": "item", "id": "minecraft:raw_iron", "amount": 1},
+                            {"type": "energy", "amount": 20, "consumption": "per_tick"}],
+                 "outputs": [{"type": "item", "id": "minecraft:iron_ingot", "amount": 1}]}
+                """, 64).value().orElseThrow();
+        MachineRecipe slow = (MachineRecipe) new ReloadableDefinitionValidator(ctx).recipe(json, "recipes/slow.json").orElseThrow();
+        MachineRecipeIndex index = MachineRecipeIndex.build(List.of(
+                new SourcedMachineRecipe(Identifier.parse("mypack:slow"), slow, RecipeSourceOrigin.PACK_FOLDER, Optional.empty())));
+        ApparatusRuntimeEngine engine = engine();
+        ApparatusInstance furnace = overclockedFurnace(engine, "perfect", 3, 10_000);
+        run(engine, furnace, index, 1);
+        assertEquals(0, furnace.activeRecipe().orElseThrow().overclockTier(), "allow_overclock: false");
+
+        MachineRecipe fluid = recipe("""
+                [{"type": "fluid", "id": "minecraft:water", "amount": 5, "consumption": "per_tick"},
+                 {"type": "energy", "amount": 20, "consumption": "per_tick"}]""", "[]");
+        assertTrue(!RecipeExecutor.perTickIsOnlyEnergy(fluid), "per-tick fluid would be used less in total");
+        assertTrue(RecipeExecutor.perTickIsOnlyEnergy(furnaceRecipe()));
     }
 
     // ------------------------------------------------------------------------------------------ batches in the executor

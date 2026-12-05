@@ -50,6 +50,8 @@ public final class ApparatusInstance {
     private boolean readOnlyProtected;
     private Map<String, Object> rawProtectedTree = Map.of();
     private ScalingProfile modifiers = ScalingProfile.IDENTITY;
+    /** Energy inflow over the last working ticks; created only for machines with an overclock (never saved). */
+    private dev.affonso.foundryapparatus.core.runtime.scaling.EnergyInflowMeter inflowMeter;
     /** The machine's upgrade slots ({@code null} without {@code upgrades.slots}); kept apart from {@link #storages()}. */
     private ItemResourceStorage upgrades;
     private UpgradeCatalog catalog = UpgradeCatalog.EMPTY;
@@ -160,6 +162,14 @@ public final class ApparatusInstance {
 
     public ScalingProfile modifiers() {
         return modifiers;
+    }
+
+    /** The energy inflow meter, created on first use (only machines with an overclock ask for it). */
+    public dev.affonso.foundryapparatus.core.runtime.scaling.EnergyInflowMeter inflowMeter() {
+        if (inflowMeter == null) {
+            inflowMeter = new dev.affonso.foundryapparatus.core.runtime.scaling.EnergyInflowMeter();
+        }
+        return inflowMeter;
     }
 
     public DeltaSyncTracker syncTracker() {

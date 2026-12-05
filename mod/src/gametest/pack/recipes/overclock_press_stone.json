@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "type": "foundry_apparatus:machine_recipe",
+  "id": "fatest:overclock_press_stone",
+  "machines": ["fatest:overclock_press"],
+  "duration": 40,
+  "inputs": [
+    { "type": "foundry_apparatus:item", "id": "minecraft:cobblestone", "amount": 1 },
+    { "type": "foundry_apparatus:energy", "amount": 10, "consumption": "per_tick" }
+  ],
+  "outputs": [
+    { "type": "foundry_apparatus:item", "id": "minecraft:stone", "amount": 1 }
+  ]
+}

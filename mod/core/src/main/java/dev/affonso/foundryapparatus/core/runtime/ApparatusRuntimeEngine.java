@@ -12,6 +12,9 @@ import dev.affonso.foundryapparatus.core.runtime.recipe.RecipeFingerprint;
 import dev.affonso.foundryapparatus.core.runtime.recipe.RecipeExecutor;
 import dev.affonso.foundryapparatus.core.runtime.recipe.RecipeExecutor.Attempt;
 import dev.affonso.foundryapparatus.core.runtime.recipe.SourcedMachineRecipe;
+import dev.affonso.foundryapparatus.core.runtime.scaling.EnergyInflowMeter;
+import dev.affonso.foundryapparatus.core.runtime.scaling.OverclockConfig;
+import dev.affonso.foundryapparatus.core.runtime.scaling.ScalingProfile;
 import dev.affonso.foundryapparatus.core.runtime.storage.ResourceStorage;
 import dev.affonso.foundryapparatus.core.runtime.storage.StorageFactory;
 import dev.affonso.foundryapparatus.core.validation.DiagnosticCodes;
@@ -113,6 +116,38 @@ public final class ApparatusRuntimeEngine {
     }
 
     private void tickNow(ApparatusInstance instance, MachineRecipeIndex index, EnvironmentSnapshot environment, boolean hostActive) {
+        if (OverclockConfig.of(instance.definition().upgrades()).isEmpty()) {
+            work(instance, index, environment, hostActive);
+            return;
+        }
+        // An overclocked machine measures the energy flowing in between its working ticks, to pick a tier it can keep fed.
+        EnergyInflowMeter meter = instance.inflowMeter();
+        if (instance.isDormant() || !hostActive || instance.isReadOnlyProtected()) {
+            meter.skip();
+            return;
+        }
+        meter.begin(storedEnergy(instance));
+        work(instance, index, environment, hostActive);
+        meter.end(storedEnergy(instance));
+    }
+
+    private static long storedEnergy(ApparatusInstance instance) {
+        long stored = 0;
+        for (ResourceStorage s : instance.storages().values()) {
+            if (s instanceof dev.affonso.foundryapparatus.core.runtime.storage.EnergyResourceStorage energy) {
+                stored += energy.stored();
+            }
+        }
+        return stored;
+    }
+
+    /** The profile a running recipe uses: the upgrades' profile at its overclock tier. */
+    private static ScalingProfile profile(ApparatusInstance instance, int tier) {
+        return tier <= 0 ? instance.modifiers()
+                : OverclockConfig.of(instance.definition().upgrades()).map(oc -> oc.at(instance.modifiers(), tier)).orElse(instance.modifiers());
+    }
+
+    private void work(ApparatusInstance instance, MachineRecipeIndex index, EnvironmentSnapshot environment, boolean hostActive) {
         if (instance.isDormant() || !hostActive || instance.isReadOnlyProtected()) {
             return;
         }
@@ -139,26 +174,36 @@ public final class ApparatusRuntimeEngine {
             return;
         }
         int batches = active.get().batchCount(); // fixed when the recipe started: inputs already paid for that many
-        if (!executor.endInputsPresent(instance.storages(), recipe.get().recipe(), instance.modifiers(), batches)) {
+        ScalingProfile profile = profile(instance, active.get().overclockTier());
+        if (!executor.endInputsPresent(instance.storages(), recipe.get().recipe(), profile, batches)) {
             // The inputs it would use at the end were taken out: the recipe stops and its progress is lost.
             instance.setActiveRecipe(Optional.empty());
             instance.setStatus(ApparatusOperationalState.IDLE, StatusReasonCode.NONE, Optional.empty());
             return;
         }
-        Attempt perTick = executor.perTick(instance.storages(), recipe.get().recipe(), instance.modifiers(), batches);
+        Attempt perTick = executor.perTick(instance.storages(), recipe.get().recipe(), profile, batches);
+        if (!perTick.success() && active.get().overclockTier() > 0) {
+            // Not enough energy for this tier: drop one tier, keeping the share of the recipe already done, and try again
+            // next tick. Only once tier 0 runs short does the machine's interruption rule apply.
+            int tier = active.get().overclockTier() - 1;
+            int duration = profile(instance, tier).duration(recipe.get().recipe().durationTicks());
+            int elapsed = (int) Math.min(duration - 1L, (long) active.get().elapsed() * duration / Math.max(1, active.get().duration()));
+            instance.setActiveRecipe(Optional.of(new ActiveRecipeState(active.get().recipeId(), Math.max(0, elapsed), duration, batches, tier)));
+            return;
+        }
         if (!perTick.success()) {
             interrupted(instance, active.get(), perTick);
             return;
         }
         // The duration follows the upgrades installed now (like Mekanism): progress made is kept, the rest speeds up or slows down.
         ActiveRecipeState progressed = new ActiveRecipeState(active.get().recipeId(), active.get().elapsed() + 1,
-                instance.modifiers().duration(recipe.get().recipe().durationTicks()), active.get().batchCount(), active.get().overclockTier());
+                profile.duration(recipe.get().recipe().durationTicks()), active.get().batchCount(), active.get().overclockTier());
         instance.setActiveRecipe(Optional.of(progressed));
         instance.setStatus(ApparatusOperationalState.RUNNING, StatusReasonCode.NONE, Optional.empty());
         if (progressed.elapsed() < progressed.duration()) {
             return;
         }
-        Attempt done = executor.complete(instance.storages(), recipe.get().recipe(), instance.modifiers(), voids(instance), batches);
+        Attempt done = executor.complete(instance.storages(), recipe.get().recipe(), profile, voids(instance), batches);
         if (!done.success()) {
             pause(instance, done);
             return;
@@ -226,8 +271,9 @@ public final class ApparatusRuntimeEngine {
                     best = started;
                     continue;
                 }
-                int duration = instance.modifiers().duration(candidate.recipe().durationTicks());
-                instance.setActiveRecipe(Optional.of(new ActiveRecipeState(candidate.id(), 0, duration, batches, 0)));
+                int tier = tier(instance, candidate.recipe(), batches);
+                int duration = profile(instance, tier).duration(candidate.recipe().durationTicks());
+                instance.setActiveRecipe(Optional.of(new ActiveRecipeState(candidate.id(), 0, duration, batches, tier)));
                 instance.setLastMatchedRecipeId(Optional.of(candidate.id()));
                 instance.setStatus(ApparatusOperationalState.RUNNING, StatusReasonCode.NONE, Optional.empty());
                 if (instance.hasLifecycleListener()) {
@@ -273,6 +319,28 @@ public final class ApparatusRuntimeEngine {
             }
         }
         return low;
+    }
+
+    /**
+     * The overclock tier a recipe starts at: the highest (up to {@code max_tiers}) whose energy per tick the machine can
+     * pay, either from what it already stores for the whole (shorter) recipe or from the mean energy that flowed in over
+     * its last 20 working ticks. Tier 0 needs nothing more than before. Recipes with {@code allow_overclock: false}, or
+     * whose per-tick inputs are not all energy, stay at tier 0.
+     */
+    private int tier(ApparatusInstance instance, dev.affonso.foundryapparatus.core.model.RecipeDefinition.MachineRecipe recipe, int batches) {
+        Optional<OverclockConfig> overclock = OverclockConfig.of(instance.definition().upgrades());
+        if (overclock.isEmpty() || !recipe.allowOverclock() || !RecipeExecutor.perTickIsOnlyEnergy(recipe)) {
+            return 0;
+        }
+        double inflow = instance.inflowMeter().mean();
+        for (int tier = overclock.get().maxTiers(); tier >= 1; tier--) {
+            ScalingProfile p = overclock.get().at(instance.modifiers(), tier);
+            if (RecipeExecutor.perTickEnergy(recipe, p, batches) <= inflow
+                    || executor.canSustain(instance.storages(), recipe, p, batches, p.duration(recipe.durationTicks()))) {
+                return tier;
+            }
+        }
+        return 0;
     }
 
     /** More specific failures win when reporting why nothing runs. */

@@ -254,7 +254,9 @@ public final class AuthoringCommands {
                 + (m.definition().carrier() instanceof dev.affonso.foundryapparatus.core.model.CarrierDefinition.MultiblockCarrier
                         ? (m.isFormed() ? " · formed" : " · not formed") : ""))));
         m.activeRecipe().ifPresent(r -> out.append(ChatText.line(tr("inspect.recipe", "Recipe:")).append(ChatText.value(r.recipeId()
-                + " · " + r.elapsed() + " / " + r.duration() + " ticks"))));
+                + " · " + r.elapsed() + " / " + r.duration() + " ticks"
+                + (r.batchCount() > 1 ? " · " + r.batchCount() + " batches" : "")
+                + (r.overclockTier() > 0 ? " · overclock tier " + r.overclockTier() : "")))));
         for (ResourceStorage storage : m.storages().values()) {
             out.append(ChatText.line(Component.literal(storage.storageId() + ":")).append(ChatText.value(balance(storage))));
         }

@@ -197,7 +197,7 @@
         "allow_overclock": {
           "type": "boolean",
           "default": true,
-          "description": "Whether machines may overclock this recipe (not active yet)."
+          "description": "Whether machines may overclock this recipe. Recipes whose per-tick inputs are not all energy never overclock."
         },
         "allow_parallel": {
           "type": "boolean",
