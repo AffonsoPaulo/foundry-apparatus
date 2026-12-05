@@ -6,6 +6,7 @@ import static dev.affonso.foundryapparatus.core.loader.LoaderTestSupport.keys;
 import static dev.affonso.foundryapparatus.core.loader.LoaderTestSupport.notInfo;
 import static dev.affonso.foundryapparatus.core.loader.LoaderTestSupport.write;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -185,8 +186,8 @@ class DeterminismAndReloadTest {
         assertEquals(List.of("FA-COMPAT-002"), notInfo(s).stream().map(d -> d.code()).toList());
         assertEquals("/visual/states/running/model", notInfo(s).get(0).location().fieldPath());
         assertTrue(s.disabledElements().contains("asset:model:example:block/fluid_mixer_running"));
-        assertTrue(keys(s).size() > 1);
-        assertTrue(codes(s).contains("FA-COMPAT-006"));
+        assertEquals(1, keys(s).size(), "only the missing model");
+        assertFalse(codes(s).contains("FA-COMPAT-006"), "the examples use no gated field (wall_sharing is active since spec 003 T014)");
     }
 
     @Test

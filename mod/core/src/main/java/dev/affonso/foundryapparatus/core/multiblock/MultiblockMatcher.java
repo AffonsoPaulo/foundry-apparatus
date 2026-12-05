@@ -53,7 +53,7 @@ public final class MultiblockMatcher {
             BlockMatchInfo found = world.getBlockAt(pos);
             if (entry == null || !matches(machineId, entry, found, transform, false)) {
                 return new Match(transform, positions, new FormationFailure(FormationFailureReason.PATTERN_MISMATCH, pos,
-                        expected(machineId, entry), describe(found)), matched);
+                        expected(machineId, entry), describe(found), kindOf(machineId, entry, found)), matched);
             }
             matched++;
         }
@@ -67,6 +67,11 @@ public final class MultiblockMatcher {
      */
     public static java.util.List<FormationFailure> problems(Identifier machineId, MultiblockCarrier carrier, WorldView world, long anchor,
             int limit) {
+        return report(machineId, carrier, world, anchor, limit).shown();
+    }
+
+    /** {@link #problems} with how many problems there are in all for that orientation. */
+    public static MismatchReport report(Identifier machineId, MultiblockCarrier carrier, WorldView world, long anchor, int limit) {
         java.util.List<FormationFailure> best = null;
         int bestCount = Integer.MAX_VALUE;
         for (TransformedPatternVariant variant : MultiblockCarrier.allTransforms(carrier.pattern(), carrier.allowedRotations(),
@@ -83,7 +88,8 @@ public final class MultiblockMatcher {
                     PatternKeyEntry entry = carrier.pattern().key().get(o.symbol());
                     BlockMatchInfo block = world.getBlockAt(pos);
                     if (entry == null || !matches(machineId, entry, block, transform, false)) {
-                        failure = new FormationFailure(FormationFailureReason.PATTERN_MISMATCH, pos, expected(machineId, entry), describe(block));
+                        failure = new FormationFailure(FormationFailureReason.PATTERN_MISMATCH, pos, expected(machineId, entry), describe(block),
+                                kindOf(machineId, entry, block));
                     }
                 }
                 if (failure != null) {
@@ -94,14 +100,14 @@ public final class MultiblockMatcher {
                 }
             }
             if (count == 0) {
-                return java.util.List.of();
+                return MismatchReport.NONE;
             }
             if (count < bestCount) {
                 bestCount = count;
                 best = found;
             }
         }
-        return best == null ? java.util.List.of() : java.util.List.copyOf(best);
+        return best == null ? MismatchReport.NONE : new MismatchReport(best, bestCount);
     }
 
     /** Whether a block satisfies a key entry as written (an unrotated structure). */
@@ -195,6 +201,21 @@ public final class MultiblockMatcher {
             b.append(entry.properties().toString().replace('{', '[').replace('}', ']').replace(" ", ""));
         }
         return b.toString();
+    }
+
+    /** Missing (air), the right block or tag in the wrong state, or a different block. */
+    static MismatchKind kindOf(Identifier machineId, PatternKeyEntry entry, BlockMatchInfo found) {
+        if (found.air()) {
+            return MismatchKind.MISSING;
+        }
+        if (entry != null && !entry.controller()) {
+            boolean sameBlock = entry.block().map(b -> b.equals(found.block())).orElse(true);
+            boolean inTag = entry.tag().map(t -> found.tags().contains(t)).orElse(true);
+            if (sameBlock && inTag && (entry.block().isPresent() || entry.tag().isPresent()) && !entry.properties().isEmpty()) {
+                return MismatchKind.WRONG_STATE;
+            }
+        }
+        return MismatchKind.WRONG_BLOCK;
     }
 
     private static String describe(BlockMatchInfo found) {

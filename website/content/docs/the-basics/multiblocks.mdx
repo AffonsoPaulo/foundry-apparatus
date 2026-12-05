@@ -219,10 +219,32 @@ A formed structure is protected, and nothing it holds is ever lost or duplicated
 - **Breaking any block of the structure** unforms it at once. The machine stops, exposes nothing to pipes and closes its screen, but **keeps its contents**. Put the block back and it forms again (with a tool, use the tool again).
 - **Breaking the controller** works like breaking a [single-block machine](/docs/the-basics/machines#what-happens-to-the-contents-when-it-breaks): its contents follow the machine's `on_break` rules.
 - **Pistons** cannot push or pull a block that belongs to a formed structure.
-- **Two structures cannot share a block.** Trying to form one that overlaps another tells the player which block is taken.
+- **Two structures cannot share a block**, unless both [share walls](#sharing-walls). Trying to form one that overlaps another tells the player which block is taken.
 - **Chunks:** if part of a structure is in an unloaded chunk, the machine pauses. It is checked again, and resumes, when every chunk it covers is loaded.
 - **Saving and loading:** the structure remembers the orientation it formed in. When the world loads, it is checked again with that orientation.
 - **`/reload`:** if you change a machine's pattern, every formed structure of that machine is checked against the new pattern. The ones that no longer match unform (blocks and contents are kept) and the report lists them under `FA-RT-007`.
+
+### Sharing walls
+
+Tanks and boilers often sit side by side with one wall between them. Set `wall_sharing` to `true` on a multiblock **with a controller** and two structures of such machines may use the same blocks:
+
+```json
+{
+  "carrier": {
+    "type": "multiblock",
+    "mode": "controller",
+    "wall_sharing": true
+  }
+}
+```
+
+The rules:
+
+- **Both machines** must have `wall_sharing`. A machine that shares walls next to one that doesn't is refused, and the player is told that only one of the two shares walls.
+- **Controllers and [hatches](#hatches-connecting-pipes) are never shared.** They always belong to one structure, even between two machines that share walls.
+- Up to 8 structures can share one block.
+- **Breaking a shared block** unforms every structure using it, in the same tick. Their contents are kept, as always.
+- **Only multiblocks with a controller** can share walls. [Controllerless multiblocks](#multiblocks-without-a-controller) get their contents back by matching the blocks they remember, which shared blocks would make ambiguous, so the validator refuses `wall_sharing` on them.
 
 ## Multiblocks without a controller
 

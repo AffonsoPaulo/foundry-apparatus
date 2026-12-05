@@ -256,6 +256,18 @@ class ApparatusValidatorTest {
         assertEquals(List.of("FA-SCH-004"), codes());
     }
 
+    @Test
+    void aControllerlessStructureCannotShareWalls() {
+        String m = """
+                {"schema_version": 1, "id": "mypack:x", "display_name": "X",
+                 "carrier": {"type": "multiblock", "mode": "controllerless", "wall_sharing": true,
+                   "pattern": {"layers": [["SS"]]}, "key": {"S": {"block": "minecraft:stone"}}}}
+                """;
+        validator.machine(json(m), "machines/x.json");
+        assertEquals(List.of("FA-SCH-004"), codes());
+        assertEquals(List.of("/carrier/wall_sharing"), pointers("FA-SCH-004"));
+    }
+
     private static String controllerless(String storageExtra, String machineExtra) {
         return "{\"schema_version\":1,\"id\":\"mypack:x\",\"display_name\":\"X\",\"carrier\":{\"type\":\"multiblock\","
                 + "\"mode\":\"controllerless\",\"pattern\":{\"layers\":[[\"SK\"]]},\"key\":{\"S\":{\"block\":\"minecraft:stone\"},"

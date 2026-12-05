@@ -549,6 +549,9 @@ public final class UtilityCommands {
                 case PATTERN_MISMATCH -> tr("structure.wrong", "%s: expected %s, found %s", where, f.expected(), f.found());
                 case CHUNK_NOT_LOADED -> tr("structure.unloaded", "%s: in an unloaded area", where);
                 case OVERLAPPING_MULTIBLOCK -> tr("structure.overlap", "%s: already part of %s", where, f.found());
+                case WALL_SHARING_NOT_ALLOWED -> tr("structure.wall_sharing", "%s: part of %s, and only one of the two machines shares walls",
+                        where, f.found());
+                case EXCLUSIVE_POSITION_OWNED -> tr("structure.exclusive", "%s: a controller or hatch of %s, never shared", where, f.found());
                 case COMPONENT_DISABLED -> tr("structure.disabled", "This machine is disabled");
                 case MISSING_ASSEMBLY_TOOL -> tr("structure.tool", "Needs %s", f.expected());
             };

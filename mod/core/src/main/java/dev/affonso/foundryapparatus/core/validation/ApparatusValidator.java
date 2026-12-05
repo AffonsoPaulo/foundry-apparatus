@@ -848,6 +848,11 @@ public final class ApparatusValidator {
             ctx.gate().use(FeatureGate.Construct.WALL_SHARING, r.spanOf("wall_sharing")).ifPresent(ctx.out()::add);
         }
         boolean playerConfig = r.bool("allow_player_side_config", true);
+        if (wallSharing && mode.isPresent() && mode.get() == FormationMode.CONTROLLERLESS) {
+            r.domain("wall_sharing", "'wall_sharing'", "a controller multiblock: a controllerless structure gets its contents back by "
+                    + "matching the blocks it remembers, which shared blocks would make ambiguous");
+            wallSharing = false;
+        }
         if (mode.isPresent() && mode.get() == FormationMode.CONTROLLERLESS) {
             if (r.has("allow_player_side_config")) {
                 r.domain("allow_player_side_config", "'allow_player_side_config'", "a controllerless multiblock has no block "

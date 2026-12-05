@@ -25,8 +25,8 @@ import java.util.Set;
  *   <li>{@link #activeFeatures()}: phase-gate keys active in this build, passed to 001's {@code LoadEnvironment} so its
  *       loader emits {@code FA-COMPAT-006} for gated fields. This build activates {@code gui_panels},
  *       {@code widget_style}, {@code variable_widgets}, {@code recipe_variable_conditions} and {@code button_toggle}
- *       ({@code fire_trigger} buttons stay gated with logic); {@code logic_runtime}, {@code scaling},
- *       {@code curio_trinket}, {@code wall_sharing} and {@code animated_visuals} stay gated.</li>
+ *       ({@code fire_trigger} buttons stay gated with logic), {@code logic_runtime} and {@code wall_sharing};
+ *       {@code scaling}, {@code curio_trinket} and {@code animated_visuals} stay gated.</li>
  *   <li>{@link #detectCarrierMismatches}: {@code FA-RT-009} for declarations the carrier cannot use (redstone storages
  *       of item apparatus and redstone entries of recipes targeting them).</li>
  * </ul>

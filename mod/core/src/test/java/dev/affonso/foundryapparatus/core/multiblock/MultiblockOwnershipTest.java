@@ -247,10 +247,11 @@ class MultiblockOwnershipTest {
         assertEquals(0, index.size());
         index.claim(b, new long[] {12});
         assertEquals(Set.of(b), index.ownersAt(12));
-        BlockOwnershipIndex shared = new BlockOwnershipIndex(2);
-        shared.claim(a, new long[] {5});
-        shared.claim(b, new long[] {5});
-        assertEquals(Set.of(a, b), shared.ownersAt(5), "structured for N owners");
+        BlockOwnershipIndex shared = new BlockOwnershipIndex();
+        BlockOwnershipIndex.OwnerRules walls = new BlockOwnershipIndex.OwnerRules(true, new long[0]);
+        shared.claim(a, new long[] {5}, walls);
+        shared.claim(b, new long[] {5}, walls);
+        assertEquals(Set.of(a, b), shared.ownersAt(5), "two wall-sharing owners");
     }
 
     @Test
