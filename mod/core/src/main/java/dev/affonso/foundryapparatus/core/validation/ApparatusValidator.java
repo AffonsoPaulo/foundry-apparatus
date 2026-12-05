@@ -143,6 +143,12 @@ public final class ApparatusValidator {
             ctx.gate().use(FeatureGate.Construct.LOGIC, r.spanOf("logic_refs")).ifPresent(ctx.out()::add);
         }
         VisualDefinition visual = reader.visual(r);
+        if (visual.formedProperties() != VisualDefinition.FormedProperties.NONE && carrier.isPresent()
+                && !(carrier.get() instanceof CarrierDefinition.MultiblockCarrier mbc && mbc.mode() == CarrierDefinition.FormationMode.CONTROLLER)
+                && r.raw("visual").orElse(null) instanceof JsonObject vo && vo.members().containsKey("formed_properties")) {
+            r.domain("visual", "'formed_properties'", "only a multiblock controller (and the pack blocks of a structure) can look "
+                    + "formed: this machine never forms");
+        }
         dev.affonso.foundryapparatus.core.model.ItemPresentation presentation = reader.presentation(r);
         UpgradeConfig upgrades = upgrades(r);
         Optional<JsonObject> tierObject = r.object("tier", false);

@@ -35,6 +35,7 @@ public final class NeoForgeWorldEventHooks {
         NeoForge.EVENT_BUS.addListener(ChunkEvent.Load.class, e -> {
             if (e.getLevel() instanceof ServerLevel level) {
                 MultiblockWorlds.onChunkLoaded(level, e.getChunk().getPos());
+                dev.affonso.foundryapparatus.mod.multiblock.FormedLooks.onChunkLoaded(level, e.getChunk().getPos());
             }
         });
         NeoForge.EVENT_BUS.addListener(ChunkEvent.Unload.class, e -> {
@@ -56,6 +57,7 @@ public final class NeoForgeWorldEventHooks {
             if (e.getLevel() instanceof ServerLevel level) {
                 MultiblockWorlds.drainChunkEvents(level); // chunk events are handled here, never while a chunk loads
                 MultiblockWorlds.drainHatchRefreshes(level); // after the owners applied forming and unforming
+                dev.affonso.foundryapparatus.mod.multiblock.FormedLooks.drain(level); // looks left formed in unloaded chunks
             }
         });
         NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.tick.LevelTickEvent.Post.class, e -> {
@@ -80,6 +82,7 @@ public final class NeoForgeWorldEventHooks {
         NeoForge.EVENT_BUS.addListener(LevelEvent.Unload.class, e -> {
             if (e.getLevel() instanceof ServerLevel level) {
                 MultiblockWorlds.onLevelUnloaded(level);
+                dev.affonso.foundryapparatus.mod.multiblock.FormedLooks.forget(level);
             } else if (e.getLevel().isClientSide()) {
                 StructureCells.clear();
             }

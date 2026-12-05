@@ -708,6 +708,14 @@
           },
           "description": "What changes per state. 'idle', 'running', 'paused' and 'errored' follow the machine's operational state; 'formed' and 'unformed' are for multiblocks. A state without 'model' or 'texture' keeps the base look."
         },
+        "formed_properties": {
+          "description": "Block state properties that let the block look formed while part of a structure: none, 'formed', or 'formed' plus one boolean per face (north, south, east, west, up, down) for connected frames. Defaults to 'formed' when the 'formed' or 'unformed' state is declared, else 'none'.",
+          "enum": [
+            "none",
+            "formed",
+            "formed_and_connections"
+          ]
+        },
         "animated_parts": {
           "type": "array",
           "items": {

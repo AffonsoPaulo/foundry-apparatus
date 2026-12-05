@@ -111,6 +111,7 @@ public final class StartupDigest {
                 .append(state.texture().map(Object::toString).orElse("")).append('|')
                 .append(state.lightLevel().isPresent() ? state.lightLevel().getAsInt() : -1).append('\n'));
         sb.append("texture|").append(visual.texture().map(Object::toString).orElse("")).append('\n');
+        sb.append("formed_properties|").append(visual.formedProperties()).append('\n'); // decides the block's state set
         visual.assetReferences().forEach(a -> sb.append("asset|").append(a.kind()).append('|').append(a.id()).append('\n'));
     }
 

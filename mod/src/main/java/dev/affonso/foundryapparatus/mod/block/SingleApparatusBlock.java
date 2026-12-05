@@ -49,7 +49,8 @@ public class SingleApparatusBlock extends BaseEntityBlock implements MachineBloc
     /** The block state definition is built inside the super constructor, before fields exist: these travel here. */
     private static final ThreadLocal<Building> CONSTRUCTING = new ThreadLocal<>();
 
-    private record Building(RotationMode rotation, boolean status) {
+    private record Building(RotationMode rotation, boolean status,
+            dev.affonso.foundryapparatus.core.model.VisualDefinition.FormedProperties formed) {
     }
 
     private final Identifier definitionId;
@@ -88,12 +89,19 @@ public class SingleApparatusBlock extends BaseEntityBlock implements MachineBloc
         if (showsStatus) {
             initial = initial.setValue(MachineStatus.PROPERTY, MachineStatus.IDLE);
         }
+        initial = FormedStates.unformed(initial);
         registerDefaultState(initial);
     }
 
     private static BlockBehaviour.Properties constructing(ApparatusDefinition definition) {
-        CONSTRUCTING.set(new Building(rotationOf(definition), definition.visual().hasOperationalStates()));
+        CONSTRUCTING.set(new Building(rotationOf(definition), definition.visual().hasOperationalStates(), formedPropertiesOf(definition)));
         return properties(placedProperties(definition), definition.visual());
+    }
+
+    /** A controller's look may follow its structure; a single block never forms, so it has no such property. */
+    public static dev.affonso.foundryapparatus.core.model.VisualDefinition.FormedProperties formedPropertiesOf(ApparatusDefinition definition) {
+        return definition.carrier() instanceof dev.affonso.foundryapparatus.core.model.CarrierDefinition.MultiblockCarrier
+                ? definition.visual().formedProperties() : dev.affonso.foundryapparatus.core.model.VisualDefinition.FormedProperties.NONE;
     }
 
     /** The physical properties of the placed block: a single block's own, or a multiblock controller's. */
@@ -128,6 +136,9 @@ public class SingleApparatusBlock extends BaseEntityBlock implements MachineBloc
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
         Building building = CONSTRUCTING.get();
         facingProperty(building == null ? RotationMode.NONE : building.rotation()).ifPresent(builder::add);
+        if (building != null) {
+            FormedStates.add(builder, building.formed());
+        }
         if (building != null && building.status()) {
             builder.add(MachineStatus.PROPERTY);
         }

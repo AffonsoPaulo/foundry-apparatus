@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "id": "fatest:frame_structure",
+  "display_name": "Frame Structure Test Machine",
+  "carrier": {
+    "type": "multiblock",
+    "mode": "controllerless",
+    "pattern": { "layers": [["FDF"]] },
+    "key": {
+      "F": { "block": "fatest:frame_casing" },
+      "D": { "block": "minecraft:diamond_block" }
+    },
+    "allowed_rotations": ["horizontal"]
+  },
+  "storages": [
+    { "id": "input", "resource_type": "foundry_apparatus:item", "slots": 1 }
+  ]
+}

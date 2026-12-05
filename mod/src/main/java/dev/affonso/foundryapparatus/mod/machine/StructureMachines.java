@@ -163,6 +163,8 @@ public final class StructureMachines extends SavedData {
             owner.ifPresent(uuid -> placed.instance().ifPresent(i -> i.setOwnerUuid(Optional.of(uuid))));
         }
         rememberCells(machine);
+        dev.affonso.foundryapparatus.mod.multiblock.FormedLooks.of(level)
+                .form(dev.affonso.foundryapparatus.mod.multiblock.FormedLooks.structureKey(machine.id()), assembly.occupied());
         setDirty();
         return machine;
     }
@@ -218,6 +220,8 @@ public final class StructureMachines extends SavedData {
 
     private void unform(StructureMachine machine) {
         forgetCells(machine);
+        dev.affonso.foundryapparatus.mod.multiblock.FormedLooks.of(level)
+                .unform(dev.affonso.foundryapparatus.mod.multiblock.FormedLooks.structureKey(machine.id()));
         formed.remove(machine.anchor());
         machine.setFormed(false);
         if (holdsNothing(machine)) {
@@ -255,6 +259,8 @@ public final class StructureMachines extends SavedData {
     private void remove(StructureMachine machine) {
         forgetDormant(machine);
         forgetCells(machine);
+        dev.affonso.foundryapparatus.mod.multiblock.FormedLooks.of(level)
+                .unform(dev.affonso.foundryapparatus.mod.multiblock.FormedLooks.structureKey(machine.id()));
         formed.remove(machine.anchor(), machine);
         all.remove(machine.id());
         machine.core().release();
