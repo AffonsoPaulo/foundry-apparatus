@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "id": "fatest:transfer_basic",
+  "type": "foundry_apparatus:machine_recipe",
+  "machines": [
+    "fatest:transfer_press"
+  ],
+  "duration": 20,
+  "inputs": [
+    {
+      "type": "foundry_apparatus:item",
+      "id": "minecraft:iron_ingot",
+      "amount": 2,
+      "storage": "ore"
+    },
+    {
+      "type": "foundry_apparatus:item",
+      "tag": "minecraft:planks",
+      "amount": 1,
+      "storage": "wood"
+    }
+  ],
+  "outputs": [
+    {
+      "type": "foundry_apparatus:item",
+      "id": "minecraft:stone",
+      "amount": 1
+    }
+  ]
+}

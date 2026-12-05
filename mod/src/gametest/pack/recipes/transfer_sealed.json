@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "id": "fatest:transfer_sealed",
+  "type": "foundry_apparatus:machine_recipe",
+  "machines": [
+    "fatest:transfer_press"
+  ],
+  "duration": 20,
+  "inputs": [
+    {
+      "type": "foundry_apparatus:item",
+      "id": "minecraft:gold_ingot",
+      "amount": 1,
+      "storage": "sealed"
+    }
+  ],
+  "outputs": [
+    {
+      "type": "foundry_apparatus:item",
+      "id": "minecraft:stone",
+      "amount": 1
+    }
+  ]
+}

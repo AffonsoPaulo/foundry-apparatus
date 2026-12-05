@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "id": "fatest:transfer_press",
+  "display_name": "Transfer Press Test Machine",
+  "gui": "fatest:transfer_press",
+  "carrier": {
+    "type": "single_block"
+  },
+  "storages": [
+    {
+      "id": "ore",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 2,
+      "slot_limit": 512,
+      "direction": "in"
+    },
+    {
+      "id": "wood",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "slot_limit": 512,
+      "direction": "in"
+    },
+    {
+      "id": "sealed",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "in",
+      "automation": {
+        "manual": false
+      }
+    },
+    {
+      "id": "output",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "out"
+    }
+  ]
+}
