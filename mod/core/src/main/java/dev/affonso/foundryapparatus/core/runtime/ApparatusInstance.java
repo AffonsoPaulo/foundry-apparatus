@@ -55,6 +55,8 @@ public final class ApparatusInstance {
     private Optional<Identifier> lastMatchedRecipeId = Optional.empty();
     private VariableStore variables;
     private List<Object> scheduledActions = new ArrayList<>();
+    private dev.affonso.foundryapparatus.core.runtime.logic.ApparatusLifecycleEvents.Listener lifecycle;
+    private List<dev.affonso.foundryapparatus.core.runtime.logic.ApparatusLifecycleEvents.Event> heldEvents;
     private Map<String, Object> unknownEnvelopeKeys = new LinkedHashMap<>();
 
     ApparatusInstance(ApparatusDefinition definition, long snapshotGeneration, CarrierHostCallbacks callbacks,
@@ -188,6 +190,9 @@ public final class ApparatusInstance {
         };
         if (variables.revision() != before) {
             onVariablesChanged();
+            if (lifecycle != null) {
+                publish(dev.affonso.foundryapparatus.core.runtime.logic.ApparatusLifecycleEvents.Event.variable(name));
+            }
         }
         return ok;
     }
@@ -199,6 +204,45 @@ public final class ApparatusInstance {
     }
 
     // ------------------------------------------------------------------------------------------ host events
+
+    /** Installs (or, with null, removes) the listener of this machine's lifecycle events; without one nothing is built. */
+    public void setLifecycleListener(dev.affonso.foundryapparatus.core.runtime.logic.ApparatusLifecycleEvents.Listener listener) {
+        lifecycle = listener;
+    }
+
+    /** Whether something listens to this machine's lifecycle events. */
+    public boolean hasLifecycleListener() {
+        return lifecycle != null;
+    }
+
+    void publish(dev.affonso.foundryapparatus.core.runtime.logic.ApparatusLifecycleEvents.Event event) {
+        if (lifecycle == null) {
+            return;
+        }
+        if (heldEvents != null) {
+            heldEvents.add(event);
+        } else {
+            lifecycle.onEvent(this, event);
+        }
+    }
+
+    /** From now on events wait until {@link #deliverHeldEvents()} (the engine holds them during a tick). */
+    void holdEvents() {
+        if (heldEvents == null) {
+            heldEvents = new ArrayList<>(2);
+        }
+    }
+
+    /** Delivers the held events in order; events they cause are delivered at once. */
+    void deliverHeldEvents() {
+        List<dev.affonso.foundryapparatus.core.runtime.logic.ApparatusLifecycleEvents.Event> events = heldEvents;
+        heldEvents = null;
+        if (events != null && lifecycle != null) {
+            for (var e : events) {
+                lifecycle.onEvent(this, e);
+            }
+        }
+    }
 
     /** Leaves dormancy so the next tick re-evaluates. */
     public void wake() {
@@ -212,6 +256,9 @@ public final class ApparatusInstance {
             wake();
             callbacks.onVisualStateChanged(state, formed);
             syncTracker.markDirty("formed");
+            if (lifecycle != null) {
+                publish(dev.affonso.foundryapparatus.core.runtime.logic.ApparatusLifecycleEvents.Event.structure(newFormed));
+            }
         }
     }
 
@@ -369,6 +416,7 @@ public final class ApparatusInstance {
 
     void setStatus(ApparatusOperationalState newState, StatusReasonCode reason, Optional<String> storageId) {
         boolean changed = newState != state;
+        ApparatusOperationalState from = state;
         state = newState;
         if (reason != reasonCode || !storageId.equals(reasonStorageId)) {
             reasonCode = reason;
@@ -378,6 +426,9 @@ public final class ApparatusInstance {
         if (changed) {
             syncTracker.markDirty("state");
             callbacks.onVisualStateChanged(state, formed);
+            if (lifecycle != null) {
+                publish(dev.affonso.foundryapparatus.core.runtime.logic.ApparatusLifecycleEvents.Event.state(from.name(), newState.name()));
+            }
         }
     }
 

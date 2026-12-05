@@ -98,6 +98,21 @@ public final class ApparatusRuntimeEngine {
      * @param hostActive {@code false} when the host cannot operate (item outside its active mode, unloaded chunks)
      */
     public void tick(ApparatusInstance instance, MachineRecipeIndex index, EnvironmentSnapshot environment, boolean hostActive) {
+        if (!instance.hasLifecycleListener()) {
+            tickNow(instance, index, environment, hostActive);
+            return;
+        }
+        // Events raised during the tick reach logic only after it, so a listener never acts on a half-updated machine
+        // (for example, a variable it sets is not overwritten by the dormancy decided later in the same tick).
+        instance.holdEvents();
+        try {
+            tickNow(instance, index, environment, hostActive);
+        } finally {
+            instance.deliverHeldEvents();
+        }
+    }
+
+    private void tickNow(ApparatusInstance instance, MachineRecipeIndex index, EnvironmentSnapshot environment, boolean hostActive) {
         if (instance.isDormant() || !hostActive || instance.isReadOnlyProtected()) {
             return;
         }
@@ -149,6 +164,9 @@ public final class ApparatusRuntimeEngine {
         }
         instance.setActiveRecipe(Optional.empty());
         instance.setLastMatchedRecipeId(Optional.of(recipe.get().id()));
+        if (instance.hasLifecycleListener()) {
+            instance.publish(dev.affonso.foundryapparatus.core.runtime.logic.ApparatusLifecycleEvents.Event.recipe(dev.affonso.foundryapparatus.core.runtime.logic.ApparatusLifecycleEvents.Kind.RECIPE_COMPLETED, recipe.get().id()));
+        }
         // Re-evaluate on the next tick without waiting for an event.
         instance.setStatus(ApparatusOperationalState.IDLE, StatusReasonCode.NONE, Optional.empty());
     }
@@ -209,6 +227,9 @@ public final class ApparatusRuntimeEngine {
                 instance.setActiveRecipe(Optional.of(new ActiveRecipeState(candidate.id(), 0, duration, 1, 0)));
                 instance.setLastMatchedRecipeId(Optional.of(candidate.id()));
                 instance.setStatus(ApparatusOperationalState.RUNNING, StatusReasonCode.NONE, Optional.empty());
+                if (instance.hasLifecycleListener()) {
+                    instance.publish(dev.affonso.foundryapparatus.core.runtime.logic.ApparatusLifecycleEvents.Event.recipe(dev.affonso.foundryapparatus.core.runtime.logic.ApparatusLifecycleEvents.Kind.RECIPE_STARTED, candidate.id()));
+                }
                 return;
             }
             if (best == null || rank(check) > rank(best)) {

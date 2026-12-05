@@ -31,7 +31,7 @@ import net.minecraft.nbt.Tag;
  *   <li>Item variants are written with {@link MinecraftVariants#encodeItem} under the {@code variant} key of item payload
  *       entries; fluids as {@code {"id": ...}} under {@code fluid}.</li>
  *   <li>{@code variables} values become {@code Byte} (booleans), {@code Double} or {@code String}; other tags stay opaque.</li>
- *   <li>Unknown top-level keys and {@code scheduled_actions} entries are kept as the original NBT tags (opaque to
+ *   <li>Unknown top-level keys (and {@code scheduled_actions} entries that are not compounds) are kept as the original NBT tags (opaque to
  *       {@code :core}) and written back unchanged (M3).</li>
  *   <li>NBT lists must be homogeneous; a heterogeneous list is rejected rather than silently converted.</li>
  * </ul>
@@ -117,9 +117,11 @@ public final class EnvelopeNbt {
                 vars.getAllKeys().forEach(k -> values.put(k, variableValue(vars.get(k))));
                 tree.put(key, values);
             } else if (key.equals(EnvelopeCodec.SCHEDULED_ACTIONS) && value instanceof ListTag list) {
-                List<Object> opaque = new ArrayList<>();
-                list.forEach(t -> opaque.add(t.copy()));
-                tree.put(key, opaque);
+                // typed entries (step_id, remaining_ticks, depth, anchor) for :core's ScheduledActionQueue; anything else
+                // stays the original tag and is written back unchanged
+                List<Object> entries = new ArrayList<>();
+                list.forEach(t -> entries.add(t instanceof CompoundTag ? fromTag(t) : t.copy()));
+                tree.put(key, entries);
             } else if (STRUCTURED.contains(key)) {
                 tree.put(key, fromTag(value));
             } else {

@@ -7,6 +7,7 @@ before 1.0.0, any release may change the pack format without a migration.
 
 ### Added
 
+- Groundwork for machine logic (not active yet): delayed-step queue with saved game steps, execution trace, lifecycle events and world-action port. Saved `scheduled_actions` are now read as typed values, and step ids follow the published formula (`<logic_id>|<step path>`, with `rule/`, `node/` and `@<id>` paths).
 - Variable buttons (`foundry_apparatus:button_toggle`) work: toggle, cycle, add, subtract or set a machine variable,
   checked on the server through the new `widget_trigger` payload (operation read from the server's layout, per-button
   cooldown, 10 clicks per 20 ticks per player, `FA-RT-058` on refusals). `fire_trigger` buttons stay accepted and

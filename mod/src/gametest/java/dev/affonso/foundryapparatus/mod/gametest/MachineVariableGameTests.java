@@ -102,6 +102,82 @@ public final class MachineVariableGameTests {
         helper.succeed();
     }
 
+    private static final java.util.UUID HOLDER = java.util.UUID.fromString("00000000-0000-0000-0000-00000000000a");
+    private static final java.util.UUID SESSION = java.util.UUID.fromString("00000000-0000-0000-0000-00000000000b");
+
+    /** Two saved delayed steps as NBT writes them: one plain, one anchored to an item machine's holder. */
+    private static net.minecraft.nbt.ListTag savedSteps() {
+        net.minecraft.nbt.ListTag list = new net.minecraft.nbt.ListTag();
+        CompoundTag plain = new CompoundTag();
+        plain.putString("step_id", "0123456789abcdef");
+        plain.putInt("remaining_ticks", 40);
+        list.add(plain);
+        CompoundTag anchored = new CompoundTag();
+        anchored.putString("step_id", "fedcba9876543210");
+        anchored.putInt("remaining_ticks", 7);
+        anchored.putInt("depth", 2);
+        CompoundTag anchor = new CompoundTag();
+        anchor.putString("holder", HOLDER.toString());
+        anchor.putString("dimension", "minecraft:overworld");
+        anchor.putString("session", SESSION.toString());
+        anchored.put("anchor", anchor);
+        list.add(anchored);
+        return list;
+    }
+
+    /** What the delay queue reads back from a saved envelope, or a message saying why it could not. */
+    private static String readSteps(CompoundTag envelope, net.minecraft.core.HolderLookup.Provider registries) {
+        Object saved = dev.affonso.foundryapparatus.mod.persistence.EnvelopeNbt.decode(envelope, registries).get("scheduled_actions");
+        if (!(saved instanceof java.util.List<?> list)) {
+            return "no scheduled_actions in " + envelope;
+        }
+        var queue = new dev.affonso.foundryapparatus.core.runtime.logic.ScheduledActionQueue(
+                new dev.affonso.foundryapparatus.core.runtime.logic.ScheduledActionQueue.GlobalCounter());
+        int lost = queue.decode(list, 64, 4096);
+        return lost + " lost, " + queue.entries();
+    }
+
+    private static final String EXPECTED_STEPS = "0 lost, [ScheduledAction[stepId=0123456789abcdef, remainingTicks=40, game=true, depth=0, anchor=Optional.empty], "
+            + "ScheduledAction[stepId=fedcba9876543210, remainingTicks=7, game=true, depth=2, anchor=Optional[HolderAnchor[holder=" + HOLDER
+            + ", dimension=minecraft:overworld, itemSessionToken=" + SESSION + "]]]]";
+
+    /** Saved delayed steps go through the real NBT path of a block machine and read back as the same typed steps (T010a). */
+    @GameTest(template = "empty_3x3x3")
+    public static void blockMachineScheduledStepsSurviveTheRealSavePath(GameTestHelper helper) {
+        helper.setBlock(POS, BuiltInRegistries.BLOCK.get(ResourceLocation.parse("example:thermal_press")));
+        SingleApparatusBlockEntity entity = (SingleApparatusBlockEntity) helper.getBlockEntity(POS);
+        var registries = helper.getLevel().registryAccess();
+        entity.instance().orElseThrow();
+        CompoundTag saved = entity.saveWithFullMetadata(registries);
+        saved.getCompound("envelope").put("scheduled_actions", savedSteps());
+        entity.loadWithComponents(saved, registries);
+        entity.instance().orElseThrow();
+        String read = readSteps(entity.saveWithFullMetadata(registries).getCompound("envelope"), registries);
+        helper.assertTrue(read.equals(EXPECTED_STEPS), "the steps come back exactly: " + read);
+        helper.succeed();
+    }
+
+    /** The same on an item machine: the steps live in the stack's saved state. */
+    @GameTest(template = "empty_3x3x3")
+    public static void itemMachineScheduledStepsSurviveTheRealSavePath(GameTestHelper helper) {
+        var registries = helper.getLevel().registryAccess();
+        ItemStack stack = new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.parse("fatest:pocket_press")));
+        ItemMachine machine = live(helper, stack);
+        machine.instance().orElseThrow().setVariable("charge", 1); // something to save
+        machine.flush();
+        var component = dev.affonso.foundryapparatus.mod.block.ApparatusContentsHandler.STATE;
+        CompoundTag state = stack.get(component).copyTag();
+        state.put("scheduled_actions", savedSteps());
+        stack.set(component, net.minecraft.world.item.component.CustomData.of(state));
+        ItemMachines.forget(stack);
+        ItemMachine again = live(helper, stack);
+        again.instance().orElseThrow().setVariable("charge", 2); // a change, so the stack is written again
+        again.flush();
+        String read = readSteps(stack.get(component).copyTag(), registries);
+        helper.assertTrue(read.equals(EXPECTED_STEPS), "the steps come back exactly: " + read);
+        helper.succeed();
+    }
+
     private static ItemMachine live(GameTestHelper helper, ItemStack stack) {
         return ItemMachines.resolve(helper.getLevel(), stack, dev.affonso.foundryapparatus.core.api.Identifier.parse(
                 BuiltInRegistries.ITEM.getKey(stack.getItem()).toString())).orElseThrow();
