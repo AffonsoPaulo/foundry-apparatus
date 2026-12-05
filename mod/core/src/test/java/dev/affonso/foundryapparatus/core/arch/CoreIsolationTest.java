@@ -16,7 +16,7 @@ import org.junit.jupiter.api.Test;
 class CoreIsolationTest {
 
     private static final Pattern FORBIDDEN_IMPORT =
-            Pattern.compile("^\\s*import\\s+(static\\s+)?net\\.(minecraft|neoforged|fabricmc)\\.", Pattern.MULTILINE);
+            Pattern.compile("^\\s*import\\s+(static\\s+)?(net\\.(minecraft|neoforged|fabricmc)|software\\.bernie)\\.", Pattern.MULTILINE);
     /** Both Stonecutter comment forms: line ({@code //?}) and block ({@code /*?}). */
     private static final Pattern VERSIONED_COMMENT_PATTERN = Pattern.compile("//\\?|/\\*\\?");
     private static final String VERSION_ADAPTER_PACKAGE = "dev/affonso/foundryapparatus/mod/version/";
@@ -86,6 +86,22 @@ class CoreIsolationTest {
             }
         }
         assertTrue(violations.isEmpty(), "Loader imports in dev.affonso.foundryapparatus.mod: " + violations);
+    }
+
+    /** GeckoLib is optional (spec 003 T024/T025a): only its bridge package may name it, so nothing loads it when absent. */
+    @Test
+    void geckoLibOnlyInItsBridge() throws IOException {
+        Pattern gecko = Pattern.compile("\\bsoftware\\.bernie\\.");
+        Path sharedTree = repoRoot().resolve("mod/src");
+        List<String> violations = new ArrayList<>();
+        for (Path file : javaFiles(sharedTree)) {
+            String rel = sharedTree.relativize(file).toString().replace('\\', '/');
+            if (!rel.contains("dev/affonso/foundryapparatus/compat/geckolib/")
+                    && gecko.matcher(Files.readString(file, StandardCharsets.UTF_8)).find()) {
+                violations.add(rel);
+            }
+        }
+        assertTrue(violations.isEmpty(), "GeckoLib named outside compat.geckolib: " + violations);
     }
 
     @Test
