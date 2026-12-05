@@ -838,6 +838,29 @@
           "maximum": 1024,
           "default": 0
         },
+        "accepts": {
+          "description": "The upgrade items this machine takes, by id or #tag. Default: every upgrade item of the pack.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "max_per_upgrade": {
+          "description": "How many of one upgrade the machine holds at most, all slots together (8 is Mekanism's). Default: as many as the slots hold.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000000000
+        },
+        "upgrade_limits": {
+          "description": "A limit per upgrade item id, winning over max_per_upgrade. 0 refuses that upgrade.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000000
+          }
+        },
         "max_parallelism": {
           "type": "integer",
           "minimum": 1

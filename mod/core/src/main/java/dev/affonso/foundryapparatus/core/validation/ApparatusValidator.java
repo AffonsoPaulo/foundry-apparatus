@@ -534,8 +534,36 @@ public final class ApparatusValidator {
         if (o.isEmpty()) {
             return UpgradeConfig.NONE;
         }
-        ObjectReader r = parent.child(o.get()).allow("slots", "max_parallelism", "overclock");
+        ObjectReader r = parent.child(o.get()).allow("slots", "max_parallelism", "overclock", "accepts", "max_per_upgrade", "upgrade_limits");
         int slots = r.integer("slots", 0, (int) MAX_ITEM_SLOTS, 0);
+        List<StorageSlotSpec.ResourceRef> accepts = new ArrayList<>();
+        Optional<JsonArray> acceptList = r.array("accepts", false);
+        if (acceptList.isPresent()) {
+            for (JsonValue value : acceptList.get().elements()) {
+                if (!(value instanceof JsonString text)) {
+                    ctx.out().report(DiagnosticCodes.FA_SCH_002, value.span(), Map.of("field", "accepts", "expected", "an item id or #tag"));
+                    continue;
+                }
+                boolean tag = text.value().startsWith("#");
+                r.parseIdentifier(tag ? text.value().substring(1) : text.value(), value.span())
+                        .ifPresent(id -> accepts.add(new StorageSlotSpec.ResourceRef(id, tag, value.span())));
+            }
+        }
+        OptionalLong perUpgrade = r.integer("max_per_upgrade", false, 1, MAX_SLOT_LIMIT);
+        Map<Identifier, Integer> limits = new java.util.TreeMap<>();
+        Optional<JsonObject> limitObject = r.object("upgrade_limits", false);
+        if (limitObject.isPresent()) {
+            ObjectReader l = r.child(limitObject.get());
+            for (String key : limitObject.get().members().keySet()) {
+                l.allow(key);
+                Optional<Identifier> id = l.parseIdentifier(key, l.spanOf(key));
+                OptionalLong n = l.integer(key, true, 0, MAX_SLOT_LIMIT);
+                if (id.isPresent() && n.isPresent()) {
+                    limits.put(id.get(), (int) n.getAsLong());
+                }
+            }
+            l.finish();
+        }
         int parallelism = r.integer("max_parallelism", 1, Integer.MAX_VALUE, 1);
         if (r.has("max_parallelism")) {
             ctx.gate().use(FeatureGate.Construct.SCALING, r.spanOf("max_parallelism")).ifPresent(ctx.out()::add);
@@ -556,7 +584,8 @@ public final class ApparatusValidator {
             oc.finish();
         }
         r.finish();
-        return new UpgradeConfig(slots, parallelism, preset, speed, cost, tiers);
+        return new UpgradeConfig(slots, parallelism, preset, speed, cost, tiers, accepts,
+                perUpgrade.isPresent() ? OptionalInt.of((int) perUpgrade.getAsLong()) : OptionalInt.empty(), limits);
     }
 
     private static OptionalDouble positive(ObjectReader r, String name) {

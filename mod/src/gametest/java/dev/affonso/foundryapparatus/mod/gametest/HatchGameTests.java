@@ -133,10 +133,13 @@ public final class HatchGameTests {
             helper.assertTrue(cache.getCapability() != null, "and the cache now reaches the machine");
             int before = invalidated.get();
             helper.setBlock(controller.east(), Blocks.AIR);
-            // refreshed on a following level tick; waits for it instead of guessing which tick parallel tests land on
+            // refreshed on a following level tick; waits for it instead of guessing which tick parallel tests land on.
+            // NeoForge holds capability listeners weakly, like a pipe would: the test keeps its cache alive by using it
+            // here, or the garbage collector may drop it before the structure comes apart.
             helper.succeedWhen(() -> {
                 helper.assertTrue(invalidated.get() > before, "pipes heard that it came apart");
                 helper.assertTrue(items(helper, controller.west()) == null, "an unformed structure exposes nothing");
+                helper.assertTrue(cache.getCapability() == null, "and the pipe's cache no longer reaches the machine");
             });
         });
     }

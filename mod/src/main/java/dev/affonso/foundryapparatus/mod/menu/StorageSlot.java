@@ -149,6 +149,9 @@ public final class StorageSlot extends Slot {
     @Override
     public int getMaxStackSize(ItemStack stack) {
         int limit = declaredLimit > 0 ? declaredLimit : stack.getMaxStackSize();
+        if (storageId.equals(dev.affonso.foundryapparatus.core.runtime.ApparatusInstance.UPGRADES) && !stack.isEmpty()) {
+            limit = (int) Math.min(limit, menu.upgradeRoom(index, stack)); // the machine's per-upgrade limit
+        }
         return menu.isServer() && menu.isClicking() ? Math.max(0, limit - aside) : limit;
     }
 

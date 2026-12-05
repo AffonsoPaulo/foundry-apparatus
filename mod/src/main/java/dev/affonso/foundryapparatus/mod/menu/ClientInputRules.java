@@ -65,9 +65,22 @@ final class ClientInputRules {
      */
     private static boolean acceptsUpgrade(Identifier machineId, ItemStack stack) {
         Identifier item = MinecraftVariants.id(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()));
-        return RuntimeSnapshotHolder.startup()
-                .map(s -> dev.affonso.foundryapparatus.core.runtime.recipe.UpgradeCatalog.of(s.startupModels().items().values()).isUpgrade(item))
-                .orElse(false);
+        return RuntimeSnapshotHolder.startup().map(s -> {
+            if (!dev.affonso.foundryapparatus.core.runtime.recipe.UpgradeCatalog.of(s.startupModels().items().values()).isUpgrade(item)) {
+                return false;
+            }
+            var definition = s.startupModels().machines().get(machineId);
+            return definition == null || definition.upgrades().takes(item, ref -> ref.tag()
+                    ? stack.is(net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ITEM,
+                            net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(ref.id().namespace(), ref.id().path())))
+                    : ref.id().equals(item));
+        }).orElse(false);
+    }
+
+    /** How many of {@code item} a machine holds at most in its upgrade slots, from the client's copy of the definition. */
+    static long upgradeLimit(Identifier machineId, Identifier item) {
+        return RuntimeSnapshotHolder.startup().map(s -> s.startupModels().machines().get(machineId))
+                .map(d -> d.upgrades().limitOf(item)).orElse(Long.MAX_VALUE);
     }
 
     /** One gate per set of synchronized recipes (the recipe manager replaces its collection on every sync). */

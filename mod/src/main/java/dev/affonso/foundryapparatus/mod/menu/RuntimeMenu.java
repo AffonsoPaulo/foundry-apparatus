@@ -378,6 +378,30 @@ public final class RuntimeMenu extends AbstractContainerMenu {
         }).orElse(false);
     }
 
+    /**
+     * How many more of {@code stack}'s item upgrade slot {@code index} may take under the machine's per-upgrade limit,
+     * counting the other upgrade slots. The server reads its storage; the client counts what its slots show.
+     */
+    long upgradeRoom(int index, ItemStack stack) {
+        if (entity != null) {
+            var variant = MinecraftVariants.toVariant(stack, entity.menuLevel().registryAccess());
+            return itemStorage(ApparatusInstance.UPGRADES).map(s -> s.roomFor(variant, index)).orElse(0L);
+        }
+        Identifier item = MinecraftVariants.id(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()));
+        long limit = ClientInputRules.upgradeLimit(machineId, item);
+        if (limit == Long.MAX_VALUE) {
+            return Long.MAX_VALUE;
+        }
+        long held = 0;
+        for (Slot slot : slots) {
+            if (slot instanceof StorageSlot s && s.storageId().equals(ApparatusInstance.UPGRADES) && s.index() != index
+                    && ItemStack.isSameItemSameComponents(s.getItem(), stack)) {
+                held += s.getItem().getCount();
+            }
+        }
+        return Math.max(0, limit - held);
+    }
+
     boolean canExtract(String storageId) {
         if (!manual(storageId)) {
             return false;

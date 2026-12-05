@@ -67,7 +67,9 @@
   ],
   "on_break": "keep",
   "upgrades": {
-    "slots": 1
+    "slots": 1,
+    "accepts": ["example:speed_upgrade"],
+    "max_per_upgrade": 8
   },
   "variables": [
     {
