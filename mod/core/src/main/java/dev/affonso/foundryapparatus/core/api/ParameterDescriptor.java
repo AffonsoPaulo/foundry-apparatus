@@ -35,7 +35,14 @@ public record ParameterDescriptor(
         RESOURCE_AMOUNT,
         OBJECT,
         LIST,
-        SCALAR
+        /** Number, boolean, string or {@code {"var": "<variable>"}}. */
+        SCALAR,
+        /** {@code [dx, dy, dz]} integers in {@code -32..32}, relative to the anchor and rotated with the machine. */
+        REL_POS,
+        /** {@code {"center"?: RelPos, "radius": 1..32}}, an axis-aligned cube. */
+        AREA,
+        /** A finite number or {@code {"var": "<number variable>"}}. */
+        NUMBER_OR_VAR
     }
 
     /** What a reference parameter points to. */

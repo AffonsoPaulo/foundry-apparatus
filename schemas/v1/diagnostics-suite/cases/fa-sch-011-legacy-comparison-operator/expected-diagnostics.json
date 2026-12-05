@@ -1,0 +1,9 @@
+{
+  "$schema": "../../expected-diagnostics.schema.json",
+  "description": "variable_compare written with the pre-003 'operator' field instead of 'op'.",
+  "applicability": ["fs", "zip", "browser"],
+  "diagnostics": [
+    {"code": "FA-SCH-002", "file": "machines/press.json", "fieldPath": "/logic/rules/0/conditions/0/params/op", "suggestion": "Add 'op' with a value of type string."},
+    {"code": "FA-SCH-011", "file": "machines/press.json", "fieldPath": "/logic/rules/0/conditions/0/params/operator", "suggestion": "Remove 'operator' or fix its spelling; fields added by addons must be namespaced, for example 'addon:operator'."}
+  ]
+}

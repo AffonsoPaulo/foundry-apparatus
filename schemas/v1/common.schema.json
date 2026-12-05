@@ -4,390 +4,29 @@
   "title": "Foundry Apparatus v1 - common definitions",
   "description": "Shared building blocks referenced by every Foundry Apparatus v1 schema. Units: fluids in integer mB, energy in integer FE, durations in integer ticks.",
   "$defs": {
-    "identifier": {
-      "description": "Full 'namespace:path' identifier.",
-      "type": "string",
-      "pattern": "^[a-z0-9_.-]+:[a-z0-9_.-]+(/[a-z0-9_.-]+)*$",
-      "not": {
-        "pattern": "\\.\\."
-      }
-    },
-    "vocabulary_type": {
-      "description": "Open-vocabulary type: a full identifier, or a bare name resolved to the foundry_apparatus namespace.",
-      "anyOf": [
-        {
-          "$ref": "#/$defs/identifier"
-        },
-        {
-          "type": "string",
-          "pattern": "^[a-z0-9_]+$"
-        }
+    "anchor": {
+      "description": "What positions are relative to: machine (block or multiblock controller, the default), holder (the player carrying an item machine) or target (what the triggering interaction aimed at).",
+      "enum": [
+        "machine",
+        "holder",
+        "target"
       ]
     },
-    "local_name": {
-      "description": "Name local to a definition (storage, variable, widget, rule or node id).",
-      "type": "string",
-      "pattern": "^[a-z0-9_]+$"
-    },
-    "previous_ids": {
-      "description": "Former ids of this definition, used to remap saved data after a rename.",
-      "type": "array",
-      "items": {
-        "$ref": "#/$defs/identifier"
-      },
-      "uniqueItems": true
-    },
-    "component_id": {
-      "description": "Data component type id; a bare name resolves to the minecraft namespace.",
-      "type": "string",
-      "pattern": "^([a-z0-9_.-]+:)?[a-z0-9_./-]+$"
-    },
-    "components_predicate": {
-      "description": "Data components the item must have (same JSON values as /give); other components are ignored unless 'strict' is true.",
-      "type": "object",
-      "propertyNames": {
-        "$ref": "#/$defs/component_id"
-      }
-    },
-    "components_patch": {
-      "description": "Data components applied to a produced item (same JSON as vanilla recipe results); a key prefixed with '!' removes a default component.",
-      "type": "object",
-      "propertyNames": {
-        "type": "string",
-        "pattern": "^!?([a-z0-9_.-]+:)?[a-z0-9_./-]+$"
-      }
-    },
-    "chance": {
-      "description": "Probability in percent, in (0, 100].",
-      "type": "number",
-      "exclusiveMinimum": 0,
-      "maximum": 100
-    },
-    "ticks": {
-      "type": "integer",
-      "minimum": 0
-    },
-    "load_condition": {
+    "area": {
+      "description": "Axis-aligned cube around center (default [0, 0, 0]). The server may deny a radius beyond its max_action_radius at runtime.",
       "type": "object",
       "required": [
-        "type"
+        "radius"
       ],
       "properties": {
-        "type": {
-          "enum": [
-            "mod_loaded",
-            "mc_version",
-            "platform",
-            "all_of",
-            "any_of",
-            "not"
-          ]
-        }
-      },
-      "allOf": [
-        {
-          "if": {
-            "properties": {
-              "type": {
-                "const": "mod_loaded"
-              }
-            }
-          },
-          "then": {
-            "required": [
-              "mod"
-            ],
-            "properties": {
-              "type": true,
-              "mod": {
-                "type": "string",
-                "minLength": 1
-              }
-            },
-            "additionalProperties": false
-          }
+        "center": {
+          "$ref": "#/$defs/rel_pos"
         },
-        {
-          "if": {
-            "properties": {
-              "type": {
-                "const": "mc_version"
-              }
-            }
-          },
-          "then": {
-            "required": [
-              "range"
-            ],
-            "properties": {
-              "type": true,
-              "range": {
-                "description": "Space-separated comparators (>=, >, <=, <, =) followed by major.minor[.patch]; a bare version is an exact match.",
-                "type": "string",
-                "pattern": "^\\s*((>=|<=|>|<|=)?(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(\\.(0|[1-9][0-9]*))?\\s*)+$"
-              }
-            },
-            "additionalProperties": false
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "type": {
-                "const": "platform"
-              }
-            }
-          },
-          "then": {
-            "required": [
-              "platform"
-            ],
-            "properties": {
-              "type": true,
-              "platform": {
-                "enum": [
-                  "neoforge",
-                  "fabric"
-                ]
-              }
-            },
-            "additionalProperties": false
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "type": {
-                "enum": [
-                  "all_of",
-                  "any_of"
-                ]
-              }
-            }
-          },
-          "then": {
-            "required": [
-              "conditions"
-            ],
-            "properties": {
-              "type": true,
-              "conditions": {
-                "type": "array",
-                "minItems": 1,
-                "items": {
-                  "$ref": "#/$defs/load_condition"
-                }
-              }
-            },
-            "additionalProperties": false
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "type": {
-                "const": "not"
-              }
-            }
-          },
-          "then": {
-            "required": [
-              "condition"
-            ],
-            "properties": {
-              "type": true,
-              "condition": {
-                "$ref": "#/$defs/load_condition"
-              }
-            },
-            "additionalProperties": false
-          }
-        }
-      ]
-    },
-    "load_conditions": {
-      "description": "All conditions must hold for the definition to load (implicit all_of).",
-      "type": "array",
-      "items": {
-        "$ref": "#/$defs/load_condition"
-      }
-    },
-    "definition_header": {
-      "description": "Fields shared by every definition file.",
-      "type": "object",
-      "required": [
-        "schema_version",
-        "id"
-      ],
-      "properties": {
-        "$schema": {
-          "type": "string"
-        },
-        "schema_version": {
-          "const": 1
-        },
-        "id": {
-          "$ref": "#/$defs/identifier"
-        },
-        "load_conditions": {
-          "$ref": "#/$defs/load_conditions"
-        }
-      },
-      "patternProperties": {
-        "^[a-z0-9_.-]+:[a-z0-9_./-]+$": {
-          "description": "Namespaced extension field owned by an addon; preserved on round-trip."
-        }
-      }
-    },
-    "typed_entry": {
-      "description": "Open-vocabulary entry (trigger, condition, action or widget); params are validated against the registered descriptor.",
-      "type": "object",
-      "required": [
-        "type"
-      ],
-      "properties": {
-        "type": {
-          "$ref": "#/$defs/vocabulary_type"
-        },
-        "params": {
-          "type": "object"
-        }
-      },
-      "additionalProperties": false
-    },
-    "resource_ref": {
-      "description": "Reference to a concrete resource by id or by tag.",
-      "type": "object",
-      "properties": {
-        "id": {
-          "$ref": "#/$defs/identifier"
-        },
-        "tag": {
-          "$ref": "#/$defs/identifier"
-        },
-        "components": {
-          "$ref": "#/$defs/components_predicate"
-        },
-        "strict": {
-          "description": "Require exactly the listed components and no others.",
-          "type": "boolean",
-          "default": false
-        }
-      },
-      "oneOf": [
-        {
-          "required": [
-            "id"
-          ],
-          "not": {
-            "required": [
-              "tag"
-            ]
-          }
-        },
-        {
-          "required": [
-            "tag"
-          ],
-          "not": {
-            "required": [
-              "id"
-            ]
-          }
-        }
-      ]
-    },
-    "resource_amount": {
-      "description": "A quantity of a resource in the JSON unit of its type (items, mB, FE, xp, signal).",
-      "type": "object",
-      "required": [
-        "type",
-        "amount"
-      ],
-      "properties": {
-        "type": {
-          "$ref": "#/$defs/vocabulary_type"
-        },
-        "id": {
-          "$ref": "#/$defs/identifier"
-        },
-        "tag": {
-          "$ref": "#/$defs/identifier"
-        },
-        "amount": {
-          "description": "A whole number of at least 1. Experience outputs may be fractional, with up to three decimals (0.7): the machine keeps the fraction until it adds up to a point.",
-          "type": "number",
-          "exclusiveMinimum": 0
-        },
-        "chance": {
-          "$ref": "#/$defs/chance"
-        },
-        "consumption": {
-          "description": "Inputs: when the resource is used. 'end' (default) takes it when the recipe finishes, like the vanilla furnace; taking it out while the recipe runs cancels the recipe. 'start' takes it when the recipe starts; 'per_tick' takes the amount every tick.",
-          "enum": [
-            "start",
-            "per_tick",
-            "end"
-          ],
-          "default": "end"
-        },
-        "storage": {
-          "$ref": "#/$defs/local_name"
-        },
-        "components": {
-          "description": "Inputs: components the resource must have (predicate). Outputs: components applied to the produced resource (patch; '!' removes a default).",
-          "$ref": "#/$defs/components_patch"
-        },
-        "strict": {
-          "description": "Inputs only: require exactly the listed components.",
-          "type": "boolean",
-          "default": false
-        },
-        "consume": {
-          "description": "Inputs only: false makes the item a catalyst (required, never consumed).",
-          "type": "boolean",
-          "default": true
-        },
-        "damage": {
-          "description": "Inputs only (items): use the item as a tool, removing this much durability instead of consuming it; it disappears when it breaks.",
+        "radius": {
           "type": "integer",
-          "minimum": 1
-        },
-        "remainder": {
-          "description": "Inputs only (items): what is left after the item is consumed. 'auto' (default) uses the game's crafting remainder (water bucket -> bucket), 'none' leaves nothing, or an explicit item.",
-          "oneOf": [
-            {
-              "enum": [
-                "auto",
-                "none"
-              ]
-            },
-            {
-              "type": "object",
-              "required": [
-                "id"
-              ],
-              "properties": {
-                "id": {
-                  "$ref": "#/$defs/identifier"
-                },
-                "components": {
-                  "$ref": "#/$defs/components_patch"
-                }
-              },
-              "additionalProperties": false
-            }
-          ]
-        },
-        "params": {
-          "type": "object"
+          "minimum": 1,
+          "maximum": 32
         }
-      },
-      "not": {
-        "required": [
-          "id",
-          "tag"
-        ]
       },
       "additionalProperties": false
     },
@@ -663,6 +302,481 @@
       },
       "additionalProperties": false
     },
+    "chance": {
+      "description": "Probability in percent, in (0, 100].",
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 100
+    },
+    "comparison": {
+      "enum": [
+        "eq",
+        "ne",
+        "lt",
+        "le",
+        "gt",
+        "ge"
+      ]
+    },
+    "component_id": {
+      "description": "Data component type id; a bare name resolves to the minecraft namespace.",
+      "type": "string",
+      "pattern": "^([a-z0-9_.-]+:)?[a-z0-9_./-]+$"
+    },
+    "components_patch": {
+      "description": "Data components applied to a produced item (same JSON as vanilla recipe results); a key prefixed with '!' removes a default component.",
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^!?([a-z0-9_.-]+:)?[a-z0-9_./-]+$"
+      }
+    },
+    "components_predicate": {
+      "description": "Data components the item must have (same JSON values as /give); other components are ignored unless 'strict' is true.",
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/component_id"
+      }
+    },
+    "definition_header": {
+      "description": "Fields shared by every definition file.",
+      "type": "object",
+      "required": [
+        "schema_version",
+        "id"
+      ],
+      "properties": {
+        "$schema": {
+          "type": "string"
+        },
+        "schema_version": {
+          "const": 1
+        },
+        "id": {
+          "$ref": "#/$defs/identifier"
+        },
+        "load_conditions": {
+          "$ref": "#/$defs/load_conditions"
+        }
+      },
+      "patternProperties": {
+        "^[a-z0-9_.-]+:[a-z0-9_./-]+$": {
+          "description": "Namespaced extension field owned by an addon; preserved on round-trip."
+        }
+      }
+    },
+    "identifier": {
+      "description": "Full 'namespace:path' identifier.",
+      "type": "string",
+      "pattern": "^[a-z0-9_.-]+:[a-z0-9_.-]+(/[a-z0-9_.-]+)*$",
+      "not": {
+        "pattern": "\\.\\."
+      }
+    },
+    "item_rarity": {
+      "description": "The vanilla rarity: the name's colour (common white, uncommon yellow, rare aqua, epic light purple). Not together with name_color.",
+      "enum": [
+        "common",
+        "uncommon",
+        "rare",
+        "epic"
+      ]
+    },
+    "item_tooltip": {
+      "description": "Description lines under the item's name, in gray (one string, or up to 16). Each line is also the translation key <description id>.tooltip.<n> (from 1), so a language file can translate it.",
+      "oneOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "maxItems": 16
+        }
+      ]
+    },
+    "load_condition": {
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "mod_loaded",
+            "mc_version",
+            "platform",
+            "all_of",
+            "any_of",
+            "not"
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "mod_loaded"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "mod"
+            ],
+            "properties": {
+              "type": true,
+              "mod": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "mc_version"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "range"
+            ],
+            "properties": {
+              "type": true,
+              "range": {
+                "description": "Space-separated comparators (>=, >, <=, <, =) followed by major.minor[.patch]; a bare version is an exact match.",
+                "type": "string",
+                "pattern": "^\\s*((>=|<=|>|<|=)?(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(\\.(0|[1-9][0-9]*))?\\s*)+$"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "platform"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "platform"
+            ],
+            "properties": {
+              "type": true,
+              "platform": {
+                "enum": [
+                  "neoforge",
+                  "fabric"
+                ]
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "enum": [
+                  "all_of",
+                  "any_of"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "conditions"
+            ],
+            "properties": {
+              "type": true,
+              "conditions": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "$ref": "#/$defs/load_condition"
+                }
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "not"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "condition"
+            ],
+            "properties": {
+              "type": true,
+              "condition": {
+                "$ref": "#/$defs/load_condition"
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      ]
+    },
+    "load_conditions": {
+      "description": "All conditions must hold for the definition to load (implicit all_of).",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/load_condition"
+      }
+    },
+    "local_name": {
+      "description": "Name local to a definition (storage, variable, widget, rule or node id).",
+      "type": "string",
+      "pattern": "^[a-z0-9_]+$"
+    },
+    "machine_state": {
+      "description": "Operational state of a machine; whether a multiblock is formed is separate.",
+      "enum": [
+        "idle",
+        "running",
+        "paused",
+        "errored"
+      ]
+    },
+    "name_color": {
+      "description": "The item's name colour, as #RRGGBB. Wins over the rarity, so do not set both.",
+      "type": "string",
+      "pattern": "^#[0-9a-fA-F]{6}$"
+    },
+    "number_or_var": {
+      "description": "A finite number, or a number variable's current value.",
+      "oneOf": [
+        {
+          "type": "number"
+        },
+        {
+          "$ref": "#/$defs/var_ref"
+        }
+      ]
+    },
+    "previous_ids": {
+      "description": "Former ids of this definition, used to remap saved data after a rename.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/identifier"
+      },
+      "uniqueItems": true
+    },
+    "rel_pos": {
+      "description": "Position relative to the action anchor, [dx, dy, dz], rotated with the machine facing. The server may deny offsets beyond its max_action_radius (default 8) at runtime (FA-RT-054).",
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "items": {
+        "type": "integer",
+        "minimum": -32,
+        "maximum": 32
+      }
+    },
+    "resource_amount": {
+      "description": "A quantity of a resource in the JSON unit of its type (items, mB, FE, xp, signal).",
+      "type": "object",
+      "required": [
+        "type",
+        "amount"
+      ],
+      "properties": {
+        "type": {
+          "$ref": "#/$defs/vocabulary_type"
+        },
+        "id": {
+          "$ref": "#/$defs/identifier"
+        },
+        "tag": {
+          "$ref": "#/$defs/identifier"
+        },
+        "amount": {
+          "description": "A whole number of at least 1. Experience outputs may be fractional, with up to three decimals (0.7): the machine keeps the fraction until it adds up to a point.",
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "chance": {
+          "$ref": "#/$defs/chance"
+        },
+        "consumption": {
+          "description": "Inputs: when the resource is used. 'end' (default) takes it when the recipe finishes, like the vanilla furnace; taking it out while the recipe runs cancels the recipe. 'start' takes it when the recipe starts; 'per_tick' takes the amount every tick.",
+          "enum": [
+            "start",
+            "per_tick",
+            "end"
+          ],
+          "default": "end"
+        },
+        "storage": {
+          "$ref": "#/$defs/local_name"
+        },
+        "components": {
+          "description": "Inputs: components the resource must have (predicate). Outputs: components applied to the produced resource (patch; '!' removes a default).",
+          "$ref": "#/$defs/components_patch"
+        },
+        "strict": {
+          "description": "Inputs only: require exactly the listed components.",
+          "type": "boolean",
+          "default": false
+        },
+        "consume": {
+          "description": "Inputs only: false makes the item a catalyst (required, never consumed).",
+          "type": "boolean",
+          "default": true
+        },
+        "damage": {
+          "description": "Inputs only (items): use the item as a tool, removing this much durability instead of consuming it; it disappears when it breaks.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "remainder": {
+          "description": "Inputs only (items): what is left after the item is consumed. 'auto' (default) uses the game's crafting remainder (water bucket -> bucket), 'none' leaves nothing, or an explicit item.",
+          "oneOf": [
+            {
+              "enum": [
+                "auto",
+                "none"
+              ]
+            },
+            {
+              "type": "object",
+              "required": [
+                "id"
+              ],
+              "properties": {
+                "id": {
+                  "$ref": "#/$defs/identifier"
+                },
+                "components": {
+                  "$ref": "#/$defs/components_patch"
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
+        "params": {
+          "type": "object"
+        }
+      },
+      "not": {
+        "required": [
+          "id",
+          "tag"
+        ]
+      },
+      "additionalProperties": false
+    },
+    "resource_ref": {
+      "description": "Reference to a concrete resource by id or by tag.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/identifier"
+        },
+        "tag": {
+          "$ref": "#/$defs/identifier"
+        },
+        "components": {
+          "$ref": "#/$defs/components_predicate"
+        },
+        "strict": {
+          "description": "Require exactly the listed components and no others.",
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "id"
+          ],
+          "not": {
+            "required": [
+              "tag"
+            ]
+          }
+        },
+        {
+          "required": [
+            "tag"
+          ],
+          "not": {
+            "required": [
+              "id"
+            ]
+          }
+        }
+      ]
+    },
+    "scalar_or_var": {
+      "description": "A number, boolean or string, or a variable's current value.",
+      "oneOf": [
+        {
+          "type": [
+            "number",
+            "boolean",
+            "string"
+          ]
+        },
+        {
+          "$ref": "#/$defs/var_ref"
+        }
+      ]
+    },
+    "ticks": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "typed_entry": {
+      "description": "Open-vocabulary entry (trigger, condition, action or widget); params are validated against the registered descriptor.",
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "$ref": "#/$defs/vocabulary_type"
+        },
+        "params": {
+          "type": "object"
+        }
+      },
+      "additionalProperties": false
+    },
+    "var_ref": {
+      "description": "A value read from one of the machine's variables.",
+      "type": "object",
+      "required": [
+        "var"
+      ],
+      "properties": {
+        "var": {
+          "$ref": "#/$defs/local_name"
+        }
+      },
+      "additionalProperties": false
+    },
     "visual": {
       "description": "Models and textures per state. 'formed' is separate from the operational state (idle, running, paused, errored).",
       "type": "object",
@@ -740,36 +854,17 @@
       },
       "additionalProperties": false
     },
-    "item_tooltip": {
-      "description": "Description lines under the item's name, in gray (one string, or up to 16). Each line is also the translation key <description id>.tooltip.<n> (from 1), so a language file can translate it.",
-      "oneOf": [
+    "vocabulary_type": {
+      "description": "Open-vocabulary type: a full identifier, or a bare name resolved to the foundry_apparatus namespace.",
+      "anyOf": [
         {
-          "type": "string",
-          "minLength": 1
+          "$ref": "#/$defs/identifier"
         },
         {
-          "type": "array",
-          "items": {
-            "type": "string",
-            "minLength": 1
-          },
-          "maxItems": 16
+          "type": "string",
+          "pattern": "^[a-z0-9_]+$"
         }
       ]
-    },
-    "item_rarity": {
-      "description": "The vanilla rarity: the name's colour (common white, uncommon yellow, rare aqua, epic light purple). Not together with name_color.",
-      "enum": [
-        "common",
-        "uncommon",
-        "rare",
-        "epic"
-      ]
-    },
-    "name_color": {
-      "description": "The item's name colour, as #RRGGBB. Wins over the rarity, so do not set both.",
-      "type": "string",
-      "pattern": "^#[0-9a-fA-F]{6}$"
     }
   }
 }

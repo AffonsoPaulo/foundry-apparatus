@@ -23,11 +23,26 @@ public final class VocabularyDescriptors {
     }
 
     /** A logic trigger. */
-    public record TriggerDescriptor(Identifier id, List<ParameterDescriptor> parameterSchema)
+    /** The machine shapes a trigger or action works on (contract schema-v1-vocabulary §1 rule 3). */
+    public enum Carrier {
+        SINGLE_BLOCK,
+        MULTIBLOCK,
+        ITEM;
+
+        public static final java.util.Set<Carrier> ALL = java.util.Collections.unmodifiableSet(java.util.EnumSet.allOf(Carrier.class));
+    }
+
+    /** @param carriers the machine shapes this trigger fires on */
+    public record TriggerDescriptor(Identifier id, List<ParameterDescriptor> parameterSchema, java.util.Set<Carrier> carriers)
             implements VocabularyDescriptor {
         public TriggerDescriptor {
             Objects.requireNonNull(id, "id");
             parameterSchema = List.copyOf(parameterSchema);
+            carriers = java.util.Set.copyOf(carriers);
+        }
+
+        public TriggerDescriptor(Identifier id, List<ParameterDescriptor> parameterSchema) {
+            this(id, parameterSchema, Carrier.ALL);
         }
 
         @Override
@@ -56,12 +71,18 @@ public final class VocabularyDescriptors {
      * @param cosmetic whether the action is client-side cosmetic only (not persisted when delayed)
      * @param worldModifying whether it changes the world around the machine (run with the owner's identity, denied without
      *     an owner)
+     * @param carriers the machine shapes this action may be used on
      */
-    public record ActionDescriptor(Identifier id, List<ParameterDescriptor> parameterSchema, boolean cosmetic, boolean worldModifying)
-            implements VocabularyDescriptor {
+    public record ActionDescriptor(Identifier id, List<ParameterDescriptor> parameterSchema, boolean cosmetic, boolean worldModifying,
+            java.util.Set<Carrier> carriers) implements VocabularyDescriptor {
         public ActionDescriptor {
             Objects.requireNonNull(id, "id");
             parameterSchema = List.copyOf(parameterSchema);
+            carriers = java.util.Set.copyOf(carriers);
+        }
+
+        public ActionDescriptor(Identifier id, List<ParameterDescriptor> parameterSchema, boolean cosmetic, boolean worldModifying) {
+            this(id, parameterSchema, cosmetic, worldModifying, Carrier.ALL);
         }
 
         public ActionDescriptor(Identifier id, List<ParameterDescriptor> parameterSchema, boolean cosmetic) {

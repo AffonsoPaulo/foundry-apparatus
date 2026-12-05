@@ -1,0 +1,8 @@
+{
+  "$schema": "../../expected-diagnostics.schema.json",
+  "description": "item_used only fires for item machines; this machine is a single block.",
+  "applicability": ["fs", "zip", "browser"],
+  "diagnostics": [
+    {"code": "FA-SCH-002", "file": "machines/press.json", "fieldPath": "/logic/rules/0/trigger/type", "suggestion": "Add 'type' with a value of type trigger for single_block machines ('foundry_apparatus:item_used' only works on item machines)."}
+  ]
+}

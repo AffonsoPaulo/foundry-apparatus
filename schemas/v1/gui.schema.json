@@ -741,7 +741,7 @@
       }
     },
     "button_operation": {
-      "description": "What a button_toggle does when clicked (spec 003). The client only says which button was clicked; the server runs this operation from its own copy of the screen.",
+      "description": "What a button_toggle does when clicked (spec 003): toggle_variable (default, boolean), cycle_variable (string), add_variable/subtract_variable (number, clamped), set_variable (a fixed value) or fire_trigger (fires gui_button for this widget). The client only says which button was clicked; the server runs this operation from its own copy of the screen.",
       "type": "object",
       "required": [
         "type"
@@ -764,11 +764,197 @@
           ]
         },
         "params": {
-          "type": "object",
-          "description": "The operation's parameters: 'amount' for add/subtract (clamped to the variable's range), 'value' for set_variable, 'reverse' for cycle_variable. The variable is the widget's target_binding."
+          "type": "object"
         }
       },
-      "additionalProperties": false
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "type"
+            ],
+            "properties": {
+              "type": {
+                "enum": [
+                  "foundry_apparatus:toggle_variable",
+                  "toggle_variable"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "type"
+            ],
+            "properties": {
+              "type": {
+                "enum": [
+                  "foundry_apparatus:cycle_variable",
+                  "cycle_variable"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "type": "object",
+                "properties": {
+                  "reverse": {
+                    "type": "boolean"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "type"
+            ],
+            "properties": {
+              "type": {
+                "enum": [
+                  "foundry_apparatus:add_variable",
+                  "add_variable"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "type": "object",
+                "properties": {
+                  "amount": {
+                    "type": "number",
+                    "description": "Step added per click; the result is clamped to the variable's range."
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "amount"
+                ]
+              }
+            },
+            "required": [
+              "params"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "type"
+            ],
+            "properties": {
+              "type": {
+                "enum": [
+                  "foundry_apparatus:subtract_variable",
+                  "subtract_variable"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "type": "object",
+                "properties": {
+                  "amount": {
+                    "type": "number",
+                    "description": "Step subtracted per click; the result is clamped to the variable's range."
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "amount"
+                ]
+              }
+            },
+            "required": [
+              "params"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "type"
+            ],
+            "properties": {
+              "type": {
+                "enum": [
+                  "foundry_apparatus:set_variable",
+                  "set_variable"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "type": "object",
+                "properties": {
+                  "value": {
+                    "type": [
+                      "number",
+                      "boolean",
+                      "string"
+                    ],
+                    "description": "The fixed value written on click."
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "value"
+                ]
+              }
+            },
+            "required": [
+              "params"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "type"
+            ],
+            "properties": {
+              "type": {
+                "enum": [
+                  "foundry_apparatus:fire_trigger",
+                  "fire_trigger"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      ]
     }
   }
 }

@@ -377,6 +377,38 @@ public final class DefinitionReader {
         return result;
     }
 
+    /**
+     * Actions of a rule branch: each may carry an {@code id} (unique within the branch, {@code [a-z0-9_]{1,32}}) and a
+     * {@code delay} in ticks (contract schema-v1-vocabulary §4.2–§4.3).
+     */
+    public List<TypedEntry> ruleActions(ObjectReader parent, String name, boolean required) {
+        List<TypedEntry> result = new ArrayList<>();
+        Set<String> ids = new HashSet<>();
+        parent.array(name, required).ifPresent(a -> a.elements().forEach(e -> {
+            if (!(e instanceof JsonObject o)) {
+                typedEntry(e, name);
+                return;
+            }
+            ObjectReader r = ctx.reader(o).allow("type", "params", "id", "delay");
+            Optional<Identifier> type = r.vocabularyType("type", true);
+            JsonObject params = r.object("params", false).orElse(new JsonObject(Map.of(),
+                    o.span().withFieldPath(JsonPointer.child(o.span().fieldPath(), "params"))));
+            Optional<String> id = r.string("id", false);
+            if (id.isPresent() && !id.get().matches("[a-z0-9_]{1,32}")) {
+                r.domain("id", "'" + id.get() + "'", "1 to 32 characters of a-z, 0-9 and _");
+                id = Optional.empty();
+            } else if (id.isPresent() && !ids.add(id.get())) {
+                r.domain("id", "'" + id.get() + "'", "an action id unique within its branch");
+                id = Optional.empty();
+            }
+            int delay = r.integer("delay", 0, Integer.MAX_VALUE, 0);
+            r.finish();
+            Optional<String> stepId = id;
+            type.ifPresent(t -> result.add(new TypedEntry(t, params, o.span(), stepId, delay)));
+        }));
+        return result;
+    }
+
     // ------------------------------------------------------------------------------------------ variables
 
     public List<VariableDefinition> variables(ObjectReader parent) {
@@ -992,6 +1024,15 @@ public final class DefinitionReader {
 
     // ------------------------------------------------------------------------------------------ logic
 
+    /** {@code cooldown_ticks}: minimum ticks between two firings of a trigger, 0..72000 (the server floor applies at runtime). */
+    private static java.util.OptionalInt cooldown(ObjectReader r) {
+        if (!r.has("cooldown_ticks")) {
+            return java.util.OptionalInt.empty();
+        }
+        java.util.OptionalLong v = r.integer("cooldown_ticks", false, 0, 72000);
+        return v.isPresent() ? java.util.OptionalInt.of((int) v.getAsLong()) : java.util.OptionalInt.empty();
+    }
+
     /** Reads a logic body (exactly one of {@code rules} or {@code node_graph}). */
     public Optional<LogicDefinition> logicBody(ObjectReader r, Optional<DefinitionHeader> header) {
         r.allow("rules", "node_graph");
@@ -1006,16 +1047,17 @@ public final class DefinitionReader {
             List<StructuredRule> rules = new ArrayList<>();
             Set<String> ids = new HashSet<>();
             for (ObjectReader rule : r.objects("rules", true)) {
-                rule.allow("id", "trigger", "conditions", "actions", "else_actions", "delay", "chance");
+                rule.allow("id", "trigger", "conditions", "actions", "else_actions", "delay", "chance", "cooldown_ticks");
                 Optional<String> id = rule.localName("id", true);
                 Optional<TypedEntry> trigger = rule.raw("trigger").flatMap(t -> typedEntry(t, "trigger"));
                 if (!rule.has("trigger")) {
                     rule.out().report(DiagnosticCodes.FA_SCH_002, rule.spanOf("trigger"), Map.of("field", "trigger", "expected", "object"));
                 }
                 List<TypedEntry> conditions = typedEntries(rule, "conditions", false);
-                List<TypedEntry> actions = typedEntries(rule, "actions", true);
-                List<TypedEntry> elseActions = typedEntries(rule, "else_actions", false);
+                List<TypedEntry> actions = ruleActions(rule, "actions", true);
+                List<TypedEntry> elseActions = ruleActions(rule, "else_actions", false);
                 int delay = rule.integer("delay", 0, Integer.MAX_VALUE, 0);
+                java.util.OptionalInt cooldown = cooldown(rule);
                 double chance = rule.chance("chance").orElse(100);
                 if (rule.has("actions") && actions.isEmpty() && rule.raw("actions").get() instanceof JsonValue.JsonArray a
                         && a.elements().isEmpty()) {
@@ -1027,7 +1069,7 @@ public final class DefinitionReader {
                     continue;
                 }
                 if (id.isPresent() && trigger.isPresent() && !actions.isEmpty()) {
-                    rules.add(new StructuredRule(id.get(), trigger.get(), conditions, actions, elseActions, delay, chance,
+                    rules.add(new StructuredRule(id.get(), trigger.get(), conditions, actions, elseActions, delay, chance, cooldown,
                             rule.object().span()));
                 }
             }
@@ -1040,15 +1082,20 @@ public final class DefinitionReader {
         ObjectReader g = r.child(graph.get()).allow("nodes", "edges", "ui_layout");
         List<LogicNodeSpec> nodes = new ArrayList<>();
         for (ObjectReader n : g.objects("nodes", true)) {
-            n.allow("id", "kind", "type", "params");
+            n.allow("id", "kind", "type", "params", "cooldown_ticks");
             Optional<String> id = n.localName("id", true);
             Optional<String> kind = n.enumValue("kind", true, List.of("trigger", "condition", "action"));
             Optional<Identifier> type = n.vocabularyType("type", true);
             JsonObject params = n.object("params", false).orElse(EMPTY_PARAMS);
+            java.util.OptionalInt cooldown = cooldown(n);
+            if (cooldown.isPresent() && kind.isPresent() && !kind.get().equals("trigger")) {
+                n.domain("cooldown_ticks", String.valueOf(cooldown.getAsInt()), "a trigger node (only triggers have a cooldown)");
+                cooldown = java.util.OptionalInt.empty();
+            }
             n.finish();
             if (id.isPresent() && kind.isPresent() && type.isPresent()) {
                 nodes.add(new LogicNodeSpec(id.get(), NodeKind.valueOf(kind.get().toUpperCase(Locale.ROOT)),
-                        new TypedEntry(type.get(), params, n.object().span()), n.object().span()));
+                        new TypedEntry(type.get(), params, n.object().span()), cooldown, n.object().span()));
             }
         }
         List<LogicEdgeSpec> edges = new ArrayList<>();

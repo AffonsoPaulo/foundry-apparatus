@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "id": "case:press",
+  "display_name": "Press",
+  "carrier": {
+    "type": "single_block"
+  },
+  "storages": [
+    {
+      "id": "input",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "in"
+    },
+    {
+      "id": "output",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "out"
+    }
+  ],
+  "variables": [
+    {
+      "name": "heat",
+      "type": "number",
+      "min": 0,
+      "max": 100,
+      "default": 0
+    }
+  ],
+  "logic": {
+    "rules": [
+      {
+        "id": "heat",
+        "trigger": {
+          "type": "foundry_apparatus:item_used"
+        },
+        "actions": [
+          {
+            "type": "foundry_apparatus:set_variable",
+            "params": {
+              "variable": "heat",
+              "value": 0
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

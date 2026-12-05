@@ -88,7 +88,7 @@ public final class CrossReferenceValidator {
         });
 
         for (ApparatusDefinition machine : machinesById.values()) {
-            MachineScope scope = new MachineScope(machine.id(), machine.variables(), machine.storages(), machine.upgrades().slots());
+            MachineScope scope = scopeOf(machine);
             SourceSpan root = machine.header().source();
             for (StorageSlotSpec storage : machine.storages()) {
                 if (!resolveResourceType(storage.resourceType(), child(storage.span(), "resource_type"))) {
@@ -249,7 +249,7 @@ public final class CrossReferenceValidator {
                 }
                 for (ApparatusDefinition machine : targets) {
                     vocabulary.check(condition, Kind.CONDITION,
-                            Optional.of(new MachineScope(machine.id(), machine.variables(), machine.storages(), machine.upgrades().slots())));
+                            Optional.of(scopeOf(machine)));
                 }
             }
             if (ctx.out().hasErrorsSince(mark)) {
@@ -260,6 +260,25 @@ public final class CrossReferenceValidator {
         }
         return new RecipeOutcome(disabled, invalidRecipes);
     }
+
+    private static MachineScope scopeOf(ApparatusDefinition machine) {
+        return new MachineScope(machine.id(), machine.variables(), machine.storages(), machine.upgrades().slots(),
+                Optional.of(carrierOf(machine.carrier())));
+    }
+
+    /** The vocabulary's view of a machine shape. */
+    public static dev.affonso.foundryapparatus.core.api.VocabularyDescriptors.Carrier carrierOf(
+            dev.affonso.foundryapparatus.core.model.CarrierDefinition carrier) {
+        return switch (carrier) {
+            case dev.affonso.foundryapparatus.core.model.CarrierDefinition.SingleBlockCarrier b ->
+                    dev.affonso.foundryapparatus.core.api.VocabularyDescriptors.Carrier.SINGLE_BLOCK;
+            case dev.affonso.foundryapparatus.core.model.CarrierDefinition.MultiblockCarrier m ->
+                    dev.affonso.foundryapparatus.core.api.VocabularyDescriptors.Carrier.MULTIBLOCK;
+            case ItemCarrier i -> dev.affonso.foundryapparatus.core.api.VocabularyDescriptors.Carrier.ITEM;
+        };
+    }
+
+    private static final Identifier DELAY_NODE = Identifier.of("foundry_apparatus", "delay");
 
     /** Graph structure and context-free vocabulary checks. */
     private boolean checkLogicShape(LogicDefinition logic) {
@@ -279,6 +298,12 @@ public final class CrossReferenceValidator {
                     rule.conditions().forEach(c -> vocabulary.check(c, Kind.CONDITION, scope));
                     rule.actions().forEach(a -> vocabulary.check(a, Kind.ACTION, scope));
                     rule.elseActions().forEach(a -> vocabulary.check(a, Kind.ACTION, scope));
+                    if (scope.isEmpty()) {
+                        java.util.stream.Stream.concat(rule.actions().stream(), rule.elseActions().stream())
+                                .filter(a -> a.type().equals(DELAY_NODE))
+                                .forEach(a -> ctx.out().report(DiagnosticCodes.FA_SCH_002, child(a.span(), "type"), Map.of("field", "type",
+                                        "expected", "an action ('foundry_apparatus:delay' is a node graph step; in rules, set 'delay' on the action or the rule)")));
+                    }
                 }
             }
             case NodeGraphDefinition graph -> {

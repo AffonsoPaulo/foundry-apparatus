@@ -68,8 +68,12 @@ public final class RuntimeConfigModel {
                 d.maxPendingScheduledActionsGlobal(), 1, d.maxPendingScheduledActionsGlobal() * 16, "Scheduled action queue per server.");
     }
 
+    /** A per-world key; a published default outside its range is a broken limits.json and fails loudly. */
     private static IntKey server(String path, int defaultValue, int min, int max, String comment) {
-        return new IntKey(path, Scope.SERVER, Math.max(min, Math.min(max, defaultValue)), min, max, comment);
+        if (defaultValue < min || defaultValue > max) {
+            throw new IllegalArgumentException("limits.json: the default of '" + path + "' (" + defaultValue + ") is outside " + min + ".." + max);
+        }
+        return new IntKey(path, Scope.SERVER, defaultValue, min, max, comment);
     }
 
     /** A logic key by path. */

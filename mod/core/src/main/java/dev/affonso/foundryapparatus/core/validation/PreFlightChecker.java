@@ -258,6 +258,9 @@ public final class PreFlightChecker {
 
     // ------------------------------------------------------------------------------------------ logic
 
+    private static final dev.affonso.foundryapparatus.core.api.Identifier DELAY_NODE =
+            dev.affonso.foundryapparatus.core.api.Identifier.of("foundry_apparatus", "delay");
+
     private void checkLogic(LogicDefinition logic) {
         switch (logic) {
             case StructuredRuleSet rules -> {
@@ -266,9 +269,23 @@ public final class PreFlightChecker {
                     if (rule.delayTicks() > limit) {
                         ctx.out().report(DiagnosticCodes.FA_PF_012, at(rule.span(), "delay"), Map.of("value", rule.delayTicks(), "limit", limit));
                     }
+                    java.util.stream.Stream.concat(rule.actions().stream(), rule.elseActions().stream())
+                            .filter(a -> a.delayTicks() > limit)
+                            .forEach(a -> ctx.out().report(DiagnosticCodes.FA_PF_012, at(a.span(), "delay"),
+                                    Map.of("value", a.delayTicks(), "limit", limit)));
                 }
             }
-            case NodeGraphDefinition graph -> checkDeadNodes(graph);
+            case NodeGraphDefinition graph -> {
+                checkDeadNodes(graph);
+                int limit = ctx.limits().runtimeDefaults().maxDelayTicks();
+                for (LogicNodeSpec n : graph.nodes()) {
+                    if (n.kind() == NodeKind.ACTION && n.entry().type().equals(DELAY_NODE)
+                            && n.entry().params().get("ticks").orElse(null) instanceof dev.affonso.foundryapparatus.core.json.JsonValue.JsonNumber t
+                            && t.isLong() && t.longValue() > limit) {
+                        ctx.out().report(DiagnosticCodes.FA_PF_012, t.span(), Map.of("value", t.longValue(), "limit", limit));
+                    }
+                }
+            }
         }
     }
 

@@ -191,7 +191,7 @@ class FoundationTest {
         assertEquals(13, registry.widgetIds().size());
         assertEquals(20, registry.triggerIds().size());
         assertEquals(14, registry.conditionIds().size());
-        assertEquals(22, registry.actionIds().size());
+        assertEquals(23, registry.actionIds().size());
         assertTrue(registry.findAction(Identifier.parse("foundry_apparatus:place_block")).orElseThrow().worldModifying());
         assertTrue(registry.findAction(Identifier.parse("foundry_apparatus:play_sound")).orElseThrow().cosmetic());
         assertTrue(registry.findWidget(Identifier.parse("foundry_apparatus:button_toggle")).orElseThrow().interactive());

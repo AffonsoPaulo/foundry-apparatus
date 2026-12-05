@@ -197,7 +197,7 @@ class LogicAndCrossRefTest {
                               {"type": "set_variable", "params": {"variable": "mode", "value": "turbo"}}]}]
                 """);
         assertEquals(List.of("/logic/rules/0/conditions/0/params/op", "/logic/rules/0/actions/0/params/value",
-                "/logic/rules/0/actions/1/params/amount", "/logic/rules/0/actions/1/params/variable"), pointers("FA-REF-002"));
+                "/logic/rules/0/actions/1/params/variable"), pointers("FA-REF-002"));
         ValidationDiagnostic unknown = withCode("FA-REF-001").get(0);
         assertEquals("/logic/rules/0/actions/2/params/variable", unknown.location().fieldPath());
         assertEquals("Did you mean 'heat'?", unknown.suggestion().orElseThrow());
@@ -224,6 +224,32 @@ class LogicAndCrossRefTest {
         assertEquals(List.of("/widgets/1/target_binding"), pointers("FA-REF-002"));
         assertEquals(List.of("/widgets/2/target_binding"), pointers("FA-SCH-002"));
         assertEquals(List.of("/widgets/1/type"), pointers("FA-COMPAT-006")); // variable bars are active (T014); button_toggle is not
+    }
+
+    @Test
+    void buttonOperationsSuitTheirVariable() {
+        String gui = """
+                {"schema_version": 1, "id": "mypack:main", "width": 176, "height": 166, "widgets": [
+                  {"id": "a", "type": "button_toggle", "x": 0, "y": 0, "width": 20, "height": 20, "target_binding": "heat",
+                   "params": {"operation": {"type": "add_variable", "params": {"amount": 5}}}},
+                  {"id": "b", "type": "button_toggle", "x": 20, "y": 0, "width": 20, "height": 20, "target_binding": "mode",
+                   "params": {"operation": {"type": "cycle_variable"}, "cooldown_ticks": 10}},
+                  {"id": "c", "type": "button_toggle", "x": 40, "y": 0, "width": 20, "height": 20,
+                   "params": {"operation": {"type": "fire_trigger"}}},
+                  {"id": "d", "type": "button_toggle", "x": 60, "y": 0, "width": 20, "height": 20, "target_binding": "heat",
+                   "params": {"operation": {"type": "cycle_variable"}}},
+                  {"id": "e", "type": "button_toggle", "x": 80, "y": 0, "width": 20, "height": 20, "target_binding": "heat",
+                   "params": {"operation": {"type": "place_block"}}},
+                  {"id": "f", "type": "button_toggle", "x": 100, "y": 0, "width": 20, "height": 20, "target_binding": "mode",
+                   "params": {"operation": {"type": "set_variable", "params": {"value": 3, "step": 1}}}}]}
+                """;
+        GuiLayoutDefinition g = reloadable.gui(json(gui), "guis/main.json").orElseThrow();
+        String m = MACHINE.replace("\"variables\":", "\"gui\": \"mypack:main\", \"variables\":");
+        ApparatusDefinition def = startup.machine(json(m), "machines/mixer.json").orElseThrow().definition();
+        crossRef(List.of(def), List.of(), Map.of(Identifier.parse("mypack:main"), g), Map.of());
+        assertEquals(List.of("/widgets/3/target_binding", "/widgets/5/params/operation/params/value"), pointers("FA-REF-002"));
+        assertEquals(List.of("/widgets/4/params/operation/type"), pointers("FA-SCH-002"));
+        assertEquals(List.of("/widgets/5/params/operation/params/step"), pointers("FA-SCH-011"));
     }
 
     @Test
@@ -373,5 +399,106 @@ class LogicAndCrossRefTest {
                              {"one_of": [{"type": "item", "tag": "c:gems", "amount": 1, "chance": 10}]}]}
                 """), "recipes/t.json");
         assertEquals(List.of("/outputs/0/id", "/outputs/1/one_of/0/id"), pointers("FA-SCH-002"));
+    }
+
+    @Test
+    void triggersAndActionsMustSuitTheMachineShape() {
+        logicOnMixer("""
+                [{"id": "r", "trigger": {"type": "formed"},
+                  "actions": [{"type": "place_block", "params": {"offset": [0, 1, 0], "block": {"block": "minecraft:stone"}, "anchor": "holder"}}]}]
+                """);
+        assertEquals(List.of("/logic/rules/0/trigger/type"), pointers("FA-SCH-002"));
+        assertEquals(List.of("/logic/rules/0/actions/0/params/anchor"), pointers("FA-SCH-004"));
+    }
+
+    @Test
+    void positionsAndAreasHaveAShapeAndAMaximum() {
+        logicOnMixer("""
+                [{"id": "r", "trigger": {"type": "entity_in_area", "params": {"area": {"radius": 40}}},
+                  "conditions": [{"type": "block_at", "params": {"offset": [0, 1], "block": "minecraft:stone"}}],
+                  "actions": [{"type": "break_block", "params": {"offset": [0, 33, 0]}},
+                              {"type": "damage_entities", "params": {"area": {"radius": 2, "size": 3}, "amount": 1}}]}]
+                """);
+        assertEquals(List.of("/logic/rules/0/trigger/params/area/radius", "/logic/rules/0/actions/0/params/offset/1"),
+                pointers("FA-SCH-004"));
+        assertEquals(List.of("/logic/rules/0/conditions/0/params/offset", "/logic/rules/0/actions/1/params/area"), pointers("FA-SCH-002"));
+    }
+
+    @Test
+    void valuesMayReadAVariable() {
+        logicOnMixer("""
+                [{"id": "r", "trigger": {"type": "recipe_completed"},
+                  "conditions": [{"type": "variable_compare", "params": {"variable": "heat", "op": "lt", "value": {"var": "heat"}}}],
+                  "actions": [{"type": "add_variable", "params": {"variable": "heat", "amount": {"var": "heta"}}},
+                              {"type": "clamp_variable", "params": {"variable": "heat", "min": 0, "max": {"var": "mode"}}}]}]
+                """);
+        assertEquals(List.of("/logic/rules/0/actions/0/params/amount/var"), pointers("FA-REF-001"));
+        assertEquals(List.of("/logic/rules/0/actions/1/params/max/var"), pointers("FA-REF-002"));
+        assertEquals(List.of(), pointers("FA-SCH-002"));
+    }
+
+    @Test
+    void nestedConditionsAreCheckedToo() {
+        logicOnMixer("""
+                [{"id": "r", "trigger": {"type": "recipe_completed"},
+                  "conditions": [{"type": "any", "params": {"conditions": [
+                      {"type": "not", "params": {"condition": {"type": "machine_state", "params": {"is": "broken"}}}},
+                      {"type": "redstone_level", "params": {"op": "ge"}}]}}],
+                  "actions": [{"type": "toggle_variable", "params": {"variable": "on"}}]}]
+                """);
+        assertEquals(List.of("/logic/rules/0/conditions/0/params/conditions/0/params/condition/params/is"), pointers("FA-SCH-004"));
+        assertEquals(List.of("/logic/rules/0/conditions/0/params/conditions/1/params/value"), pointers("FA-SCH-002"));
+    }
+
+    @Test
+    void eventNamesAndTheDelayStepInRules() {
+        logicOnMixer("""
+                [{"id": "r", "trigger": {"type": "custom_event", "params": {"event": "Boom!"}}, "cooldown_ticks": 20,
+                  "actions": [{"id": "smoke", "delay": 40, "type": "emit_event", "params": {"event": "boom"}},
+                              {"type": "delay", "params": {"ticks": 20}}]}]
+                """);
+        assertEquals(List.of("/logic/rules/0/trigger/params/event"), pointers("FA-SCH-004"));
+        assertEquals(List.of("/logic/rules/0/actions/1/type"), pointers("FA-SCH-002"));
+        assertEquals(List.of(), pointers("FA-SCH-011"));
+    }
+
+    @Test
+    void actionIdsAreUniqueWithinTheirBranch() {
+        String m = MACHINE.replace("\"variables\":", """
+                "logic": {"rules": [{"id": "r", "trigger": {"type": "recipe_completed"},
+                  "actions": [{"id": "smoke", "type": "toggle_variable", "params": {"variable": "on"}},
+                              {"id": "smoke", "type": "toggle_variable", "params": {"variable": "on"}},
+                              {"id": "Bad Id", "type": "toggle_variable", "params": {"variable": "on"}}],
+                  "else_actions": [{"id": "smoke", "type": "toggle_variable", "params": {"variable": "on"}}]}]},
+                "variables":""");
+        startup.machine(json(m), "machines/mixer.json");
+        assertEquals(List.of("/logic/rules/0/actions/1/id", "/logic/rules/0/actions/2/id"), pointers("FA-SCH-004"));
+    }
+
+    @Test
+    void onlyTriggerNodesHaveACooldown() {
+        String m = MACHINE.replace("\"variables\":", """
+                "logic": {"node_graph": {"nodes": [
+                    {"id": "t", "kind": "trigger", "type": "recipe_completed", "cooldown_ticks": 10},
+                    {"id": "a", "kind": "action", "type": "toggle_variable", "params": {"variable": "on"}, "cooldown_ticks": 10}],
+                  "edges": [{"from": "t", "to": "a"}]}},
+                "variables":""");
+        startup.machine(json(m), "machines/mixer.json");
+        assertEquals(List.of("/logic/node_graph/nodes/1/cooldown_ticks"), pointers("FA-SCH-004"));
+    }
+
+    @Test
+    void theDelayStepWorksInsideANodeGraph() {
+        String m = MACHINE.replace("\"variables\":", """
+                "logic": {"node_graph": {"nodes": [
+                    {"id": "t", "kind": "trigger", "type": "recipe_completed", "cooldown_ticks": 10},
+                    {"id": "d", "kind": "action", "type": "delay", "params": {"ticks": 5}},
+                    {"id": "a", "kind": "action", "type": "toggle_variable", "params": {"variable": "on"}}],
+                  "edges": [{"from": "t", "to": "d"}, {"from": "d", "to": "a"}]}},
+                "variables":""");
+        ApparatusDefinition def = startup.machine(json(m), "machines/mixer.json").orElseThrow().definition();
+        crossRef(List.of(def), List.of(), Map.of(), Map.of());
+        assertEquals(List.of("FA-COMPAT-006"), ctx.out().diagnostics().stream().map(ValidationDiagnostic::code).toList(),
+                () -> ctx.out().diagnostics().toString());
     }
 }
