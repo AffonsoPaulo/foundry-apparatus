@@ -251,7 +251,7 @@ class LogicAndCrossRefTest {
         assertEquals("Did you mean 'water'?", withCode("FA-REF-001").get(1).suggestion().orElseThrow());
         assertEquals(List.of("/widgets/1/target_binding"), pointers("FA-REF-002"));
         assertEquals(List.of("/widgets/2/target_binding"), pointers("FA-SCH-002"));
-        assertEquals(List.of("/widgets/1/type"), pointers("FA-COMPAT-006")); // variable bars are active (T014); button_toggle is not
+        assertEquals(List.of(), pointers("FA-COMPAT-006")); // variable bars (002 T014) and variable buttons (003 T008) are active
     }
 
     @Test
@@ -278,6 +278,7 @@ class LogicAndCrossRefTest {
         assertEquals(List.of("/widgets/3/target_binding", "/widgets/5/params/operation/params/value"), pointers("FA-REF-002"));
         assertEquals(List.of("/widgets/4/params/operation/type"), pointers("FA-SCH-002"));
         assertEquals(List.of("/widgets/5/params/operation/params/step"), pointers("FA-SCH-011"));
+        assertEquals(List.of("/widgets/2/type"), pointers("FA-COMPAT-006"), "fire_trigger waits for machine logic: accepted and ignored");
     }
 
     @Test

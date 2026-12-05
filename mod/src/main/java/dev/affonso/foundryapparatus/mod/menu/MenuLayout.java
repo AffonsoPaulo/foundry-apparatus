@@ -178,7 +178,7 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
     private static final int MAX_POSITION = 1 << 16;
 
     public enum Kind { ITEM_SLOT, PLAYER_INVENTORY, RESOURCE_GAUGE, PROGRESS_BAR, STATUS_INDICATOR, SIDE_CONFIG_PANEL, PANEL_BUTTON,
-        SIDE_CONFIG_BUTTON, VARIABLE_BAR, VARIABLE_TEXT, UPGRADE_SLOT, REDSTONE_BUTTON }
+        SIDE_CONFIG_BUTTON, VARIABLE_BAR, VARIABLE_TEXT, UPGRADE_SLOT, REDSTONE_BUTTON, VARIABLE_BUTTON }
 
     /**
      * A rendered widget, at {@code x}/{@code y} in main-panel coordinates, on {@code layer} (the panel it belongs to,
@@ -408,6 +408,16 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
                     case "panel_button" -> target.ifPresent(t -> widgets.add(new Widget(Kind.PANEL_BUTTON, x, y, w.width(), w.height(), "", "",
                             0, 0, layer, t, string(w.params(), "icon").filter(i -> ResourceLocation.tryParse(i) != null).map(i -> truncate(i, MAX_STRING))
                                     .orElse(""), truncate(string(w.params(), "tooltip").orElse(""), MAX_TOOLTIP))));
+                    // a variable button keeps its variable in the storage field and its widget id in the direction field
+                    // (the client names the widget; the server reads the operation from its own layout)
+                    case "button_toggle" -> {
+                        if (binding.isEmpty() || definition.variable(binding).isPresent()) {
+                            widgets.add(new Widget(Kind.VARIABLE_BUTTON, x, y, w.width(), w.height(), binding, truncate(w.id(), MAX_STRING), 0, 0,
+                                    layer, -1, string(w.params(), "icon").filter(i -> ResourceLocation.tryParse(i) != null)
+                                            .map(i -> truncate(i, MAX_STRING)).orElse(""),
+                                    truncate(string(w.params(), "label").orElse(""), MAX_TOOLTIP)));
+                        }
+                    }
                     case "redstone_button" -> {
                         if (redstone) {
                             widgets.add(new Widget(Kind.REDSTONE_BUTTON, x, y, w.width(), w.height(), "", "", 0, 0, layer, -1, "", ""));

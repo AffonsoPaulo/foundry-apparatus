@@ -523,6 +523,9 @@ public final class RuntimeMenu extends AbstractContainerMenu {
 
     /** Routes a side configuration change to the player's open machine menu; false when refused. */
     public static boolean handleSideConfig(ServerPlayer player, MenuPayloads.SideConfigSet payload) {
+        if (player.isSpectator()) {
+            return false; // spectators may look, not change
+        }
         boolean applied = player.containerMenu instanceof RuntimeMenu menu && menu.containerId == payload.containerId()
                 && menu.applySideConfig(player, payload);
         if (!applied) {
@@ -533,16 +536,25 @@ public final class RuntimeMenu extends AbstractContainerMenu {
 
     /** Routes a side configuration reset to the player's open machine menu; false when refused. */
     public static boolean handleSideReset(ServerPlayer player, MenuPayloads.SideConfigReset payload) {
+        if (player.isSpectator()) {
+            return false; // spectators may look, not change
+        }
         return player.containerMenu instanceof RuntimeMenu menu && menu.containerId == payload.containerId() && menu.applySideReset(player);
     }
 
     /** Routes a tank interaction to the player's open machine menu; false when refused or nothing moved. */
     public static boolean handleTankInteraction(ServerPlayer player, MenuPayloads.TankInteract payload) {
+        if (player.isSpectator()) {
+            return false; // spectators may look, not change
+        }
         return player.containerMenu instanceof RuntimeMenu menu && menu.containerId == payload.containerId()
                 && menu.applyTankInteraction(player, payload);
     }
 
     public static boolean handleXpInteraction(ServerPlayer player, MenuPayloads.XpInteract payload) {
+        if (player.isSpectator()) {
+            return false; // spectators may look, not change
+        }
         return player.containerMenu instanceof RuntimeMenu menu && menu.containerId == payload.containerId()
                 && menu.applyXpInteraction(player, payload);
     }
@@ -687,6 +699,9 @@ public final class RuntimeMenu extends AbstractContainerMenu {
 
     /** Routes an automatic eject or pull toggle to the player's open machine menu; false when refused. */
     public static boolean handleAutoTransfer(ServerPlayer player, MenuPayloads.AutoTransferSet payload) {
+        if (player.isSpectator()) {
+            return false; // spectators may look, not change
+        }
         return player.containerMenu instanceof RuntimeMenu menu && menu.containerId == payload.containerId() && menu.applyAutoTransfer(player, payload);
     }
 
@@ -824,8 +839,79 @@ public final class RuntimeMenu extends AbstractContainerMenu {
         return applied;
     }
 
+    private static final dev.affonso.foundryapparatus.core.runtime.variables.WidgetTriggerLimiter TRIGGERS =
+            new dev.affonso.foundryapparatus.core.runtime.variables.WidgetTriggerLimiter();
+    private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger("FoundryApparatus");
+    private static final java.util.Map<java.util.UUID, Long> LAST_REJECTION_LOG = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** Forgets a player's button-click limits (on logout). */
+    public static void forgetTriggers(java.util.UUID player) {
+        TRIGGERS.forget(player);
+        LAST_REJECTION_LOG.remove(player);
+    }
+
+    /**
+     * A click on a {@code button_toggle}: the server checks the open menu, that it is still valid, that the widget is a
+     * button of the machine's current layout (any panel) with an operation, the per-widget cooldown and the per-player
+     * burst limit, then applies the operation from its own layout. Rejections log {@code FA-RT-058} (at most once per
+     * second per player). Returns whether a variable changed.
+     */
+    public static boolean handleWidgetTrigger(ServerPlayer player, MenuPayloads.WidgetTrigger payload) {
+        if (player.isSpectator()) {
+            return reject(player, "spectators cannot use buttons");
+        }
+        if (!(player.containerMenu instanceof RuntimeMenu menu) || menu.containerId != payload.containerId()) {
+            return reject(player, "no open machine screen with that id");
+        }
+        return menu.applyWidgetTrigger(player, payload.widgetId());
+    }
+
+    boolean applyWidgetTrigger(ServerPlayer player, String widgetId) {
+        if (entity == null || player.containerMenu != this || !stillValid(player)) {
+            return reject(player, "the machine screen is no longer valid");
+        }
+        Optional<ApparatusInstance> running = instance();
+        Optional<RuntimeSnapshotHolder.Active> active = RuntimeSnapshotHolder.active();
+        if (running.isEmpty() || active.isEmpty()) {
+            return reject(player, "the machine is not running");
+        }
+        Optional<dev.affonso.foundryapparatus.core.runtime.variables.ButtonOperation> operation =
+                MenuLayout.effective(running.get().definition(), active.get().snapshot().reloadable().guis())
+                        .flatMap(g -> dev.affonso.foundryapparatus.core.runtime.variables.ButtonOperation.find(g, widgetId));
+        if (operation.isEmpty()) {
+            return reject(player, "'" + widgetId + "' is not a button of this machine");
+        }
+        long tick = player.serverLevel().getServer().getTickCount();
+        int global = dev.affonso.foundryapparatus.platform.PlatformServices.get().settings().logicLimit("gui.widget_trigger_cooldown_ticks");
+        var verdict = TRIGGERS.tryTrigger(player.getUUID(), running.get().definitionId() + "|" + widgetId, tick,
+                operation.get().cooldownTicks(), global);
+        if (verdict != dev.affonso.foundryapparatus.core.runtime.variables.WidgetTriggerLimiter.Verdict.ALLOWED) {
+            return reject(player, verdict == dev.affonso.foundryapparatus.core.runtime.variables.WidgetTriggerLimiter.Verdict.COOLDOWN
+                    ? "button '" + widgetId + "' is cooling down" : "too many clicks");
+        }
+        boolean changed = operation.get().apply(running.get());
+        if (changed) {
+            entity.markChanged();
+            broadcastChanges();
+        }
+        return changed;
+    }
+
+    private static boolean reject(ServerPlayer player, String detail) {
+        long now = System.currentTimeMillis();
+        Long last = LAST_REJECTION_LOG.get(player.getUUID());
+        if (last == null || now - last >= 1000) {
+            LAST_REJECTION_LOG.put(player.getUUID(), now);
+            LOG.warn("[FA-RT-058] Widget trigger rejected: {} (player {}).", detail, player.getGameProfile().getName());
+        }
+        return false;
+    }
+
     /** Routes a redstone control change to the player's open machine menu; false when refused. */
     public static boolean handleRedstoneMode(ServerPlayer player, MenuPayloads.RedstoneModeSet payload) {
+        if (player.isSpectator()) {
+            return false; // spectators may look, not change
+        }
         return player.containerMenu instanceof RuntimeMenu menu && menu.containerId == payload.containerId() && menu.applyRedstoneMode(player, payload);
     }
 
@@ -833,8 +919,8 @@ public final class RuntimeMenu extends AbstractContainerMenu {
     private List<MenuState.Variable> variables(ApparatusInstance running) {
         List<MenuState.Variable> list = new ArrayList<>();
         for (MenuLayout.Widget w : layout.widgets()) {
-            if (w.kind() != MenuLayout.Kind.VARIABLE_BAR && w.kind() != MenuLayout.Kind.VARIABLE_TEXT
-                    || list.stream().anyMatch(v -> v.name().equals(w.storage()))) {
+            if (w.kind() != MenuLayout.Kind.VARIABLE_BAR && w.kind() != MenuLayout.Kind.VARIABLE_TEXT && w.kind() != MenuLayout.Kind.VARIABLE_BUTTON
+                    || w.storage().isEmpty() || list.stream().anyMatch(v -> v.name().equals(w.storage()))) {
                 continue;
             }
             running.definition().variable(w.storage()).ifPresent(def -> list.add(variable(def, running.variables().value(def.name()).orElse(null))));

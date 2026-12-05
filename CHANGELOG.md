@@ -7,6 +7,10 @@ before 1.0.0, any release may change the pack format without a migration.
 
 ### Added
 
+- Variable buttons (`foundry_apparatus:button_toggle`) work: toggle, cycle, add, subtract or set a machine variable,
+  checked on the server through the new `widget_trigger` payload (operation read from the server's layout, per-button
+  cooldown, 10 clicks per 20 ticks per player, `FA-RT-058` on refusals). `fire_trigger` buttons stay accepted and
+  ignored until machine logic runs.
 - `/foundry machine set-var <name> <value>` (permission 4) sets a variable of the machine you look at or the item
   machine you hold, with typed parsing, clamping, suggestions and an audit log line.
 - Machine variables are kept by the running machine: numbers stay in their range, strings within their allowed values,

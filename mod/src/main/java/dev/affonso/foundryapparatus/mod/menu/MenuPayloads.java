@@ -86,6 +86,24 @@ public final class MenuPayloads {
      * The player's choice of redstone control mode: a mode's enum name, or {@link #NEXT} / {@link #PREVIOUS} to step
      * through the modes the machine offers. Re-checked on the server.
      */
+    /** A click on a {@code button_toggle}: only the widget's id; the server reads what it does from its own layout. */
+    public record WidgetTrigger(int containerId, String widgetId) implements CustomPacketPayload {
+        public static final int MAX_ID = 128;
+
+        public static final Type<WidgetTrigger> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath("foundry_apparatus", "widget_trigger"));
+        public static final StreamCodec<FriendlyByteBuf, WidgetTrigger> CODEC = StreamCodec.of(
+                (buf, p) -> {
+                    buf.writeVarInt(p.containerId());
+                    buf.writeUtf(p.widgetId(), MAX_ID);
+                },
+                buf -> new WidgetTrigger(buf.readVarInt(), buf.readUtf(MAX_ID)));
+
+        @Override
+        public Type<WidgetTrigger> type() {
+            return TYPE;
+        }
+    }
+
     public record RedstoneModeSet(int containerId, String mode) implements CustomPacketPayload {
         public static final String NEXT = "NEXT";
         public static final String PREVIOUS = "PREVIOUS";
