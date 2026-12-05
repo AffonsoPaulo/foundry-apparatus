@@ -22,33 +22,193 @@
     }
   ],
   "variables": [
-    { "name": "charge", "type": "number", "min": 0, "max": 100, "default": 0 },
-    { "name": "seen", "type": "boolean", "default": false }
+    {
+      "name": "charge",
+      "type": "number",
+      "min": 0,
+      "max": 100,
+      "default": 0
+    },
+    {
+      "name": "seen",
+      "type": "boolean",
+      "default": false
+    }
   ],
   "logic": {
     "rules": [
       {
         "id": "later",
-        "trigger": { "type": "variable_changed", "params": { "variable": "charge", "op": "eq", "value": 1 } },
+        "trigger": {
+          "type": "variable_changed",
+          "params": {
+            "variable": "charge",
+            "op": "eq",
+            "value": 1
+          }
+        },
         "actions": [
-          { "id": "late", "delay": 100, "type": "set_variable", "params": { "variable": "charge", "value": 5 } }
+          {
+            "id": "late",
+            "delay": 100,
+            "type": "set_variable",
+            "params": {
+              "variable": "charge",
+              "value": 5
+            }
+          }
         ]
       },
       {
         "id": "look",
-        "trigger": { "type": "variable_changed", "params": { "variable": "charge", "op": "eq", "value": 2 } },
+        "trigger": {
+          "type": "variable_changed",
+          "params": {
+            "variable": "charge",
+            "op": "eq",
+            "value": 2
+          }
+        },
         "conditions": [
-          { "type": "block_at", "params": { "offset": [0, 0, -1], "block": "minecraft:gold_block" } }
+          {
+            "type": "block_at",
+            "params": {
+              "offset": [
+                0,
+                0,
+                -1
+              ],
+              "block": "minecraft:gold_block"
+            }
+          }
         ],
-        "actions": [ { "type": "set_variable", "params": { "variable": "seen", "value": true } } ],
-        "else_actions": [ { "type": "set_variable", "params": { "variable": "seen", "value": false } } ]
+        "actions": [
+          {
+            "type": "set_variable",
+            "params": {
+              "variable": "seen",
+              "value": true
+            }
+          }
+        ],
+        "else_actions": [
+          {
+            "type": "set_variable",
+            "params": {
+              "variable": "seen",
+              "value": false
+            }
+          }
+        ]
       },
       {
         "id": "fill",
-        "trigger": { "type": "variable_changed", "params": { "variable": "charge", "op": "eq", "value": 3 } },
+        "trigger": {
+          "type": "variable_changed",
+          "params": {
+            "variable": "charge",
+            "op": "eq",
+            "value": 3
+          }
+        },
         "actions": [
-          { "type": "insert_resource", "params": { "storage": "input",
-            "resource": { "type": "foundry_apparatus:item", "id": "minecraft:iron_ingot", "amount": 2 } } }
+          {
+            "type": "insert_resource",
+            "params": {
+              "storage": "input",
+              "resource": {
+                "type": "foundry_apparatus:item",
+                "id": "minecraft:iron_ingot",
+                "amount": 2
+              }
+            }
+          }
+        ]
+      },
+      {
+        "id": "place",
+        "trigger": {
+          "type": "variable_changed",
+          "params": {
+            "variable": "charge",
+            "op": "eq",
+            "value": 10
+          }
+        },
+        "actions": [
+          {
+            "type": "place_block",
+            "params": {
+              "offset": [
+                0,
+                1,
+                0
+              ],
+              "block": {
+                "block": "minecraft:stone"
+              }
+            }
+          },
+          {
+            "type": "set_variable",
+            "params": {
+              "variable": "seen",
+              "value": true
+            }
+          }
+        ]
+      },
+      {
+        "id": "break",
+        "trigger": {
+          "type": "variable_changed",
+          "params": {
+            "variable": "charge",
+            "op": "eq",
+            "value": 11
+          }
+        },
+        "actions": [
+          {
+            "type": "break_block",
+            "params": {
+              "offset": [
+                0,
+                1,
+                0
+              ],
+              "drop": false
+            }
+          }
+        ]
+      },
+      {
+        "id": "change_later",
+        "trigger": {
+          "type": "variable_changed",
+          "params": {
+            "variable": "charge",
+            "op": "eq",
+            "value": 12
+          }
+        },
+        "actions": [
+          {
+            "id": "change",
+            "delay": 60,
+            "type": "transform_block",
+            "params": {
+              "offset": [
+                0,
+                1,
+                0
+              ],
+              "from": "minecraft:stone",
+              "to": {
+                "block": "minecraft:cobblestone"
+              }
+            }
+          }
         ]
       }
     ]

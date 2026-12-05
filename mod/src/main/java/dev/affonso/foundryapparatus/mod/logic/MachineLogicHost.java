@@ -33,6 +33,14 @@ public final class MachineLogicHost implements LogicRuntime.Host {
     public interface Rotation {
         int[] apply(int dx, int dy, int dz);
 
+        /** The same turn for a fractional vector (rotations are linear, so it follows from the unit axes). */
+        default double[] apply(double dx, double dy, double dz) {
+            int[] x = apply(1, 0, 0);
+            int[] y = apply(0, 1, 0);
+            int[] z = apply(0, 0, 1);
+            return new double[] {x[0] * dx + y[0] * dy + z[0] * dz, x[1] * dx + y[1] * dy + z[1] * dz, x[2] * dx + y[2] * dy + z[2] * dz};
+        }
+
         Rotation NONE = (x, y, z) -> new int[] {x, y, z};
     }
 
@@ -45,11 +53,17 @@ public final class MachineLogicHost implements LogicRuntime.Host {
     private long environmentTick = Long.MIN_VALUE;
 
     public MachineLogicHost(Supplier<Level> level, Supplier<BlockPos> anchor, Supplier<Rotation> rotation, Supplier<Boolean> spatial) {
+        this(level, anchor, rotation, spatial, pos -> false);
+    }
+
+    /** {@code ownCells}: the machine's own positions beyond its block entity (a controller-less structure's blocks). */
+    public MachineLogicHost(Supplier<Level> level, Supplier<BlockPos> anchor, Supplier<Rotation> rotation, Supplier<Boolean> spatial,
+            java.util.function.LongPredicate ownCells) {
         this.level = level;
         this.anchor = anchor;
         this.rotation = rotation;
         this.spatial = spatial;
-        this.world = new MinecraftWorldActionPort(level);
+        this.world = new MinecraftWorldActionPort(level, rotation, ownCells);
     }
 
     /** Offsets of a block machine turn with its front (north is the unrotated frame, like vanilla). */

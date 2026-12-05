@@ -48,6 +48,7 @@ class LogicRuntimeTest {
     /** Records what logic asks of the world; answers with {@link #answer}. */
     static class FakeWorld implements WorldActionPort {
         final List<String> calls = new ArrayList<>();
+        final List<Long> entityPositions = new ArrayList<>();
         WorldActionOutcome answer = WorldActionOutcome.ALLOWED;
         int entities;
 
@@ -71,6 +72,7 @@ class LogicRuntimeTest {
         @Override
         public WorldActionOutcome applyEntityAction(long anchorPos, int radius, EntityActionSpec spec, Optional<UUID> owner) {
             calls.add(spec.action().path());
+            entityPositions.add(anchorPos);
             return answer;
         }
 
@@ -658,6 +660,25 @@ class LogicRuntimeTest {
         event(rt, logic, "go");
         assertEquals(List.of(WorldActionPort.pack(11, 64, -5)), asked);
         assertEquals(List.of("place_block@12,64,-5 owner=false"), host.world.calls, "both use the host's rotated offset");
+    }
+
+    @Test
+    void entityActionsHappenAtTheirTurnedOffsetOrAreaCenter() {
+        LogicRuntime rt = runtime(Map.of());
+        FakeHost host = new FakeHost() {
+            @Override
+            public long offset(int dx, int dy, int dz) {
+                return WorldActionPort.pack(10 - dz, 64 + dy, -5 + dx); // an east-facing machine
+            }
+        };
+        MachineLogic logic = rt.attach(press(), plan("""
+                [{"id": "a", "trigger": {"type": "custom_event", "params": {"event": "go"}},
+                  "actions": [{"type": "drop_item", "params": {"offset": [0, 1, -2], "item": {"item": "minecraft:apple", "count": 1}}},
+                              {"type": "damage_entities", "params": {"area": {"center": [1, 0, 0], "radius": 2}, "amount": 1}}]}]
+                """), host).orElseThrow();
+        rt.beginTick(1);
+        event(rt, logic, "go");
+        assertEquals(List.of(WorldActionPort.pack(12, 65, -5), WorldActionPort.pack(10, 64, -4)), host.world.entityPositions);
     }
 
     @Test

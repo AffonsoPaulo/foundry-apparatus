@@ -68,6 +68,20 @@ public interface PlatformServices {
     /** The fluid a container item holds and how much, in mB (a bucket, a tank item); empty when it holds none. */
     java.util.Optional<java.util.Map.Entry<net.minecraft.world.level.material.Fluid, Integer>> fluidIn(net.minecraft.world.item.ItemStack stack);
 
+    /** A stand-in player acting for a machine's owner (the loader's fake player), for protection checks. */
+    net.minecraft.server.level.ServerPlayer actingPlayer(net.minecraft.server.level.ServerLevel level, java.util.UUID owner);
+
+    /** Whether the loader's block-break event lets {@code player} break the block (protection mods may cancel it). */
+    boolean mayBreak(net.minecraft.server.level.ServerLevel level, net.minecraft.server.level.ServerPlayer player,
+            net.minecraft.core.BlockPos pos, net.minecraft.world.level.block.state.BlockState state);
+
+    /**
+     * Sets the block as {@code player} would place it: the loader's place event fires afterwards and, if a protection
+     * mod cancels it, the previous block is restored. Returns whether the placement stayed.
+     */
+    boolean placeAs(net.minecraft.server.level.ServerLevel level, net.minecraft.server.level.ServerPlayer player,
+            net.minecraft.core.BlockPos pos, net.minecraft.world.level.block.state.BlockState state);
+
     /** Whether the running server is a dedicated server (false on the client and in single player). */
     boolean isDedicatedServer();
 

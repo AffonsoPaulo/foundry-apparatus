@@ -680,7 +680,9 @@ public final class LogicRuntime {
                 return "FA-RT-055";
             }
         }
-        WorldActionOutcome r = logic.host.world().applyEntityAction(logic.host.anchorPos(), radius,
+        // where the action happens: its offset, or its area's center, turned with the machine
+        long at = offset != null ? offsetPos(logic, offset) : area != null ? offsetPos(logic, area.get("center").orElse(null)) : logic.host.anchorPos();
+        WorldActionOutcome r = logic.host.world().applyEntityAction(at, radius,
                 new WorldActionPort.EntityActionSpec(type, p), logic.machine.ownerUuid());
         return outcome(logic, type, r);
     }
