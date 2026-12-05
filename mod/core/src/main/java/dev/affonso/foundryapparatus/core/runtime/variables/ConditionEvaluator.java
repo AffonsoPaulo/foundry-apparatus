@@ -33,6 +33,15 @@ public final class ConditionEvaluator {
             return b ? TRUE : FALSE;
         }
 
+        /** An addon's {@link dev.affonso.foundryapparatus.api.v1.ConditionResult} as a {@code Tri}. */
+        public static Tri of(dev.affonso.foundryapparatus.api.v1.ConditionResult r) {
+            return switch (r) {
+                case TRUE -> TRUE;
+                case FALSE -> FALSE;
+                case UNKNOWN -> UNKNOWN;
+            };
+        }
+
         public Tri not() {
             return this == UNKNOWN ? UNKNOWN : (this == TRUE ? FALSE : TRUE);
         }
@@ -69,6 +78,11 @@ public final class ConditionEvaluator {
         default Tri blockAt(JsonObject params) {
             return Tri.UNKNOWN;
         }
+
+        /** A condition outside the built-in namespace (an addon's, spec 004); unknown where no addon logic is wired. */
+        default Tri extension(Identifier type, JsonObject params) {
+            return Tri.UNKNOWN;
+        }
     }
 
     /** A context with variables only (recipe conditions). */
@@ -78,7 +92,7 @@ public final class ConditionEvaluator {
 
     public static Tri evaluate(Identifier type, JsonObject params, Context ctx) {
         if (!type.namespace().equals(NS)) {
-            return Tri.UNKNOWN;
+            return ctx.extension(type, params);
         }
         return switch (type.path()) {
             case "variable_compare" -> compareVariable(params, ctx.variables());

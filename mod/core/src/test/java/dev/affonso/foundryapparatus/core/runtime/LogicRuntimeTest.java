@@ -38,6 +38,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.random.RandomGenerator;
 import dev.affonso.foundryapparatus.core.json.JsonValue;
+import dev.affonso.foundryapparatus.core.runtime.logic.ExecutionTraceRingBuffer;
 import org.junit.jupiter.api.Test;
 
 /** Machine logic in a running instance (spec 003 T011, pure core): triggers, conditions, actions, delays, limits. */
@@ -45,7 +46,98 @@ class LogicRuntimeTest {
 
     private final ApparatusRuntimeEngine engine = engine();
     private final List<LogicReport> reports = new ArrayList<>();
-    private final ValidationContext ctx = ValidationContext.create(LoadEnvironment.defaults(), DefensiveLimits.defaults());
+    /** The built-in vocabulary plus a test addon's conditions and actions (spec 004 T005b). */
+    static final dev.affonso.foundryapparatus.core.integration.ExtensionRegistry EXTENSIONS = TestAddonLogic.registry();
+    private final ValidationContext ctx = ValidationContext.create(new LoadEnvironment(LoadEnvironment.defaults().mcVersion(),
+            LoadEnvironment.defaults().platform(), java.util.Set.of(), LoadEnvironment.BUILD_FEATURES, EXTENSIONS.resourceTypes(),
+            EXTENSIONS.vocabulary()), DefensiveLimits.defaults());
+
+    @org.junit.jupiter.api.BeforeEach
+    void installAddonLogic() {
+        dev.affonso.foundryapparatus.core.integration.ExtensionDispatch.install(EXTENSIONS);
+    }
+
+    @org.junit.jupiter.api.AfterEach
+    void forgetAddonLogic() {
+        dev.affonso.foundryapparatus.core.integration.ExtensionDispatch.reset();
+    }
+
+    @Test
+    void addonConditionsAndActionsRunLikeBuiltInOnes() {
+        LogicRuntime rt = runtime(Map.of("logic.min_trigger_cooldown_ticks", 0));
+        ApparatusInstance m = press();
+        MachineLogic logic = rt.attach(m, plan("""
+                [{"id": "a", "trigger": {"type": "custom_event", "params": {"event": "go"}},
+                  "conditions": [{"type": "testaddon:heat_over", "params": {"threshold": 5}}],
+                  "actions": [{"type": "testaddon:heat_to", "params": {"value": 300}}],
+                  "else_actions": [{"type": "testaddon:heat_to", "params": {"value": 10}}]},
+                 {"id": "b", "trigger": {"type": "custom_event", "params": {"event": "heated"}},
+                  "actions": [{"type": "set_variable", "params": {"variable": "mode", "value": "hard"}}]}]
+                """), new FakeHost()).orElseThrow();
+        rt.beginTick(1);
+        logic.trace().enable(8, 0);
+        event(rt, logic, "go");
+        assertEquals(10, heat(m), "heat 0 is not over 5: the else branch, through the addon action");
+        var traced = logic.trace().last(8).stream().filter(t -> !t.conditionOutcomes().isEmpty()).findFirst().orElseThrow();
+        assertEquals(new ExecutionTraceRingBuffer.ConditionOutcome("testaddon:heat_over", false, true), traced.conditionOutcomes().get(0));
+        assertEquals(new ExecutionTraceRingBuffer.ActionOutcome("testaddon:heat_to", true, ""), traced.actionOutcomes().get(0));
+        assertEquals("hard", m.variables().value("mode").orElseThrow(), "the addon action's event fired the other rule");
+        event(rt, logic, "go");
+        assertEquals(300, heat(m), "heat 10 is over 5");
+        assertTrue(reports.isEmpty(), reports::toString);
+    }
+
+    @Test
+    void anAddonThatFailsSkipsOnlyThatStep() {
+        LogicRuntime rt = runtime(Map.of());
+        ApparatusInstance m = press();
+        MachineLogic logic = rt.attach(m, plan("""
+                [{"id": "a", "trigger": {"type": "custom_event", "params": {"event": "go"}},
+                  "conditions": [{"type": "testaddon:explodes"}],
+                  "actions": [{"type": "add_variable", "params": {"variable": "heat", "amount": 1}}],
+                  "else_actions": [{"type": "add_variable", "params": {"variable": "heat", "amount": 2}}]},
+                 {"id": "b", "trigger": {"type": "custom_event", "params": {"event": "act"}},
+                  "actions": [{"type": "testaddon:crash"}, {"type": "add_variable", "params": {"variable": "heat", "amount": 7}}]}]
+                """), new FakeHost()).orElseThrow();
+        rt.beginTick(1);
+        event(rt, logic, "go");
+        assertEquals(0, heat(m), "a failing condition is unknown: neither branch runs");
+        event(rt, logic, "act");
+        assertEquals(7, heat(m), "the failing action is skipped, the next one runs");
+        assertEquals(List.of("FA-API-009", "FA-API-009"), codes());
+        assertTrue(reports.get(0).detail().contains("testaddon"), reports.get(0)::toString);
+    }
+
+    @Test
+    void addonParametersAreCheckedWhenThePackIsValidated() {
+        JsonObject o = (JsonObject) JsoncParser.parse("c.json", "{\"type\": \"testaddon:heat_over\", \"params\": {\"treshold\": 5}}", 16)
+                .value().orElseThrow();
+        var entry = new dev.affonso.foundryapparatus.core.model.TypedEntry(Identifier.parse("testaddon:heat_over"),
+                (JsonObject) o.get("params").orElseThrow(), o.span());
+        new dev.affonso.foundryapparatus.core.validation.VocabularyValidator(ctx).check(entry,
+                dev.affonso.foundryapparatus.core.validation.VocabularyValidator.Kind.CONDITION, Optional.empty());
+        List<String> codes = ctx.out().diagnostics().stream().map(d -> d.code()).sorted().toList();
+        assertEquals(List.of("FA-SCH-002", "FA-SCH-011"), codes, () -> ctx.out().diagnostics().toString());
+    }
+
+    @Test
+    void addonConditionsGateRecipesAndAFaultNeverBlocksOne() {
+        ApparatusInstance m = press();
+        java.util.function.Function<String, dev.affonso.foundryapparatus.core.model.TypedEntry> entry = text -> {
+            JsonObject o = (JsonObject) JsoncParser.parse("c.json", text, 16).value().orElseThrow();
+            return new dev.affonso.foundryapparatus.core.model.TypedEntry(Identifier.parse(((JsonValue.JsonString) o.get("type").orElseThrow()).value()),
+                    (JsonObject) o.get("params").orElseThrow(), o.span());
+        };
+        var over = entry.apply("{\"type\": \"testaddon:heat_over\", \"params\": {\"threshold\": 5}}");
+        var explodes = entry.apply("{\"type\": \"testaddon:explodes\", \"params\": {}}");
+        assertFalse(dev.affonso.foundryapparatus.core.runtime.variables.RecipeConditions.hold(List.of(over), m), "heat 0 is not over 5");
+        m.setVariable("heat", 50);
+        assertTrue(dev.affonso.foundryapparatus.core.runtime.variables.RecipeConditions.hold(List.of(over), m));
+        List<dev.affonso.foundryapparatus.core.integration.ExtensionDispatch.Fault> faults = new ArrayList<>();
+        dev.affonso.foundryapparatus.core.integration.ExtensionDispatch.defaultFaultSink(faults::add);
+        assertTrue(dev.affonso.foundryapparatus.core.runtime.variables.RecipeConditions.hold(List.of(explodes), m));
+        assertEquals(1, faults.size());
+    }
 
     /** Records what logic asks of the world; answers with {@link #answer}. */
     static class FakeWorld implements WorldActionPort {

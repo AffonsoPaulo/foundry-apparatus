@@ -155,6 +155,9 @@ public final class NeoForgeLifecycleHooks {
             extensions = dev.affonso.foundryapparatus.core.integration.ExtensionRegistry.builtIn();
             extensions.problems().forEach(p -> org.slf4j.LoggerFactory.getLogger("Foundry Apparatus").error("Foundry Apparatus extension: {}", p));
             RuntimeSnapshotHolder.extensionFindings(extensions::diagnostics);
+            dev.affonso.foundryapparatus.core.integration.ExtensionDispatch.install(extensions);
+            dev.affonso.foundryapparatus.core.integration.ExtensionDispatch.defaultFaultSink(
+                    dev.affonso.foundryapparatus.mod.registry.ExtensionFaultLog::log);
         }
         return extensions;
     }

@@ -34,6 +34,30 @@ public final class VocabularyRegistry {
         this.conditions = Collections.unmodifiableSortedMap(conditions);
         this.actions = Collections.unmodifiableSortedMap(actions);
         this.widgets = Collections.unmodifiableSortedMap(widgets);
+        this.unavailableNamespaces = java.util.Set.of();
+    }
+
+    private VocabularyRegistry(VocabularyRegistry base, java.util.Set<String> unavailableNamespaces) {
+        this.triggers = base.triggers;
+        this.conditions = base.conditions;
+        this.actions = base.actions;
+        this.widgets = base.widgets;
+        this.unavailableNamespaces = java.util.Set.copyOf(unavailableNamespaces);
+    }
+
+    private final java.util.Set<String> unavailableNamespaces;
+
+    /**
+     * This registry, noting the namespaces of installed mods whose extension failed to register (spec 004): their types
+     * are unavailable, like those of a missing optional mod ({@code FA-COMPAT-001}), not unknown.
+     */
+    public VocabularyRegistry withUnavailableNamespaces(java.util.Set<String> namespaces) {
+        return new VocabularyRegistry(this, namespaces);
+    }
+
+    /** Namespaces whose mod is installed but whose extension failed to register. */
+    public java.util.Set<String> unavailableNamespaces() {
+        return unavailableNamespaces;
     }
 
     /** Builds a registry; duplicate ids within the same kind are rejected. */
