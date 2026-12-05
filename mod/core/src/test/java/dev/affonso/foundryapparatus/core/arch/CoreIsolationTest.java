@@ -169,6 +169,34 @@ class CoreIsolationTest {
                 "dev.affonso.foundryapparatus.api.v1.mc belongs to the mod, not to :core");
     }
 
+    /**
+     * Spec 004 §3: the Minecraft-facing API loads on a dedicated server and on any loader, so it imports only the JDK, the
+     * public API, the core public surface and common Minecraft (never client-only or loader classes).
+     */
+    @Test
+    void minecraftFacingApiIsServerSafeAndLoaderNeutral() throws IOException {
+        Pattern anyImport = Pattern.compile("^\\s*import\\s+(static\\s+)?([\\w.]+)", Pattern.MULTILINE);
+        List<String> allowed = List.of("java.", "dev.affonso.foundryapparatus.api.v1.", "dev.affonso.foundryapparatus.core.api.",
+                "net.minecraft.");
+        Path mc = repoRoot().resolve("mod/src/main/java/dev/affonso/foundryapparatus/api/v1/mc");
+        List<String> violations = new ArrayList<>();
+        for (Path file : javaFiles(mc)) {
+            String text = Files.readString(file, StandardCharsets.UTF_8);
+            var m = anyImport.matcher(text);
+            while (m.find()) {
+                String imported = m.group(2);
+                if (allowed.stream().noneMatch(imported::startsWith) || imported.startsWith("net.minecraft.client.")) {
+                    violations.add(mc.relativize(file) + ": " + imported);
+                }
+            }
+            if (text.contains("net.minecraft.client.") || text.contains("net.neoforged.")) {
+                violations.add(mc.relativize(file) + ": names a client or loader class");
+            }
+        }
+        assertTrue(Files.isDirectory(mc), "api.v1.mc missing");
+        assertTrue(violations.isEmpty(), "api.v1.mc must stay server-safe and loader-neutral: " + violations);
+    }
+
     @Test
     void sharedTreeExists() {
         assertTrue(Files.isDirectory(repoRoot().resolve("mod/src/main/java")), "Shared Stonecutter tree missing");
