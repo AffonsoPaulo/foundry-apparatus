@@ -106,6 +106,34 @@ public final class RecipeExecutor {
         return result;
     }
 
+    /** One input or output that keeps a recipe from starting, and why. */
+    public record Problem(boolean input, ResourceEntry entry, StatusReasonCode reason, Optional<String> storageId) {
+    }
+
+    /**
+     * Why a recipe cannot start, entry by entry: each input is checked on its own for being there, each output on its
+     * own for fitting (all simulated, nothing changes). Empty when every entry passes on its own; {@link #canStart} can
+     * still fail when entries compete for the same resource or space.
+     */
+    public List<Problem> explain(Map<String, ResourceStorage> storages, MachineRecipe recipe, UpgradeModifiers modifiers, boolean voidExcess) {
+        List<Problem> problems = new ArrayList<>();
+        for (ResourceEntry e : recipe.inputs()) {
+            Attempt a = transaction(storages, List.of(new Op(e, true, 1.0)), modifiers, false);
+            if (!a.success()) {
+                problems.add(new Problem(true, e, a.reason(), a.storageId()));
+            }
+        }
+        if (!voidExcess) {
+            for (ResourceEntry e : recipe.outputs()) {
+                Attempt a = transaction(storages, List.of(new Op(e, false, 1.0)), modifiers, false);
+                if (!a.success()) {
+                    problems.add(new Problem(false, e, a.reason(), a.storageId()));
+                }
+            }
+        }
+        return problems;
+    }
+
     /** Consumes the {@code START} inputs (call after {@link #canStart}). */
     public Attempt start(Map<String, ResourceStorage> storages, MachineRecipe recipe, UpgradeModifiers modifiers) {
         return transaction(storages, inputs(recipe, ConsumptionTiming.START), modifiers, true);

@@ -60,6 +60,49 @@ public final class MultiblockMatcher {
         return new Match(transform, positions, null, matched);
     }
 
+    /**
+     * Every block that keeps the structure from forming, for the orientation closest to complete (the one with the fewest
+     * problems), at most {@code limit} of them, in pattern order. Read-only: nothing is formed or claimed. Empty when some
+     * orientation matches completely.
+     */
+    public static java.util.List<FormationFailure> problems(Identifier machineId, MultiblockCarrier carrier, WorldView world, long anchor,
+            int limit) {
+        java.util.List<FormationFailure> best = null;
+        int bestCount = Integer.MAX_VALUE;
+        for (TransformedPatternVariant variant : MultiblockCarrier.allTransforms(carrier.pattern(), carrier.allowedRotations(),
+                carrier.allowMirror())) {
+            java.util.List<FormationFailure> found = new java.util.ArrayList<>();
+            int count = 0;
+            for (PatternOffset o : variant.offsets()) {
+                long pos = BlockPosKey.offset(anchor, o.dx(), o.dy(), o.dz());
+                FormationFailure failure = null;
+                if (!world.isChunkLoaded(pos)) {
+                    failure = new FormationFailure(FormationFailureReason.CHUNK_NOT_LOADED, pos, "", "");
+                } else {
+                    PatternKeyEntry entry = carrier.pattern().key().get(o.symbol());
+                    BlockMatchInfo block = world.getBlockAt(pos);
+                    if (entry == null || !matches(machineId, entry, block)) {
+                        failure = new FormationFailure(FormationFailureReason.PATTERN_MISMATCH, pos, expected(machineId, entry), describe(block));
+                    }
+                }
+                if (failure != null) {
+                    count++;
+                    if (found.size() < limit) {
+                        found.add(failure);
+                    }
+                }
+            }
+            if (count == 0) {
+                return java.util.List.of();
+            }
+            if (count < bestCount) {
+                bestCount = count;
+                best = found;
+            }
+        }
+        return best == null ? java.util.List.of() : java.util.List.copyOf(best);
+    }
+
     /** Whether a block satisfies a key entry: the controller symbol wants the machine's own block. */
     public static boolean matches(Identifier machineId, PatternKeyEntry entry, BlockMatchInfo found) {
         if (entry.controller()) {

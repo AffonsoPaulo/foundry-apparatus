@@ -57,6 +57,9 @@ public interface PlatformServices {
     /** Effective configuration values (published defaults until the loader's configuration is loaded). */
     RuntimeSettings settings();
 
+    /** The fluid a container item holds and how much, in mB (a bucket, a tank item); empty when it holds none. */
+    java.util.Optional<java.util.Map.Entry<net.minecraft.world.level.material.Fluid, Integer>> fluidIn(net.minecraft.world.item.ItemStack stack);
+
     /** Whether the running server is a dedicated server (false on the client and in single player). */
     boolean isDedicatedServer();
 

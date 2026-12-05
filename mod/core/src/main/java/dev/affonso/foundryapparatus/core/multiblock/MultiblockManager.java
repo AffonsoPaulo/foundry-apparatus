@@ -152,6 +152,36 @@ public final class MultiblockManager {
                 : best.failure());
     }
 
+    /**
+     * What keeps the structure at {@code anchor} from forming, without forming it: empty when it is formed or complete.
+     * A complete structure that overlaps another reports the overlap.
+     */
+    public java.util.List<FormationFailure> check(long anchor, Identifier machineId, int limit) {
+        if (formed.containsKey(anchor)) {
+            return java.util.List.of();
+        }
+        Optional<MultiblockCarrier> carrier = definitions.apply(machineId);
+        if (carrier.isEmpty()) {
+            return java.util.List.of(new FormationFailure(FormationFailureReason.COMPONENT_DISABLED, anchor, machineId.toString(), ""));
+        }
+        java.util.List<FormationFailure> problems = MultiblockMatcher.problems(machineId, carrier.get(), world, anchor, limit);
+        if (!problems.isEmpty()) {
+            return problems;
+        }
+        for (TransformedPatternVariant variant : MultiblockCarrier.allTransforms(carrier.get().pattern(), carrier.get().allowedRotations(),
+                carrier.get().allowMirror())) {
+            MultiblockMatcher.Match m = MultiblockMatcher.match(machineId, carrier.get(), variant, world, anchor, false);
+            if (m.success()) {
+                OptionalLong conflict = index.conflict(anchor, m.positions());
+                if (conflict.isEmpty()) {
+                    return java.util.List.of();
+                }
+                problems = java.util.List.of(overlapFailure(conflict.getAsLong()));
+            }
+        }
+        return problems;
+    }
+
     private FormationFailure overlapFailure(long pos) {
         Set<Long> owners = index.ownersAt(pos);
         String owner = owners.isEmpty() ? "" : formed.containsKey(owners.iterator().next())
