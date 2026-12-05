@@ -16,6 +16,9 @@ import dev.affonso.foundryapparatus.core.runtime.ApparatusInstance;
 import dev.affonso.foundryapparatus.core.runtime.RuntimeEvent;
 import dev.affonso.foundryapparatus.core.runtime.persistence.VersionedSaveEnvelope.PreservedStorage;
 import dev.affonso.foundryapparatus.core.runtime.storage.ExtensionResourceStorage;
+import dev.affonso.foundryapparatus.core.runtime.storage.ItemResourceStorage;
+import dev.affonso.foundryapparatus.core.runtime.storage.ItemStackValue;
+import dev.affonso.foundryapparatus.core.runtime.storage.ItemVariant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -192,6 +195,65 @@ class PreservedStoragesRoundTripTest {
         d.loadTree(c.saveTree(DATA_VERSION));
         assertTrue(d.preservedStorages().isEmpty());
         assertEquals(250, ((ExtensionResourceStorage) d.storage("mana").orElseThrow()).amount());
+    }
+
+    /**
+     * The save budget ({@code maxItemStateBytes}, {@code FA-RT-005}): preserved contents over it give up their items,
+     * largest first, until the rest fits; what can't drop as items (an addon's mana here) always stays.
+     */
+    @Test
+    void preservedContentsOverTheBudgetGiveUpTheirItemsAndKeepTheRest() {
+        install(true, false);
+        ApparatusInstance a = furnaceWithMana();
+        ((ItemResourceStorage) a.storage("input").orElseThrow()).insert(ItemVariant.of("minecraft:raw_iron"), 40, false);
+        ((ExtensionResourceStorage) a.storage("mana").orElseThrow()).insert(Optional.of(Identifier.of("manamod", "fire")), 250, false);
+        Map<String, Object> tree = new LinkedHashMap<>(a.saveTree(DATA_VERSION));
+        Map<String, Object> storages = new LinkedHashMap<>((Map<String, Object>) tree.get("storages"));
+        storages.put("old_bin", storages.remove("input")); // a storage the definition no longer has
+        tree.put("storages", storages);
+
+        install(false, false); // and the addon is gone: two preserved entries, one with items
+        ApparatusInstance b = furnaceWithMana();
+        b.loadTree(tree);
+        assertEquals(java.util.Set.of("old_bin", "mana"), b.preservedStorages().keySet());
+        assertTrue(b.needsPreservedBudgetCheck());
+        java.util.function.ToIntFunction<Map<String, Object>> size = payload -> payload.containsKey("slots") || payload.containsKey("items") ? 1000 : 50;
+
+        assertTrue(b.trimPreservedItems(size, 2000).isEmpty(), "within budget: nothing taken");
+        assertFalse(b.needsPreservedBudgetCheck(), "checked once per built machine");
+        assertEquals(2, b.preservedStorages().size());
+
+        ApparatusInstance c = furnaceWithMana();
+        c.loadTree(tree);
+        var taken = c.trimPreservedItems(size, 500);
+        assertEquals(List.of(new ItemStackValue(ItemVariant.of("minecraft:raw_iron"), 40)), taken);
+        assertEquals(java.util.Set.of("mana"), c.preservedStorages().keySet(), "the mana can't drop, so it stays");
+        assertTrue(c.trimPreservedItems(size, 0).isEmpty(), "nothing more to drop, even over the budget");
+        Map<String, Object> resaved = c.saveTree(DATA_VERSION);
+        ApparatusInstance d = furnaceWithMana();
+        d.loadTree(resaved);
+        assertEquals(java.util.Set.of("mana"), d.preservedStorages().keySet(), "the dropped items are gone from the save");
+        assertTrue(d.needsPreservedBudgetCheck(), "every load is measured again");
+        c.loadTree(tree);
+        assertTrue(c.needsPreservedBudgetCheck(), "loading again into a checked machine re-arms the check");
+    }
+
+    /** An entry that isn't a readable item (its mod is gone, so it stays raw) keeps its whole storage: nothing is erased. */
+    @Test
+    void aStorageWithAnUnreadableItemIsNeverTrimmed() {
+        install(true, false);
+        ApparatusInstance a = furnaceWithMana();
+        Map<String, Object> tree = new LinkedHashMap<>(a.saveTree(DATA_VERSION));
+        Map<String, Object> storages = new LinkedHashMap<>((Map<String, Object>) tree.getOrDefault("storages", Map.of()));
+        storages.put("old_bin", Map.of("slots", List.of(
+                Map.of("slot", 0L, "variant", ItemVariant.of("minecraft:raw_iron"), "count", 5L),
+                Map.of("slot", 1L, "variant", Map.of("id", "gonemod:gem"), "count", 2L))));
+        tree.put("storages", storages);
+        ApparatusInstance b = furnaceWithMana();
+        b.loadTree(tree);
+        Map<String, Object> before = b.preservedStorages().get("old_bin").payload();
+        assertTrue(b.trimPreservedItems(payload -> 1000, 0).isEmpty(), "nothing taken");
+        assertEquals(before, b.preservedStorages().get("old_bin").payload(), "and nothing erased");
     }
 
     @Test

@@ -482,6 +482,91 @@ public final class ApparatusInstance {
         return taken;
     }
 
+    private boolean preservedBudgetChecked;
+
+    /**
+     * Whether the preserved contents still have to be checked against the save budget ({@code maxItemStateBytes},
+     * {@code FA-RT-005}): once per built instance, so the host measures them on its first tick and never again.
+     */
+    public boolean needsPreservedBudgetCheck() {
+        return !preservedBudgetChecked && !readOnlyProtected && !preservedStorages.isEmpty();
+    }
+
+    /**
+     * Keeps the preserved contents within {@code limit} bytes ({@code FA-RT-005}): takes the items of the preserved
+     * storages, largest first, until what is left fits, for the host to drop next to the machine (never deleted). Fluids,
+     * energy and addon contents can't drop as items and always stay; so does a storage holding any entry that isn't a
+     * readable item (an item whose mod is gone stays as raw data), so nothing is ever erased without dropping.
+     *
+     * @param sizeOf how many bytes one preserved payload takes in the save
+     * @return the items taken (empty when everything fits)
+     */
+    public List<dev.affonso.foundryapparatus.core.runtime.storage.ItemStackValue> trimPreservedItems(
+            java.util.function.ToIntFunction<Map<String, Object>> sizeOf, int limit) {
+        preservedBudgetChecked = true;
+        List<dev.affonso.foundryapparatus.core.runtime.storage.ItemStackValue> taken = new ArrayList<>();
+        Map<String, Integer> sizes = new LinkedHashMap<>();
+        long total = 0;
+        for (Map.Entry<String, PreservedStorage> e : preservedStorages.entrySet()) {
+            int size = sizeOf.applyAsInt(e.getValue().payload());
+            sizes.put(e.getKey(), size);
+            total += size;
+        }
+        if (total <= limit) {
+            return taken;
+        }
+        // the largest first, so as few items as possible leave the save; ties keep the save's order
+        List<String> keys = new ArrayList<>(sizes.keySet());
+        keys.sort(java.util.Comparator.comparingInt((String k) -> sizes.get(k)).reversed());
+        for (String key : keys) {
+            if (total <= limit) {
+                break;
+            }
+            PreservedStorage p = preservedStorages.get(key);
+            Optional<List<dev.affonso.foundryapparatus.core.runtime.storage.ItemStackValue>> items = droppableItems(p.payload());
+            if (items.isEmpty()) {
+                continue;
+            }
+            Map<String, Object> rest = new LinkedHashMap<>(p.payload());
+            rest.remove("slots");
+            rest.remove("items");
+            taken.addAll(items.get());
+            if (rest.isEmpty()) {
+                preservedStorages.remove(key);
+                total -= sizes.get(key);
+            } else {
+                preservedStorages.put(key, new PreservedStorage(p.type(), p.reason(), rest));
+                total -= sizes.get(key) - sizeOf.applyAsInt(rest);
+            }
+        }
+        if (!taken.isEmpty()) {
+            callbacks.onPersistDirty();
+        }
+        return taken;
+    }
+
+    /** Every item of a preserved item payload, or empty when it has none or any entry isn't a readable item. */
+    private static Optional<List<dev.affonso.foundryapparatus.core.runtime.storage.ItemStackValue>> droppableItems(Map<String, Object> payload) {
+        List<dev.affonso.foundryapparatus.core.runtime.storage.ItemStackValue> items = new ArrayList<>();
+        boolean any = false;
+        for (String list : List.of("slots", "items")) {
+            if (!(payload.get(list) instanceof List<?> stacks)) {
+                continue;
+            }
+            any = true;
+            for (Object o : stacks) {
+                if (!(o instanceof Map<?, ?> m) || !(m.get("variant") instanceof dev.affonso.foundryapparatus.core.runtime.storage.ItemVariant v)
+                        || !(m.get("count") instanceof Number n)) {
+                    return Optional.empty();
+                }
+                if (n.longValue() > 0) {
+                    items.add(new dev.affonso.foundryapparatus.core.runtime.storage.ItemStackValue(v, n.longValue()));
+                }
+            }
+        }
+        return any ? Optional.of(items) : Optional.empty();
+    }
+
     private static boolean isUpgradeKey(String key) {
         return key.equals(UPGRADES) || key.startsWith(UPGRADES + "#");
     }
@@ -877,5 +962,6 @@ public final class ApparatusInstance {
             key = storageId + "#" + i;
         }
         preservedStorages.put(key, new PreservedStorage(type, reason, payload));
+        preservedBudgetChecked = false; // measured again against the save budget on the next host tick
     }
 }

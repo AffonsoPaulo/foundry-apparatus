@@ -21,7 +21,7 @@ modpack.
 
 | Setting | Default | What it does |
 |---|---|---|
-| `item_state.max_bytes` | `65536` | Most data an [item machine](/docs/the-basics/item-machines#safety-rules) may hold, in bytes (`4096` to `1048576`). A machine's own `max_state_bytes` replaces it. |
+| `item_state.max_bytes` | `65536` | Most data an [item machine](/docs/the-basics/item-machines#safety-rules) may hold, in bytes (`4096` to `1048576`). A machine's own `max_state_bytes` replaces it. It is also the budget for the contents any machine keeps aside for storages it no longer has: over it, the excess items drop next to the machine ([`FA-RT-005`](/docs/errors/fa-rt-005)). |
 
 ## `serverconfig/foundry_apparatus-server.toml`
 

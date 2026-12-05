@@ -6,8 +6,26 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-RT-005" />
 
+## Why this happens
+
+When a machine loads contents for a storage it no longer has (you removed the storage from the machine's file, or the mod that provides its resource type is gone), nothing is deleted: the contents are kept aside in the machine's save, waiting for the storage to come back ([`FA-RT-003`](/docs/errors/fa-rt-003)).
+
+Those kept contents share one budget: `item_state.max_bytes` in [`config/foundry_apparatus-startup.toml`](/docs/digging-deeper/configuration), 64 KiB by default. A save over that size slows saving and syncing, so the machine gives up items until the rest fits:
+
+- the largest kept storages give up their items first;
+- the items drop next to the machine, the first time it runs after loading;
+- fluids, energy and addon contents can't drop as items, so they always stay kept.
+
+A storage that holds an item the game can no longer read (its mod was removed) never gives up its items this way, so nothing is erased without dropping.
+
+This message is a warning, written to the server log with the machine and its position.
+
+<Callout type="warn">
+Dropped items despawn after 5 minutes. If a pack update renames or removes a big storage by mistake, players near the machine should pick its items up; fixing the file afterwards doesn't bring them back.
+</Callout>
+
 ## How to fix
 
-Collect the dropped items near the machine.
-
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+1. Collect the dropped items near the machine.
+2. If you meant to keep the storage, add it back to the machine's file: what is still kept returns to it.
+3. If machines often keep large contents (big storages removed in a pack update), raise `item_state.max_bytes` in `config/foundry_apparatus-startup.toml` (ship the same file to every player) and restart.
