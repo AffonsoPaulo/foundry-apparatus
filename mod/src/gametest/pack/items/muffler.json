@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "id": "fatest:muffler",
+  "display_name": "Muffler Upgrade",
+  "kind": "upgrade",
+  "upgrade": {
+    "silence": 0.5
+  }
+}

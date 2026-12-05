@@ -52,6 +52,8 @@ public abstract class ApparatusHostBlockEntity extends BlockEntity
 
     private static final String HOST = "host";
     private static final String LOGIC_LIGHT = "logic_light";
+    /** Volume of the machine's sounds left by silencing upgrades (only written below 1). */
+    private static final String SOUND_VOLUME = "sound_volume";
     private static final String SIDE_CONFIG = "side_config";
     /** {@code {storage: {eject: bool, pull: bool}}}: automatic transfers that differ from the definition. */
     private static final String AUTO_TRANSFER = "auto_transfer";
@@ -194,6 +196,14 @@ public abstract class ApparatusHostBlockEntity extends BlockEntity
     }
 
     private long clientLoopAttempt = Long.MIN_VALUE;
+    /** Client side: the volume silencing upgrades leave (1 without them), received with the block's data. */
+    private float clientVolume = 1f;
+    /** Server side: the volume last sent to clients. */
+    private double syncedVolume = 1.0;
+
+    public float clientVolume() {
+        return clientVolume;
+    }
 
     /** When this game last tried to start the loop (it retries at most once a second). */
     public long clientLoopAttempt() {
@@ -558,6 +568,9 @@ public abstract class ApparatusHostBlockEntity extends BlockEntity
             driveSender.resend(); // a player is receiving this block: the parts' drives follow next tick
         }
         core.built().ifPresent(m -> {
+            if (m.modifiers().volume() < 1) {
+                host.putFloat(SOUND_VOLUME, (float) m.modifiers().volume());
+            }
             if (m.logicLight() > 0) {
                 host.putInt(LOGIC_LIGHT, m.logicLight());
             }
@@ -720,6 +733,11 @@ public abstract class ApparatusHostBlockEntity extends BlockEntity
         }
         if (instance.isPresent()) {
             instance.get().setRedstoneMode(entity.redstoneMode()); // no-op unless the choice or the definition changed
+            double volume = instance.get().modifiers().volume();
+            if (volume != entity.syncedVolume) { // silencing upgrades went in or out: players' loops follow
+                entity.syncedVolume = volume;
+                level.sendBlockUpdated(pos, state, state, net.minecraft.world.level.block.Block.UPDATE_CLIENTS);
+            }
         }
         if (instance.isPresent() && level instanceof net.minecraft.server.level.ServerLevel server) {
             entity.autoTransfer(server, pos, instance.get());
@@ -918,6 +936,7 @@ public abstract class ApparatusHostBlockEntity extends BlockEntity
             redstoneChoice = pendingHost.contains(REDSTONE_MODE, Tag.TAG_STRING) ? pendingHost.getString(REDSTONE_MODE) : null;
             readHostExtra(pendingHost);
             if (level != null && level.isClientSide()) {
+                clientVolume = pendingHost.contains(SOUND_VOLUME, Tag.TAG_FLOAT) ? pendingHost.getFloat(SOUND_VOLUME) : 1f;
                 level.invalidateCapabilities(worldPosition);
                 int light = pendingHost.getInt(LOGIC_LIGHT);
                 var platform = dev.affonso.foundryapparatus.platform.PlatformServices.get();

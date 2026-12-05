@@ -145,6 +145,40 @@ public final class MachineStateGameTests {
         });
     }
 
+    /** Silencing upgrades: half volume travels to players; fully silenced, event sounds stop playing. */
+    @GameTest(template = "empty_3x3x3", timeoutTicks = 100)
+    public static void silencingUpgradesQuietTheMachine(GameTestHelper helper) {
+        BlockPos absolute = helper.absolutePos(POS);
+        java.util.List<String> played = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
+        helper.setBlock(POS, block("fatest:chime"));
+        SingleApparatusBlockEntity entity = (SingleApparatusBlockEntity) helper.getBlockEntity(POS);
+        var machine = entity.instance().orElseThrow();
+        var upgrades = machine.upgrades().orElseThrow();
+        var muffler = MinecraftVariants.toVariant(new ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(
+                net.minecraft.resources.ResourceLocation.parse("fatest:muffler"))), helper.getLevel().registryAccess());
+        upgrades.insert(muffler, 1, false);
+        helper.runAfterDelay(2, () -> {
+            helper.assertTrue(machine.modifiers().volume() == 0.5, "one muffler: half volume, was " + machine.modifiers().volume());
+            var tag = entity.getUpdateTag(helper.getLevel().registryAccess()).getCompound("host");
+            helper.assertTrue(tag.contains("sound_volume") && tag.getFloat("sound_volume") == 0.5f, "players receive the volume: " + tag);
+            upgrades.insert(muffler, 1, false);
+            dev.affonso.foundryapparatus.mod.visual.EventSounds.PLAYED = (at, name) -> {
+                if (at.equals(absolute)) {
+                    played.add(name);
+                }
+            };
+            ((ItemResourceStorage) machine.storages().get("input"))
+                    .insert(MinecraftVariants.toVariant(new ItemStack(Items.COBBLESTONE), helper.getLevel().registryAccess()), 4, false);
+        });
+        helper.runAfterDelay(20, () -> {
+            dev.affonso.foundryapparatus.mod.visual.EventSounds.PLAYED = null;
+            helper.assertTrue(machine.modifiers().volume() == 0, "two mufflers: silent");
+            helper.assertTrue(((ItemResourceStorage) machine.storages().get("output")).totalCount() > 0, "the recipes still ran");
+            helper.assertTrue(played.isEmpty(), "a silenced machine plays no event sound: " + played);
+            helper.succeed();
+        });
+    }
+
     /** The drives packet survives encoding, names at the longest allowed length included. */
     @GameTest(template = "empty_3x3x3")
     public static void partDrivesPacketRoundTrips(GameTestHelper helper) {

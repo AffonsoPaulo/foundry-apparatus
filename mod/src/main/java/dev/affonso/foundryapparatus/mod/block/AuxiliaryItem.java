@@ -41,6 +41,11 @@ public final class AuxiliaryItem extends Item {
             spec.capacity().ifPresent(v -> lines.add(effect("capacity", v)));
             spec.parallelism().ifPresent(v -> lines.add(Component.translatable("item.foundry_apparatus.upgrade.parallelism", "+" + v)
                     .withStyle(net.minecraft.ChatFormatting.GREEN)));
+            spec.silence().ifPresent(v -> lines.add(Component.translatable("item.foundry_apparatus.upgrade.silence",
+                    "-" + dev.affonso.foundryapparatus.mod.menu.RuntimeMenuNumbers.plain(v * 100)).withStyle(net.minecraft.ChatFormatting.GREEN)));
+            spec.variables().forEach((name, v) -> lines.add(Component.translatable("item.foundry_apparatus.upgrade.variable",
+                    (v >= 0 ? "+" : "-") + dev.affonso.foundryapparatus.mod.menu.RuntimeMenuNumbers.plain(Math.abs(v)), name)
+                    .withStyle(net.minecraft.ChatFormatting.GRAY)));
         });
     }
 

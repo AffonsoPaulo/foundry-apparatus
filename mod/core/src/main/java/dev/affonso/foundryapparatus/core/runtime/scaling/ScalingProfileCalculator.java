@@ -22,7 +22,9 @@ public final class ScalingProfileCalculator {
      *   <li>energy = {@code 1 - Σ efficiency}, between {@code limits.min_efficiency} and 10;</li>
      *   <li>bonus chance = {@code Σ bonus_chance}, between 0 and {@code limits.max_bonus_chance};</li>
      *   <li>parallelism = {@code max_parallelism + Σ parallelism}, between 1 and 256;</li>
-     *   <li>capacity = {@code 1 + Σ capacity}, between 1 and {@code limits.max_capacity}.</li>
+     *   <li>capacity = {@code 1 + Σ capacity}, between 1 and {@code limits.max_capacity};</li>
+     *   <li>volume = {@code 1 - Σ silence}, between 0 and 1;</li>
+     *   <li>variable bonus = {@code Σ variables[name]} per variable name.</li>
      * </ul>
      * Returns {@link ScalingProfile#IDENTITY} itself when nothing changes.
      */
@@ -33,6 +35,8 @@ public final class ScalingProfileCalculator {
         double bonus = 0.0;
         double capacity = 1.0;
         long parallel = config.maxParallelism();
+        double silence = 0.0;
+        java.util.Map<String, Double> variables = new java.util.TreeMap<>();
         for (Map.Entry<UpgradeModifierSpec, Long> entry : installed) {
             UpgradeModifierSpec spec = entry.getKey();
             long count = Math.max(0, entry.getValue());
@@ -41,13 +45,18 @@ public final class ScalingProfileCalculator {
             bonus += spec.bonusChance().orElse(0) * count;
             capacity += spec.capacity().orElse(0) * count;
             parallel = Math.min(MAX_PARALLELISM, parallel + (long) spec.parallelism().orElse(0) * count);
+            silence += spec.silence().orElse(0) * count;
+            for (Map.Entry<String, Double> v : spec.variables().entrySet()) {
+                variables.merge(v.getKey(), v.getValue() * count, Double::sum);
+            }
         }
         ScalingProfile profile = new ScalingProfile(
                 Math.min(limits.maxSpeed(), Math.max(0.1, speed)),
                 Math.min(10.0, Math.max(limits.minEfficiency(), 1.0 - efficiency)),
                 Math.min(limits.maxBonusChance(), Math.max(0.0, bonus)),
                 (int) Math.max(1, Math.min(MAX_PARALLELISM, parallel)),
-                Math.min(Math.max(1.0, limits.maxCapacity()), Math.max(1.0, capacity)));
+                Math.min(Math.max(1.0, limits.maxCapacity()), Math.max(1.0, capacity)),
+                Math.max(0.0, Math.min(1.0, 1.0 - silence)), variables);
         return profile.equals(ScalingProfile.IDENTITY) ? ScalingProfile.IDENTITY : profile;
     }
 }

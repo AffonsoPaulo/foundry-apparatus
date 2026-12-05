@@ -76,6 +76,23 @@
           "minimum": 0,
           "maximum": 256,
           "description": "Batches added per item, on top of the machine's max_parallelism (up to 256)."
+        },
+        "silence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Share of the machine's sound volume taken off per item: 0.25 makes four of them silence the machine. Applies to its looping sound and its event sounds."
+        },
+        "variables": {
+          "type": "object",
+          "maxProperties": 32,
+          "propertyNames": {
+            "pattern": "^[a-z0-9_]+$"
+          },
+          "additionalProperties": {
+            "type": "number"
+          },
+          "description": "Machine number variables raised per item while installed: the variable is set to its default plus the total, within its range, whenever the installed upgrades change. Machines without that variable ignore it."
         }
       },
       "additionalProperties": false

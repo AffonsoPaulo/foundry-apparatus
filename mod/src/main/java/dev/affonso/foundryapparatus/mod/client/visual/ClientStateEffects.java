@@ -97,7 +97,7 @@ public final class ClientStateEffects {
     private static void loop(Minecraft mc, ApparatusHostBlockEntity entity, BlockPos pos, StateEffects effects, StateEffects.Loop loop,
             String status, double distance) {
         double range = 16 * Math.max(1, loop.volume()) + LOOP_MARGIN;
-        boolean wanted = StateEffectPlanner.loopPlays(effects, status) && distance <= range;
+        boolean wanted = StateEffectPlanner.loopPlays(effects, status) && distance <= range && entity.clientVolume() > 0;
         Object current = entity.clientLoop();
         boolean playing = current instanceof LoopSound sound && !sound.isStopped() && mc.getSoundManager().isActive(sound);
         long now = entity.getLevel() == null ? 0 : entity.getLevel().getGameTime();
@@ -117,6 +117,7 @@ public final class ClientStateEffects {
         private final ApparatusHostBlockEntity entity;
         private final StateEffects effects;
         private final double range;
+        private final float loopVolume;
 
         LoopSound(ApparatusHostBlockEntity entity, BlockPos pos, StateEffects effects, StateEffects.Loop loop, double range, SoundEvent sound) {
             super(sound, SoundSource.BLOCKS, RandomSource.create());
@@ -125,7 +126,8 @@ public final class ClientStateEffects {
             this.range = range;
             this.looping = true;
             this.delay = 0;
-            this.volume = (float) loop.volume();
+            this.volume = (float) loop.volume() * entity.clientVolume();
+            this.loopVolume = (float) loop.volume();
             this.pitch = (float) loop.pitch();
             this.x = pos.getX() + 0.5;
             this.y = pos.getY() + 0.5;
@@ -144,9 +146,11 @@ public final class ClientStateEffects {
             Level level = entity.getLevel();
             if (entity.isRemoved() || level == null || level != mc.level || mc.player == null
                     || !StateEffectPlanner.loopPlays(effects, status(entity.getBlockState()))
-                    || Math.sqrt(mc.player.distanceToSqr(x, y, z)) > range) {
+                    || Math.sqrt(mc.player.distanceToSqr(x, y, z)) > range || entity.clientVolume() <= 0) {
                 stop();
+                return;
             }
+            volume = loopVolume * entity.clientVolume(); // silencing upgrades put in or taken out while it plays
         }
     }
 }

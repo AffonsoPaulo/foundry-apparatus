@@ -1295,12 +1295,31 @@ public final class ApparatusValidator {
                 ctx.out().report(DiagnosticCodes.FA_SCH_002, r.spanOf("upgrade"),
                         Map.of("field", "upgrade", "expected", "nothing ('upgrade' is only allowed when kind is 'upgrade')"));
             } else {
-                ObjectReader u = r.child(upgradeObject.get()).allow("speed", "efficiency", "bonus_chance", "capacity", "parallelism");
+                ObjectReader u = r.child(upgradeObject.get()).allow("speed", "efficiency", "bonus_chance", "capacity", "parallelism", "silence",
+                        "variables");
                 OptionalLong p = u.integer("parallelism", false, 0, MAX_PARALLELISM);
+                Map<String, Double> upgradeVariables = new java.util.TreeMap<>();
+                u.object("variables", false).ifPresent(vars -> {
+                    ObjectReader vr = u.child(vars);
+                    for (String name : vars.members().keySet()) {
+                        vr.allow(name);
+                        if (!name.matches("[a-z0-9_]+")) {
+                            vr.domain(name, "'" + name + "'", "a machine variable name (a-z, 0-9, _)");
+                            continue;
+                        }
+                        vr.number(name, true).ifPresent(v -> upgradeVariables.put(name, v));
+                    }
+                    if (vars.members().size() > 32) {
+                        u.domain("variables", vars.members().size() + " variables", "at most 32");
+                    }
+                    vr.finish();
+                });
                 upgrade = Optional.of(new UpgradeModifierSpec(u.number("speed", false), u.number("efficiency", false),
                         bounded(u, "bonus_chance", 0.0, true, 100.0, "between 0 and 100"),
                         bounded(u, "capacity", 0.0, true, Double.MAX_VALUE, "at least 0 (0.5 adds half the base capacity)"),
-                        p.isPresent() ? OptionalInt.of((int) p.getAsLong()) : OptionalInt.empty()));
+                        p.isPresent() ? OptionalInt.of((int) p.getAsLong()) : OptionalInt.empty(),
+                        bounded(u, "silence", 0.0, true, 1.0, "between 0 and 1 (0.25: four of them silence the machine)"),
+                        upgradeVariables));
                 u.finish();
             }
         }

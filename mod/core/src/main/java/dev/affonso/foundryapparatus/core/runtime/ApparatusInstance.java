@@ -335,8 +335,29 @@ public final class ApparatusInstance {
     public void setModifiers(ScalingProfile newModifiers) {
         applyCapacity(newModifiers.capacity());
         if (!modifiers.equals(newModifiers)) {
+            ScalingProfile before = modifiers;
             modifiers = newModifiers;
+            applyVariableBonus(before.variableBonus(), newModifiers.variableBonus());
             wake();
+        }
+    }
+
+    /**
+     * Upgrades with {@code variables}: each number variable whose bonus changed is set to its default plus the new bonus
+     * (clamped to its range). Only a change of the installed upgrades touches it, so logic may still move it in between.
+     */
+    private void applyVariableBonus(Map<String, Double> before, Map<String, Double> after) {
+        java.util.Set<String> names = new java.util.TreeSet<>(before.keySet());
+        names.addAll(after.keySet());
+        for (String name : names) {
+            if (java.util.Objects.equals(before.get(name), after.get(name))) {
+                continue;
+            }
+            for (var v : definition.variables()) {
+                if (v instanceof dev.affonso.foundryapparatus.core.model.VariableDefinition.NumberVariable n && n.name().equals(name)) {
+                    setVariable(name, Math.max(n.min(), Math.min(n.max(), n.defaultValue() + after.getOrDefault(name, 0.0))));
+                }
+            }
         }
     }
 
