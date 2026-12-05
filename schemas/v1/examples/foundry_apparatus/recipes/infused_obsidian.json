@@ -10,7 +10,7 @@
   ],
   "type": "foundry_apparatus:machine_recipe",
   "machines": [
-    "example:fluid_mixer"
+    "example:chemical_infuser"
   ],
   "duration": 80,
   "inputs": [
@@ -23,7 +23,8 @@
     {
       "type": "foundry_apparatus:chemical",
       "id": "mekanism:oxygen",
-      "amount": 100
+      "amount": 100,
+      "storage": "oxygen"
     }
   ],
   "outputs": [

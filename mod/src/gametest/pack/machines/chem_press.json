@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "id": "fatest:chem_press",
+  "load_conditions": [
+    {
+      "type": "mod_loaded",
+      "mod": "mekanism"
+    }
+  ],
+  "display_name": "Chemical Press Test Machine",
+  "carrier": {
+    "type": "single_block"
+  },
+  "storages": [
+    {
+      "id": "input",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "in"
+    },
+    {
+      "id": "output",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "out"
+    },
+    {
+      "id": "gas",
+      "resource_type": "foundry_apparatus:chemical",
+      "capacity": 1000,
+      "direction": "both"
+    },
+    {
+      "id": "sealed",
+      "resource_type": "foundry_apparatus:chemical",
+      "capacity": 500,
+      "direction": "both",
+      "automation": {
+        "exposed": false
+      }
+    }
+  ]
+}

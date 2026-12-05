@@ -62,8 +62,7 @@ public final class GameTestProfileGameTest {
 
         /**
          * With Mekanism loaded, the official example's {@code infused_obsidian} (loaded only with Mekanism) uses
-         * {@code foundry_apparatus:chemical}: never an unknown type. Until the Mekanism module registers the type it is
-         * {@code FA-COMPAT-001} naming Mekanism; afterwards, nothing at all.
+         * {@code foundry_apparatus:chemical}, which the Mekanism module registers: the recipe loads with nothing reported.
          */
         @GameTest(template = "empty_3x3x3")
         public static void theChemicalTypeIsNeverUnknownWithMekanism(GameTestHelper helper) {
@@ -74,9 +73,8 @@ public final class GameTestProfileGameTest {
             var snapshot = dev.affonso.foundryapparatus.mod.registry.RuntimeSnapshotHolder.active().orElseThrow().snapshot();
             var aboutIt = snapshot.diagnostics().stream().filter(d -> d.location().relativePath().contains("infused_obsidian")).toList();
             helper.assertTrue(aboutIt.stream().noneMatch(d -> d.code().equals("FA-REF-001")), "an unknown type: " + aboutIt);
-            // until the Mekanism module registers the type (T009) it is FA-COMPAT-001 naming Mekanism; then nothing
-            helper.assertTrue(aboutIt.stream().allMatch(d -> d.code().equals("FA-COMPAT-001") && d.message().contains("mekanism")),
-                    "only FA-COMPAT-001 naming Mekanism: " + aboutIt);
+            // the Mekanism module registered the type, so the recipe loads with nothing reported at all
+            helper.assertTrue(aboutIt.isEmpty(), "nothing reported: " + aboutIt);
             helper.succeed();
         }
     }

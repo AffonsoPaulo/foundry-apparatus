@@ -41,6 +41,7 @@ public final class FoundryExtensionBootstrap {
         McExtensionBindings bindings = new McExtensionBindings(registry);
         bindings.runDiscovered(ExtensionDiscovery.walk(providers(FoundryMcExtension.class), FoundryExtensionBootstrap::owner,
                 FoundryExtensionBootstrap::isFoundry), registry.failedOwners());
+        OptionalIntegrationBootstrap.runBindings(bindings);
         bindings.close();
         return new Result(registry, bindings);
     }

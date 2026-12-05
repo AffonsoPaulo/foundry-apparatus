@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "id": "fatest:chem_press",
+  "load_conditions": [
+    {
+      "type": "mod_loaded",
+      "mod": "mekanism"
+    }
+  ],
+  "type": "foundry_apparatus:machine_recipe",
+  "machines": [
+    "fatest:chem_press"
+  ],
+  "duration": 10,
+  "inputs": [
+    {
+      "type": "foundry_apparatus:item",
+      "id": "minecraft:cobblestone",
+      "amount": 1
+    },
+    {
+      "type": "foundry_apparatus:chemical",
+      "id": "mekanism:oxygen",
+      "amount": 100,
+      "storage": "gas"
+    }
+  ],
+  "outputs": [
+    {
+      "type": "foundry_apparatus:item",
+      "id": "minecraft:stone",
+      "amount": 1
+    }
+  ]
+}

@@ -121,6 +121,11 @@ public final class McExtensionBindings {
         return presentations.get(resourceType);
     }
 
+    /** Every connector bound, by resource type (capabilities are registered from these). */
+    public Map<Identifier, ExternalConnectorBridge> connectors() {
+        return connectors.all();
+    }
+
     public Optional<ExternalConnectorBridge> connector(Identifier resourceType) {
         return connectors.get(resourceType);
     }

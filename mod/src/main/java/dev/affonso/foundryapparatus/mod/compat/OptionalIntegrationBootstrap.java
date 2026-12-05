@@ -47,11 +47,23 @@ public final class OptionalIntegrationBootstrap {
      * @param extension creates the module's extension (only called when the target is installed, so its classes load only then)
      */
     public record Module(String moduleId, String targetModId, ActivationPhase phase, String testedRange, Predicate<String> inTestedRange,
-            Supplier<FoundryExtension> extension) {
+            Supplier<FoundryExtension> extension, Supplier<dev.affonso.foundryapparatus.api.v1.mc.FoundryMcExtension> bindings) {
+
+        /** A module with no Minecraft-side bindings. */
+        public Module(String moduleId, String targetModId, ActivationPhase phase, String testedRange, Predicate<String> inTestedRange,
+                Supplier<FoundryExtension> extension) {
+            this(moduleId, targetModId, phase, testedRange, inTestedRange, extension, null);
+        }
     }
 
-    /** The modules that run inside the extension window. The integrations add themselves here as they arrive. */
-    static final List<Module> EXTENSION_WINDOW_MODULES = List.of();
+    /**
+     * The modules that run inside the extension window. Each supplier names its classes only inside the lambda, so a
+     * module's classes (and its target mod's) load only when the target is installed.
+     */
+    static final List<Module> EXTENSION_WINDOW_MODULES = List.of(
+            new Module("mekanism", "mekanism", ActivationPhase.EXTENSION_WINDOW, "10.7.x", v -> v.startsWith("10.7."),
+                    () -> new dev.affonso.foundryapparatus.compat.mekanism.MekanismChemicalType(),
+                    () -> new dev.affonso.foundryapparatus.compat.mekanism.MekanismConnector()));
 
     private static volatile List<IntegrationModuleDescriptor> descriptors = List.of();
 
@@ -64,6 +76,35 @@ public final class OptionalIntegrationBootstrap {
         List<ExtensionProvider> providers = providers(EXTENSION_WINDOW_MODULES, PlatformServices.get().loadedMods(), outcomes::add);
         descriptors = outcomes;
         return providers;
+    }
+
+    /**
+     * Runs the Minecraft-side bindings of every extension-window module that came up active, as Foundry's own. A binding
+     * that can't even be created (a missing class of a mismatched target version) switches only that binding off, reported
+     * as {@code FA-API-006} like any binding extension that fails.
+     */
+    public static void runBindings(dev.affonso.foundryapparatus.mod.registry.McExtensionBindings bindings) {
+        runBindings(EXTENSION_WINDOW_MODULES, descriptors, bindings);
+    }
+
+    static void runBindings(List<Module> modules, List<IntegrationModuleDescriptor> outcomes,
+            dev.affonso.foundryapparatus.mod.registry.McExtensionBindings bindings) {
+        for (Module module : modules) {
+            boolean active = outcomes.stream().anyMatch(d -> d.moduleId().equals(module.moduleId())
+                    && d.status() == dev.affonso.foundryapparatus.core.integration.IntegrationModuleDescriptor.IntegrationModuleStatus.ACTIVE);
+            if (!active || module.bindings() == null) {
+                continue;
+            }
+            dev.affonso.foundryapparatus.api.v1.mc.FoundryMcExtension made;
+            try {
+                made = module.bindings().get();
+            } catch (Exception | LinkageError e) {
+                made = registrar -> {
+                    throw new IllegalStateException("integration " + module.moduleId() + " bindings could not be created: " + e);
+                };
+            }
+            bindings.run(BuiltInFoundryExtension.OWNER, made);
+        }
     }
 
     /** What happened to each module so far, in module order (for {@code /foundry integrations} and the report). */
