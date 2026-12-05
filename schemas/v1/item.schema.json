@@ -64,7 +64,7 @@
           "type": "number",
           "minimum": 0,
           "maximum": 100,
-          "description": "Percentage points added to chance outputs per item (not active yet)."
+          "description": "Percentage points added to chance outputs per item, capped by the machine's upgrades.limits.max_bonus_chance."
         },
         "capacity": {
           "type": "number",
@@ -75,7 +75,7 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 256,
-          "description": "Batches added per item (not active yet)."
+          "description": "Batches added per item, on top of the machine's max_parallelism (up to 256)."
         }
       },
       "additionalProperties": false

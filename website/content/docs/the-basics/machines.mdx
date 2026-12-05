@@ -406,7 +406,7 @@ How upgrades add up:
 
 - Each slot holds one stack of one upgrade, and **every item of the stack counts**. Four speed upgrades of `0.25` double the speed. Use `max_stack_size` to limit how many fit in a slot, or the machine's limits below to cap the machine as a whole.
 - Different upgrades add together.
-- The speed never goes below 10% of normal, and the energy multiplier stays between 10% and 10 times. Once [the caps](#caps-parallel-batches-and-overclock) start working, they set the top speed and the lowest energy; the 10% speed floor and the 10 times energy ceiling stay.
+- The speed stays between 10% of normal and the machine's [`max_speed`](#caps-parallel-batches-and-overclock) (16 times by default). The energy multiplier stays between the machine's `min_efficiency` (a quarter by default) and 10 times.
 - Changes apply right away, even in the middle of a recipe. The time already spent counts, and the rest goes faster or slower. Taking speed upgrades out can't undo a finished recipe.
 
 Players see the effects in the upgrade's tooltip, like "+25% speed".
@@ -457,7 +457,7 @@ To show the slots, add [upgrade slots](/docs/the-basics/screens#upgrade-slot) to
 ### Caps, parallel batches and overclock
 
 <Callout type="info">
-  These fields are already checked, but they don't change how machines work yet: they start working in a later release. Until then the validator reminds you with an informational [`FA-COMPAT-006`](/docs/errors/fa-compat-006). The same goes for `bonus_chance`, `capacity` and `parallelism` in an upgrade item.
+  `limits` and `max_parallelism` work now, and so do `bonus_chance` and `parallelism` in an upgrade item. `overclock`, `max_capacity` and the upgrade's `capacity` are already checked but start working in a later release; until then the validator reminds you with an informational [`FA-COMPAT-006`](/docs/errors/fa-compat-006).
 </Callout>
 
 ```json
@@ -476,7 +476,15 @@ To show the slots, add [upgrade slots](/docs/the-basics/screens#upgrade-slot) to
 ```
 
 - **`limits`** caps what all installed upgrades can do together: `max_speed` (default `16`, so recipes never run more than 16 times faster), `min_efficiency` (default `0.25`, so energy never drops below a quarter), `max_bonus_chance` (default `50` percentage points) and `max_capacity` (default `4` times the storage). Don't mix it up with `upgrade_limits`, which caps how many of **one item** the machine holds.
-- **`max_parallelism`** is how many batches of one recipe the machine runs at once, from `1` to `256`. Upgrades with `parallelism` add to it.
+- **`max_parallelism`** is how many batches of one recipe the machine runs at once, from `1` to `256`. Upgrades with `parallelism` add to it. How batches work:
+  - When a recipe starts, the machine runs **as many batches as it can**: up to its parallelism, as long as every input is there for all of them and every output fits for all of them (counting each chance output as if it came out). With 10 ores and parallelism 4, it runs 4, then 4, then 2.
+  - Everything is multiplied by the batches: items, fluids, experience and energy, including energy per tick. Four batches of a 20 FE/t recipe use 80 FE/t.
+  - A catalyst (`"consume": false`), a tool (`damage`) and a redstone level count **once**, whatever the batches. One diamond catalyst serves all four.
+  - Each batch rolls its own chance outputs and its own [`one_of`](/docs/the-basics/recipes) pick.
+  - The time stays the same: four batches take as long as one.
+  - The number of batches is fixed when the recipe starts. Taking a parallelism upgrade out halfway doesn't change it, so nothing already paid for is lost.
+  - Shaped grid recipes always run one batch.
+  - A recipe still completes once per cycle, so a `recipe_completed` [logic trigger](/docs/the-basics/machine-logic) fires once, however many batches ran.
 - **`overclock`** runs recipes faster for more energy, in tiers. Pick a `preset`:
   - `standard`: each tier is twice as fast and uses 4 times the energy per tick, so twice the energy in total;
   - `perfect`: each tier is twice as fast and uses twice the energy per tick, so the same energy in total.
@@ -485,7 +493,7 @@ To show the slots, add [upgrade slots](/docs/the-basics/screens#upgrade-slot) to
 
 A recipe can say no to both with `"allow_overclock": false` or `"allow_parallel": false` in its [recipe file](/docs/the-basics/recipes).
 
-In an upgrade item, `bonus_chance` adds percentage points to chance outputs (`0` to `100`), `capacity` adds to the storage capacity the same way `speed` adds to the speed (`0.5` is half the base capacity more), and `parallelism` adds batches (`0` to `256`).
+In an upgrade item, `bonus_chance` adds percentage points to every chance output (`0` to `100`; a `30` chance with `20` bonus becomes `50`, never above `100`, and the total bonus is capped by `max_bonus_chance`), `parallelism` adds batches (`0` to `256`), and `capacity` adds to the storage capacity the same way `speed` adds to the speed (`0.5` is half the base capacity more; not active yet).
 
 ## Tier upgrades
 

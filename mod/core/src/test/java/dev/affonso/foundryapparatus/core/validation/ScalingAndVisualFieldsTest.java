@@ -57,8 +57,8 @@ class ScalingAndVisualFieldsTest {
         assertEquals(0.5, limits.minEfficiency());
         assertEquals(50.0, limits.maxBonusChance(), "the default stays when not written");
         assertEquals(4.0, limits.maxCapacity());
-        assertTrue(ctx.out().diagnostics().stream().anyMatch(d -> d.code().equals("FA-COMPAT-006")),
-                "caps are accepted but not active yet");
+        assertTrue(ctx.out().diagnostics().stream().noneMatch(d -> d.code().equals("FA-COMPAT-006")),
+                "speed, efficiency and bonus caps are active");
     }
 
     @Test

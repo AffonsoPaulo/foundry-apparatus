@@ -138,13 +138,14 @@ public final class ApparatusRuntimeEngine {
             cancelActive(instance);
             return;
         }
-        if (!executor.endInputsPresent(instance.storages(), recipe.get().recipe(), instance.modifiers())) {
+        int batches = active.get().batchCount(); // fixed when the recipe started: inputs already paid for that many
+        if (!executor.endInputsPresent(instance.storages(), recipe.get().recipe(), instance.modifiers(), batches)) {
             // The inputs it would use at the end were taken out: the recipe stops and its progress is lost.
             instance.setActiveRecipe(Optional.empty());
             instance.setStatus(ApparatusOperationalState.IDLE, StatusReasonCode.NONE, Optional.empty());
             return;
         }
-        Attempt perTick = executor.perTick(instance.storages(), recipe.get().recipe(), instance.modifiers());
+        Attempt perTick = executor.perTick(instance.storages(), recipe.get().recipe(), instance.modifiers(), batches);
         if (!perTick.success()) {
             interrupted(instance, active.get(), perTick);
             return;
@@ -157,7 +158,7 @@ public final class ApparatusRuntimeEngine {
         if (progressed.elapsed() < progressed.duration()) {
             return;
         }
-        Attempt done = executor.complete(instance.storages(), recipe.get().recipe(), instance.modifiers(), voids(instance));
+        Attempt done = executor.complete(instance.storages(), recipe.get().recipe(), instance.modifiers(), voids(instance), batches);
         if (!done.success()) {
             pause(instance, done);
             return;
@@ -181,7 +182,8 @@ public final class ApparatusRuntimeEngine {
             return false;
         }
         Optional<SourcedMachineRecipe> recipe = index.find(active.get().recipeId());
-        if (recipe.isPresent() && executor.endInputsPresent(instance.storages(), recipe.get().recipe(), instance.modifiers())) {
+        if (recipe.isPresent() && executor.endInputsPresent(instance.storages(), recipe.get().recipe(), instance.modifiers(),
+                active.get().batchCount())) {
             return false;
         }
         instance.setActiveRecipe(Optional.empty());
@@ -218,13 +220,14 @@ public final class ApparatusRuntimeEngine {
                 check = new Attempt(false, StatusReasonCode.ENVIRONMENT_CONDITION_NOT_MET, Optional.empty());
             }
             if (check.success()) {
-                Attempt started = executor.start(instance.storages(), candidate.recipe(), instance.modifiers());
+                int batches = batches(instance, candidate.recipe());
+                Attempt started = executor.start(instance.storages(), candidate.recipe(), instance.modifiers(), batches);
                 if (!started.success()) {
                     best = started;
                     continue;
                 }
                 int duration = instance.modifiers().duration(candidate.recipe().durationTicks());
-                instance.setActiveRecipe(Optional.of(new ActiveRecipeState(candidate.id(), 0, duration, 1, 0)));
+                instance.setActiveRecipe(Optional.of(new ActiveRecipeState(candidate.id(), 0, duration, batches, 0)));
                 instance.setLastMatchedRecipeId(Optional.of(candidate.id()));
                 instance.setStatus(ApparatusOperationalState.RUNNING, StatusReasonCode.NONE, Optional.empty());
                 if (instance.hasLifecycleListener()) {
@@ -242,6 +245,30 @@ public final class ApparatusRuntimeEngine {
             instance.setStatus(ApparatusOperationalState.PAUSED, best.reason(), best.storageId());
         }
         instance.setDormant(true);
+    }
+
+    /**
+     * How many batches of a recipe that can start once run together: the most, up to the machine's parallelism, whose
+     * inputs are all there and whose outputs all fit. Feasibility only gets harder with more batches, so a binary search
+     * needs at most 8 simulated checks. Shaped recipes and recipes with {@code allow_parallel: false} run one batch.
+     */
+    private int batches(ApparatusInstance instance, dev.affonso.foundryapparatus.core.model.RecipeDefinition.MachineRecipe recipe) {
+        int most = instance.modifiers().maxParallelism();
+        if (most <= 1 || !recipe.allowParallel() || recipe.shape().isPresent()) {
+            return 1;
+        }
+        boolean voids = voids(instance);
+        int low = 1;
+        int high = most;
+        while (low < high) {
+            int mid = (low + high + 1) >>> 1;
+            if (executor.canStart(instance.storages(), recipe, instance.modifiers(), voids, mid).success()) {
+                low = mid;
+            } else {
+                high = mid - 1;
+            }
+        }
+        return low;
     }
 
     /** More specific failures win when reporting why nothing runs. */

@@ -14,7 +14,7 @@ import dev.affonso.foundryapparatus.core.runtime.port.CarrierHostCallbacks;
 import dev.affonso.foundryapparatus.core.runtime.port.EnvironmentSnapshot;
 import dev.affonso.foundryapparatus.core.runtime.recipe.MachineRecipeIndex;
 import dev.affonso.foundryapparatus.core.runtime.recipe.SourcedMachineRecipe;
-import dev.affonso.foundryapparatus.core.runtime.recipe.UpgradeModifierAggregator.UpgradeModifiers;
+import dev.affonso.foundryapparatus.core.runtime.scaling.ScalingProfile;
 import dev.affonso.foundryapparatus.core.runtime.storage.EnergyResourceStorage;
 import dev.affonso.foundryapparatus.core.runtime.storage.FluidResourceStorage;
 import dev.affonso.foundryapparatus.core.runtime.storage.FluidUnits;
@@ -196,7 +196,7 @@ class ApparatusSimulationTest {
     void speedUpgradesShortenRecipes() {
         ApparatusRuntimeEngine engine = engine();
         ApparatusInstance furnace = furnace();
-        furnace.setModifiers(new UpgradeModifiers(2.0, 1.0));
+        furnace.setModifiers(new ScalingProfile(2.0, 1.0));
         items(furnace, "input").insert(ItemVariant.of("minecraft:raw_iron"), 1, false);
         ((EnergyResourceStorage) furnace.storage("energy").orElseThrow()).insert(10_000, false);
         run(engine, furnace, exampleIndex(), 1);

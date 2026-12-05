@@ -261,9 +261,10 @@ public final class AuthoringCommands {
         m.preservedStorages().keySet().forEach(id -> out.append(ChatText.line(tr("inspect.preserved", "Preserved:"))
                 .append(ChatText.value(id + " (kept from an earlier definition)"))));
         var mods = m.modifiers();
-        if (mods.speedMultiplier() != 1.0 || mods.energyMultiplier() != 1.0) {
+        if (!mods.equals(dev.affonso.foundryapparatus.core.runtime.scaling.ScalingProfile.IDENTITY)) {
             out.append(ChatText.line(tr("inspect.upgrades", "Upgrades:")).append(ChatText.value(String.format(Locale.ROOT,
-                    "speed ×%.2f · energy ×%.2f", mods.speedMultiplier(), mods.energyMultiplier()))));
+                    "speed ×%.2f · energy ×%.2f · chance +%.1f · up to %d batches", mods.speed(), mods.energy(), mods.bonusChance(),
+                    mods.maxParallelism()))));
         }
         out.append(ChatText.line(tr("inspect.owner", "Owner:")).append(ChatText.value(m.ownerUuid().map(uuid -> {
             var profile = source.getServer().getProfileCache() == null ? Optional.<com.mojang.authlib.GameProfile>empty()

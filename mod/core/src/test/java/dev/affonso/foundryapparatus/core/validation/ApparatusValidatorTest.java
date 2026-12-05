@@ -321,7 +321,7 @@ class ApparatusValidatorTest {
                  "upgrades": {"max_parallelism": 2}}
                 """;
         assertTrue(validator.machine(json(m), "machines/x.json").isPresent());
-        assertEquals(List.of("FA-COMPAT-006", "FA-COMPAT-006"), codes(), "curio_trinket and scaling wait; logic is active");
+        assertEquals(List.of("FA-COMPAT-006"), codes(), "curio_trinket waits; logic and parallelism are active");
     }
 
     @Test

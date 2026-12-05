@@ -10,7 +10,7 @@ import dev.affonso.foundryapparatus.core.model.StorageSlotSpec;
 import dev.affonso.foundryapparatus.core.runtime.StatusReasonCode;
 import dev.affonso.foundryapparatus.core.runtime.port.ItemBehavior;
 import dev.affonso.foundryapparatus.core.runtime.port.ResourceResolver;
-import dev.affonso.foundryapparatus.core.runtime.recipe.UpgradeModifierAggregator.UpgradeModifiers;
+import dev.affonso.foundryapparatus.core.runtime.scaling.ScalingProfile;
 import dev.affonso.foundryapparatus.core.runtime.storage.EnergyResourceStorage;
 import dev.affonso.foundryapparatus.core.runtime.storage.FluidResourceStorage;
 import dev.affonso.foundryapparatus.core.runtime.storage.FluidUnits;
@@ -69,15 +69,24 @@ public final class RecipeExecutor {
     }
 
     /** Checks that the whole recipe can run once; never changes anything. */
-    public Attempt canStart(Map<String, ResourceStorage> storages, MachineRecipe recipe, UpgradeModifiers modifiers) {
+    public Attempt canStart(Map<String, ResourceStorage> storages, MachineRecipe recipe, ScalingProfile modifiers) {
         return canStart(storages, recipe, modifiers, false);
     }
 
     /** @param voidExcess outputs need not fit: what does not fit is thrown away at completion */
-    public Attempt canStart(Map<String, ResourceStorage> storages, MachineRecipe recipe, UpgradeModifiers modifiers, boolean voidExcess) {
+    public Attempt canStart(Map<String, ResourceStorage> storages, MachineRecipe recipe, ScalingProfile modifiers, boolean voidExcess) {
+        return canStart(storages, recipe, modifiers, voidExcess, 1);
+    }
+
+    /**
+     * Whether {@code batches} batches of the recipe can run at once: every input times the batches is there and every
+     * output times the batches fits, as if each chance output succeeded (catalysts, tools and redstone count once).
+     */
+    public Attempt canStart(Map<String, ResourceStorage> storages, MachineRecipe recipe, ScalingProfile modifiers, boolean voidExcess,
+            int batches) {
         List<Op> ops = new ArrayList<>();
         for (ResourceEntry e : recipe.inputs()) {
-            ops.add(new Op(e, true, 1.0));
+            ops.add(new Op(e, true, batches));
         }
         recipe.shape().ifPresent(shape -> ops.add(Op.of(shape)));
         if (voidExcess) {
@@ -88,7 +97,7 @@ public final class RecipeExecutor {
             return result;
         }
         for (ResourceEntry e : recipe.outputs()) {
-            ops.add(new Op(e, false, 1.0));
+            ops.add(new Op(e, false, batches));
         }
         Attempt result = transaction(storages, ops, modifiers, false);
         // Each one_of alternative must fit on top of the fixed outputs (only one of them is ever produced).
@@ -98,7 +107,7 @@ public final class RecipeExecutor {
                     break;
                 }
                 List<Op> withAlternative = new ArrayList<>(ops);
-                withAlternative.add(new Op(alternative, false, 1.0));
+                withAlternative.add(new Op(alternative, false, batches));
                 result = transaction(storages, withAlternative, modifiers, false);
             }
         }
@@ -117,10 +126,10 @@ public final class RecipeExecutor {
      * own for fitting (all simulated, nothing changes). Empty when every entry passes on its own; {@link #canStart} can
      * still fail when entries compete for the same resource or space.
      */
-    public List<Problem> explain(Map<String, ResourceStorage> storages, MachineRecipe recipe, UpgradeModifiers modifiers, boolean voidExcess) {
+    public List<Problem> explain(Map<String, ResourceStorage> storages, MachineRecipe recipe, ScalingProfile modifiers, boolean voidExcess) {
         List<Problem> problems = new ArrayList<>();
         for (ResourceEntry e : recipe.inputs()) {
-            Attempt a = transaction(storages, List.of(new Op(e, true, 1.0)), modifiers, false);
+            Attempt a = transaction(storages, List.of(new Op(e, true, 1)), modifiers, false);
             if (!a.success()) {
                 problems.add(new Problem(true, e, a.reason(), a.storageId()));
             }
@@ -137,7 +146,7 @@ public final class RecipeExecutor {
         });
         if (!voidExcess) {
             for (ResourceEntry e : recipe.outputs()) {
-                Attempt a = transaction(storages, List.of(new Op(e, false, 1.0)), modifiers, false);
+                Attempt a = transaction(storages, List.of(new Op(e, false, 1)), modifiers, false);
                 if (!a.success()) {
                     problems.add(new Problem(false, e, a.reason(), a.storageId()));
                 }
@@ -153,55 +162,99 @@ public final class RecipeExecutor {
      * {@code extract_resource}).
      */
     public Attempt applyOne(Map<String, ResourceStorage> storages, ResourceEntry entry, boolean input) {
-        return transaction(storages, List.of(new Op(entry, input, 1.0)), UpgradeModifiers.NONE, true);
+        return transaction(storages, List.of(new Op(entry, input, 1)), ScalingProfile.IDENTITY, true);
     }
 
-    public Attempt start(Map<String, ResourceStorage> storages, MachineRecipe recipe, UpgradeModifiers modifiers) {
-        return transaction(storages, inputs(recipe, ConsumptionTiming.START), modifiers, true);
+    public Attempt start(Map<String, ResourceStorage> storages, MachineRecipe recipe, ScalingProfile modifiers) {
+        return start(storages, recipe, modifiers, 1);
+    }
+
+    /** Consumes the {@code START} inputs of {@code batches} batches. */
+    public Attempt start(Map<String, ResourceStorage> storages, MachineRecipe recipe, ScalingProfile modifiers, int batches) {
+        return transaction(storages, inputs(recipe, ConsumptionTiming.START, batches), modifiers, true);
     }
 
     /**
      * Whether the {@code END} inputs are still there (simulated, nothing changes). A recipe whose inputs were taken out
      * while it ran is cancelled, like the vanilla furnace, Mekanism and Thermal machines do.
      */
-    public boolean endInputsPresent(Map<String, ResourceStorage> storages, MachineRecipe recipe, UpgradeModifiers modifiers) {
-        List<Op> ops = inputs(recipe, ConsumptionTiming.END);
+    public boolean endInputsPresent(Map<String, ResourceStorage> storages, MachineRecipe recipe, ScalingProfile modifiers) {
+        return endInputsPresent(storages, recipe, modifiers, 1);
+    }
+
+    /** Whether the {@code END} inputs of {@code batches} batches are still there. */
+    public boolean endInputsPresent(Map<String, ResourceStorage> storages, MachineRecipe recipe, ScalingProfile modifiers, int batches) {
+        List<Op> ops = inputs(recipe, ConsumptionTiming.END, batches);
         return ops.isEmpty() || transaction(storages, ops, modifiers, false).success();
     }
 
     /** Consumes one tick of {@code PER_TICK} inputs. */
-    public Attempt perTick(Map<String, ResourceStorage> storages, MachineRecipe recipe, UpgradeModifiers modifiers) {
-        List<Op> ops = inputs(recipe, ConsumptionTiming.PER_TICK);
+    public Attempt perTick(Map<String, ResourceStorage> storages, MachineRecipe recipe, ScalingProfile modifiers) {
+        return perTick(storages, recipe, modifiers, 1);
+    }
+
+    /** Consumes one tick of {@code PER_TICK} inputs for {@code batches} batches. */
+    public Attempt perTick(Map<String, ResourceStorage> storages, MachineRecipe recipe, ScalingProfile modifiers, int batches) {
+        List<Op> ops = inputs(recipe, ConsumptionTiming.PER_TICK, batches);
         return ops.isEmpty() ? Attempt.OK : transaction(storages, ops, modifiers, true);
     }
 
     /** Consumes {@code END} inputs and produces the outputs (each output rolls its chance once). */
-    public Attempt complete(Map<String, ResourceStorage> storages, MachineRecipe recipe, UpgradeModifiers modifiers) {
+    public Attempt complete(Map<String, ResourceStorage> storages, MachineRecipe recipe, ScalingProfile modifiers) {
         return complete(storages, recipe, modifiers, false);
     }
 
     /** @param voidExcess outputs that do not fit are thrown away instead of stopping the recipe */
-    public Attempt complete(Map<String, ResourceStorage> storages, MachineRecipe recipe, UpgradeModifiers modifiers, boolean voidExcess) {
-        List<Op> ops = inputs(recipe, ConsumptionTiming.END);
+    public Attempt complete(Map<String, ResourceStorage> storages, MachineRecipe recipe, ScalingProfile modifiers, boolean voidExcess) {
+        return complete(storages, recipe, modifiers, voidExcess, 1);
+    }
+
+    /**
+     * Completes {@code batches} batches at once: {@code END} inputs times the batches, fixed outputs times the batches,
+     * and every chance output and {@code one_of} group rolled once per batch (each batch is independent). Redstone
+     * outputs are set once.
+     */
+    public Attempt complete(Map<String, ResourceStorage> storages, MachineRecipe recipe, ScalingProfile modifiers, boolean voidExcess,
+            int batches) {
+        List<Op> ops = inputs(recipe, ConsumptionTiming.END, batches);
         List<ResourceEntry> redstoneOutputs = new ArrayList<>();
         for (ResourceEntry out : recipe.outputs()) {
             if (out.type().equals(ResourceTypeDescriptor.REDSTONE)) {
                 redstoneOutputs.add(out);
                 continue;
             }
-            boolean produced = out.chance().isEmpty() || random.getAsDouble() * 100.0 < out.chance().getAsDouble();
-            if (produced) {
-                ops.add(new Op(out, false, 1.0, voidExcess));
+            if (out.chance().isEmpty()) {
+                ops.add(new Op(out, false, batches, voidExcess));
+                continue;
+            }
+            double chance = modifiers.chance(out.chance().getAsDouble());
+            long produced = 0;
+            for (int b = 0; b < batches; b++) {
+                if (random.getAsDouble() * 100.0 < chance) {
+                    produced++;
+                }
+            }
+            if (produced > 0) {
+                ops.add(new Op(out, false, produced, voidExcess));
             }
         }
         for (OutputGroup group : recipe.outputGroups()) {
-            pick(group).ifPresent(chosen -> {
-                if (chosen.type().equals(ResourceTypeDescriptor.REDSTONE)) {
-                    redstoneOutputs.add(chosen);
+            Map<ResourceEntry, Long> chosen = new IdentityHashMap<>();
+            List<ResourceEntry> order = new ArrayList<>();
+            for (int b = 0; b < batches; b++) {
+                pick(group).ifPresent(result -> {
+                    if (chosen.merge(result, 1L, Long::sum) == 1L) {
+                        order.add(result);
+                    }
+                });
+            }
+            for (ResourceEntry result : order) {
+                if (result.type().equals(ResourceTypeDescriptor.REDSTONE)) {
+                    redstoneOutputs.add(result);
                 } else {
-                    ops.add(new Op(chosen, false, 1.0, voidExcess));
+                    ops.add(new Op(result, false, chosen.get(result), voidExcess));
                 }
-            });
+            }
         }
         Attempt result = transaction(storages, ops, modifiers, true);
         if (result.success()) {
@@ -233,48 +286,48 @@ public final class RecipeExecutor {
         return Optional.empty();
     }
 
-    private static List<Op> inputs(MachineRecipe recipe, ConsumptionTiming timing) {
+    private static List<Op> inputs(MachineRecipe recipe, ConsumptionTiming timing, int batches) {
         List<Op> ops = new ArrayList<>();
         for (ResourceEntry e : recipe.inputs()) {
             if (e.consumption() == timing) {
-                ops.add(new Op(e, true, 1.0));
+                ops.add(new Op(e, true, batches));
             }
         }
         recipe.shape().filter(shape -> shape.consumption() == timing).ifPresent(shape -> ops.add(Op.of(shape)));
         return ops;
     }
 
-    private boolean primaryInputPresent(Map<String, ResourceStorage> storages, MachineRecipe recipe, UpgradeModifiers modifiers) {
+    private boolean primaryInputPresent(Map<String, ResourceStorage> storages, MachineRecipe recipe, ScalingProfile modifiers) {
         if (recipe.shape().isPresent()) {
             return transaction(storages, List.of(Op.of(recipe.shape().get())), modifiers, false).success();
         }
         if (recipe.inputs().isEmpty()) {
             return true;
         }
-        return transaction(storages, List.of(new Op(recipe.inputs().get(0), true, 1.0)), modifiers, false).success();
+        return transaction(storages, List.of(new Op(recipe.inputs().get(0), true, 1)), modifiers, false).success();
     }
 
     /**
      * @param partial an output that may fall short: what does not fit is thrown away
      * @param shape a shaped recipe's grid (then {@code entry} is null)
      */
-    private record Op(ResourceEntry entry, boolean input, double scale, boolean partial, RecipeShape shape) {
-        Op(ResourceEntry entry, boolean input, double scale) {
-            this(entry, input, scale, false, null);
+    private record Op(ResourceEntry entry, boolean input, long batches, boolean partial, RecipeShape shape) {
+        Op(ResourceEntry entry, boolean input, long batches) {
+            this(entry, input, batches, false, null);
         }
 
-        Op(ResourceEntry entry, boolean input, double scale, boolean partial) {
-            this(entry, input, scale, partial, null);
+        Op(ResourceEntry entry, boolean input, long batches, boolean partial) {
+            this(entry, input, batches, partial, null);
         }
 
         static Op of(RecipeShape shape) {
-            return new Op(null, true, 1.0, false, shape);
+            return new Op(null, true, 1, false, shape);
         }
     }
 
     // ------------------------------------------------------------------------------------------ transaction
 
-    private Attempt transaction(Map<String, ResourceStorage> storages, List<Op> ops, UpgradeModifiers modifiers, boolean commit) {
+    private Attempt transaction(Map<String, ResourceStorage> storages, List<Op> ops, ScalingProfile modifiers, boolean commit) {
         Map<ResourceStorage, Map<String, Object>> snapshot = new IdentityHashMap<>();
         for (ResourceStorage s : storages.values()) {
             Map<String, Object> payload = s.toPayload();
@@ -305,7 +358,7 @@ public final class RecipeExecutor {
         return result;
     }
 
-    private Attempt apply(Map<String, ResourceStorage> storages, Op op, UpgradeModifiers modifiers) {
+    private Attempt apply(Map<String, ResourceStorage> storages, Op op, ScalingProfile modifiers) {
         if (op.shape() != null) {
             return applyShape(storages, op.shape());
         }
@@ -315,9 +368,28 @@ public final class RecipeExecutor {
         if (targets.isEmpty()) {
             return op.partial() ? Attempt.OK : Attempt.fail(op.input() ? StatusReasonCode.INSUFFICIENT_INPUT : StatusReasonCode.OUTPUT_FULL, firstId);
         }
-        long amount = e.amount();
-        if (e.type().equals(ResourceTypeDescriptor.ENERGY)) {
-            amount = modifiers.energy(amount);
+        // Batches multiply what is used and made; a redstone level, a catalyst and a tool count once.
+        boolean once = e.type().equals(ResourceTypeDescriptor.REDSTONE) || op.input() && (!e.consume() || e.damage().isPresent());
+        long batches = once ? 1 : op.batches();
+        long amount;
+        long fraction = e.thousandths();
+        try {
+            if (e.type().equals(ResourceTypeDescriptor.ENERGY)) {
+                double scaled = Math.ceil(e.amount() * modifiers.energy() * batches);
+                if (!(scaled < Long.MAX_VALUE / 2)) {
+                    return Attempt.fail(op.input() ? StatusReasonCode.INSUFFICIENT_INPUT : StatusReasonCode.OUTPUT_FULL, firstId);
+                }
+                amount = (long) Math.max(0, scaled);
+            } else {
+                amount = Math.multiplyExact(e.amount(), batches);
+                if (fraction > 0 && batches > 1) {
+                    long thousandths = Math.multiplyExact(fraction, batches);
+                    amount = Math.addExact(amount, thousandths / 1000);
+                    fraction = thousandths % 1000;
+                }
+            }
+        } catch (ArithmeticException tooMuch) {
+            return Attempt.fail(op.input() ? StatusReasonCode.INSUFFICIENT_INPUT : StatusReasonCode.OUTPUT_FULL, firstId);
         }
         if (e.type().equals(ResourceTypeDescriptor.REDSTONE)) {
             if (!op.input()) {
@@ -330,7 +402,12 @@ public final class RecipeExecutor {
             }
             return Attempt.fail(StatusReasonCode.REDSTONE_DISABLED, firstId);
         }
-        long remaining = e.type().equals(ResourceTypeDescriptor.FLUID) ? FluidUnits.fromMillibuckets(amount) : amount;
+        long remaining;
+        try {
+            remaining = e.type().equals(ResourceTypeDescriptor.FLUID) ? FluidUnits.fromMillibuckets(amount) : amount;
+        } catch (ArithmeticException tooMuch) {
+            return Attempt.fail(op.input() ? StatusReasonCode.INSUFFICIENT_INPUT : StatusReasonCode.OUTPUT_FULL, firstId);
+        }
         if (op.input() && e.type().equals(ResourceTypeDescriptor.ITEM)) {
             return applyItemInput(storages, targets, e, amount, firstId);
         }
@@ -357,7 +434,7 @@ public final class RecipeExecutor {
         if (variant.isEmpty()) {
             return Attempt.fail(StatusReasonCode.NO_MATCHING_RECIPE, firstId);
         }
-        if (e.thousandths() > 0 && !insertFraction(targets, e.thousandths())) {
+        if (fraction > 0 && !insertFraction(targets, (int) fraction)) {
             return op.partial() ? Attempt.OK : Attempt.fail(StatusReasonCode.OUTPUT_FULL, firstId);
         }
         if (remaining == 0) {

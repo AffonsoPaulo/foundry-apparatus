@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "id": "fatest:parallel_press",
+  "display_name": "Parallel Press Test Machine",
+  "carrier": { "type": "single_block" },
+  "storages": [
+    { "id": "input", "resource_type": "foundry_apparatus:item", "slots": 1, "slot_limit": 64, "direction": "in", "accept": "any" },
+    { "id": "output", "resource_type": "foundry_apparatus:item", "slots": 1, "slot_limit": 64, "direction": "out" }
+  ],
+  "upgrades": { "slots": 1, "max_parallelism": 4 }
+}

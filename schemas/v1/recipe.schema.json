@@ -202,7 +202,7 @@
         "allow_parallel": {
           "type": "boolean",
           "default": true,
-          "description": "Whether machines may run several batches of this recipe at once (not active yet)."
+          "description": "Whether machines may run several batches of this recipe at once."
         }
       },
       "anyOf": [

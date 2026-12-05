@@ -99,11 +99,11 @@ public final class UpgradeGameTests {
         ApparatusInstance instance = entity.instance().orElseThrow();
         helper.assertTrue(menu.getCarried().isEmpty(), "both upgrades went in, carried " + menu.getCarried());
         helper.assertTrue(instance.upgrades().orElseThrow().totalCount() == 2, "the slot holds 2 upgrades");
-        helper.assertTrue(Math.abs(instance.modifiers().speedMultiplier() - 1.5) < 1e-9,
-                "two 25% speed upgrades make 1.5, got " + instance.modifiers().speedMultiplier());
+        helper.assertTrue(Math.abs(instance.modifiers().speed() - 1.5) < 1e-9,
+                "two 25% speed upgrades make 1.5, got " + instance.modifiers().speed());
         menu.clicked(index, 0, ClickType.QUICK_MOVE, player);
         helper.assertTrue(instance.upgrades().orElseThrow().isEmpty(), "shift-click took the upgrades out");
-        helper.assertTrue(instance.modifiers().speedMultiplier() == 1.0, "no upgrades, no speed bonus");
+        helper.assertTrue(instance.modifiers().speed() == 1.0, "no upgrades, no speed bonus");
         int back = 0;
         for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
             ItemStack stack = player.getInventory().getItem(i);
@@ -141,8 +141,8 @@ public final class UpgradeGameTests {
         helper.placeAt(placer, item, POS.below(), Direction.UP);
         ApparatusInstance placed = ((SingleApparatusBlockEntity) helper.getBlockEntity(POS)).instance().orElseThrow();
         helper.assertTrue(placed.upgrades().orElseThrow().totalCount() == 2, "placing the item brings both upgrades back");
-        helper.assertTrue(Math.abs(placed.modifiers().speedMultiplier() - 1.5) < 1e-9,
-                "and their speed, got " + placed.modifiers().speedMultiplier());
+        helper.assertTrue(Math.abs(placed.modifiers().speed() - 1.5) < 1e-9,
+                "and their speed, got " + placed.modifiers().speed());
         helper.succeed();
     }
 

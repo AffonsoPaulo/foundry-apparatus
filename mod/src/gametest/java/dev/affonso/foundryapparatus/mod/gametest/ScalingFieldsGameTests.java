@@ -13,7 +13,7 @@ import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 /**
- * The scaling and animated visual fields of spec 003 (not active yet) load in the real game: a machine, a recipe and an
+ * The scaling and animated visual fields of spec 003 load in the real game: a machine, a recipe and an
  * upgrade item that use them are registered with what they declare.
  */
 @GameTestHolder(FoundryApparatusNeoForge.MOD_ID)

@@ -97,10 +97,8 @@ public final class ReloadableDefinitionValidator {
 
     private RecipeBody machineRecipeBody(ObjectReader r) {
         r.allow("priority", "machines", "duration", "inputs", "outputs", "conditions", "shape", "allow_overclock", "allow_parallel");
-        for (String scaling : List.of("allow_overclock", "allow_parallel")) {
-            if (r.has(scaling)) { // accepted, applied once scaling ships
-                ctx.gate().use(FeatureGate.Construct.SCALING, r.spanOf(scaling)).ifPresent(ctx.out()::add);
-            }
+        if (r.has("allow_overclock")) { // accepted, applied once overclock ships (allow_parallel works)
+            ctx.gate().use(FeatureGate.Construct.SCALING, r.spanOf("allow_overclock")).ifPresent(ctx.out()::add);
         }
         boolean allowOverclock = r.bool("allow_overclock", true);
         boolean allowParallel = r.bool("allow_parallel", true);
