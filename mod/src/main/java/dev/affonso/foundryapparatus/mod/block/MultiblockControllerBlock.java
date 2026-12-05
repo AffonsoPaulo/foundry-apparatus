@@ -64,6 +64,8 @@ public final class MultiblockControllerBlock extends SingleApparatusBlock {
                 wear(tool.get(), stack, server, hand);
             }
             tell(server, result);
+            dev.affonso.foundryapparatus.mod.multiblock.MultiblockDiagnostics.afterAttempt(server, server.serverLevel(), pos.asLong(),
+                    host.definitionId(), result);
         }
         return ItemInteractionResult.sidedSuccess(level.isClientSide());
     }
@@ -72,7 +74,10 @@ public final class MultiblockControllerBlock extends SingleApparatusBlock {
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (level.getBlockEntity(pos) instanceof MultiblockHostBlockEntity host && !host.isFormed()) {
             if (player instanceof ServerPlayer server) {
-                tell(server, host.tryForm(Optional.of(server.getUUID()), false));
+                FormationResult attempt = host.tryForm(Optional.of(server.getUUID()), false);
+                tell(server, attempt);
+                dev.affonso.foundryapparatus.mod.multiblock.MultiblockDiagnostics.afterAttempt(server, server.serverLevel(), pos.asLong(),
+                        host.definitionId(), attempt);
             }
             return InteractionResult.sidedSuccess(level.isClientSide());
         }

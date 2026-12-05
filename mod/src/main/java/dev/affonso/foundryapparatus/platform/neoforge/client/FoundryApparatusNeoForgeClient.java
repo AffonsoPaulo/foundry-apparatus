@@ -43,6 +43,16 @@ public final class FoundryApparatusNeoForgeClient {
                 host.driveReceiver().accept(payload.snapshot(), level.getGameTime());
             }
         });
+        dev.affonso.foundryapparatus.mod.multiblock.MultiblockDiagnosticPayload.install(
+                dev.affonso.foundryapparatus.mod.client.multiblock.MismatchHighlights::receive);
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.client.event.RenderLevelStageEvent.class, event -> {
+            if (event.getStage() == net.neoforged.neoforge.client.event.RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) {
+                var buffers = net.minecraft.client.Minecraft.getInstance().renderBuffers().bufferSource();
+                dev.affonso.foundryapparatus.mod.client.multiblock.MismatchHighlights.render(event.getPoseStack(), buffers,
+                        event.getCamera().getPosition());
+                buffers.endBatch(net.minecraft.client.renderer.RenderType.lines());
+            }
+        });
         dev.affonso.foundryapparatus.mod.client.visual.ClientVisualSettings.install(
                 dev.affonso.foundryapparatus.platform.neoforge.config.FoundryClientConfig::settings);
         ClientPayloadBridge.install(ClientMenuSync::fullSync, ClientMenuSync::delta);

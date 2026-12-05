@@ -246,6 +246,7 @@
   "message.foundry_apparatus.item_machine.too_large": "That would not fit: an item machine holds at most %s KiB of data",
   "message.foundry_apparatus.multiblock.chunk_not_loaded": "Part of the structure is in an unloaded area (%s)",
   "message.foundry_apparatus.multiblock.component_disabled": "This machine is disabled",
+  "message.foundry_apparatus.multiblock.highlighted": "%s block(s) to fix are outlined",
   "message.foundry_apparatus.multiblock.formed": "Structure formed",
   "message.foundry_apparatus.multiblock.missing_assembly_tool": "Use %s to assemble this structure",
   "message.foundry_apparatus.multiblock.exclusive_position_owned": "The block at %s is a controller or hatch of %s: it cannot be shared",

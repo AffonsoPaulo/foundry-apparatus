@@ -536,7 +536,9 @@ public final class UtilityCommands {
             return nothing(source, "structure.no_controller",
                     "Look at the controller of a multiblock, or at any block of a formed structure.");
         }
-        List<dev.affonso.foundryapparatus.core.multiblock.FormationFailure> problems = manager.check(pos.get().asLong(), host.definitionId(), 50);
+        var report = manager.report(pos.get().asLong(), host.definitionId(), dev.affonso.foundryapparatus.core.multiblock.MismatchReport.MAX_SHOWN);
+        dev.affonso.foundryapparatus.mod.multiblock.MultiblockDiagnostics.afterCheck(player, level, pos.get().asLong(), host.definitionId(), report);
+        List<dev.affonso.foundryapparatus.core.multiblock.FormationFailure> problems = report.shown();
         MutableComponent header = title(tr("structure.title", "Structure of %s", host.definitionId().toString()));
         if (problems.isEmpty()) {
             return send(source, header.append(line(host.isFormed() ? tr("structure.formed_line", "Formed.")
@@ -557,7 +559,7 @@ public final class UtilityCommands {
             };
             return Component.literal("\n  ").append(copyable(text.withStyle(ChatFormatting.WHITE), where));
         }).toList();
-        return send(source, paged(header.append(line(tr("structure.count", "%s block(s) to fix, closest orientation first:", problems.size()))),
+        return send(source, paged(header.append(line(tr("structure.count", "%s block(s) to fix, closest orientation first:", report.total()))),
                 rows, 1, "/foundry structure check"), rows.size());
     }
 

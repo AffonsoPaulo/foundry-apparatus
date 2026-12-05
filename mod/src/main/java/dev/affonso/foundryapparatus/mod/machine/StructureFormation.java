@@ -287,6 +287,7 @@ public final class StructureFormation {
             return; // nothing to assemble: the tool is not worn
         }
         FormationResult first = null;
+        long firstAnchor = 0;
         for (long anchor : anchors) {
             Optional<FormationResult> result = tryForm(level, machine, anchor, true, Optional.of(player.getUUID()));
             if (result.isEmpty()) {
@@ -299,10 +300,12 @@ public final class StructureFormation {
             }
             if (first == null) {
                 first = result.get();
+                firstAnchor = anchor;
             }
         }
         if (first != null) {
             MultiblockControllerBlock.tell(player, first);
+            dev.affonso.foundryapparatus.mod.multiblock.MultiblockDiagnostics.afterAttempt(player, level, firstAnchor, machine.id(), first);
         }
     }
 }

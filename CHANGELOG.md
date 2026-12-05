@@ -7,6 +7,7 @@ before 1.0.0, any release may change the pack format without a migration.
 
 ### Added
 
+- **Wrong blocks are outlined in the world.** A failed formation (controller, assembly tool) or `/foundry structure check` outlines every wrong block, coloured by what is wrong (missing, wrong block, wrong state, owned by another structure), for 10 seconds and only for that player. New `multiblock_diagnostic` payload, at most 64 positions, rate-limited to one every 10 ticks per player.
 - **Shared multiblock walls.** `wall_sharing` is active: structures of controller multiblocks that both set it may share blocks (up to 8 per block), while controllers and hatches always stay with one structure; controllerless multiblocks refuse it. Breaking a shared block unforms every structure using it. Refusals name the reason: only one machine shares walls, or the block is a controller or hatch.
 - **Structure checks know what is wrong.** Each problem is now missing, wrong block, wrong state or owned by another structure, and the check counts every problem even when it lists only the first ones.
 - **Silencing and variable upgrades.** Upgrade items can take `silence` (share of the machine's sound volume removed per item; the loop and event sounds get quieter, and a fully silenced machine plays none) and `variables` (machine number variables raised above their default while installed, applied whenever the installed upgrades change). Upgrade tooltips show both.
