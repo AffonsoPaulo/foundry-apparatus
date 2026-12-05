@@ -88,6 +88,50 @@ public final class OptionalIntegrationGameTests {
         helper.succeed();
     }
 
+    /**
+     * The registry reads a module's objects again when the buffer is replayed; a module that breaks only then is still
+     * dropped whole, and Foundry's own namespace stays available.
+     */
+    @GameTest(template = "empty_3x3x3")
+    public static void aModuleThatBreaksWhileReplayedIsDroppedWhole(GameTestHelper helper) {
+        Identifier word = Identifier.of("foundry_apparatus", "test_replay_word");
+        Identifier type = Identifier.of("foundry_apparatus", "test_replay_type");
+        dev.affonso.foundryapparatus.api.v1.ResourceTypeDefinition breaksLate = new dev.affonso.foundryapparatus.api.v1.ResourceTypeDefinition() {
+            @Override
+            public Identifier id() {
+                return type;
+            }
+
+            @Override
+            public dev.affonso.foundryapparatus.core.api.ResourceTypeDescriptor descriptor() {
+                throw new NoClassDefFoundError("target_mod/api/ChangedClass");
+            }
+
+            @Override
+            public java.util.Optional<dev.affonso.foundryapparatus.api.v1.ResourceStorageFactory> storageFactory() {
+                return java.util.Optional.empty();
+            }
+
+            @Override
+            public java.util.Optional<dev.affonso.foundryapparatus.api.v1.ResourceCodec> codec() {
+                return java.util.Optional.empty();
+            }
+        };
+        List<IntegrationModuleDescriptor> outcomes = new ArrayList<>();
+        List<ExtensionProvider> providers = new ArrayList<>(List.of(BuiltInFoundryExtension.provider()));
+        providers.addAll(OptionalIntegrationBootstrap.providers(List.of(module("late", "1.x", v -> true, r -> {
+            r.registerCondition(condition(word));
+            r.registerResourceType(breaksLate);
+        })), Map.of("late_mod", "1.0"), outcomes::add));
+        ExtensionRegistry registry = ExtensionRegistry.freeze(providers);
+        helper.assertTrue(!registry.failedOwners().contains("foundry_apparatus"), "Foundry's namespace stays available: " + registry.failedOwners());
+        helper.assertTrue(!registry.resourceTypes().unavailableNamespaces().contains("foundry_apparatus"), "built-in types stay usable");
+        helper.assertTrue(registry.customCondition(word).isEmpty(), "nothing of the module was kept");
+        helper.assertTrue(outcomes.size() == 1 && outcomes.get(0).status() == IntegrationModuleStatus.FAILED_INCOMPATIBLE,
+                "recorded as failed: " + outcomes);
+        helper.succeed();
+    }
+
     private static dev.affonso.foundryapparatus.api.v1.CustomConditionFactory condition(Identifier id) {
         var descriptor = new dev.affonso.foundryapparatus.core.api.VocabularyDescriptors.ConditionDescriptor(id, List.of());
         return new dev.affonso.foundryapparatus.api.v1.CustomConditionFactory() {

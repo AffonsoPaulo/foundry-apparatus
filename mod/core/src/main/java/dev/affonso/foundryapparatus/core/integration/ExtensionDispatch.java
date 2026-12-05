@@ -50,17 +50,20 @@ public final class ExtensionDispatch {
     /**
      * An addon resource type (spec 004 T005c).
      *
-     * @return empty for built-in types, unknown types, and types registered without a factory or codec
+     * @return empty for built-in types (they have no factory), unknown types, and types registered without a factory or codec
      */
     public static Optional<AddonType> resourceType(Identifier id) {
         ExtensionRegistry r = registry;
         if (r == null) {
             return Optional.empty();
         }
-        String owner = r.owner(id).orElse(BuiltInFoundryExtension.OWNER);
-        if (BuiltInFoundryExtension.OWNER.equals(owner)) {
+        // built-in types carry no storage factory, so the factory alone tells: a Foundry integration module's type (owner
+        // foundry_apparatus) is an extension type like any addon's
+        Optional<String> known = r.owner(id);
+        if (known.isEmpty()) {
             return Optional.empty();
         }
+        String owner = known.get();
         return r.resourceTypeDefinition(id).flatMap(d -> d.storageFactory().flatMap(f -> d.codec().map(c -> new AddonType(owner, d, f, c))));
     }
 

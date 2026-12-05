@@ -75,7 +75,7 @@ public final class McExtensionBindings {
         };
         try {
             extension.register(registrar);
-        } catch (Exception | LinkageError e) {
+        } catch (Throwable e) {
             boundPresentations.forEach(presentations::remove); // nothing this extension bound is kept
             boundConnectors.forEach(connectors::remove);
             presentations.reportCrash(owner, e.getClass().getSimpleName() + (e.getMessage() == null ? "" : ": " + e.getMessage()));
@@ -130,7 +130,7 @@ public final class McExtensionBindings {
         for (Map.Entry<String, Runnable> task : clientTasks) {
             try {
                 task.getValue().run();
-            } catch (Exception | LinkageError e) {
+            } catch (Throwable e) {
                 faults.accept(new ExtensionDispatch.Fault(task.getKey(), Identifier.of(task.getKey(), "client_setup"),
                         e.getClass().getSimpleName() + (e.getMessage() == null ? "" : ": " + e.getMessage())));
             }

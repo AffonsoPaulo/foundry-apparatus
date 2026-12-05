@@ -43,7 +43,7 @@ public final class ExtensionRegistry {
 
     /** Foundry's own extension first, then by owner and class name: the same order on every machine, whatever discovery returns. */
     private static final Comparator<ExtensionProvider> ORDER = Comparator
-            .comparing((ExtensionProvider p) -> !p.ownerModId().filter(BuiltInFoundryExtension.OWNER::equals).isPresent())
+            .comparing((ExtensionProvider p) -> !isBuiltIn(p.providerClassName()))
             .thenComparing((ExtensionProvider p) -> p.ownerModId().orElse(""))
             .thenComparing(ExtensionProvider::providerClassName);
 
@@ -214,13 +214,13 @@ public final class ExtensionRegistry {
             ApiVersion required;
             try {
                 required = provider.extension().requiredApiVersion();
-            } catch (Exception | LinkageError e) {
-                failedOwners.add(owner);
+            } catch (Throwable e) { // an addon's StackOverflowError or AssertionError must not stop the game either
+                fail(owner, name);
                 report(DiagnosticCodes.FA_API_006, Map.of("mod", owner, "detail", describe(e)));
                 return;
             }
             if (required == null || !required.runsOn(FoundryApiV1.API_VERSION)) {
-                failedOwners.add(owner);
+                fail(owner, name);
                 report(DiagnosticCodes.FA_API_001, Map.of("mod", owner, "required", String.valueOf(required),
                         "provided", FoundryApiV1.API_VERSION.toString()));
                 return;
@@ -228,10 +228,10 @@ public final class ExtensionRegistry {
             Staging staging = new Staging(this, owner, name);
             try {
                 provider.extension().register(staging);
-            } catch (Exception | LinkageError e) {
+            } catch (Throwable e) {
                 // the extension's own refusals stay in the report; what it staged is dropped
                 staging.closed = true;
-                failedOwners.add(owner);
+                fail(owner, name);
                 report(DiagnosticCodes.FA_API_006, Map.of("mod", owner, "detail", describe(e)));
                 return;
             }
@@ -239,6 +239,16 @@ public final class ExtensionRegistry {
             staging.types.forEach(types::put);
             staging.words.forEach(words::put);
             staging.claims.forEach(providerOf::put);
+        }
+
+        /**
+         * Marks an owner's types and words unavailable. Never Foundry's own namespace because of one of its optional
+         * integration modules: a broken module loses only what it registered, never the built-in types.
+         */
+        private void fail(String owner, String providerName) {
+            if (!BuiltInFoundryExtension.OWNER.equals(owner) || isBuiltIn(providerName)) {
+                failedOwners.add(owner);
+            }
         }
 
         private static String describe(Throwable e) {

@@ -114,7 +114,15 @@ public final class OptionalIntegrationBootstrap {
                         inRange, e, module.phase()));
                 return;
             }
-            buffer.steps.forEach(step -> step.accept(registrar));
+            try {
+                buffer.steps.forEach(step -> step.accept(registrar));
+            } catch (Throwable e) {
+                // the registry reads the module's objects again while replaying; rethrown so the registry drops the whole
+                // module (it never marks Foundry's own namespace failed because of a module)
+                outcome.accept(IntegrationModuleDescriptor.failed(module.moduleId(), module.targetModId(), version, module.testedRange(),
+                        inRange, e, module.phase()));
+                throw e;
+            }
             outcome.accept(IntegrationModuleDescriptor.active(module.moduleId(), module.targetModId(), version, module.testedRange(), inRange,
                     buffer.types, buffer.words, module.phase()));
         }

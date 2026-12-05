@@ -20,7 +20,8 @@ From one extension class, your mod can register:
 - **Resource types**, such as `mymod:mana`, that machines can store, consume and produce. You provide the storage and
   how its contents are saved.
 - **Conditions**, which recipes and machine logic can check.
-- **Triggers, actions and GUI widgets** for machine logic and screens.
+- **Actions**, which machine logic can run.
+- **Triggers and GUI widgets.** Foundry accepts them, and the validator knows their ids, but nothing runs them yet.
 
 Everything you register must use your mod's namespace: a mod with id `mymod` registers `mymod:...` only.
 
@@ -116,6 +117,11 @@ public final class MyFoundryMcExtension implements FoundryMcExtension {
 ```text title="src/main/resources/META-INF/services/dev.affonso.foundryapparatus.api.v1.mc.FoundryMcExtension"
 com.example.mymod.MyFoundryMcExtension
 ```
+
+<Callout type="warn">
+  Foundry accepts these bindings and checks them, but nothing uses them yet: screens, recipe viewers, Jade and pipes
+  start reading them in later versions.
+</Callout>
 
 It runs right after the extensions above. You may bind only types your own mod registered, once each
 ([`FA-API-010`](/docs/errors/fa-api-010)). If your declarative extension failed, this one is skipped, since there is

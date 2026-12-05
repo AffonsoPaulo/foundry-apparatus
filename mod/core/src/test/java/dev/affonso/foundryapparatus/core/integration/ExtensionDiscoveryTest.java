@@ -165,9 +165,37 @@ class ExtensionDiscoveryTest {
             public void register(dev.affonso.foundryapparatus.api.v1.ExtensionRegistrar registrar) {
                 ran.add("foundry_apparatus");
             }
-        }, Optional.of("foundry_apparatus"), "x.Builtin");
+        }, Optional.of("foundry_apparatus"), BuiltInFoundryExtension.class.getName());
         ExtensionRegistry.freeze(List.of(early, builtIn));
         assertEquals(List.of("foundry_apparatus", "aaa_mod"), ran);
+    }
+
+    /** The JDK's own ServiceLoader keeps going after an entry naming a missing class (not just the fake iterator above). */
+    @Test
+    void aRealServiceLoaderGoesOnAfterABrokenEntry(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
+        java.nio.file.Path services = dir.resolve("META-INF/services");
+        java.nio.file.Files.createDirectories(services);
+        java.nio.file.Files.writeString(services.resolve(FoundryExtension.class.getName()),
+                "com.example.MissingExtension" + System.lineSeparator() + RealServiceLoaderTestExtension.class.getName() + System.lineSeparator());
+        try (java.net.URLClassLoader loader = new java.net.URLClassLoader(new java.net.URL[] {dir.toUri().toURL()},
+                getClass().getClassLoader())) {
+            var found = ExtensionDiscovery.walk(ServiceLoader.load(FoundryExtension.class, loader).stream().iterator(),
+                    c -> Optional.of("realmod"), c -> false);
+            assertEquals(2, found.size(), found::toString);
+            assertTrue(found.get(0).owner().isEmpty() && found.get(0).className().contains("MissingExtension"), found::toString);
+            assertEquals(Optional.of("realmod"), found.get(1).owner());
+            assertTrue(found.get(1).instance().orElseThrow() instanceof RealServiceLoaderTestExtension);
+        }
+    }
+
+    @Test
+    void anOwnerLookupThatThrowsMeansNoOwner() {
+        AtomicInteger created = new AtomicInteger();
+        var found = ExtensionDiscovery.walk(steps(List.of(provider(ManaExtension.class, () -> null, created))), c -> {
+            throw new IllegalStateException("mod list not ready");
+        }, c -> false);
+        assertEquals(Optional.empty(), found.get(0).owner());
+        assertEquals(0, created.get(), "never created without an owner");
     }
 
     private static List<ExtensionProvider> withBuiltIn(List<ExtensionDiscovery.Found<FoundryExtension>> found) {

@@ -65,10 +65,15 @@ public final class ExtensionDiscovery<T> {
                         Optional.empty(), Optional.of(e)));
                 continue;
             }
-            if (skip.test(type)) {
-                continue;
+            Optional<String> mod;
+            try {
+                if (skip.test(type)) {
+                    continue;
+                }
+                mod = owner.apply(type);
+            } catch (Throwable e) {
+                mod = Optional.empty(); // the owner can't be told: FA-API-005, and the walk goes on
             }
-            Optional<String> mod = owner.apply(type);
             if (mod.isEmpty()) {
                 found.add(new Found<>(Optional.empty(), type.getName(), Optional.empty(), Optional.empty()));
                 continue; // FA-API-005: never instantiate an extension nobody owns
