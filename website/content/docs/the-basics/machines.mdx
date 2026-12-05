@@ -76,6 +76,53 @@ A machine can also be a structure of many blocks with a controller: see [Multibl
 - `mining_tool`: the tool that mines it fastest, such as `pickaxe` or `axe`.
 - `requires_correct_tool`: when `true`, mining it with the wrong tool drops nothing.
 
+## Shape, sounds and map colour
+
+Without anything else, a machine is a full cube that sounds like metal and shows as metal grey on maps, like the machines of most tech mods. Each of these can change in the same `properties` object:
+
+```json
+"properties": {
+  "sound": "copper",
+  "map_color": "color_orange",
+  "shape": [
+    [0, 0, 0, 16, 8, 16],
+    [4, 8, 4, 12, 16, 12]
+  ],
+  "collision": "same",
+  "render_layer": "cutout"
+}
+```
+
+- `sound`: the sounds for breaking, placing and walking on it. Name any vanilla sound set, such as `stone`, `wood`, `glass`, `copper` or `netherite_block`.
+- `map_color`: the colour the block shows on maps, by its vanilla name, such as `color_orange`, `gold` or `deepslate`.
+- `shape`: the outline you see and click. It is a list of boxes, each `[minX, minY, minZ, maxX, maxY, maxZ]` in pixels from `0` to `16`, written with the front of the machine facing north. The shape turns with the machine, so a press facing east has its shape facing east too. Leave it out, or write `"full"`, for a full cube.
+- `collision`: what players bump into. `"same"` (the default) uses the shape, `"none"` lets everyone walk through, and a list of boxes gives it its own shape.
+- `render_layer`: how see-through parts are drawn. `solid` is the default; use `cutout` for holes (like a grate), `cutout_mipped` for holes seen from far away, and `translucent` for tinted glass.
+
+A machine that is not a full solid cube stops hiding the faces of the blocks next to it, so you never see through the world around it.
+
+### Sounds of your own
+
+To keep a sound set but replace some of its sounds, write `sound` as an object. Any sound event works, from the game or from another mod:
+
+```json
+"sound": {
+  "base": "metal",
+  "break": "minecraft:block.anvil.break",
+  "place": "minecraft:block.anvil.place",
+  "volume": 1.0,
+  "pitch": 0.8
+}
+```
+
+The events you can replace are `break`, `place`, `step`, `hit` and `fall`. The ones you leave out keep the `base` set's sound.
+
+<Callout type="info">
+  `render_layer` applies to the models Foundry Apparatus makes for you from a [texture](#how-it-looks-while-it-works). A model you wrote yourself also needs its own `"render_type"`, such as `"minecraft:cutout"`, as in any resource pack.
+</Callout>
+
+The same fields work for a multiblock's `controller_properties` and for [blocks](/docs/the-basics/multiblocks) such as casings and hatches. Casings do not turn, so their boxes are used as written.
+
 ## How it looks while it works
 
 A machine can change its look with what it is doing, like a furnace that lights up while it smelts. Add `visual.states` and give a look to any of these states:

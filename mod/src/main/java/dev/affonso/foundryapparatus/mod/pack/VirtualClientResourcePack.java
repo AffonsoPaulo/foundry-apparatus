@@ -157,8 +157,9 @@ public final class VirtualClientResourcePack {
             ApparatusDefinition machine) {
         Identifier id = machine.id();
         VisualDefinition visual = machine.visual();
+        String layer = dev.affonso.foundryapparatus.mod.block.SingleApparatusBlock.placedProperties(machine).renderLayer();
         String base = visual.model().isPresent() || visual.texture().isEmpty() ? model(snapshot, visual, FALLBACK_BLOCK_MODEL)
-                : textureModel(files, id, "", visual.texture().get());
+                : textureModel(files, id, "", visual.texture().get(), layer);
         RotationMode rotation = dev.affonso.foundryapparatus.mod.block.SingleApparatusBlock.rotationOf(machine);
         if (!visual.hasOperationalStates()) {
             block(files, names, id, machine.displayName(), base, rotation);
@@ -171,7 +172,7 @@ public final class VirtualClientResourcePack {
             if (state != null && state.model().isPresent() && !snapshot.disabledElements().contains("asset:model:" + state.model().get())) {
                 model = state.model().get().toString();
             } else if (state != null && state.model().isEmpty() && state.texture().isPresent()) {
-                model = textureModel(files, id, "_" + status, state.texture().get());
+                model = textureModel(files, id, "_" + status, state.texture().get(), layer);
             }
             byStatus.put(status, model);
         }
@@ -180,11 +181,15 @@ public final class VirtualClientResourcePack {
         names.computeIfAbsent(id.namespace(), k -> new TreeMap<>()).put("block." + id.namespace() + "." + id.path(), machine.displayName());
     }
 
-    /** A generated model drawing one texture on every face, kept apart from the author's own models. */
-    private static String textureModel(SortedMap<String, byte[]> files, Identifier id, String suffix, Identifier texture) {
+    /**
+     * A generated model drawing one texture on every face, kept apart from the author's own models; a see-through
+     * {@code render_layer} becomes the model's {@code render_type}.
+     */
+    static String textureModel(SortedMap<String, byte[]> files, Identifier id, String suffix, Identifier texture, String layer) {
         String path = "block/generated/" + id.namespace() + "/" + id.path() + suffix;
+        String renderType = layer.equals("solid") ? "" : ",\"render_type\":\"minecraft:" + layer + "\"";
         putIfAbsent(files, "assets/foundry_apparatus/models/" + path + ".json",
-                "{\"parent\":\"minecraft:block/cube_all\",\"textures\":{\"all\":\"" + texture + "\"}}");
+                "{\"parent\":\"minecraft:block/cube_all\"" + renderType + ",\"textures\":{\"all\":\"" + texture + "\"}}");
         return "foundry_apparatus:" + path;
     }
 
