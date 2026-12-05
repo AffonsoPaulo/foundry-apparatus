@@ -110,6 +110,36 @@ public final class MultiblockMatcher {
         return best == null ? MismatchReport.NONE : new MismatchReport(best, bestCount);
     }
 
+    /**
+     * The index, in {@link MultiblockCarrier#variants()}, of the orientation closest to complete at {@code anchor} (fewest
+     * wrong blocks; the first on a tie). The build hologram starts there.
+     */
+    public static int closestVariant(Identifier machineId, MultiblockCarrier carrier, WorldView world, long anchor) {
+        int best = 0;
+        int bestCount = Integer.MAX_VALUE;
+        java.util.List<TransformedPatternVariant> variants = carrier.variants();
+        for (int i = 0; i < variants.size(); i++) {
+            TransformedPatternVariant variant = variants.get(i);
+            PatternTransform transform = new PatternTransform(variant.rotation(), variant.mirrored());
+            int count = 0;
+            for (PatternOffset o : variant.offsets()) {
+                long pos = BlockPosKey.offset(anchor, o.dx(), o.dy(), o.dz());
+                PatternKeyEntry entry = carrier.pattern().key().get(o.symbol());
+                if (entry == null || entry.controller()) {
+                    continue;
+                }
+                if (!world.isChunkLoaded(pos) || !matches(machineId, entry, world.getBlockAt(pos), transform, false)) {
+                    count++;
+                }
+            }
+            if (count < bestCount) {
+                bestCount = count;
+                best = i;
+            }
+        }
+        return best;
+    }
+
     /** Whether a block satisfies a key entry as written (an unrotated structure). */
     public static boolean matches(Identifier machineId, PatternKeyEntry entry, BlockMatchInfo found) {
         return matches(machineId, entry, found, PatternTransform.IDENTITY, false);
@@ -168,7 +198,7 @@ public final class MultiblockMatcher {
     }
 
     /** A property value as it reads once the structure is turned: directions and axes follow the pattern's matrix. */
-    static String oriented(String key, String value, PatternTransform transform) {
+    public static String oriented(String key, String value, PatternTransform transform) {
         int[] v = direction(value);
         boolean axis = v == null && isAxis(key, value);
         if (axis) {

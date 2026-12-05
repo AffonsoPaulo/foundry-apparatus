@@ -26,8 +26,9 @@ public final class MultiblockDiagnostics {
     /** Per level, which players are shown outlines of which structure (by anchor): cleared when it forms. */
     private static final Map<ServerLevel, Map<Long, java.util.Set<UUID>>> SHOWN = new WeakHashMap<>();
 
-    /** Test hook: told every payload sent, with its player. */
-    public static volatile java.util.function.BiConsumer<ServerPlayer, MultiblockDiagnosticPayload> SENT;
+    /** Test hook: every listener is told every payload sent, with its player. */
+    public static final List<java.util.function.BiConsumer<ServerPlayer, MultiblockDiagnosticPayload>> SENT =
+            new java.util.concurrent.CopyOnWriteArrayList<>();
 
     private MultiblockDiagnostics() {
     }
@@ -75,10 +76,7 @@ public final class MultiblockDiagnostics {
 
     private static void deliver(ServerPlayer player, MultiblockDiagnosticPayload payload) {
         dev.affonso.foundryapparatus.platform.PlatformServices.get().sendToPlayer(player, payload);
-        java.util.function.BiConsumer<ServerPlayer, MultiblockDiagnosticPayload> hook = SENT;
-        if (hook != null) {
-            hook.accept(player, payload);
-        }
+        SENT.forEach(listener -> listener.accept(player, payload));
     }
 
     /**

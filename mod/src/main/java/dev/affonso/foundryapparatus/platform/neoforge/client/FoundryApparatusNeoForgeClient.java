@@ -43,6 +43,12 @@ public final class FoundryApparatusNeoForgeClient {
                 host.driveReceiver().accept(payload.snapshot(), level.getGameTime());
             }
         });
+        dev.affonso.foundryapparatus.mod.multiblock.MultiblockHologramPayload.install(
+                dev.affonso.foundryapparatus.mod.client.multiblock.BuildHologram::receive);
+        modEventBus.addListener(net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent.class,
+                event -> dev.affonso.foundryapparatus.mod.client.multiblock.BuildHologram.KEYS.forEach(event::register));
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.client.event.ClientTickEvent.Post.class,
+                event -> dev.affonso.foundryapparatus.mod.client.multiblock.BuildHologram.tick());
         dev.affonso.foundryapparatus.mod.multiblock.MultiblockDiagnosticPayload.install(
                 dev.affonso.foundryapparatus.mod.client.multiblock.MismatchHighlights::receive);
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.client.event.RenderLevelStageEvent.class, event -> {
@@ -54,6 +60,8 @@ public final class FoundryApparatusNeoForgeClient {
                 dev.affonso.foundryapparatus.mod.client.multiblock.MismatchHighlights.render(event.getPoseStack(), buffers,
                         event.getCamera().getPosition());
                 buffers.endBatch(net.minecraft.client.renderer.RenderType.lines());
+                dev.affonso.foundryapparatus.mod.client.multiblock.BuildHologram.render(event.getPoseStack(), buffers,
+                        event.getCamera().getPosition());
             }
         });
         dev.affonso.foundryapparatus.mod.client.visual.ClientVisualSettings.install(
