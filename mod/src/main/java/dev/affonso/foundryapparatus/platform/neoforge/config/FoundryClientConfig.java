@@ -49,7 +49,8 @@ public final class FoundryClientConfig {
                 BOOLS.get(FoundryClientConfigKeys.ENABLE_DECORATIVE_ANIMATIONS.path()).getAsBoolean(),
                 DOUBLES.get(FoundryClientConfigKeys.HOLOGRAM_OPACITY.path()).getAsDouble(),
                 i(FoundryClientConfigKeys.HOLOGRAM_MAX_DISTANCE),
-                i(FoundryClientConfigKeys.ONE_SHOT_SOUND_COOLDOWN_TICKS));
+                i(FoundryClientConfigKeys.ONE_SHOT_SOUND_COOLDOWN_TICKS),
+                i(FoundryClientConfigKeys.PREVIEW_CACHE_ENTRIES));
     }
 
     private static int i(FoundryClientConfigKeys.IntKey key) {

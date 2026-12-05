@@ -37,6 +37,9 @@ public final class RuntimeConfigModel {
     /** Spec 003 logic, scheduling, auto-builder and widget limits (server overrides of the published defaults). */
     public final List<IntKey> logicKeys;
 
+    /** Spec 004 integration cadences and caps (contract viewer-hud-script-bridges §5.3), per world. */
+    public final List<IntKey> integrationKeys;
+
     public RuntimeConfigModel(DefensiveLimits limits) {
         DefensiveLimits.RuntimeDefaults d = limits.runtimeDefaults();
         DefensiveLimits.Logic l = d.logic();
@@ -62,6 +65,17 @@ public final class RuntimeConfigModel {
                 server("logic.max_cosmetic_effects_per_machine_per_tick", l.maxCosmeticEffectsPerMachinePerTick(), 1, 64,
                         "Particle, sound and animation actions one machine may send per tick; repeats of the same one in a tick are sent once."),
                 server("multiblock.max_mismatches_per_diagnostic", l.maxMismatchesPerDiagnostic(), 8, 512, "Wrong blocks one structure diagnostic sends to the client."));
+        integrationKeys = List.of(
+                server("integrations.ars_nouveau.source_transfer_interval_ticks", 10, 1, 200,
+                        "Ticks between two Source transfers from nearby Ars Nouveau jars and relays into a machine."),
+                server("integrations.ars_nouveau.source_provider_radius", 6, 1, 16,
+                        "How far, in blocks, a machine looks for Ars Nouveau Source jars and relays."),
+                server("integrations.recipe_transfer.min_interval_ticks", 4, 1, 100,
+                        "Shortest time between two recipe transfers (the JEI/EMI \"+\" button) by the same player."),
+                server("integrations.jade.cache_ticks", 2, 1, 20,
+                        "Ticks the machine info shown by Jade is reused for every player looking at the same block."),
+                server("integrations.jade.max_requests_per_second_per_player", 10, 1, 20,
+                        "Machine info requests one player's Jade may make per second."));
         maxItemStateBytes = new IntKey("item_state.max_bytes", Scope.STARTUP, d.maxItemStateBytes(), 4096, 1 << 20,
                 "Maximum serialized size of an item apparatus state (including nested contents).");
         commandsServerWriteEnabled = new BoolKey("commands.server_write_enabled", Scope.SERVER, false,
@@ -88,9 +102,16 @@ public final class RuntimeConfigModel {
         return new RuntimeConfigModel(DefensiveLimits.defaults());
     }
 
+    /** An integration key by path. */
+    public IntKey integrationKey(String path) {
+        return integrationKeys.stream().filter(k -> k.path().equals(path)).findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("unknown key " + path));
+    }
+
     public List<IntKey> intKeys() {
         List<IntKey> all = new java.util.ArrayList<>(List.of(maxItemStateBytes, deltaSyncIntervalTicks));
         all.addAll(logicKeys);
+        all.addAll(integrationKeys);
         return List.copyOf(all);
     }
 }
