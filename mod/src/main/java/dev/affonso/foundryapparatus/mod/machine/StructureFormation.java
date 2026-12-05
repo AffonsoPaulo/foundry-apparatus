@@ -136,7 +136,9 @@ public final class StructureFormation {
         Set<Long> out = new LinkedHashSet<>();
         machine.offsetsBySymbol().forEach((symbol, offsets) -> {
             PatternKeyEntry entry = machine.carrier().pattern().key().get(symbol);
-            if (entry != null && MultiblockMatcher.matches(machine.id(), entry, found)) {
+            // Any orientation: the full match afterwards checks directional properties against the structure's turn.
+            if (entry != null && MultiblockMatcher.matches(machine.id(), entry, found,
+                    dev.affonso.foundryapparatus.core.multiblock.PatternTransform.IDENTITY, true)) {
                 for (int[] o : offsets) {
                     out.add(BlockPos.asLong(pos.getX() + o[0], pos.getY() + o[1], pos.getZ() + o[2]));
                 }

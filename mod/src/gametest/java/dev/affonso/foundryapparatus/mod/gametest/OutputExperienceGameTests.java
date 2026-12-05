@@ -77,10 +77,12 @@ public final class OutputExperienceGameTests {
     @GameTest(template = "empty_3x3x3")
     public static void fractionsAddUpAndAClickHandsOutTheWholePoints(GameTestHelper helper) {
         SingleApparatusBlockEntity entity = press(helper, 3);
-        helper.succeedWhen(() -> {
+        // Wait for the crafts, then click once: a retried check must never repeat the click (it empties the output).
+        helper.startSequence().thenWaitUntil(() -> {
             helper.assertTrue(output(entity).totalCount() == 3, "three crafts");
             helper.assertTrue(xp(entity).points() == 2 && xp(entity).thousandths() == 100,
                     "3 × 0.7 = 2.1 points, nothing lost: " + xp(entity).points() + " + " + xp(entity).thousandths() + "/1000");
+        }).thenExecute(() -> {
             ServerPlayer player = player(helper);
             RuntimeMenu menu = RuntimeMenu.server(9, player.getInventory(), entity).orElseThrow();
             player.containerMenu = menu;
@@ -91,28 +93,28 @@ public final class OutputExperienceGameTests {
             menu.clicked(outputSlot(menu), 0, ClickType.PICKUP, player); // put back, take again: nothing more to give
             menu.clicked(outputSlot(menu), 0, ClickType.PICKUP, player);
             helper.assertTrue(orbs(helper, player) == 2, "taking again gives nothing new: " + orbs(helper, player));
-        });
+        }).thenSucceed();
     }
 
     @GameTest(template = "empty_3x3x3")
     public static void aShiftClickTakesItOutToo(GameTestHelper helper) {
         SingleApparatusBlockEntity entity = press(helper, 2);
-        helper.succeedWhen(() -> {
-            helper.assertTrue(xp(entity).points() == 1, "2 × 0.7 = 1.4: " + xp(entity).points());
+        helper.startSequence().thenWaitUntil(() -> {
+            helper.assertTrue(output(entity).totalCount() == 2 && xp(entity).points() == 1, "2 × 0.7 = 1.4: " + xp(entity).points());
+        }).thenExecute(() -> {
             ServerPlayer player = player(helper);
             RuntimeMenu menu = RuntimeMenu.server(10, player.getInventory(), entity).orElseThrow();
             player.containerMenu = menu;
             menu.clicked(outputSlot(menu), 0, ClickType.QUICK_MOVE, player);
             helper.assertTrue(output(entity).totalCount() == 0, "moved to the inventory");
             helper.assertTrue(orbs(helper, player) == 1, "one point handed out: " + orbs(helper, player));
-        });
+        }).thenSucceed();
     }
 
     @GameTest(template = "empty_3x3x3")
     public static void pipesNeverGetTheExperience(GameTestHelper helper) {
         SingleApparatusBlockEntity entity = press(helper, 2);
-        helper.succeedWhen(() -> {
-            helper.assertTrue(output(entity).totalCount() == 2, "two crafts");
+        helper.startSequence().thenWaitUntil(() -> helper.assertTrue(output(entity).totalCount() == 2, "two crafts")).thenExecute(() -> {
             IItemHandler pipe = helper.getLevel().getCapability(Capabilities.ItemHandler.BLOCK, helper.absolutePos(POS), Direction.DOWN);
             int taken = 0;
             for (int i = 0; i < pipe.getSlots(); i++) {
@@ -120,6 +122,6 @@ public final class OutputExperienceGameTests {
             }
             helper.assertTrue(taken == 2, "the pipe takes the stone: " + taken);
             helper.assertTrue(xp(entity).points() == 1 && xp(entity).thousandths() == 400, "the experience stays stored");
-        });
+        }).thenSucceed();
     }
 }

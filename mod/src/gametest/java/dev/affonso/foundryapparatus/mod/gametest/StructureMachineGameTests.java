@@ -329,4 +329,29 @@ public final class StructureMachineGameTests {
         helper.assertTrue(!StructureCells.isClientCell(inside), "forgotten when the chunk unloads");
         helper.succeed();
     }
+
+    private static void buildOriented(GameTestHelper helper, BlockPos center, boolean alongZ, net.minecraft.core.Direction.Axis axis) {
+        net.minecraft.world.level.block.state.BlockState bone = Blocks.BONE_BLOCK.defaultBlockState()
+                .setValue(net.minecraft.world.level.block.RotatedPillarBlock.AXIS, axis);
+        helper.setBlock(alongZ ? center.north() : center.west(), bone);
+        helper.setBlock(center, Blocks.SMOOTH_BASALT);
+        helper.setBlock(alongZ ? center.south() : center.east(), bone);
+    }
+
+    /** Directional block state properties in the key turn with the structure (W005): "axis: x" reads "axis: z" when turned. */
+    @GameTest(template = "empty_3x3x3")
+    public static void directionalPropertiesTurnWithTheStructure(GameTestHelper helper) {
+        BlockPos center = new BlockPos(1, 1, 1);
+        buildOriented(helper, center, false, net.minecraft.core.Direction.Axis.X);
+        helper.assertTrue(formedAt(helper, center).isPresent(), "logs along X, lying along X: forms");
+        helper.setBlock(center.west(), Blocks.AIR);
+        helper.setBlock(center.east(), Blocks.AIR);
+        buildOriented(helper, center, true, net.minecraft.core.Direction.Axis.Z);
+        helper.assertTrue(formedAt(helper, center).isPresent(), "turned a quarter: bones along Z must lie along Z");
+        helper.setBlock(center.north(), Blocks.AIR);
+        helper.setBlock(center.south(), Blocks.AIR);
+        buildOriented(helper, center, true, net.minecraft.core.Direction.Axis.X);
+        helper.assertTrue(formedAt(helper, center).isEmpty(), "turned, but the bones still lie along X: no match");
+        helper.succeed();
+    }
 }
