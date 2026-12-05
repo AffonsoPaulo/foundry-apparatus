@@ -61,8 +61,8 @@ public record IntegrationModuleDescriptor(String moduleId, String targetModId, O
         registeredExtensions = registeredExtensions.stream().sorted().toList();
     }
 
-    /** The diagnostic that explains why the module is not active, if any. */
-    public Optional<ValidationDiagnostic> failureDiagnostic() {
+    /** Why the module is not active ({@code FA-COMPAT-010} absent, {@code FA-COMPAT-011} failed), if it isn't; shown by {@code /foundry integrations}. */
+    public Optional<ValidationDiagnostic> reason() {
         return diagnostics.stream().filter(d -> d.code().equals(DiagnosticCodes.FA_COMPAT_010)
                 || d.code().equals(DiagnosticCodes.FA_COMPAT_011)).findFirst();
     }

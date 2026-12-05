@@ -4,6 +4,7 @@ import dev.affonso.foundryapparatus.mod.client.config.FoundryClientConfigKeys;
 import dev.affonso.foundryapparatus.mod.client.config.FoundryClientConfigKeys.ClientSettings;
 import dev.affonso.foundryapparatus.platform.neoforge.FoundryApparatusNeoForge;
 import dev.affonso.foundryapparatus.platform.neoforge.config.FoundryClientConfig;
+import java.util.List;
 import java.util.Set;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -40,7 +41,13 @@ public final class ClientConfigGameTests {
     }
 
     @GameTest(template = "empty_3x3x3")
-    public static void integrationLimitsAreReadFromTheServerConfig(GameTestHelper helper) {
+    public static void integrationLimitsAreBoundInTheServerConfig(GameTestHelper helper) {
+        java.util.Set<String> bound = dev.affonso.foundryapparatus.platform.neoforge.config.FoundryConfig.serverPaths();
+        for (String path : List.of("integrations.ars_nouveau.source_transfer_interval_ticks", "integrations.ars_nouveau.source_provider_radius",
+                "integrations.recipe_transfer.min_interval_ticks", "integrations.jade.cache_ticks",
+                "integrations.jade.max_requests_per_second_per_player")) {
+            helper.assertTrue(bound.contains(path), path + " is in the server config file: " + bound);
+        }
         dev.affonso.foundryapparatus.platform.RuntimeSettings settings = dev.affonso.foundryapparatus.platform.neoforge.config.FoundryConfig.settings();
         helper.assertTrue(settings.integrationLimit("integrations.jade.cache_ticks") == 2
                 && settings.integrationLimit("integrations.ars_nouveau.source_provider_radius") == 6

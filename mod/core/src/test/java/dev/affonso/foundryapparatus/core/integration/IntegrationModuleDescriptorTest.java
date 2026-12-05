@@ -27,7 +27,7 @@ class IntegrationModuleDescriptorTest {
         assertEquals(DiagnosticSeverity.INFO, d.diagnostics().get(0).severity());
         assertTrue(d.diagnostics().get(0).message().contains("'jade'"));
         assertEquals(Optional.empty(), d.detectedTargetVersion());
-        assertEquals(Optional.of("FA-COMPAT-010"), d.failureDiagnostic().map(ValidationDiagnostic::code));
+        assertEquals(Optional.of("FA-COMPAT-010"), d.reason().map(ValidationDiagnostic::code));
     }
 
     @Test
@@ -38,7 +38,7 @@ class IntegrationModuleDescriptorTest {
                 ActivationPhase.EXTENSION_WINDOW);
         assertEquals(IntegrationModuleStatus.ACTIVE, d.status());
         assertEquals(List.of(), codes(d));
-        assertEquals(Optional.empty(), d.failureDiagnostic());
+        assertEquals(Optional.empty(), d.reason());
         assertEquals(List.of(Identifier.parse("foundry_apparatus:chemical_at_least"), Identifier.parse("foundry_apparatus:radiation_below")),
                 d.registeredExtensions());
     }
@@ -51,7 +51,7 @@ class IntegrationModuleDescriptorTest {
         assertEquals(List.of("FA-COMPAT-012"), codes(d));
         String message = d.diagnostics().get(0).message();
         assertTrue(message.contains("ars_nouveau") && message.contains("6.0.0") && message.contains("[5.0,6.0)"), message);
-        assertEquals(Optional.empty(), d.failureDiagnostic(), "a range warning alone is not a failure");
+        assertEquals(Optional.empty(), d.reason(), "a range warning alone is not a failure");
     }
 
     @Test
@@ -60,7 +60,7 @@ class IntegrationModuleDescriptorTest {
                 new NoSuchMethodError("dev.emi.emi.api.EmiRegistry.addRecipe"), ActivationPhase.HOST_CALLBACK);
         assertEquals(IntegrationModuleStatus.FAILED_INCOMPATIBLE, d.status());
         assertEquals(List.of("FA-COMPAT-012", "FA-COMPAT-011"), codes(d));
-        assertTrue(d.failureDiagnostic().orElseThrow().message().contains("NoSuchMethodError: dev.emi.emi.api.EmiRegistry.addRecipe"));
+        assertTrue(d.reason().orElseThrow().message().contains("NoSuchMethodError: dev.emi.emi.api.EmiRegistry.addRecipe"));
         assertEquals(List.of(), d.registeredResourceTypes());
     }
 

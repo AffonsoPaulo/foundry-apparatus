@@ -46,6 +46,13 @@ public final class FoundryConfig {
         container.registerConfig(ModConfig.Type.SERVER, SERVER);
     }
 
+    /** The paths bound in the per-world spec, for tests. */
+    public static java.util.Set<String> serverPaths() {
+        java.util.Set<String> all = new java.util.LinkedHashSet<>(LOGIC_LIMITS.keySet());
+        all.addAll(INTEGRATION_LIMITS.keySet());
+        return all;
+    }
+
     /** Current values; defaults for a spec that is not loaded (SERVER outside a world). */
     public static RuntimeSettings settings() {
         RuntimeSettings d = RuntimeSettings.defaults();

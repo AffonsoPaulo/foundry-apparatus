@@ -97,12 +97,13 @@ These tune how Foundry works with other mods. They are read by the integrations,
 then, changing them has no visible effect.
 
 ```toml
-[integrations]
 	[integrations.ars_nouveau]
 		source_transfer_interval_ticks = 10
 		source_provider_radius = 6
+
 	[integrations.recipe_transfer]
 		min_interval_ticks = 4
+
 	[integrations.jade]
 		cache_ticks = 2
 		max_requests_per_second_per_player = 10
@@ -138,7 +139,6 @@ can tune it for their own computer. You can ship a default with your modpack, bu
 [sounds]
 	one_shot_cooldown_ticks = 4
 
-[integrations]
 	[integrations.recipe_viewer]
 		preview_cache_entries = 16
 ```
