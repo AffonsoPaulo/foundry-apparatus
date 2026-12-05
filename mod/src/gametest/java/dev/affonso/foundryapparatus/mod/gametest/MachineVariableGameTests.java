@@ -57,6 +57,29 @@ public final class MachineVariableGameTests {
         helper.succeed();
     }
 
+    /** A saved value the definition no longer allows goes back to the default and the reset is saved (reported once). */
+    @GameTest(template = "empty_3x3x3")
+    public static void aDisallowedSavedValueIsResetAndTheResetIsSaved(GameTestHelper helper) {
+        helper.setBlock(POS, BuiltInRegistries.BLOCK.get(ResourceLocation.parse("example:thermal_press")));
+        SingleApparatusBlockEntity entity = (SingleApparatusBlockEntity) helper.getBlockEntity(POS);
+        var registries = helper.getLevel().registryAccess();
+        entity.instance().orElseThrow();
+        CompoundTag saved = entity.saveWithFullMetadata(registries);
+        CompoundTag envelope = saved.getCompound("envelope");
+        helper.assertTrue(!envelope.isEmpty(), "the block saves its envelope under 'envelope': " + saved.getAllKeys());
+        CompoundTag vars = new CompoundTag();
+        vars.putString("mode", "turbo");
+        vars.putDouble("pressure", 3.0);
+        envelope.put("variables", vars);
+        entity.loadWithComponents(saved, registries);
+        ApparatusInstance loaded = entity.instance().orElseThrow();
+        helper.assertTrue("gentle".equals(loaded.variables().value("mode").orElse(null)), "reset to the default: " + loaded.variables().values());
+        String after = entity.saveWithFullMetadata(registries).toString();
+        helper.assertTrue(!after.contains("turbo") && after.contains("pressure:3.0d"),
+                "the reset is in the next save, and the removed name is kept: " + after);
+        helper.succeed();
+    }
+
     @GameTest(template = "empty_3x3x3")
     public static void itemMachineVariablesSurviveAndDefaultsKeepTheStackClean(GameTestHelper helper) {
         ItemStack stack = new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.parse("fatest:pocket_press")));

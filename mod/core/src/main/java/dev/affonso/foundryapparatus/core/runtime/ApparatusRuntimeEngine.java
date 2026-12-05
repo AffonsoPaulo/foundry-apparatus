@@ -177,6 +177,9 @@ public final class ApparatusRuntimeEngine {
     /** Explains why a recipe does or does not start in a machine, for {@code /foundry recipe why}. */
     public Explanation explain(ApparatusInstance instance, dev.affonso.foundryapparatus.core.model.RecipeDefinition.MachineRecipe recipe) {
         Attempt check = executor.canStart(instance.storages(), recipe, instance.modifiers(), voids(instance));
+        if (check.success() && !dev.affonso.foundryapparatus.core.runtime.variables.RecipeConditions.hold(recipe.conditions(), instance.variables())) {
+            return new Explanation(false, StatusReasonCode.ENVIRONMENT_CONDITION_NOT_MET, List.of());
+        }
         return new Explanation(check.success(), check.reason(),
                 check.success() ? List.of() : executor.explain(instance.storages(), recipe, instance.modifiers(), voids(instance)));
     }

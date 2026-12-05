@@ -49,6 +49,9 @@ class MachineVariablesTest {
         assertTrue(press.activeRecipe().isEmpty(), "heat 900 is not below 800");
         assertEquals(StatusReasonCode.ENVIRONMENT_CONDITION_NOT_MET, press.reasonCode());
         assertTrue(press.isDormant());
+        var why = engine.explain(press, index.all(press.definitionId()).get(0).recipe());
+        assertFalse(why.canStart(), "recipe why agrees with the machine");
+        assertEquals(StatusReasonCode.ENVIRONMENT_CONDITION_NOT_MET, why.reason());
 
         assertTrue(press.setVariable("heat", 100));
         assertFalse(press.isDormant(), "a variable change wakes the machine");

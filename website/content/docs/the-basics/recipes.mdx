@@ -293,7 +293,10 @@ A recipe can wait until one of the machine's [variables](/docs/the-basics/machin
   "Waiting for the right conditions", and checks again as soon as a variable changes. A recipe that already started finishes even if
   the condition stops holding.
 - Other condition types (weather, time of day, blocks around the machine) are accepted but not checked yet; they start
-  working together with machine logic.
+  working together with machine logic. Until then they never hold a recipe back, not even inside a `not`.
+- A misspelled variable, a `value` of the wrong type or `lt` on a `boolean` is reported when the pack loads, and the
+  recipe does not load. Use [`/foundry recipe why`](/docs/digging-deeper/commands) to see when a condition is what is
+  holding a recipe.
 
 ## When a recipe cannot go on
 

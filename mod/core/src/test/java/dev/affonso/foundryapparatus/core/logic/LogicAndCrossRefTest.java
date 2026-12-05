@@ -304,6 +304,35 @@ class LogicAndCrossRefTest {
     }
 
     @Test
+    void stringVariablesAreCappedAt256Characters() {
+        String longText = "x".repeat(257);
+        String m = MACHINE.replace("{\"name\": \"mode\", \"type\": \"string\", \"default\": \"eco\", \"allowed_values\": [\"eco\", \"fast\"]}",
+                "{\"name\": \"mode\", \"type\": \"string\", \"default\": \"eco\", \"allowed_values\": [\"eco\", \"" + longText + "\"]},"
+                        + "{\"name\": \"label\", \"type\": \"string\", \"default\": \"" + longText + "\"}");
+        assertTrue(m.contains(longText), "replacement applied");
+        startup.machine(json(m), "machines/mixer.json");
+        assertEquals(List.of("/variables/2/allowed_values/1", "/variables/3/default"), pointers("FA-SCH-004"));
+    }
+
+    /** Recipe conditions are checked against every target machine's variables, also inside all/any/not. */
+    @Test
+    void recipeVariableConditionsAreCheckedAgainstTheMachine() {
+        ApparatusDefinition m = machine();
+        RecipeDefinition r = reloadable.recipe(json("""
+                {"schema_version": 1, "id": "mypack:e", "type": "foundry_apparatus:machine_recipe", "machines": ["mypack:mixer"],
+                 "duration": 20, "inputs": [], "outputs": [], "conditions": [
+                   {"type": "variable_compare", "params": {"variable": "heta", "op": "lt", "value": 1}},
+                   {"type": "variable_compare", "params": {"variable": "heat", "op": "lt", "value": "hot"}},
+                   {"type": "not", "params": {"condition": {"type": "variable_compare", "params": {"variable": "on", "op": "lt", "value": true}}}}]}
+                """), "recipes/e.json").orElseThrow();
+        CrossReferenceValidator.Result result = crossRef(List.of(m), List.of(r), Map.of(), Map.of());
+        assertEquals(List.of("/conditions/0/params/variable"), pointers("FA-REF-001"));
+        assertEquals("Did you mean 'heat'?", withCode("FA-REF-001").get(0).suggestion().orElseThrow());
+        assertEquals(List.of("/conditions/1/params/value", "/conditions/2/params/condition/params/op"), pointers("FA-REF-002"));
+        assertTrue(result.invalidRecipes().contains(Identifier.parse("mypack:e")), "a recipe with a broken condition does not load");
+    }
+
+    @Test
     void recipeCrossReferences() {
         ApparatusDefinition m = machine();
         RecipeDefinition unknownMachine = reloadable.recipe(json("""

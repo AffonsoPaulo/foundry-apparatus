@@ -89,12 +89,16 @@ public final class MachineCore {
         }
         ApparatusInstance created = active.get().engine().createInstance(definition.get(), active.get().generation(), owner.callbacks(),
                 Optional.empty());
+        boolean resetVariables = false;
         if (pendingEnvelope != null) {
             try {
-                created.loadTree(EnvelopeNbt.decode(pendingEnvelope, level.registryAccess())).stream()
-                        .filter(e -> e.code().equals(dev.affonso.foundryapparatus.core.validation.DiagnosticCodes.FA_RT_059))
-                        .forEach(e -> LOGGER.warn("[FA-RT-059] Saved variable '{}' of {} at {} was reset to its default after a definition change",
-                                e.detail(), owner.definitionId(), owner.where()));
+                for (var e : created.loadTree(EnvelopeNbt.decode(pendingEnvelope, level.registryAccess()))) {
+                    if (e.code().equals(dev.affonso.foundryapparatus.core.validation.DiagnosticCodes.FA_RT_059)) {
+                        resetVariables = true;
+                        LOGGER.warn("[FA-RT-059] Saved variable '{}' of {} at {} was reset to its default after a definition change",
+                                e.detail(), owner.definitionId(), owner.where());
+                    }
+                }
             } catch (RuntimeException e) {
                 LOGGER.error("Foundry Apparatus could not read the saved state of {} at {}; it is kept unchanged", owner.definitionId(),
                         owner.where(), e);
@@ -105,6 +109,9 @@ public final class MachineCore {
         instance = created;
         RuntimeSnapshotHolder.track(owner);
         owner.onBuilt(created);
+        if (resetVariables) {
+            owner.callbacks().onPersistDirty(); // again now the instance is in place: the reset is saved, reported only once
+        }
     }
 
     /**
