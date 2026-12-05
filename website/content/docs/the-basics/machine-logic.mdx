@@ -191,8 +191,10 @@ When all conditions pass, `actions` run. When one fails, `else_actions` run. A c
 
 ## Waiting
 
-Give an action a `delay` (in ticks) and only that action waits; the others run right away. Delayed actions survive
-saving the world, unloading the chunk and `/reload`, and run with exactly the time they had left:
+Give an action a `delay` (in ticks) and only that action waits; the others run right away. Delayed actions that change
+the game (variables, storages, blocks, the world) survive saving the world, unloading the chunk and `/reload`, and run
+with exactly the time they had left. Delayed particles, sounds and animations are only for show, so they are never
+saved: if the chunk unloads first, they are skipped.
 
 ```json
 {
@@ -221,8 +223,9 @@ Most triggers fire the moment their event happens. A few deserve a closer look:
 - **The time of day, the weather and areas** (`time_reached`, `weather_changed`, `entity_in_area`,
   `item_thrown_in_area`) are checked while the machine runs. Loading the world or placing the machine never counts as a
   change: `entity_in_area` fires when something **enters** the area, not because it was already there.
-- **Cooldown:** the same trigger fires at most once every 2 ticks, whatever you ask. Use `cooldown_ticks` on a rule to
-  space it out more.
+- **Cooldown:** by default the same trigger fires at most once every 2 ticks, whatever the rule asks; the server owner
+  can change that floor with [`logic.min_trigger_cooldown_ticks`](/docs/digging-deeper/configuration#machine-logic-limits).
+  Use `cooldown_ticks` on a rule to space it out more.
 - **Sneaking clicks:** a player who sneaks while holding an item uses the item instead of clicking the machine. A
   `player_interact` rule with an `item` and `"sneaking": true` therefore never fires, and the validator says so with
   [`FA-PF-018`](/docs/errors/fa-pf-018).
@@ -233,14 +236,16 @@ Most triggers fire the moment their event happens. A few deserve a closer look:
 ## Changing the world
 
 Actions that touch the world, like placing or breaking blocks, dropping items, spawning mobs, hurting entities or
-explosions, act **as the machine's owner**: the player who placed it.
+explosions, act **as the machine's owner**: the player who placed the machine, formed the structure with its tool, or
+placed the last block of a structure that forms by itself.
 
 - Protection mods and spawn protection decide, exactly as if the owner did it by hand. Each entity hurt is checked
   where it stands.
 - On a server with PvP off, players are never hurt by a machine, and never get harmful effects. Helpful effects still
   apply.
 - Containers, unbreakable blocks and the machine's own blocks are never broken or replaced.
-- A machine without an owner (placed by a command, for example) still changes its own variables, but never the world.
+- A machine without an owner (placed by a command, or a structure completed by a piston, for example) still changes its
+  own variables, storages, redstone and light, but never the world around it.
 
 Particles, sounds and animations only show on nearby players' screens. If a rule sends the same effect twice in one
 tick, it shows once.

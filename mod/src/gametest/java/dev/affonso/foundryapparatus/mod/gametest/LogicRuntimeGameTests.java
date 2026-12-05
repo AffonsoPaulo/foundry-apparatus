@@ -535,4 +535,48 @@ public final class LogicRuntimeGameTests {
             });
         });
     }
+
+    /** A structure that forms by itself belongs to the player who placed its last block, so its world actions work. */
+    @GameTest(template = "empty_3x3x3", timeoutTicks = 60)
+    public static void aStructureFormedByAPlayerBelongsToThem(GameTestHelper helper) {
+        BlockPos center = new BlockPos(1, 1, 1);
+        helper.setBlock(center, Blocks.LAPIS_BLOCK);
+        helper.setBlock(center.west(), Blocks.GOLD_BLOCK);
+        helper.setBlock(center.east().below(), Blocks.STONE); // something to place the last block against
+        var player = helper.makeMockServerPlayerInLevel();
+        BlockPos floor = helper.absolutePos(center.east().below());
+        player.moveTo(net.minecraft.world.phys.Vec3.atCenterOf(floor.above(2)));
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(net.minecraft.world.item.Items.GOLD_BLOCK));
+        player.gameMode.useItemOn(player, helper.getLevel(), player.getMainHandItem(), net.minecraft.world.InteractionHand.MAIN_HAND,
+                new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(floor).add(0, 0.5, 0), Direction.UP, floor, false));
+        helper.assertBlockPresent(Blocks.GOLD_BLOCK, center.east());
+        var store = dev.affonso.foundryapparatus.mod.machine.StructureMachines.of(helper.getLevel());
+        var machine = store.formedAt(helper.absolutePos(center).asLong()).orElseThrow(() -> new AssertionError("formed by the placement"));
+        helper.assertTrue(machine.instance().orElseThrow().ownerUuid().equals(java.util.Optional.of(player.getUUID())),
+                "the placing player owns it, got " + machine.instance().orElseThrow().ownerUuid());
+        helper.succeed();
+    }
+
+    /** The Machine Logic guide's forge: heat stops at its max, glows from 50, cools every second and goes dark below 50. */
+    @GameTest(template = "empty_3x3x3", timeoutTicks = 100)
+    public static void theGuidesForgeHeatsGlowsAndCools(GameTestHelper helper) {
+        helper.setBlock(POS, BuiltInRegistries.BLOCK.get(ResourceLocation.parse("fatest:logic_forge")).defaultBlockState());
+        ApparatusInstance machine = ((SingleApparatusBlockEntity) helper.getBlockEntity(POS)).instance().orElseThrow();
+        BlockPos at = helper.absolutePos(POS);
+        java.util.function.IntSupplier emitted = () -> helper.getLevel().getBlockState(at).getLightEmission(helper.getLevel(), at);
+        machine.setVariable("heat", 140.0);
+        helper.assertTrue(number(machine, "heat") == 100, "heat stops at its max, got " + number(machine, "heat"));
+        helper.runAfterDelay(2, () -> {
+            helper.assertTrue(emitted.getAsInt() == 12, "hot: it glows, emits " + emitted.getAsInt());
+            helper.runAfterDelay(45, () -> {
+                double heat = number(machine, "heat");
+                helper.assertTrue(heat <= 98 && heat >= 96, "cools 1 per second, got " + heat);
+                machine.setVariable("heat", 49.0);
+                helper.runAfterDelay(2, () -> {
+                    helper.assertTrue(emitted.getAsInt() == 0, "below 50: dark, emits " + emitted.getAsInt());
+                    helper.succeed();
+                });
+            });
+        });
+    }
 }

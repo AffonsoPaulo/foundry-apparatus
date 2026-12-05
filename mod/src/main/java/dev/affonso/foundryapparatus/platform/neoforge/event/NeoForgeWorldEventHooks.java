@@ -45,6 +45,11 @@ public final class NeoForgeWorldEventHooks {
                 dev.affonso.foundryapparatus.mod.logic.LogicServer.fallingBlockStopped(level, falling.blockPosition(), falling.getBlockState());
             }
         });
+        NeoForge.EVENT_BUS.addListener(BlockEvent.EntityPlaceEvent.class, e -> {
+            if (e.getLevel() instanceof ServerLevel level && e.getEntity() instanceof net.minecraft.server.level.ServerPlayer player) {
+                StructureFormation.onPlacedBy(level, e.getPos(), player.getUUID());
+            }
+        });
         NeoForge.EVENT_BUS.addListener(BlockEvent.NeighborNotifyEvent.class, e -> {
             if (e.getLevel() instanceof ServerLevel level) {
                 MultiblockWorlds.onBlockChanged(level, e.getPos());

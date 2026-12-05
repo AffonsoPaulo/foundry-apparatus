@@ -8,6 +8,7 @@ before 1.0.0, any release may change the pack format without a migration.
 ### Added
 
 - **Machine logic is on.** Machines now run their `logic`: rules react to recipes, variables, clicks, redstone, neighbours, the weather and time of day, areas, explosions, lightning and landing blocks, and change variables, storages, redstone, light and the world (as the owner) under the server's limits. A new guide, *Machine Logic*, walks through it.
+- A structure without a controller that forms by itself now belongs to the player who placed its last block, so its logic can change the world.
 - Machine logic's `damage_entities` and `apply_effect` act as the machine's owner: the damage is credited to the owner, each target is checked against protection where it stands (not only at the area's center), and with PvP off (or between players on the same team that can't hurt each other) players are spared from damage and harmful effects. Helpful effects still apply.
 
 - Particles, sounds and animations from machine logic are coalesced per machine per tick (the same effect twice is sent once), up to `logic.max_cosmetic_effects_per_machine_per_tick` (default 8) in `foundry_apparatus-server.toml`.

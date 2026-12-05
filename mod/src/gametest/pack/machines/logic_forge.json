@@ -1,0 +1,92 @@
+{
+  "schema_version": 1,
+  "id": "fatest:logic_forge",
+  "display_name": "Logic Forge",
+  "carrier": {
+    "type": "single_block"
+  },
+  "variables": [
+    {
+      "name": "heat",
+      "type": "number",
+      "min": 0,
+      "max": 100,
+      "default": 0
+    }
+  ],
+  "logic": {
+    "rules": [
+      {
+        "id": "heat_up",
+        "trigger": {
+          "type": "foundry_apparatus:recipe_completed"
+        },
+        "actions": [
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "heat",
+              "amount": 10
+            }
+          }
+        ]
+      },
+      {
+        "id": "glow",
+        "trigger": {
+          "type": "foundry_apparatus:variable_changed",
+          "params": {
+            "variable": "heat",
+            "op": "ge",
+            "value": 50
+          }
+        },
+        "actions": [
+          {
+            "type": "foundry_apparatus:set_light_level",
+            "params": {
+              "level": 12
+            }
+          }
+        ]
+      },
+      {
+        "id": "cool_down",
+        "trigger": {
+          "type": "foundry_apparatus:interval",
+          "params": {
+            "period_ticks": 20
+          }
+        },
+        "actions": [
+          {
+            "type": "foundry_apparatus:subtract_variable",
+            "params": {
+              "variable": "heat",
+              "amount": 1
+            }
+          }
+        ]
+      },
+      {
+        "id": "dark",
+        "trigger": {
+          "type": "foundry_apparatus:variable_changed",
+          "params": {
+            "variable": "heat",
+            "op": "lt",
+            "value": 50
+          }
+        },
+        "actions": [
+          {
+            "type": "foundry_apparatus:set_light_level",
+            "params": {
+              "level": 0
+            }
+          }
+        ]
+      }
+    ]
+  }
+}
