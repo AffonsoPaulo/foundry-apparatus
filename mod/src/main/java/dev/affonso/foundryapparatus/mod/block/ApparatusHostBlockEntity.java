@@ -566,7 +566,7 @@ public abstract class ApparatusHostBlockEntity extends BlockEntity
             // The received signal is not saved and neighbours don't update when a chunk loads: read it once after loading
             // (here, not while the chunk loads, where reading neighbours could load other chunks).
             entity.redstoneRead = true;
-            instance.get().setRedstonePower(level.getBestNeighborSignal(pos));
+            instance.get().setRedstoneBaseline(level.getBestNeighborSignal(pos)); // not a redstone_changed edge
             if (entity.emittedPower() > 0) {
                 level.updateNeighborsAt(pos, state.getBlock()); // a restored output signal reaches the neighbours
             }

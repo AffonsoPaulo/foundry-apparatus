@@ -365,7 +365,7 @@ public final class StructureMachines extends SavedData {
             }
             if (!machine.redstoneRead) {
                 machine.redstoneRead = true;
-                instance.get().setRedstonePower(level.getBestNeighborSignal(pos));
+                instance.get().setRedstoneBaseline(level.getBestNeighborSignal(pos));
             }
             if (MachineCore.dropPreservedUpgrades(instance.get(), level, pos.above())) {
                 setDirty();
@@ -482,6 +482,10 @@ public final class StructureMachines extends SavedData {
                 instanceof dev.affonso.foundryapparatus.mod.menu.MachineAccess.Decision.Refused refused) {
             player.displayClientMessage(refused.message(), true);
             return;
+        }
+        if (!player.isSpectator()) {
+            machine.instance().ifPresent(m -> dev.affonso.foundryapparatus.mod.logic.LogicServer.playerInteract(m,
+                    player.getMainHandItem(), player.isSecondaryUseActive()));
         }
         RuntimeMenu.open(player, machine, pos);
     }

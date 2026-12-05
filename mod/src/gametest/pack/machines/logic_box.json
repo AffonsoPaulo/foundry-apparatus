@@ -33,6 +33,18 @@
       "name": "seen",
       "type": "boolean",
       "default": false
+    },
+    {
+      "name": "pulses",
+      "type": "number",
+      "min": 0,
+      "max": 1000,
+      "default": 0
+    },
+    {
+      "name": "noticed",
+      "type": "boolean",
+      "default": false
     }
   ],
   "logic": {
@@ -265,6 +277,48 @@
             "type": "set_light_level",
             "params": {
               "level": 0
+            }
+          }
+        ]
+      },
+      {
+        "id": "pulse",
+        "trigger": {
+          "type": "redstone_changed",
+          "params": {
+            "min": 1,
+            "rising_edge": true
+          }
+        },
+        "actions": [
+          {
+            "type": "add_variable",
+            "params": {
+              "variable": "pulses",
+              "amount": 1
+            }
+          }
+        ]
+      },
+      {
+        "id": "notice",
+        "trigger": {
+          "type": "neighbor_changed",
+          "params": {
+            "offset": [
+              0,
+              1,
+              0
+            ],
+            "block": "minecraft:gold_block"
+          }
+        },
+        "actions": [
+          {
+            "type": "set_variable",
+            "params": {
+              "variable": "noticed",
+              "value": true
             }
           }
         ]

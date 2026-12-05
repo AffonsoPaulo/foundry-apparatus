@@ -123,7 +123,7 @@ public final class TierUpgrades {
         created.instance().ifPresent(upgraded -> RuntimeSnapshotHolder.active().ifPresent(active -> {
             // a recipe the new tier does not run is cancelled (its storages stay), as after a reload
             active.machine(to).ifPresent(definition -> active.engine().rebindSnapshot(upgraded, definition, active.generation(), active.index()));
-            upgraded.setRedstonePower(level.getBestNeighborSignal(pos));
+            upgraded.setRedstoneBaseline(level.getBestNeighborSignal(pos));
         }));
         level.invalidateCapabilities(pos);
         level.updateNeighborsAt(pos, target);
