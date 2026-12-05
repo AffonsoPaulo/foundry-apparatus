@@ -523,6 +523,9 @@ public final class RuntimeMenu extends AbstractContainerMenu {
 
     /** Routes a side configuration change to the player's open machine menu; false when refused. */
     public static boolean handleSideConfig(ServerPlayer player, MenuPayloads.SideConfigSet payload) {
+        if (player.isSpectator()) {
+            return false; // spectators may look, not change
+        }
         boolean applied = player.containerMenu instanceof RuntimeMenu menu && menu.containerId == payload.containerId()
                 && menu.applySideConfig(player, payload);
         if (!applied) {
@@ -533,16 +536,25 @@ public final class RuntimeMenu extends AbstractContainerMenu {
 
     /** Routes a side configuration reset to the player's open machine menu; false when refused. */
     public static boolean handleSideReset(ServerPlayer player, MenuPayloads.SideConfigReset payload) {
+        if (player.isSpectator()) {
+            return false; // spectators may look, not change
+        }
         return player.containerMenu instanceof RuntimeMenu menu && menu.containerId == payload.containerId() && menu.applySideReset(player);
     }
 
     /** Routes a tank interaction to the player's open machine menu; false when refused or nothing moved. */
     public static boolean handleTankInteraction(ServerPlayer player, MenuPayloads.TankInteract payload) {
+        if (player.isSpectator()) {
+            return false; // spectators may look, not change
+        }
         return player.containerMenu instanceof RuntimeMenu menu && menu.containerId == payload.containerId()
                 && menu.applyTankInteraction(player, payload);
     }
 
     public static boolean handleXpInteraction(ServerPlayer player, MenuPayloads.XpInteract payload) {
+        if (player.isSpectator()) {
+            return false; // spectators may look, not change
+        }
         return player.containerMenu instanceof RuntimeMenu menu && menu.containerId == payload.containerId()
                 && menu.applyXpInteraction(player, payload);
     }
@@ -687,6 +699,9 @@ public final class RuntimeMenu extends AbstractContainerMenu {
 
     /** Routes an automatic eject or pull toggle to the player's open machine menu; false when refused. */
     public static boolean handleAutoTransfer(ServerPlayer player, MenuPayloads.AutoTransferSet payload) {
+        if (player.isSpectator()) {
+            return false; // spectators may look, not change
+        }
         return player.containerMenu instanceof RuntimeMenu menu && menu.containerId == payload.containerId() && menu.applyAutoTransfer(player, payload);
     }
 
@@ -842,6 +857,9 @@ public final class RuntimeMenu extends AbstractContainerMenu {
      * second per player). Returns whether a variable changed.
      */
     public static boolean handleWidgetTrigger(ServerPlayer player, MenuPayloads.WidgetTrigger payload) {
+        if (player.isSpectator()) {
+            return reject(player, "spectators cannot use buttons");
+        }
         if (!(player.containerMenu instanceof RuntimeMenu menu) || menu.containerId != payload.containerId()) {
             return reject(player, "no open machine screen with that id");
         }
@@ -891,6 +909,9 @@ public final class RuntimeMenu extends AbstractContainerMenu {
 
     /** Routes a redstone control change to the player's open machine menu; false when refused. */
     public static boolean handleRedstoneMode(ServerPlayer player, MenuPayloads.RedstoneModeSet payload) {
+        if (player.isSpectator()) {
+            return false; // spectators may look, not change
+        }
         return player.containerMenu instanceof RuntimeMenu menu && menu.containerId == payload.containerId() && menu.applyRedstoneMode(player, payload);
     }
 

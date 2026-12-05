@@ -108,6 +108,9 @@ public final class VariablesAndLogicGameTests {
             helper.assertTrue(click(player, 81, "lock") && Boolean.FALSE.equals(machine.variables().value("locked").orElse(null)),
                     "after 4 ticks the button works again");
             helper.assertTrue(!click(player, 81, "mode"), "mode declares cooldown_ticks 10: still waiting after 5 ticks");
+            player.setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
+            helper.assertTrue(!click(player, 81, "lock"), "a spectator can look but not click");
+            player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
             player.containerMenu = player.inventoryMenu;
             helper.assertTrue(!click(player, 81, "lock"), "a closed screen is refused");
             helper.succeed();

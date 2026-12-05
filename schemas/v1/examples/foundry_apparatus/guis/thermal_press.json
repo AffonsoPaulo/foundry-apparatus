@@ -15,7 +15,7 @@
       "type": "foundry_apparatus:button_toggle",
       "x": 8,
       "y": 16,
-      "width": 18,
+      "width": 28,
       "height": 18,
       "target_binding": "locked",
       "params": { "label": "Lock", "operation": { "type": "toggle_variable" } }
@@ -25,7 +25,7 @@
       "type": "foundry_apparatus:button_toggle",
       "x": 8,
       "y": 36,
-      "width": 18,
+      "width": 28,
       "height": 18,
       "target_binding": "mode",
       "params": { "label": "Mode", "operation": { "type": "cycle_variable" }, "cooldown_ticks": 10 }

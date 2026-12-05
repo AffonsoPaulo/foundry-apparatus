@@ -253,7 +253,7 @@ and, in a later version, machine logic.
   "type": "foundry_apparatus:button_toggle",
   "x": 8,
   "y": 16,
-  "width": 18,
+  "width": 28,
   "height": 18,
   "target_binding": "locked",
   "params": {
@@ -281,7 +281,7 @@ Operations with options take them in `params`:
 }
 ```
 
-- `label` is written on the button when it fits, and always shows when you hover it. `icon` draws a texture instead,
+- `label` is written on the button when it fits (about 6 pixels per letter, so a 28-pixel button holds a 4-letter word), and always shows when you hover it. `icon` draws a texture instead,
   such as `minecraft:item/feather`.
 - A button whose `boolean` variable is `true` looks pressed.
 - Hovering the button shows the variable and its value.
