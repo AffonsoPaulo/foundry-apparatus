@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "id": "fatest:import_gold_by_hand",
+  "type": "foundry_apparatus:machine_recipe",
+  "machines": ["fatest:import_furnace"],
+  "duration": 10,
+  "inputs": [
+    { "type": "foundry_apparatus:item", "id": "minecraft:raw_gold", "amount": 1 }
+  ],
+  "outputs": [
+    { "type": "foundry_apparatus:item", "id": "minecraft:gold_ingot", "amount": 2 }
+  ]
+}

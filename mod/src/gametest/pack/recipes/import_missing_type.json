@@ -1,0 +1,8 @@
+{
+  "schema_version": 1,
+  "id": "fatest:import_missing_type",
+  "type": "foundry_apparatus:recipe_import",
+  "source": "fatest:no_such_recipe_type",
+  "machines": ["fatest:import_furnace"],
+  "duration": 20
+}

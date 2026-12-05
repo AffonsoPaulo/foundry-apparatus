@@ -1,6 +1,6 @@
 ---
 title: Recipes
-description: Teach machines what to do. Inputs and outputs, items, fluids and energy, chances, priorities, and crafting table recipes.
+description: Teach machines what to do. Inputs and outputs, items, fluids and energy, chances, priorities, crafting table recipes, and importing whole recipe types.
 since: 0.1.0
 ---
 
@@ -321,6 +321,44 @@ A machine recipe does not have to live in the pack folder. Any datapack can add 
 ```
 
 The recipe's id comes from where the file is, just like any other Minecraft recipe. A file at `data/mypack/recipe/smelt_copper.json` is the recipe `mypack:smelt_copper`. You can leave out `id`. If you do write one and it differs from the file's location, the location wins and the [report](/docs/digging-deeper/commands#find-and-fix-problems) shows [`FA-PF-014`](/docs/errors/fa-pf-014).
+
+## Importing a whole recipe type
+
+Writing every furnace recipe again for an electric furnace would take ages. An import does it for you: it reads every recipe of another recipe type, from Minecraft or from any mod, and turns each one into a machine recipe. This one gives your electric furnace every smelting recipe, twice as fast, using energy:
+
+```json
+{
+    "schema_version": 1,
+    "id": "mypack:electric_smelting",
+    "type": "foundry_apparatus:recipe_import",
+    "source": "minecraft:smelting",
+    "machines": ["mypack:electric_furnace"],
+    "duration": {"multiplier": 0.5},
+    "inputs": [
+        {"type": "foundry_apparatus:energy", "amount": 20, "consumption": "per_tick"}
+    ]
+}
+```
+
+Put the file in `foundry_apparatus/recipes/` like any other recipe. Here is what each field does:
+
+- `source` is the recipe type to read. `minecraft:smelting`, `minecraft:blasting`, `minecraft:smoking`, `minecraft:campfire_cooking` and `minecraft:stonecutting` all work, and so do other mods' types when their recipes use plain items and tags.
+- `duration` is optional for cooking types: each recipe keeps its own cooking time. `{"multiplier": 0.5}` makes them twice as fast, and a number such as `100` gives every recipe the same time. Types without a cooking time, like stonecutting, need a number.
+- `inputs` are added to every imported recipe, written like the [inputs of a machine recipe](#inputs-and-outputs). Energy, a fluid or a catalyst all work.
+- `experience` (default `true`) turns the source's experience into an [experience output](#experience), when the machine has an experience storage that gives it out.
+- `include` and `exclude` pick recipes. Each entry is a recipe id (`"minecraft:charcoal"`), a namespace (`"@minecraft"`) or an item tag that the result must be in (`"#c:ingots"`). With no `include`, every recipe of the type is imported.
+- `priority` (default `-1000`) keeps imported recipes [below your own](#when-several-recipes-match), so a recipe you wrote by hand for the same input always wins.
+- `limit` (default `2000`) caps how many recipes one import makes.
+
+Imports run on the server whenever recipes load, so `/reload` picks up a changed import and recipes added by other mods or datapacks. Players receive the imported recipes like any other recipe, so input slots accept the right items. Each imported recipe gets its own id, such as `mypack:electric_smelting/minecraft/iron_ingot_from_smelting_iron_ore`, which you can see with [`/foundry recipes`](/docs/digging-deeper/commands).
+
+Nothing is ever approximated. An ingredient that accepts several items, like the iron tools that smelt into a nugget, becomes one recipe per item. Ingredients in different grid positions that need the same item become one input with the total amount. The import leaves a recipe out, and the [report](/docs/digging-deeper/commands#find-and-fix-problems) says how many and why with [`FA-RT-061`](/docs/errors/fa-rt-061), when:
+
+- it uses an ingredient that is not a plain item or tag, or its result carries data components (a potion, an enchanted book);
+- it needs more different items than the machine has item input slots;
+- its type stores ingredients in its own way. Such types need an adapter from an integration.
+
+Crafting table recipes can be imported too (`"source": "minecraft:crafting"`). The machine ignores where each ingredient sits in the grid: it only needs the right items.
 
 ## What is next
 

@@ -1,0 +1,233 @@
+package dev.affonso.foundryapparatus.core.loader;
+
+import dev.affonso.foundryapparatus.core.api.Identifier;
+import dev.affonso.foundryapparatus.core.model.ApparatusDefinition;
+import dev.affonso.foundryapparatus.core.model.RecipeDefinition.RecipeImport;
+import dev.affonso.foundryapparatus.core.model.StorageSlotSpec;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.OptionalDouble;
+import java.util.OptionalInt;
+import java.util.SortedMap;
+import java.util.TreeMap;
+import java.util.function.BiPredicate;
+
+/**
+ * Turns recipes of another recipe type into machine recipe documents for a {@code foundry_apparatus:recipe_import}
+ * (FR-045). Pure and deterministic: the loader side only describes each source recipe as a {@link SourceRecipe}.
+ *
+ * <p>Nothing is approximated. An ingredient with several accepted items becomes one exact recipe per choice (up to
+ * {@link #MAX_VARIANTS}); recipes with custom ingredients, results carrying data components, no standard ingredients
+ * or result, or more different inputs than the machines have input slots are left out and counted by reason.
+ */
+public final class RecipeImporter {
+
+    /** Choices one source recipe may expand into; beyond that the recipe is left out. */
+    public static final int MAX_VARIANTS = 64;
+
+    private static final Identifier ITEM = Identifier.of("foundry_apparatus", "item");
+    private static final Identifier XP = Identifier.of("foundry_apparatus", "xp");
+
+    private RecipeImporter() {
+    }
+
+    /** One accepted item, or every item of a tag. */
+    public record Choice(Identifier id, boolean tag) {
+        String json(int amount) {
+            return "{\"type\":\"foundry_apparatus:item\",\"" + (tag ? "tag" : "id") + "\":\"" + id + "\",\"amount\":" + amount + "}";
+        }
+    }
+
+    /**
+     * A source recipe as the game holds it.
+     *
+     * @param ingredients one list of choices per ingredient position; an empty list is an empty grid cell
+     * @param customIngredient whether any ingredient is not a plain item or tag list
+     * @param result the result item, empty when the type has no standard result
+     * @param resultHasComponents whether the result carries data components (a potion, an enchanted book…)
+     * @param cookTicks the cooking time, for cooking recipe types
+     * @param experience the experience the source gives, for cooking recipe types
+     */
+    public record SourceRecipe(Identifier id, List<List<Choice>> ingredients, boolean customIngredient, Optional<Identifier> result,
+            int resultCount, boolean resultHasComponents, OptionalInt cookTicks, OptionalDouble experience) {
+        public SourceRecipe {
+            ingredients = ingredients.stream().map(List::copyOf).toList();
+        }
+    }
+
+    /** What the target machines can hold: every generated recipe must fit all of them. */
+    public record MachineShape(int itemInputSlots, boolean experienceOutput) {
+
+        /** The smallest common shape of the given machines. */
+        public static MachineShape of(Collection<ApparatusDefinition> machines) {
+            int slots = Integer.MAX_VALUE;
+            boolean xp = !machines.isEmpty();
+            for (ApparatusDefinition m : machines) {
+                int in = 0;
+                boolean out = false;
+                for (StorageSlotSpec s : m.storages()) {
+                    boolean input = s.direction() != StorageSlotSpec.Direction.OUT;
+                    if (s.resourceType().equals(ITEM) && input) {
+                        in += Math.max(1, s.slots());
+                    }
+                    if (s.resourceType().equals(XP) && s.direction() != StorageSlotSpec.Direction.IN) {
+                        out = true;
+                    }
+                }
+                slots = Math.min(slots, in);
+                xp &= out;
+            }
+            return new MachineShape(machines.isEmpty() ? 0 : slots, xp);
+        }
+    }
+
+    public record Generated(Identifier id, String json) {
+    }
+
+    /**
+     * @param recipes the generated documents, in source id order
+     * @param leftOut source recipes left out, counted by reason (sorted by reason)
+     */
+    public record Outcome(List<Generated> recipes, SortedMap<String, Integer> leftOut) {
+    }
+
+    /**
+     * @param sources the recipes of the import's source type
+     * @param resultInTag whether a source recipe's result is in an item tag ({@code #tag} filters)
+     */
+    public static Outcome convert(RecipeImport imp, List<SourceRecipe> sources, BiPredicate<SourceRecipe, Identifier> resultInTag,
+            MachineShape shape) {
+        List<SourceRecipe> sorted = new ArrayList<>(sources);
+        sorted.sort((a, b) -> a.id().compareTo(b.id()));
+        List<Generated> out = new ArrayList<>();
+        SortedMap<String, Integer> leftOut = new TreeMap<>();
+        for (SourceRecipe source : sorted) {
+            if (!imp.include().isEmpty() && imp.include().stream().noneMatch(f -> matches(f, source, resultInTag))) {
+                continue;
+            }
+            if (imp.exclude().stream().anyMatch(f -> matches(f, source, resultInTag))) {
+                continue;
+            }
+            Optional<String> problem = problem(imp, source, shape);
+            if (problem.isPresent()) {
+                leftOut.merge(problem.get(), 1, Integer::sum);
+                continue;
+            }
+            List<List<Choice>> groups = new ArrayList<>();
+            List<Integer> counts = new ArrayList<>();
+            Map<List<Choice>, Integer> index = new LinkedHashMap<>();
+            for (List<Choice> ingredient : source.ingredients()) {
+                if (ingredient.isEmpty()) {
+                    continue;
+                }
+                Integer at = index.get(ingredient);
+                if (at == null) {
+                    index.put(ingredient, groups.size());
+                    groups.add(ingredient);
+                    counts.add(1);
+                } else {
+                    counts.set(at, counts.get(at) + 1);
+                }
+            }
+            long variants = 1;
+            for (List<Choice> g : groups) {
+                variants *= g.size();
+                if (variants > MAX_VARIANTS) {
+                    break;
+                }
+            }
+            if (variants > MAX_VARIANTS) {
+                leftOut.merge("more than " + MAX_VARIANTS + " ingredient combinations", 1, Integer::sum);
+                continue;
+            }
+            int duration = duration(imp, source);
+            Identifier base = Identifier.of(imp.header().id().namespace(),
+                    imp.header().id().path() + "/" + source.id().namespace() + "/" + source.id().path());
+            for (int v = 0; v < variants; v++) {
+                if (out.size() >= imp.limit()) {
+                    leftOut.merge("over the import's limit of " + imp.limit(), 1, Integer::sum);
+                    break;
+                }
+                List<String> inputs = new ArrayList<>();
+                int rest = v;
+                for (int g = 0; g < groups.size(); g++) {
+                    List<Choice> choices = groups.get(g);
+                    inputs.add(choices.get(rest % choices.size()).json(counts.get(g)));
+                    rest /= choices.size();
+                }
+                inputs.addAll(imp.extraInputsJson());
+                Identifier id = variants == 1 ? base : Identifier.of(base.namespace(), base.path() + "_" + (v + 1));
+                out.add(new Generated(id, document(imp, id, duration, inputs, source, shape)));
+            }
+        }
+        return new Outcome(List.copyOf(out), leftOut);
+    }
+
+    private static Optional<String> problem(RecipeImport imp, SourceRecipe source, MachineShape shape) {
+        if (source.result().isEmpty() || source.resultCount() < 1) {
+            return Optional.of("no standard result (this recipe type needs an adapter)");
+        }
+        if (source.customIngredient()) {
+            return Optional.of("custom ingredients");
+        }
+        if (source.ingredients().stream().allMatch(List::isEmpty)) {
+            return Optional.of("no standard ingredients (this recipe type needs an adapter)");
+        }
+        if (source.resultHasComponents()) {
+            return Optional.of("results with data components");
+        }
+        if (imp.durationTicks().isEmpty() && source.cookTicks().isEmpty()) {
+            return Optional.of("no cooking time (set the import's 'duration' in ticks)");
+        }
+        long distinct = source.ingredients().stream().filter(i -> !i.isEmpty()).distinct().count();
+        if (distinct > shape.itemInputSlots()) {
+            return Optional.of("more different inputs than the machines' " + shape.itemInputSlots() + " item input slot(s)");
+        }
+        return Optional.empty();
+    }
+
+    private static int duration(RecipeImport imp, SourceRecipe source) {
+        if (imp.durationTicks().isPresent()) {
+            return imp.durationTicks().getAsInt();
+        }
+        double ticks = source.cookTicks().orElse(1) * imp.durationMultiplier().orElse(1.0);
+        return (int) Math.max(1, Math.min(Integer.MAX_VALUE, Math.round(ticks)));
+    }
+
+    private static boolean matches(String filter, SourceRecipe source, BiPredicate<SourceRecipe, Identifier> resultInTag) {
+        if (filter.startsWith("@")) {
+            return source.id().namespace().equals(filter.substring(1));
+        }
+        if (filter.startsWith("#")) {
+            return Identifier.tryParse(filter.substring(1)).map(tag -> resultInTag.test(source, tag)).orElse(false);
+        }
+        return source.id().toString().equals(filter);
+    }
+
+    private static String document(RecipeImport imp, Identifier id, int duration, List<String> inputs, SourceRecipe source,
+            MachineShape shape) {
+        StringBuilder b = new StringBuilder();
+        b.append("{\"schema_version\":1,\"id\":\"").append(id).append("\",\"type\":\"foundry_apparatus:machine_recipe\",\"priority\":")
+                .append(imp.priority()).append(",\"machines\":[");
+        for (int i = 0; i < imp.machines().size(); i++) {
+            b.append(i == 0 ? "" : ",").append('"').append(imp.machines().get(i)).append('"');
+        }
+        b.append("],\"duration\":").append(duration).append(",\"inputs\":[").append(String.join(",", inputs)).append("],\"outputs\":[");
+        b.append("{\"type\":\"foundry_apparatus:item\",\"id\":\"").append(source.result().orElseThrow()).append("\",\"amount\":")
+                .append(source.resultCount()).append('}');
+        double xp = source.experience().orElse(0);
+        if (imp.experience() && shape.experienceOutput() && xp > 0) {
+            BigDecimal points = BigDecimal.valueOf(xp).setScale(3, RoundingMode.HALF_UP).stripTrailingZeros();
+            if (points.signum() > 0) {
+                b.append(",{\"type\":\"foundry_apparatus:xp\",\"amount\":").append(points.toPlainString()).append('}');
+            }
+        }
+        return b.append("]}").toString();
+    }
+}

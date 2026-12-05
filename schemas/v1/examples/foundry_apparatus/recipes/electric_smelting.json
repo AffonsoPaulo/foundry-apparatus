@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "id": "example:electric_smelting",
+  "type": "foundry_apparatus:recipe_import",
+  "source": "minecraft:smelting",
+  "machines": [
+    "example:electric_furnace"
+  ],
+  "duration": {
+    "multiplier": 0.5
+  },
+  "inputs": [
+    {
+      "type": "foundry_apparatus:energy",
+      "amount": 20,
+      "consumption": "per_tick"
+    }
+  ]
+}

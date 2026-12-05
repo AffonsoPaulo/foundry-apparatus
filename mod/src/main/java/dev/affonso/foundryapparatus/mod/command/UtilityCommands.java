@@ -427,6 +427,7 @@ public final class UtilityCommands {
             case DATAPACK -> "datapack";
             case KUBEJS -> "KubeJS";
             case CRAFTTWEAKER -> "CraftTweaker";
+            case IMPORT -> "recipe import";
         };
         return recipe.sourceDescription().map(d -> origin + " (" + d + ")").orElse(origin);
     }

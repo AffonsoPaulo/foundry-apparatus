@@ -313,6 +313,10 @@ public final class RuntimeSnapshotHolder {
             drained.add(d);
         }
         List<ValidationDiagnostic> extra = new ArrayList<>(drained);
+        // Imports first: the converted recipes join the game's recipe manager, reach clients with the recipe sync and are
+        // read back below like every other machine recipe.
+        extra.addAll(dev.affonso.foundryapparatus.mod.recipe.RecipeImports.apply(server, pass1,
+                g -> LOADER.validateRecipe(g.id().toString(), g.json(), RecipeSourceOrigin.IMPORT, pass1)));
         SortedMap<Identifier, RecipeDefinition> recipes = new TreeMap<>();
         Map<Identifier, RecipeSourceOrigin> origins = new HashMap<>();
         DiagnosticCollector identity = new DiagnosticCollector(DiagnosticCatalog.bundled());

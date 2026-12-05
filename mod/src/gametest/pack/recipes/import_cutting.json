@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "id": "fatest:import_cutting",
+  "type": "foundry_apparatus:recipe_import",
+  "source": "minecraft:stonecutting",
+  "machines": ["fatest:import_furnace"],
+  "duration": 20,
+  "include": ["#minecraft:slabs"]
+}

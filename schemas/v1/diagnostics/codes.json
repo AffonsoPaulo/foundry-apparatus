@@ -1270,6 +1270,16 @@
       "docs_slug": "fa-tool-030",
       "since": "0.1.0",
       "scope": "tooling"
+    },
+    {
+      "code": "FA-RT-061",
+      "severity": "WARNING",
+      "category": "runtime",
+      "message": "Recipe import '{id}' from '{source}': {detail}.",
+      "suggestion": "Check the import's 'source', 'include' and 'exclude', and give 'duration' when the source recipes have no cooking time; recipes that cannot be converted exactly are left out.",
+      "docs_slug": "fa-rt-061",
+      "since": "0.1.0",
+      "scope": "mod"
     }
   ]
 }

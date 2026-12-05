@@ -10,7 +10,8 @@ import java.util.OptionalDouble;
 import java.util.TreeMap;
 
 /** Recipe served to the game's recipe system (spec 002) after validation. */
-public sealed interface RecipeDefinition permits RecipeDefinition.MachineRecipe, RecipeDefinition.AcquisitionCraftingRecipe {
+public sealed interface RecipeDefinition permits RecipeDefinition.MachineRecipe, RecipeDefinition.AcquisitionCraftingRecipe,
+        RecipeDefinition.RecipeImport {
 
     DefinitionHeader header();
 
@@ -113,6 +114,38 @@ public sealed interface RecipeDefinition permits RecipeDefinition.MachineRecipe,
             pattern = List.copyOf(pattern);
             key = Collections.unmodifiableMap(new TreeMap<>(key));
             ingredients = List.copyOf(ingredients);
+        }
+    }
+
+    /**
+     * Turns every recipe of another recipe type (any mod's) into machine recipes for {@code machines} (FR-045). The
+     * machine recipes are made on the server when recipes load and reach clients like any other recipe.
+     *
+     * @param source the recipe type to read, e.g. {@code minecraft:smelting}
+     * @param durationTicks a fixed duration; empty with no multiplier means the source's own cooking time
+     * @param durationMultiplier the source's cooking time multiplied by this
+     * @param extraInputs added to every imported recipe (energy per tick, a fluid…), as written ({@code inputs})
+     * @param extraInputsJson the same entries as strict JSON, copied into each generated recipe
+     * @param experience whether the source's experience becomes an experience output
+     * @param include recipe ids, {@code @namespace} or {@code #result_tag}; empty means every recipe
+     * @param exclude the same forms, removed after {@code include}
+     * @param priority of the generated recipes; below hand-written ones (0) by default
+     * @param limit at most this many recipes are generated
+     */
+    record RecipeImport(DefinitionHeader header, boolean enabled, Identifier source, List<Identifier> machines,
+            java.util.OptionalInt durationTicks, OptionalDouble durationMultiplier, List<ResourceEntry> extraInputs,
+            List<String> extraInputsJson, boolean experience, List<String> include, List<String> exclude, int priority, int limit)
+            implements RecipeDefinition {
+
+        public static final int DEFAULT_PRIORITY = -1000;
+        public static final int MAX_LIMIT = 10_000;
+
+        public RecipeImport {
+            machines = List.copyOf(machines);
+            extraInputs = List.copyOf(extraInputs);
+            extraInputsJson = List.copyOf(extraInputsJson);
+            include = List.copyOf(include);
+            exclude = List.copyOf(exclude);
         }
     }
 }

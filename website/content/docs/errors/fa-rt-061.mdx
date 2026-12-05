@@ -1,0 +1,41 @@
+---
+title: "FA-RT-061"
+description: "Recipe import '…' from '…': …."
+since: "0.1.0"
+---
+
+<DiagnosticFacts code="FA-RT-061" />
+
+## Why this happens
+
+A [recipe import](/docs/the-basics/recipes#importing-a-whole-recipe-type) could not turn some recipes into machine recipes, or found nothing to import. The message says which import, which recipe type, and what happened:
+
+- **the recipe type is not registered:** `source` names a type that no installed mod adds. Check the spelling, or install the mod.
+- **left out: no cooking time:** the type has no cooking time (stonecutting, crafting), so the import doesn't know how long each recipe takes.
+- **left out: more different inputs than the machines' item input slots:** the recipe needs more kinds of item than the machine can hold at once.
+- **left out: custom ingredients / results with data components / no standard result:** the recipe uses something that can't be copied exactly, and the import never guesses. Types that store their recipes in their own way need an adapter from an integration.
+- **over the import's limit:** the import made as many recipes as its `limit` allows.
+- **no recipe of this type matched the import:** `include` or `exclude` filtered everything out.
+
+The rest of the import still works: every recipe that could be converted exactly is in the machine.
+
+## How to fix
+
+1. **Wrong type:** fix `source`, for example `"minecraft:smelting"`.
+2. **No cooking time:** give every recipe the same time in ticks:
+
+    ```json
+    {
+      "schema_version": 1,
+      "id": "mypack:saw_cutting",
+      "type": "foundry_apparatus:recipe_import",
+      "source": "minecraft:stonecutting",
+      "machines": ["mypack:saw"],
+      "duration": 40
+    }
+    ```
+
+3. **Not enough slots:** give the machine's input item storage more `slots`, or leave those recipes out with `exclude`.
+4. **Too many recipes:** raise `limit` (at most 10000), or narrow the import with `include`.
+
+If the left-out recipes are expected, for example a few smelting recipes with special ingredients, you can ignore the message. Then save the file and run `/reload` in game.

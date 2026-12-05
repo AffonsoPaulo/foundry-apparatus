@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "id": "fatest:import_smelting",
+  "type": "foundry_apparatus:recipe_import",
+  "source": "minecraft:smelting",
+  "machines": ["fatest:import_furnace"],
+  "duration": { "multiplier": 0.5 },
+  "exclude": ["minecraft:iron_ingot_from_smelting_raw_iron"]
+}
