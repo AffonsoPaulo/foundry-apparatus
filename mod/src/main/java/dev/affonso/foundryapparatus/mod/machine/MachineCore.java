@@ -56,6 +56,12 @@ public final class MachineCore {
         default dev.affonso.foundryapparatus.core.runtime.logic.LogicRuntime.Host logicHost() {
             return null;
         }
+
+        /** The block the machine's event sounds play at; null when it has none (item and structure machines). */
+        @Nullable
+        default BlockPos effectsPos() {
+            return null;
+        }
     }
 
     private final Owner owner;
@@ -122,6 +128,7 @@ public final class MachineCore {
         if (host != null) {
             logic = dev.affonso.foundryapparatus.mod.logic.LogicServer.attach(created, active.get(), host);
         }
+        dev.affonso.foundryapparatus.mod.visual.EventSounds.bind(created, level, owner.effectsPos());
         if (resetVariables) {
             owner.callbacks().onPersistDirty(); // again now the instance is in place: the reset is saved, reported only once
         }
@@ -189,6 +196,7 @@ public final class MachineCore {
             } else {
                 logic = dev.affonso.foundryapparatus.mod.logic.LogicServer.rebind(machine, logic, active, host);
             }
+            dev.affonso.foundryapparatus.mod.visual.EventSounds.bind(machine, owner.coreLevel(), owner.effectsPos());
         });
         boolean cancelled = rebound[0];
         if (!cancelled || running.isEmpty()) {

@@ -282,8 +282,8 @@ public final class DefinitionReader {
             }
         });
         boolean animated = false;
-        animated = r.has("animated_parts"); // animated parts are active; skeletal, particles and sounds are not yet
-        for (String key : List.of("skeletal", "particles", "sounds")) {
+        animated = r.has("animated_parts") || r.has("particles") || r.has("sounds"); // skeletal is not active yet
+        for (String key : List.of("skeletal")) {
             if (r.has(key)) {
                 animated = true;
                 ctx.gate().use(FeatureGate.Construct.ANIMATED_VISUALS, r.spanOf(key)).ifPresent(ctx.out()::add);
@@ -293,8 +293,8 @@ public final class DefinitionReader {
         List<dev.affonso.foundryapparatus.core.model.AnimatedPartSpec> parts = new ArrayList<>();
         Set<String> partIds = animatedParts(r, refs, variableUses, parts);
         skeletal(r, partIds, refs);
-        particles(r);
-        visualSounds(r);
+        List<dev.affonso.foundryapparatus.core.model.StateEffects.Emitter> emitters = particles(r);
+        dev.affonso.foundryapparatus.core.model.StateEffects effects = visualSounds(r, emitters);
         VisualDefinition.FormedProperties formed = r.enumValue("formed_properties", false, List.of("none", "formed", "formed_and_connections"))
                 .map(v -> VisualDefinition.FormedProperties.valueOf(v.toUpperCase(java.util.Locale.ROOT)))
                 .orElse(stateVisuals.containsKey("formed") || stateVisuals.containsKey("unformed")
@@ -303,7 +303,7 @@ public final class DefinitionReader {
             r.domain("formed_properties", "'none'", "the 'formed' and 'unformed' states need the 'formed' property: drop them or keep the property");
         }
         r.finish();
-        return new VisualDefinition(model, texture, stateVisuals, refs, animated, formed, variableUses, parts);
+        return new VisualDefinition(model, texture, stateVisuals, refs, animated, formed, variableUses, parts, effects);
     }
 
     /** Most animated parts, particle emitters and animations per part one visual declares. */
@@ -507,39 +507,64 @@ public final class DefinitionReader {
     }
 
     /** {@code visual.particles}: particles the machine gives off while in some states. */
-    private void particles(ObjectReader r) {
+    private List<dev.affonso.foundryapparatus.core.model.StateEffects.Emitter> particles(ObjectReader r) {
         List<ObjectReader> emitters = r.objects("particles", false);
         if (emitters.size() > MAX_PARTICLE_EMITTERS) {
             r.domain("particles", emitters.size() + " emitters", "at most " + MAX_PARTICLE_EMITTERS);
         }
+        List<dev.affonso.foundryapparatus.core.model.StateEffects.Emitter> out = new ArrayList<>();
         for (ObjectReader p : emitters) {
             p.allow("particle", "states", "offset", "spread", "speed", "count", "interval_ticks");
-            p.identifier("particle", true);
-            operationalStates(p, "states", false);
-            vec3(p, "offset", false, -8, 8);
-            vec3(p, "spread", false, 0, 8);
-            p.number("speed", false, 0, 10);
-            p.integer("count", false, 1, 64);
-            p.integer("interval_ticks", false, 1, 72000);
+            Optional<Identifier> particle = p.identifier("particle", true);
+            Set<String> states = effectStates(p);
+            double[] offset = vec3(p, "offset", false, -8, 8).orElse(new double[] {dev.affonso.foundryapparatus.core.model.StateEffects.DEFAULT_OFFSET_X,
+                    dev.affonso.foundryapparatus.core.model.StateEffects.DEFAULT_OFFSET_Y, dev.affonso.foundryapparatus.core.model.StateEffects.DEFAULT_OFFSET_Z});
+            double d = dev.affonso.foundryapparatus.core.model.StateEffects.DEFAULT_SPREAD;
+            double[] spread = vec3(p, "spread", false, 0, 8).orElse(new double[] {d, d, d});
+            double speed = p.number("speed", false, 0, 10).orElse(dev.affonso.foundryapparatus.core.model.StateEffects.DEFAULT_SPEED);
+            int count = (int) p.integer("count", false, 1, 64).orElse(dev.affonso.foundryapparatus.core.model.StateEffects.DEFAULT_COUNT);
+            int interval = (int) p.integer("interval_ticks", false, 1, 72000).orElse(dev.affonso.foundryapparatus.core.model.StateEffects.DEFAULT_INTERVAL_TICKS);
             p.finish();
+            particle.ifPresent(id -> out.add(new dev.affonso.foundryapparatus.core.model.StateEffects.Emitter(id, states, offset[0], offset[1], offset[2],
+                    spread[0], spread[1], spread[2], speed, count, interval)));
         }
+        return out;
+    }
+
+    /** {@code states} of a particle emitter or the loop: the valid operational states named, or {@code running}. */
+    private Set<String> effectStates(ObjectReader r) {
+        operationalStates(r, "states", false);
+        Set<String> states = new java.util.LinkedHashSet<>();
+        for (String s : r.strings("states", false)) {
+            if (VisualDefinition.OPERATIONAL_STATES.contains(s)) {
+                states.add(s);
+            }
+        }
+        if (states.isEmpty() && r.raw("states").orElse(null) instanceof JsonArray a && a.elements().isEmpty()) {
+            r.domain("states", "[]", "at least one state (leave 'states' out for 'running')");
+        }
+        return states.isEmpty() && !r.has("states") ? dev.affonso.foundryapparatus.core.model.StateEffects.DEFAULT_STATES : states;
     }
 
     /** {@code visual.sounds}: a loop while in some states, and one-shot sounds per event. */
-    private void visualSounds(ObjectReader r) {
+    private dev.affonso.foundryapparatus.core.model.StateEffects visualSounds(ObjectReader r,
+            List<dev.affonso.foundryapparatus.core.model.StateEffects.Emitter> emitters) {
         Optional<JsonObject> o = r.object("sounds", false);
         if (o.isEmpty()) {
-            return;
+            return emitters.isEmpty() ? dev.affonso.foundryapparatus.core.model.StateEffects.NONE
+                    : new dev.affonso.foundryapparatus.core.model.StateEffects(emitters, Optional.empty(), Map.of());
         }
         ObjectReader s = r.child(o.get()).allow("loop", "events");
-        s.object("loop", false).map(s::child).ifPresent(loop -> {
+        Optional<dev.affonso.foundryapparatus.core.model.StateEffects.Loop> loopOut = s.object("loop", false).map(s::child).flatMap(loop -> {
             loop.allow("sound", "states", "volume", "pitch");
-            loop.identifier("sound", true);
-            operationalStates(loop, "states", false);
-            loop.number("volume", false, 0, 4);
-            loop.number("pitch", false, 0.5, 2);
+            Optional<Identifier> sound = loop.identifier("sound", true);
+            Set<String> states = effectStates(loop);
+            double volume = loop.number("volume", false, 0, 4).orElse(1);
+            double pitch = loop.number("pitch", false, 0.5, 2).orElse(1);
             loop.finish();
+            return sound.map(id -> new dev.affonso.foundryapparatus.core.model.StateEffects.Loop(id, states, volume, pitch));
         });
+        Map<String, Identifier> eventSounds = new java.util.TreeMap<>();
         s.object("events", false).ifPresent(events -> {
             ObjectReader er = s.child(events);
             for (String event : events.members().keySet()) {
@@ -547,35 +572,45 @@ public final class DefinitionReader {
                 if (!VISUAL_SOUND_EVENTS.contains(event)) {
                     er.domain(event, "'" + event + "'", "one of " + String.join(", ", VISUAL_SOUND_EVENTS));
                 }
-                er.identifier(event, true);
+                Optional<Identifier> sound = er.identifier(event, true);
+                if (VISUAL_SOUND_EVENTS.contains(event)) {
+                    sound.ifPresent(id -> eventSounds.put(event, id));
+                }
             }
             er.finish();
         });
         s.finish();
+        return new dev.affonso.foundryapparatus.core.model.StateEffects(emitters, loopOut, eventSounds);
     }
 
     /** {@code [x, y, z]}: three numbers between {@code min} and {@code max}. */
-    private static void vec3(ObjectReader r, String name, boolean required, double min, double max) {
+    private static Optional<double[]> vec3(ObjectReader r, String name, boolean required, double min, double max) {
         Optional<JsonValue> raw = r.raw(name);
         if (raw.isEmpty()) {
             if (required) {
                 r.array(name, true);
             }
-            return;
+            return Optional.empty();
         }
         if (!(raw.get() instanceof JsonArray a) || a.elements().size() != 3
                 || !a.elements().stream().allMatch(e -> e instanceof dev.affonso.foundryapparatus.core.json.JsonValue.JsonNumber)) {
             r.out().report(DiagnosticCodes.FA_SCH_002, raw.get().span(), Map.of("field", name, "expected", "[x, y, z] numbers"));
-            return;
+            return Optional.empty();
         }
+        double[] values = new double[3];
+        int i = 0;
+        boolean ok = true;
         for (JsonValue e : a.elements()) {
             double v = ((dev.affonso.foundryapparatus.core.json.JsonValue.JsonNumber) e).doubleValue();
             if (v < min || v > max) {
                 r.out().report(DiagnosticCodes.FA_SCH_004, e.span(), Map.of("field", name,
                         "value", ((dev.affonso.foundryapparatus.core.json.JsonValue.JsonNumber) e).lexeme(),
                         "constraint", "between " + (long) min + " and " + (long) max));
+                ok = false;
             }
+            values[i++] = v;
         }
+        return ok ? Optional.of(values) : Optional.empty();
     }
 
     /** A {@code {"id": ...}} or {@code {"tag": ...}} reference, with optional {@code components}/{@code strict} (predicate). */

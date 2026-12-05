@@ -177,7 +177,10 @@ public final class MultiblockControllerBlock extends SingleApparatusBlock {
     @Override
     @Nullable
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
-        return level.isClientSide() ? null : createTickerHelper(type, ApparatusBlockEntities.multiblock(), ApparatusHostBlockEntity::serverTick);
+        if (level.isClientSide()) {
+            return clientEffects ? createTickerHelper(type, ApparatusBlockEntities.multiblock(), ApparatusHostBlockEntity::clientTick) : null;
+        }
+        return createTickerHelper(type, ApparatusBlockEntities.multiblock(), ApparatusHostBlockEntity::serverTick);
     }
 
     @Override

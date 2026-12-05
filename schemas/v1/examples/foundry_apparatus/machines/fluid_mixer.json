@@ -102,6 +102,23 @@
         "model": "example:block/fluid_mixer_running",
         "light_level": 13
       }
+    },
+    "particles": [
+      {
+        "particle": "minecraft:smoke",
+        "offset": [0.5, 1.05, 0.5],
+        "spread": [0.15, 0, 0.15],
+        "interval_ticks": 8
+      }
+    ],
+    "sounds": {
+      "loop": {
+        "sound": "minecraft:block.furnace.fire_crackle",
+        "volume": 0.6
+      },
+      "events": {
+        "recipe_completed": "minecraft:block.lava.extinguish"
+      }
     }
   }
 }

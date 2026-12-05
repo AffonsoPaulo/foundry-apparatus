@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "id": "fatest:chime",
+  "type": "foundry_apparatus:machine_recipe",
+  "machines": [
+    "fatest:chime"
+  ],
+  "duration": 1,
+  "inputs": [
+    { "type": "foundry_apparatus:item", "id": "minecraft:cobblestone", "amount": 1 }
+  ],
+  "outputs": [
+    { "type": "foundry_apparatus:item", "id": "minecraft:stone", "amount": 1 }
+  ]
+}

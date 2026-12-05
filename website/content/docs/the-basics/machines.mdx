@@ -165,7 +165,7 @@ When a machine has states or animated parts, its block gets a `status` property 
 ### Moving parts, particles and sounds
 
 <Callout type="info">
-  Animated parts play with every drive. `skeletal`, `particles` and `sounds` are checked by the [validator](/docs/digging-deeper/commands#find-and-fix-problems) but not played yet; until they are, the validator reminds you with an informational [`FA-COMPAT-006`](/docs/errors/fa-compat-006) on each of them.
+  Animated parts, particles and sounds play. `skeletal` is checked by the [validator](/docs/digging-deeper/commands#find-and-fix-problems) but not played yet; until it is, the validator reminds you with an informational [`FA-COMPAT-006`](/docs/errors/fa-compat-006).
 </Callout>
 
 Four more fields bring a machine to life:
@@ -227,8 +227,12 @@ Four more fields bring a machine to life:
   - **What reaches players:** a machine whose parts only use `state` drives sends nothing extra; the block's look already tells players its state. With `progress`, `variable` or `event` drives, the server sends players near the machine the recipe progress, the variables the parts read and the events, but only when something changes: players' games carry the progress on by themselves while the recipe runs, so a machine working steadily sends almost nothing.
   - **Several animations on one part:** animations on different movements (turning around `y`, moving along `y`, growing...) all play together. When two animations move the part the same way, an `event` wins over a `state`, and a `state` wins over `progress` and `variable`.
 - **`skeletal`**: a model animated with [GeckoLib](https://modrinth.com/mod/geckolib), used when that mod is installed. Name the `model`, the `animations` file, which animation plays in each state (`states`) and on each event (`events`). Without GeckoLib, the machine uses its `fallback`: `static` (the normal model, the default) or `animated_parts`. When GeckoLib is not installed, the validator tells you so with a warning ([`FA-COMPAT-001`](/docs/errors/fa-compat-001)), so you know the fallback is what players will see.
-- **`particles`**: up to 16 emitters, each with a `particle`, the `states` it plays in, where it starts (`offset`, in blocks from the machine's corner), how far around that it spreads (`spread`), and `count` particles every `interval_ticks`.
-- **`sounds`**: a `loop` that plays while the machine is in some `states` (with `volume` and `pitch`), and one-shot sounds per event: `placed`, `broken`, `formed`, `disassembled`, `recipe_started`, `recipe_completed` and `errored`.
+- **`particles`**: up to 16 emitters, each with a `particle`, the `states` it plays in (default `running`), where it starts (`offset`, in blocks from the machine's corner, default the middle of the top: `[0.5, 1, 0.5]`), how far around that it spreads (`spread`, default `0.25` each way), how fast they fly off (`speed`, default `0.02`), and `count` particles (default `1`) every `interval_ticks` (default `5`). The offset and spread turn with the machine's facing. Only simple particles work here (smoke, flame, bubbles...); particles that need extra data, such as coloured dust, are skipped.
+- **`sounds`**: a `loop` that plays while the machine is in some `states` (default `running`, with `volume` and `pitch`, both default `1`), and one-shot sounds per event: `placed`, `broken`, `formed`, `disassembled`, `recipe_started`, `recipe_completed` and `errored`. Any sound works: the game's, another mod's, or one your pack declares in its `sounds.json`.
+- **Who makes them:**
+  - Particles and the loop are made by each player's own game, from the state the block shows, so they cost no network traffic. Particles follow the player's `visuals` options: how far away they still appear, a density multiplier and a cap of particles per second. The loop stops by itself when the state changes, the machine is broken or the player walks out of hearing range.
+  - Event sounds are played by the server. The same event sound plays at most once every 4 ticks per machine, so a machine finishing a recipe every tick doesn't flood players with sounds.
+  - Item machines, multiblocks without a controller, and pack blocks and items have no machine block to play from: the validator refuses `particles` and `sounds` there ([`FA-SCH-004`](/docs/errors/fa-sch-004)).
 
 The validator checks the shapes and ranges, that every state is one of `idle`, `running`, `paused` or `errored`, and that a `variable` drive names a number variable of the machine ([`FA-REF-001`](/docs/errors/fa-ref-001) suggests the closest name).
 

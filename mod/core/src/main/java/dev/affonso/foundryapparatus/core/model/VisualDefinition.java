@@ -16,10 +16,17 @@ import java.util.OptionalInt;
  * @param assetReferences every model/texture identifier with its location, in source order
  * @param animated whether animated parts, skeletal animation, particles or sounds are declared (phase-gated)
  * @param animatedParts the {@code animated_parts}, in declaration order
+ * @param effects particles and sounds by state and event
  */
 public record VisualDefinition(Optional<Identifier> model, Optional<Identifier> texture, Map<String, StateVisual> states,
         List<AssetReference> assetReferences, boolean animated, FormedProperties formedProperties, List<VariableUse> variableUses,
-        List<AnimatedPartSpec> animatedParts) {
+        List<AnimatedPartSpec> animatedParts, StateEffects effects) {
+
+    public VisualDefinition(Optional<Identifier> model, Optional<Identifier> texture, Map<String, StateVisual> states,
+            List<AssetReference> assetReferences, boolean animated, FormedProperties formedProperties, List<VariableUse> variableUses,
+            List<AnimatedPartSpec> animatedParts) {
+        this(model, texture, states, assetReferences, animated, formedProperties, variableUses, animatedParts, StateEffects.NONE);
+    }
 
     public VisualDefinition(Optional<Identifier> model, Optional<Identifier> texture, Map<String, StateVisual> states,
             List<AssetReference> assetReferences, boolean animated, FormedProperties formedProperties, List<VariableUse> variableUses) {
@@ -75,6 +82,7 @@ public record VisualDefinition(Optional<Identifier> model, Optional<Identifier> 
         assetReferences = List.copyOf(assetReferences);
         variableUses = List.copyOf(variableUses);
         animatedParts = List.copyOf(animatedParts);
+        effects = effects == null ? StateEffects.NONE : effects;
     }
 
     /** True when the block changes with its operational state (the block then carries a {@code status} property). */
@@ -83,10 +91,10 @@ public record VisualDefinition(Optional<Identifier> model, Optional<Identifier> 
     }
 
     /**
-     * Whether the block carries the {@code status} property: it has per-state looks, or animated parts (whose state drives
-     * read it on the client). States without a look of their own show the base model.
+     * Whether the block carries the {@code status} property: it has per-state looks, animated parts, state particles or a
+     * looping sound (all read it on the client). States without a look of their own show the base model.
      */
     public boolean showsStatus() {
-        return hasOperationalStates() || !animatedParts.isEmpty();
+        return hasOperationalStates() || !animatedParts.isEmpty() || effects.clientSide();
     }
 }
