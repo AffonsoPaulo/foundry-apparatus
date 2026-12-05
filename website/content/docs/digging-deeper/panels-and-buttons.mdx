@@ -96,6 +96,47 @@ For full control, use `anchor` instead of `placement`. It attaches the panel to 
 
 A panel has either `placement` or `anchor`, never both. Panels cannot be anchored in a circle (A to B and B to A): the validator tells you if they are.
 
+### Windows the player can move
+
+Any panel can be a window, like Mekanism's configuration windows: it gets a title bar along its top, and the player drags it by that bar wherever they like, even outside your screen. The easy way is one line:
+
+```json
+{
+  "id": "sides",
+  "show": "toggle",
+  "placement": "content",
+  "window": true
+}
+```
+
+That window can be dragged and has a close button (×) at the right of its title bar. For every piece, use an object instead:
+
+```json
+"window": {
+  "title": "Items Config",
+  "movable": true,
+  "close_button": true,
+  "pin_button": true,
+  "open_animation": "expand"
+}
+```
+
+| Field | What it does | Default |
+| --- | --- | --- |
+| `movable` | Dragged by its title bar | `true` |
+| `title` | Text centred on the title bar; a translation key or plain text | none |
+| `close_button` | A × button that closes it | `true` when the panel opens from a button |
+| `pin_button` | A pin: a pinned window stays open when others open, and opens again the next time the screen opens | `false` |
+| `open_animation` | `expand` grows the window out of the button that opened it, like Thermal; `instant` just shows it | `instant` |
+
+A few things to know:
+
+- The title bar is the top 12 pixels of the panel, so leave that strip free of widgets.
+- Where the player leaves a window is remembered on their own computer (`config/foundry_apparatus-windows.txt`), per machine and per window, never on the server.
+- A window always stays on the screen. One bigger than the screen keeps its title bar reachable, so it can always be dragged back.
+- Windows may overlap; clicking one brings it to the front. Slots and gauges move with their window, and item lists such as JEI move out of its way.
+- A window cannot be closed or pinned when the panel is always shown, and a panel drawn under the main panel (`style.depth: "below"`) cannot be a window; the validator reports both.
+
 ## Buttons
 
 Buttons are widgets, so you can put them anywhere: in the main window or in any panel.

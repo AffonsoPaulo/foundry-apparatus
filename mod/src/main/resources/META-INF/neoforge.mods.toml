@@ -3,6 +3,10 @@ loaderVersion = "[1,)"
 license = "${license}"
 issueTrackerURL = "https://github.com/AffonsoPaulo/foundry-apparatus/issues"
 
+# Lets windows the player drags move their slots on the client (Slot.x / Slot.y).
+[[accessTransformers]]
+file = "META-INF/accesstransformer.cfg"
+
 [[mods]]
 modId = "${id}"
 version = "${version}"

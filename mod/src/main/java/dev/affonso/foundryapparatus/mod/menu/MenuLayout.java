@@ -129,10 +129,27 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
      * An extra panel, placed in main-panel coordinates: toggled by a button or always shown, hanging from another panel
      * ({@code parent}, {@code -1} for the main panel) whose visibility it follows.
      */
-    public record Panel(int x, int y, int width, int height, boolean toggle, int parent, Optional<ResourceLocation> background, int style) {
+    public record Panel(int x, int y, int width, int height, boolean toggle, int parent, Optional<ResourceLocation> background, int style,
+            String id, int window, String title) {
+
+        /** {@link #window} bits. */
+        public static final int WINDOW = 1, MOVABLE = 2, CLOSE = 4, PIN = 8, EXPAND = 16;
 
         public Panel(int x, int y, int width, int height, boolean toggle, int parent, Optional<ResourceLocation> background) {
             this(x, y, width, height, toggle, parent, background, -1);
+        }
+
+        public Panel(int x, int y, int width, int height, boolean toggle, int parent, Optional<ResourceLocation> background, int style) {
+            this(x, y, width, height, toggle, parent, background, style, "", 0, "");
+        }
+
+        public boolean has(int bit) {
+            return (window & bit) != 0;
+        }
+
+        static int flags(Optional<GuiLayoutDefinition.GuiPanelDefinition.Window> window) {
+            return window.map(w -> WINDOW | (w.movable() ? MOVABLE : 0) | (w.closeButton() ? CLOSE : 0) | (w.pinButton() ? PIN : 0)
+                    | (w.expand() ? EXPAND : 0)).orElse(0);
         }
     }
 
@@ -271,8 +288,11 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
             }
             panelIndex.putIfAbsent(p.id(), p.index());
             Optional<ResourceLocation> background = gui.panels().get(p.index()).backgroundTexture().map(MenuLayout::location);
+            var def = gui.panels().get(p.index());
             panels.add(new Panel(position(p.rect().x()), position(p.rect().y()), clamp(p.rect().width()), clamp(p.rect().height()),
-                    p.toggle(), p.parent() < MAX_PANELS ? p.parent() : -1, background, intern.apply(gui.panels().get(p.index()).style())));
+                    p.toggle(), p.parent() < MAX_PANELS ? p.parent() : -1, background, intern.apply(def.style()), truncate(def.id(), MAX_STRING),
+                    Panel.flags(def.window()), truncate(def.window().map(GuiLayoutDefinition.GuiPanelDefinition.Window::title).orElse(""),
+                            MAX_TOOLTIP)));
         }
         List<String> configurable = storages.stream().map(StorageInfo::id).toList();
         Map<String, Integer> nextSlot = new HashMap<>();
@@ -519,6 +539,9 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
             buf.writeVarInt(p.parent());
             buf.writeOptional(p.background(), FriendlyByteBuf::writeResourceLocation);
             buf.writeVarInt(p.style());
+            buf.writeUtf(p.id(), MAX_STRING);
+            buf.writeVarInt(p.window());
+            buf.writeUtf(p.title(), MAX_TOOLTIP);
         }
         buf.writeUtf(layout.theme, MAX_STRING);
         buf.writeVarInt(layout.styles.size());
@@ -595,8 +618,12 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
             int parent = buf.readVarInt();
             Optional<ResourceLocation> bg = buf.readOptional(FriendlyByteBuf::readResourceLocation);
             int style = buf.readVarInt();
+            String panelId = buf.readUtf(MAX_STRING);
+            int window = buf.readVarInt() & 31;
+            String title = buf.readUtf(MAX_TOOLTIP);
             // A panel can only hang from the main panel or another panel index that exists.
-            panels.add(new Panel(x, y, w, h, toggle, parent >= 0 && parent < panelCount && parent != i ? parent : -1, bg, style));
+            panels.add(new Panel(x, y, w, h, toggle, parent >= 0 && parent < panelCount && parent != i ? parent : -1, bg, style, panelId,
+                    window, title));
         }
         String theme = buf.readUtf(MAX_STRING);
         int styleCount = buf.readVarInt();
@@ -620,7 +647,7 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
         List<Panel> checked = new ArrayList<>(panelCount);
         for (Panel p : panels) {
             checked.add(new Panel(p.x(), p.y(), p.width(), p.height(), p.toggle(), p.parent(), p.background(),
-                    p.style() >= 0 && p.style() < styleCount ? p.style() : -1));
+                    p.style() >= 0 && p.style() < styleCount ? p.style() : -1, p.id(), p.window(), p.title()));
         }
         panels = checked;
         int colorCount = buf.readVarInt();

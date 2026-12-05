@@ -68,6 +68,16 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
     private final ThemeColors colors;
     /** Per panel: drawn under the main panel. */
     private final boolean[] below;
+    /** Per panel: the button it last opened from and when, for the growing opening ({@code open_animation: expand}). */
+    private final GuiGeometry.Rect[] openedFrom;
+    private final long[] openedAt;
+    private static final long OPEN_NANOS = 150_000_000L;
+    /** The widgets where their panels are now (moved with dragged windows); rebuilt when a window moves. */
+    private List<MenuLayout.Widget> placedWidgets;
+    /** The window being dragged, and where in its title bar it was grabbed. */
+    private int dragging = -1;
+    private int grabX;
+    private int grabY;
 
     public RuntimeScreen(RuntimeMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
@@ -87,7 +97,20 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
             placed.add(new GuiGeometry.PlacedPanel(i, "", new GuiGeometry.Rect(p.x(), p.y(), p.width(), p.height()), p.toggle(), p.parent()));
             panelBackgrounds.add(p.background().flatMap(RuntimeScreen::background));
         }
-        this.panels = new PanelState(placed);
+        boolean[] movable = new boolean[layout.panels().size()];
+        for (int i = 0; i < movable.length; i++) {
+            movable[i] = layout.panels().get(i).has(MenuLayout.Panel.MOVABLE);
+        }
+        this.panels = new PanelState(placed, movable);
+        this.openedFrom = new GuiGeometry.Rect[layout.panels().size()];
+        this.openedAt = new long[layout.panels().size()];
+        for (int i = 0; i < movable.length; i++) {
+            String key = windowKey(i);
+            if (layout.panels().get(i).has(MenuLayout.Panel.WINDOW)) {
+                int index = i;
+                Windows.memory().get(key).ifPresent(m -> panels.restore(index, m));
+            }
+        }
         this.inventory = layout.widgets().stream().filter(w -> w.kind() == MenuLayout.Kind.PLAYER_INVENTORY).findFirst();
         this.selectedStorage = layout.storages().isEmpty() ? "" : layout.storages().get(0).id();
         this.grouping = SideGrouping.parse(layout.sideConfigGroup());
@@ -118,11 +141,167 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
         return Optional.of(new Background(texture, width, height));
     }
 
+    // ---------------------------------------------------------------------------------------------- windows
+
+    private String windowKey(int panel) {
+        return dev.affonso.foundryapparatus.core.runtime.gui.WindowMemory.key(menu.machineId().toString(), menu.layout().panels().get(panel).id());
+    }
+
+    /** The screen, in main-panel coordinates: windows are kept inside it. */
+    private GuiGeometry.Rect screenRect() {
+        return new GuiGeometry.Rect(-leftPos, -topPos, width, height);
+    }
+
+    /** The widgets where their panels are now. */
+    private List<MenuLayout.Widget> widgets() {
+        if (placedWidgets == null) {
+            List<MenuLayout.Widget> moved = new ArrayList<>();
+            for (MenuLayout.Widget w : widgets()) {
+                int[] o = w.layer() >= 0 ? panels.offset(w.layer()) : new int[] {0, 0};
+                moved.add(o[0] == 0 && o[1] == 0 ? w : new MenuLayout.Widget(w.kind(), w.x() + o[0], w.y() + o[1], w.width(), w.height(),
+                        w.storage(), w.direction(), w.slot(), w.limit(), w.layer(), w.target(), w.icon(), w.tooltip(), w.style()));
+            }
+            placedWidgets = moved;
+            panelOptions.clear();
+        }
+        return placedWidgets;
+    }
+
+    /** After a window moved: widgets and slots follow their panel. */
+    private void refreshPositions() {
+        placedWidgets = null;
+        if (slotBase == null) {
+            slotBase = new int[menu.slots.size()][];
+            for (int i = 0; i < menu.slots.size(); i++) {
+                net.minecraft.world.inventory.Slot slot = menu.slots.get(i);
+                slotBase[i] = new int[] {slot.x, slot.y};
+            }
+        }
+        for (int i = 0; i < menu.slots.size() && i < slotBase.length; i++) {
+            net.minecraft.world.inventory.Slot slot = menu.slots.get(i);
+            if (slot instanceof RuntimeMenu.LayeredSlot layered && layered.layer() >= 0) {
+                int[] o = panels.offset(layered.layer());
+                slot.x = slotBase[i][0] + o[0];
+                slot.y = slotBase[i][1] + o[1];
+            }
+        }
+    }
+
+    private int[][] slotBase;
+
+    @Override
+    protected void init() {
+        super.init();
+        panels.clampAll(screenRect());
+        refreshPositions();
+    }
+
+    @Override
+    public void removed() {
+        super.removed();
+        for (int i = 0; i < menu.layout().panels().size(); i++) {
+            if (menu.layout().panels().get(i).has(MenuLayout.Panel.WINDOW)) {
+                Windows.memory().put(windowKey(i), panels.memory(i));
+            }
+        }
+        Windows.save();
+    }
+
+    /** Fraction of the opening still to grow (0 when done or not animated). */
+    private float opening(int panel) {
+        if (panel < 0 || openedFrom[panel] == null) {
+            return 0f;
+        }
+        long elapsed = System.nanoTime() - openedAt[panel];
+        if (elapsed >= OPEN_NANOS) {
+            openedFrom[panel] = null;
+            return 0f;
+        }
+        return 1f - elapsed / (float) OPEN_NANOS;
+    }
+
+    /** Opens or toggles a panel from a button; an {@code expand} window remembers the button to grow out of it. */
+    private void openFrom(int target, MenuLayout.Widget button, boolean toggle) {
+        boolean wasOpen = panels.isOpen(target);
+        if (toggle) {
+            panels.toggle(target);
+        } else {
+            panels.open(target);
+        }
+        if (!wasOpen && panels.isOpen(target) && target < openedFrom.length
+                && menu.layout().panels().get(target).has(MenuLayout.Panel.EXPAND)) {
+            openedFrom[target] = new GuiGeometry.Rect(button.x(), button.y(), button.width(), button.height());
+            openedAt[target] = System.nanoTime();
+        }
+    }
+
+    /** The close (0) or pin (1) button of a window's title bar under the point, or {@code -1}. */
+    private int titleButtonAt(int panel, double x, double y) {
+        MenuLayout.Panel p = menu.layout().panels().get(panel);
+        GuiGeometry.Rect r = panels.rect(panel);
+        int bx = r.x() + r.width() - 11;
+        for (int b = 0; b < 2; b++) {
+            boolean present = b == 0 ? p.has(MenuLayout.Panel.CLOSE) : p.has(MenuLayout.Panel.PIN);
+            if (!present) {
+                continue;
+            }
+            if (x >= bx && x < bx + 9 && y >= r.y() + 2 && y < r.y() + 11) {
+                return b;
+            }
+            bx -= 10;
+        }
+        return -1;
+    }
+
+    /** A window's title bar: its title, and the close and pin buttons at the right. */
+    private void drawTitleBar(GuiGraphics graphics, int panel, int mouseX, int mouseY) {
+        MenuLayout.Panel p = menu.layout().panels().get(panel);
+        GuiGeometry.Rect r = panels.rect(panel);
+        int x = leftPos + r.x();
+        int y = topPos + r.y();
+        graphics.fill(x + 2, y + PanelState.TITLE_BAR, x + r.width() - 2, y + PanelState.TITLE_BAR + 1, 0x40000000);
+        if (!p.title().isEmpty()) {
+            String title = font.plainSubstrByWidth(Component.translatableWithFallback(p.title(), p.title()).getString(), r.width() - 30);
+            graphics.drawString(font, title, x + (r.width() - font.width(title)) / 2, y + 3, colors.title(), false);
+        }
+        int bx = r.x() + r.width() - 11;
+        for (int b = 0; b < 2; b++) {
+            boolean present = b == 0 ? p.has(MenuLayout.Panel.CLOSE) : p.has(MenuLayout.Panel.PIN);
+            if (!present) {
+                continue;
+            }
+            boolean hover = titleButtonAt(panel, mouseX - leftPos, mouseY - topPos) == b;
+            boolean on = b == 1 && panels.pinned(panel);
+            String glyph = b == 0 ? "\u00d7" : on ? "\u25cf" : "\u25cb";
+            graphics.drawString(font, glyph, leftPos + bx + (9 - font.width(glyph)) / 2, y + 2, hover ? 0xFFFFFFFF : colors.title(), hover);
+            bx -= 10;
+        }
+    }
+
+    @Override
+    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
+        if (dragging >= 0) {
+            panels.moveTo(dragging, (int) (mouseX - leftPos) - grabX, (int) (mouseY - topPos) - grabY, screenRect());
+            refreshPositions();
+            return true;
+        }
+        return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
+    }
+
+    @Override
+    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        if (dragging >= 0) {
+            dragging = -1;
+            return true;
+        }
+        return super.mouseReleased(mouseX, mouseY, button);
+    }
+
     // ---------------------------------------------------------------------------------------------- layers
 
     /** Whether something on {@code layer} at {@code area} (main-panel coordinates) is showing: its panel is, and nothing covers it. */
     private boolean shown(int layer, GuiGeometry.Rect area) {
-        return panels.visible(layer) && !covered(area, layer);
+        return panels.visible(layer) && opening(layer) == 0f && !covered(area, layer);
     }
 
     /** Whether the panel is drawn under the main panel ({@code style.depth: below}). */
@@ -138,11 +317,14 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
         if (below(layer) && mainRect.intersects(area)) {
             return true;
         }
-        for (int i = 0; i < panels.panels().size(); i++) {
-            if (i == layer || !panels.visible(i) || !panels.panels().get(i).rect().intersects(area)) {
+        List<Integer> order = panels.order();
+        int at = order.indexOf(layer);
+        for (int k = 0; k < order.size(); k++) {
+            int i = order.get(k);
+            if (i == layer || !panels.visible(i) || !panels.rect(i).intersects(area)) {
                 continue;
             }
-            boolean over = layer == PanelState.MAIN ? !below(i) : below(layer) ? !below(i) || i > layer : !below(i) && i > layer;
+            boolean over = layer == PanelState.MAIN ? !below(i) : below(layer) ? !below(i) || k > at : !below(i) && k > at;
             if (over) {
                 return true;
             }
@@ -158,16 +340,19 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
     private int layerAt(double mouseX, double mouseY) {
         double x = mouseX - leftPos;
         double y = mouseY - topPos;
-        for (int i = panels.panels().size() - 1; i >= 0; i--) {
-            if (!below(i) && panels.visible(i) && panels.panels().get(i).rect().contains(x, y)) {
+        List<Integer> order = panels.order();
+        for (int k = order.size() - 1; k >= 0; k--) {
+            int i = order.get(k);
+            if (!below(i) && panels.visible(i) && panels.rect(i).contains(x, y)) {
                 return i;
             }
         }
         if (mainRect.contains(x, y)) {
             return PanelState.MAIN;
         }
-        for (int i = panels.panels().size() - 1; i >= 0; i--) {
-            if (below(i) && panels.visible(i) && panels.panels().get(i).rect().contains(x, y)) {
+        for (int k = order.size() - 1; k >= 0; k--) {
+            int i = order.get(k);
+            if (below(i) && panels.visible(i) && panels.rect(i).contains(x, y)) {
                 return i;
             }
         }
@@ -182,7 +367,7 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
         }
         double x = mouseX - leftPos;
         double y = mouseY - topPos;
-        return menu.layout().widgets().stream().filter(w -> w.layer() == layer)
+        return widgets().stream().filter(w -> w.layer() == layer)
                 .filter(w -> x >= w.x() && y >= w.y() && x < w.x() + w.width() && y < w.y() + w.height()).toList();
     }
 
@@ -238,6 +423,30 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
      */
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        int layer = layerAt(mouseX, mouseY);
+        if (layer >= 0 && button == 0 && menu.layout().panels().get(layer).has(MenuLayout.Panel.WINDOW)) {
+            double x = mouseX - leftPos;
+            double y = mouseY - topPos;
+            int titleButton = titleButtonAt(layer, x, y);
+            if (titleButton == 0) {
+                panels.close(layer);
+                sound();
+                return true;
+            }
+            if (titleButton == 1) {
+                panels.setPinned(layer, !panels.pinned(layer));
+                sound();
+                return true;
+            }
+            panels.raise(layer);
+            if (panels.onTitleBar(layer, x, y)) {
+                GuiGeometry.Rect r = panels.rect(layer);
+                dragging = layer;
+                grabX = (int) x - r.x();
+                grabY = (int) y - r.y();
+                return true;
+            }
+        }
         if (button == 0 || button == 1) {
             for (MenuLayout.Widget w : widgetsAt(mouseX, mouseY)) {
                 if (click(w, mouseX - leftPos, mouseY - topPos, button)) {
@@ -264,7 +473,7 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
                 return true;
             }
             case PANEL_BUTTON -> {
-                panels.toggle(w.target());
+                openFrom(w.target(), w, true);
                 sound();
                 return true;
             }
@@ -273,7 +482,7 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
                     panels.toggle(w.target());
                 } else {
                     selectedStorage = w.storage();
-                    panels.open(w.target());
+                    openFrom(w.target(), w, false);
                 }
                 sound();
                 return true;
@@ -424,7 +633,7 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
         double x = mouseX - leftPos;
         double y = mouseY - topPos;
         int layer = layerAt(mouseX, mouseY);
-        return menu.layout().widgets().stream()
+        return widgets().stream()
                 .filter(w -> w.kind() == MenuLayout.Kind.SIDE_CONFIG_PANEL && w.layer() == layer && shown(w))
                 .filter(w -> SidePanel.onHeading(x, y, w.x(), w.y(), w.width())).findFirst();
     }
@@ -666,14 +875,28 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
 
     /** Draws the visible panels under the main panel ({@code under}) or over it, in declared order. */
     private void drawPanels(GuiGraphics graphics, boolean under, int mouseX, int mouseY) {
-        for (int i = 0; i < panels.panels().size(); i++) {
+        for (int i : panels.order()) {
             if (!panels.visible(i) || below(i) != under) {
                 continue;
             }
-            GuiGeometry.Rect r = panels.panels().get(i).rect();
+            GuiGeometry.Rect r = panels.rect(i);
+            float grow = opening(i);
+            if (grow > 0f) {
+                // grows out of the button that opened it; the contents appear once it is fully open
+                GuiGeometry.Rect from = openedFrom[i];
+                int x = Math.round(r.x() + (from.x() - r.x()) * grow);
+                int y = Math.round(r.y() + (from.y() - r.y()) * grow);
+                int w = Math.max(4, Math.round(r.width() + (from.width() - r.width()) * grow));
+                int h = Math.max(4, Math.round(r.height() + (from.height() - r.height()) * grow));
+                drawBackground(graphics, Optional.empty(), menu.layout().style(menu.layout().panels().get(i).style()), leftPos + x, topPos + y, w, h);
+                continue;
+            }
             Optional<Background> background = panelBackgrounds.get(i);
             drawBackground(graphics, background, menu.layout().style(menu.layout().panels().get(i).style()), leftPos + r.x(), topPos + r.y(),
                     r.width(), r.height());
+            if (menu.layout().panels().get(i).has(MenuLayout.Panel.WINDOW)) {
+                drawTitleBar(graphics, i, mouseX, mouseY);
+            }
             drawWidgets(graphics, i, background.isPresent(), mouseX, mouseY);
         }
     }
@@ -726,7 +949,7 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
             }
         }
         if (storage.isEmpty()) {
-            boolean configuring = menu.layout().widgets().stream().anyMatch(w -> w.kind() == MenuLayout.Kind.SIDE_CONFIG_PANEL && shown(w));
+            boolean configuring = widgets().stream().anyMatch(w -> w.kind() == MenuLayout.Kind.SIDE_CONFIG_PANEL && shown(w));
             storage = configuring ? selectedStorage : "";
         }
         java.util.Set<String> ids = new java.util.HashSet<>();
@@ -752,7 +975,7 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
     }
 
     private void drawWidgets(GuiGraphics graphics, int layer, boolean textured, int mouseX, int mouseY) {
-        for (MenuLayout.Widget w : menu.layout().widgets()) {
+        for (MenuLayout.Widget w : widgets()) {
             if (w.layer() != layer) {
                 continue;
             }
@@ -1093,7 +1316,7 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
         List<Component> lines = new ArrayList<>();
         lines.add(Component.translatable("gui.foundry_apparatus.gauge.xp", number(g.amount()), number(g.capacity())));
         if (menu.getCarried().isEmpty()) {
-            MenuLayout.Widget w = menu.layout().widgets().stream()
+            MenuLayout.Widget w = widgets().stream()
                     .filter(x -> x.kind() == MenuLayout.Kind.RESOURCE_GAUGE && x.storage().equals(g.storage())).findFirst().orElse(null);
             if (w != null && w.target() > 0) {
                 boolean in = (w.target() & MenuLayout.XP_DEPOSIT) != 0;

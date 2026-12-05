@@ -716,7 +716,7 @@ public final class DefinitionReader {
     }
 
     private Optional<GuiPanelDefinition> guiPanel(ObjectReader p, Set<String> widgetIds, Set<String> panelIds) {
-        p.allow("id", "show", "placement", "anchor", "width", "height", "background_texture", "style", "widgets");
+        p.allow("id", "show", "placement", "anchor", "width", "height", "background_texture", "style", "widgets", "window");
         Optional<String> id = p.localName("id", true);
         GuiPanelDefinition.Show show = p.enumValue("show", false, List.of("always", "toggle"))
                 .map(v -> GuiPanelDefinition.Show.valueOf(v.toUpperCase(Locale.ROOT))).orElse(GuiPanelDefinition.Show.TOGGLE);
@@ -728,6 +728,10 @@ public final class DefinitionReader {
         Optional<Identifier> background = p.identifier("background_texture", false);
         Optional<WidgetStyle> style = p.object("style", false).map(o -> widgetStyle(o, "panel"));
         List<GuiWidgetDefinition> widgets = guiWidgets(p, widgetIds, false);
+        Optional<GuiPanelDefinition.Window> window = panelWindow(p, show);
+        if (window.isPresent() && style.flatMap(WidgetStyle::depth).map(d -> d.name().equals("BELOW")).orElse(false)) {
+            p.domain("window", "a window", "no window on a panel drawn under the main panel (style.depth 'below'): it could not be grabbed");
+        }
         if (p.has("placement") && p.has("anchor")) {
             p.domain("anchor", "'anchor' (with 'placement' also set)", "either 'placement' (easy) or 'anchor' (advanced), not both");
         } else if (!p.has("placement") && !p.has("anchor")) {
@@ -760,7 +764,45 @@ public final class DefinitionReader {
         return Optional.of(new GuiPanelDefinition(id.get(), show, placement.filter(x -> !p.has("anchor")), anchor,
                 width.isPresent() ? OptionalInt.of((int) width.getAsLong()) : OptionalInt.empty(),
                 height.isPresent() ? OptionalInt.of((int) height.getAsLong()) : OptionalInt.empty(), background, style, widgets,
-                p.object().span()));
+                window, p.object().span()));
+    }
+
+    /** {@code "window": true} (easy: a movable window with a close button) or an object with every piece. */
+    private Optional<GuiPanelDefinition.Window> panelWindow(ObjectReader p, GuiPanelDefinition.Show show) {
+        Optional<JsonValue> raw = p.raw("window");
+        if (raw.isEmpty()) {
+            return Optional.empty();
+        }
+        boolean toggled = show == GuiPanelDefinition.Show.TOGGLE;
+        if (raw.get() instanceof JsonValue.JsonBoolean b) {
+            return b.value() ? Optional.of(new GuiPanelDefinition.Window(true, "", toggled, false, false)) : Optional.empty();
+        }
+        Optional<JsonObject> w = p.object("window", false);
+        if (w.isEmpty()) {
+            return Optional.empty();
+        }
+        ObjectReader o = ctx.reader(w.get());
+        o.allow("movable", "title", "close_button", "pin_button", "open_animation");
+        boolean movable = o.bool("movable", true);
+        String title = o.string("title", false).orElse("");
+        boolean close = o.bool("close_button", toggled);
+        boolean pin = o.bool("pin_button", false);
+        boolean expand = o.enumValue("open_animation", false, List.of("instant", "expand")).map("expand"::equals).orElse(false);
+        o.finish();
+        if (!toggled) {
+            for (String field : List.of("close_button", "pin_button")) {
+                if (o.raw(field).orElse(null) instanceof JsonValue.JsonBoolean v && v.value()) {
+                    o.domain(field, "true", "false on a panel that is always shown: it cannot be closed or pinned");
+                }
+            }
+            if (expand) {
+                o.domain("open_animation", "'expand'", "'instant' on a panel that is always shown: it never opens");
+            }
+            close = false;
+            pin = false;
+            expand = false;
+        }
+        return Optional.of(new GuiPanelDefinition.Window(movable, title, close, pin, expand));
     }
 
     private static final Set<String> HIGHLIGHTED = Set.of("foundry_apparatus:item_slot", "foundry_apparatus:resource_gauge");

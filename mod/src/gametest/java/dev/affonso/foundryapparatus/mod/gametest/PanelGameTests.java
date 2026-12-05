@@ -163,4 +163,27 @@ public final class PanelGameTests {
         helper.assertTrue(free.equals("c=letter;l=free;s=0;i=square;p=18,18,54,36,0,18,36,18,18,0,18,36"), "free layout encoded: " + free);
         helper.succeed();
     }
+
+    /** A window's id, pieces and title reach the client, so it can be dragged and remembered (T055). */
+    @GameTest(template = "empty_3x3x3")
+    public static void windowsReachTheClient(GameTestHelper helper) {
+        SingleApparatusBlockEntity box = machine(helper, "fatest:options_box");
+        MenuLayout layout = RuntimeMenu.server(24, player(helper).getInventory(), box).orElseThrow().layout();
+        io.netty.buffer.ByteBuf raw = io.netty.buffer.Unpooled.buffer();
+        net.minecraft.network.FriendlyByteBuf wire = new net.minecraft.network.FriendlyByteBuf(raw);
+        MenuLayout.CODEC.encode(wire, layout);
+        MenuLayout decoded = MenuLayout.CODEC.decode(wire);
+        raw.release();
+        MenuLayout.Panel window = decoded.panels().get(0);
+        helper.assertTrue(window.id().equals("config") && window.title().equals("Config"), "id and title: " + window);
+        helper.assertTrue(window.has(MenuLayout.Panel.WINDOW) && window.has(MenuLayout.Panel.MOVABLE) && window.has(MenuLayout.Panel.CLOSE)
+                && window.has(MenuLayout.Panel.PIN) && window.has(MenuLayout.Panel.EXPAND), "every piece: " + window.window());
+        helper.assertTrue(decoded.widgets().stream().anyMatch(w -> w.kind() == MenuLayout.Kind.ITEM_SLOT && w.layer() == 0),
+                "the window's slot is on its layer, so it moves with it");
+        net.minecraft.world.inventory.Slot slot = new net.minecraft.world.inventory.Slot(new net.minecraft.world.SimpleContainer(1), 0, 1, 2);
+        slot.x = 40; // the access transformer opens Slot.x/y: a dragged window moves its slots
+        slot.y = 50;
+        helper.assertTrue(slot.x == 40 && slot.y == 50, "slots can be moved");
+        helper.succeed();
+    }
 }

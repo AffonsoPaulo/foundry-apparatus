@@ -4,8 +4,23 @@
   "width": 176,
   "height": 166,
   "widgets": [
-    { "id": "inv", "type": "foundry_apparatus:player_inventory", "x": 7, "y": 83, "width": 162, "height": 76 },
-    { "id": "slot", "type": "foundry_apparatus:item_slot", "x": 20, "y": 30, "width": 18, "height": 18, "target_binding": "input" },
+    {
+      "id": "inv",
+      "type": "foundry_apparatus:player_inventory",
+      "x": 7,
+      "y": 83,
+      "width": 162,
+      "height": 76
+    },
+    {
+      "id": "slot",
+      "type": "foundry_apparatus:item_slot",
+      "x": 20,
+      "y": 30,
+      "width": 18,
+      "height": 18,
+      "target_binding": "input"
+    },
     {
       "id": "faces",
       "type": "foundry_apparatus:side_config_panel",
@@ -13,7 +28,37 @@
       "y": 4,
       "width": 72,
       "height": 76,
-      "params": { "face_content": "machine_face", "layout": "cross", "indicator": "square", "title": "Items Config", "auto_buttons": "none" }
+      "params": {
+        "face_content": "machine_face",
+        "layout": "cross",
+        "indicator": "square",
+        "title": "Items Config",
+        "auto_buttons": "none"
+      }
+    }
+  ],
+  "panels": [
+    {
+      "id": "config",
+      "placement": "right",
+      "width": 60,
+      "height": 40,
+      "window": {
+        "title": "Config",
+        "pin_button": true,
+        "open_animation": "expand"
+      },
+      "widgets": [
+        {
+          "id": "cfg_slot",
+          "type": "foundry_apparatus:item_slot",
+          "x": 20,
+          "y": 16,
+          "width": 18,
+          "height": 18,
+          "target_binding": "extra"
+        }
+      ]
     }
   ]
 }
