@@ -86,6 +86,32 @@ public final class NeoForgePlatformServices implements PlatformServices {
     }
 
     @Override
+    public net.minecraft.server.level.ServerPlayer actingPlayer(net.minecraft.server.level.ServerLevel level, java.util.UUID owner) {
+        return net.neoforged.neoforge.common.util.FakePlayerFactory.get(level, new com.mojang.authlib.GameProfile(owner, "[FoundryApparatus]"));
+    }
+
+    @Override
+    public boolean mayBreak(net.minecraft.server.level.ServerLevel level, net.minecraft.server.level.ServerPlayer player,
+            net.minecraft.core.BlockPos pos, net.minecraft.world.level.block.state.BlockState state) {
+        return !net.neoforged.neoforge.common.CommonHooks.fireBlockBreak(level, net.minecraft.world.level.GameType.SURVIVAL, player, pos, state)
+                .isCanceled();
+    }
+
+    @Override
+    public boolean placeAs(net.minecraft.server.level.ServerLevel level, net.minecraft.server.level.ServerPlayer player,
+            net.minecraft.core.BlockPos pos, net.minecraft.world.level.block.state.BlockState state) {
+        var before = net.neoforged.neoforge.common.util.BlockSnapshot.create(level.dimension(), level, pos);
+        if (!level.setBlock(pos, state, net.minecraft.world.level.block.Block.UPDATE_ALL)) {
+            return false;
+        }
+        if (net.neoforged.neoforge.event.EventHooks.onBlockPlace(player, before, net.minecraft.core.Direction.UP)) {
+            before.restore(net.minecraft.world.level.block.Block.UPDATE_ALL);
+            return false;
+        }
+        return true;
+    }
+
+    @Override
     public boolean isDedicatedServer() {
         return net.neoforged.fml.loading.FMLEnvironment.dist.isDedicatedServer();
     }

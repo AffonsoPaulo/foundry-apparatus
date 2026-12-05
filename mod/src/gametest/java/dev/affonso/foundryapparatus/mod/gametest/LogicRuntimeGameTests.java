@@ -4,6 +4,7 @@ import dev.affonso.foundryapparatus.core.runtime.ApparatusInstance;
 import dev.affonso.foundryapparatus.core.runtime.storage.ItemResourceStorage;
 import dev.affonso.foundryapparatus.mod.block.SingleApparatusBlockEntity;
 import dev.affonso.foundryapparatus.mod.logic.LogicServer;
+import dev.affonso.foundryapparatus.platform.neoforge.FoundryApparatusNeoForge;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -19,7 +20,7 @@ import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 /** Machine logic running in the game (spec 003 T011/T013): attach, ticking, saved delays, rotated offsets, resources. */
-@GameTestHolder(dev.affonso.foundryapparatus.platform.neoforge.FoundryApparatusNeoForge.MOD_ID)
+@GameTestHolder(FoundryApparatusNeoForge.MOD_ID)
 @PrefixGameTestTemplate(false)
 public final class LogicRuntimeGameTests {
 
@@ -99,5 +100,84 @@ public final class LogicRuntimeGameTests {
         helper.setBlock(POS, Blocks.AIR);
         helper.assertTrue(LogicServer.logicOf(machine).isEmpty(), "detached when removed");
         helper.succeed();
+    }
+    private static ApparatusInstance owned(GameTestHelper helper) {
+        ApparatusInstance machine = place(helper, Direction.NORTH).instance().orElseThrow();
+        machine.setOwnerUuid(java.util.Optional.of(java.util.UUID.randomUUID()));
+        return machine;
+    }
+
+    /** World actions run as the owner: the block is placed, and broken again. */
+    @GameTest(template = "empty_3x3x3")
+    public static void anOwnedMachinePlacesAndBreaksBlocks(GameTestHelper helper) {
+        ApparatusInstance machine = owned(helper);
+        machine.setVariable("charge", 10.0);
+        helper.assertBlockPresent(Blocks.STONE, POS.above());
+        machine.setVariable("charge", 11.0);
+        helper.assertBlockPresent(Blocks.AIR, POS.above());
+        helper.succeed();
+    }
+
+    /** Without an owner nothing changes in the world, but the machine's own variables still do (SC-008). */
+    @GameTest(template = "empty_3x3x3")
+    public static void aMachineWithoutAnOwnerChangesNothingInTheWorld(GameTestHelper helper) {
+        ApparatusInstance machine = place(helper, Direction.NORTH).instance().orElseThrow();
+        machine.setOwnerUuid(java.util.Optional.empty());
+        machine.setVariable("charge", 10.0);
+        helper.assertBlockPresent(Blocks.AIR, POS.above());
+        helper.assertTrue(machine.variables().value("seen").orElseThrow().equals(true), "the variable action still ran");
+        helper.succeed();
+    }
+
+    /** Unbreakable blocks and blocks holding a block entity are never broken. */
+    @GameTest(template = "empty_3x3x3")
+    public static void logicNeverBreaksBedrockOrContainers(GameTestHelper helper) {
+        ApparatusInstance machine = owned(helper);
+        helper.setBlock(POS.above(), Blocks.BEDROCK);
+        machine.setVariable("charge", 11.0);
+        helper.assertBlockPresent(Blocks.BEDROCK, POS.above());
+        machine.setVariable("charge", 0.0);
+        helper.setBlock(POS.above(), Blocks.CHEST);
+        helper.runAfterDelay(5, () -> { // past the rule's cooldown
+            machine.setVariable("charge", 11.0);
+            helper.assertBlockPresent(Blocks.CHEST, POS.above());
+            helper.succeed();
+        });
+    }
+
+    /** A protection mod cancelling the break event keeps the block: logic goes through the player path. */
+    @GameTest(template = "empty_3x3x3")
+    public static void protectionModsCanRefuseLogicChanges(GameTestHelper helper) {
+        ApparatusInstance machine = owned(helper);
+        BlockPos target = helper.absolutePos(POS.above());
+        helper.setBlock(POS.above(), Blocks.EMERALD_BLOCK);
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.level.BlockEvent.BreakEvent e) -> {
+            if (e.getPos().equals(target) && e.getPlayer() instanceof net.neoforged.neoforge.common.util.FakePlayer) {
+                e.setCanceled(true); // as a claim mod would
+            }
+        });
+        machine.setVariable("charge", 11.0);
+        helper.assertBlockPresent(Blocks.EMERALD_BLOCK, POS.above());
+        helper.succeed();
+    }
+
+    /** A delayed transform_block survives the real save path and runs with its remaining ticks (SC-007). */
+    @GameTest(template = "empty_3x3x3", timeoutTicks = 160)
+    public static void aDelayedTransformSurvivesSaving(GameTestHelper helper) {
+        SingleApparatusBlockEntity entity = place(helper, Direction.NORTH);
+        ApparatusInstance machine = entity.instance().orElseThrow();
+        machine.setOwnerUuid(java.util.Optional.of(java.util.UUID.randomUUID()));
+        helper.setBlock(POS.above(), Blocks.STONE);
+        machine.setVariable("charge", 12.0);
+        var registries = helper.getLevel().registryAccess();
+        helper.runAfterDelay(20, () -> {
+            entity.loadWithComponents(entity.saveWithFullMetadata(registries), registries);
+            entity.instance().orElseThrow();
+            helper.assertBlockPresent(Blocks.STONE, POS.above());
+            helper.runAfterDelay(60, () -> {
+                helper.assertBlockPresent(Blocks.COBBLESTONE, POS.above());
+                helper.succeed();
+            });
+        });
     }
 }

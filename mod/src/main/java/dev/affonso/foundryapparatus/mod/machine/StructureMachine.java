@@ -177,7 +177,8 @@ public final class StructureMachine implements MachineCore.Owner, MenuHost {
 
     @Override
     public dev.affonso.foundryapparatus.core.runtime.logic.LogicRuntime.Host logicHost() {
-        return new dev.affonso.foundryapparatus.mod.logic.MachineLogicHost(store::level, this::anchorPos, () -> dev.affonso.foundryapparatus.mod.logic.MachineLogicHost.matrix(transform.matrix()), () -> true);
+        return new dev.affonso.foundryapparatus.mod.logic.MachineLogicHost(store::level, this::anchorPos, () -> dev.affonso.foundryapparatus.mod.logic.MachineLogicHost.matrix(transform.matrix()), () -> true,
+                this::covers);
     }
 
     @Override
