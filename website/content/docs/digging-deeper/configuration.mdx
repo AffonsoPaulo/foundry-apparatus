@@ -6,7 +6,8 @@ since: 0.1.0
 
 Most of what Foundry Apparatus does is set in your [pack folder](/docs/getting-started/the-pack-folder). A few settings
 are about the server itself, so they live in the usual mod configuration files instead. They are created the first time
-the game starts.
+the game starts. A value outside its range is moved to the nearest limit when the file loads, and the game log says
+which setting was corrected.
 
 ## `config/foundry_apparatus-startup.toml`
 
@@ -90,6 +91,32 @@ These settings keep [machine logic](/docs/the-basics/machine-logic) from slowing
 | `gui.widget_trigger_cooldown_ticks` | `4` | Shortest wait between two clicks on a logic button by the same player (`2` to `200`). |
 | `multiblock.max_mismatches_per_diagnostic` | `64` | Most wrong blocks one structure report lists (`8` to `512`). |
 
+### Integration settings
+
+These tune how Foundry works with other mods. They are read by the integrations, which arrive in a later release; until
+then, changing them has no visible effect.
+
+```toml
+	[integrations.ars_nouveau]
+		source_transfer_interval_ticks = 10
+		source_provider_radius = 6
+
+	[integrations.recipe_transfer]
+		min_interval_ticks = 4
+
+	[integrations.jade]
+		cache_ticks = 2
+		max_requests_per_second_per_player = 10
+```
+
+| Setting | Default | What it does |
+|---|---|---|
+| `integrations.ars_nouveau.source_transfer_interval_ticks` | `10` | Ticks between two transfers of Source from nearby Ars Nouveau jars and relays into a machine (`1` to `200`). |
+| `integrations.ars_nouveau.source_provider_radius` | `6` | How far, in blocks, a machine looks for those jars and relays (`1` to `16`). |
+| `integrations.recipe_transfer.min_interval_ticks` | `4` | Shortest wait between two uses of the recipe viewer's "+" button by the same player (`1` to `100`). |
+| `integrations.jade.cache_ticks` | `2` | Ticks the machine info Jade shows is reused for everyone looking at the same block (`1` to `20`). |
+| `integrations.jade.max_requests_per_second_per_player` | `10` | Machine info requests one player's Jade may make per second (`1` to `20`). |
+
 To use the same server settings in every new world, put the file in `defaultconfigs/` of your modpack.
 
 ## `config/foundry_apparatus-client.toml`
@@ -111,6 +138,9 @@ can tune it for their own computer. You can ship a default with your modpack, bu
 
 [sounds]
 	one_shot_cooldown_ticks = 4
+
+	[integrations.recipe_viewer]
+		preview_cache_entries = 16
 ```
 
 | Setting | Default | What it does |
@@ -123,6 +153,7 @@ can tune it for their own computer. You can ship a default with your modpack, bu
 | `hologram.opacity` | `0.55` | How solid the multiblock build preview looks: higher is less see-through (`0.1` to `0.95`). |
 | `hologram.max_distance` | `64` | The build preview is hidden farther than this many blocks (`16` to `128`). |
 | `sounds.one_shot_cooldown_ticks` | `4` | Ticks before one machine can play the same one-shot sound again (`2` to `40`). |
+| `integrations.recipe_viewer.preview_cache_entries` | `16` | 3D multiblock previews JEI or EMI keeps ready (`0` to `64`; `0` builds them again every time). Read once the recipe viewer integration arrives. |
 
 These settings are read by machine animations, particles, sounds and the build preview, which arrive in a later release.
 Until then, changing them has no visible effect.

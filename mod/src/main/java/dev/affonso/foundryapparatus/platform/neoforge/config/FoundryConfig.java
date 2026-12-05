@@ -19,6 +19,7 @@ public final class FoundryConfig {
     private static final ModConfigSpec.BooleanValue SERVER_WRITE_ENABLED;
     private static final ModConfigSpec.IntValue DELTA_SYNC_INTERVAL;
     private static final java.util.Map<String, ModConfigSpec.IntValue> LOGIC_LIMITS = new java.util.LinkedHashMap<>();
+    private static final java.util.Map<String, ModConfigSpec.IntValue> INTEGRATION_LIMITS = new java.util.LinkedHashMap<>();
 
     static {
         ModConfigSpec.Builder startup = new ModConfigSpec.Builder();
@@ -29,6 +30,7 @@ public final class FoundryConfig {
                 .define(MODEL.commandsServerWriteEnabled.path(), MODEL.commandsServerWriteEnabled.defaultValue());
         DELTA_SYNC_INTERVAL = intKey(server, MODEL.deltaSyncIntervalTicks);
         MODEL.logicKeys.forEach(k -> LOGIC_LIMITS.put(k.path(), intKey(server, k)));
+        MODEL.integrationKeys.forEach(k -> INTEGRATION_LIMITS.put(k.path(), intKey(server, k)));
         SERVER = server.build();
     }
 
@@ -44,17 +46,26 @@ public final class FoundryConfig {
         container.registerConfig(ModConfig.Type.SERVER, SERVER);
     }
 
+    /** The paths bound in the per-world spec, for tests. */
+    public static java.util.Set<String> serverPaths() {
+        java.util.Set<String> all = new java.util.LinkedHashSet<>(LOGIC_LIMITS.keySet());
+        all.addAll(INTEGRATION_LIMITS.keySet());
+        return all;
+    }
+
     /** Current values; defaults for a spec that is not loaded (SERVER outside a world). */
     public static RuntimeSettings settings() {
         RuntimeSettings d = RuntimeSettings.defaults();
         java.util.Map<String, Integer> limits = new java.util.HashMap<>(d.logicLimits());
+        java.util.Map<String, Integer> integrations = new java.util.HashMap<>(d.integrationLimits());
         if (SERVER.isLoaded()) {
             LOGIC_LIMITS.forEach((path, value) -> limits.put(path, value.getAsInt()));
+            INTEGRATION_LIMITS.forEach((path, value) -> integrations.put(path, value.getAsInt()));
         }
         return new RuntimeSettings(
                 STARTUP.isLoaded() ? MAX_ITEM_STATE_BYTES.getAsInt() : d.maxItemStateBytes(),
                 SERVER.isLoaded() ? SERVER_WRITE_ENABLED.getAsBoolean() : d.serverWriteEnabled(),
                 SERVER.isLoaded() ? DELTA_SYNC_INTERVAL.getAsInt() : d.deltaSyncIntervalTicks(),
-                limits);
+                limits, integrations);
     }
 }
