@@ -560,6 +560,33 @@ public final class ApparatusInstance {
 
     void setDormant(boolean value) {
         dormant = value;
+        if (!value) {
+            recheckIn = 0; // awake: a new evaluation decides whether to check again
+        }
+    }
+
+    /** Ticks until a dormant machine held back by an addon condition looks again; 0 when it waits for a wake-up only. */
+    private int recheckIn;
+
+    void recheckIn(int ticks) {
+        recheckIn = Math.max(0, ticks);
+    }
+
+    /**
+     * Whether the machine has nothing to do until something wakes it: dormant, and not counting down to look at an addon
+     * condition again. Hosts skip ticking such a machine; a dormant machine that is counting down still needs its ticks.
+     */
+    public boolean isAsleepUntilWoken() {
+        return dormant && recheckIn <= 0;
+    }
+
+    /** Counts one tick down; {@code true} when the dormant machine should look again now. */
+    boolean recheckDue() {
+        if (recheckIn <= 0) {
+            return false;
+        }
+        recheckIn--;
+        return recheckIn == 0;
     }
 
     void setActiveRecipe(Optional<ActiveRecipeState> recipe) {

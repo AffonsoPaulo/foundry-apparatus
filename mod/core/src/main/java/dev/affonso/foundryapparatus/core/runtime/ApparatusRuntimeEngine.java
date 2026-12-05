@@ -116,6 +116,9 @@ public final class ApparatusRuntimeEngine {
     }
 
     private void tickNow(ApparatusInstance instance, MachineRecipeIndex index, EnvironmentSnapshot environment, boolean hostActive) {
+        if (instance.isDormant() && instance.recheckDue()) {
+            instance.setDormant(false); // held back by an addon condition: look again
+        }
         if (OverclockConfig.of(instance.definition().upgrades()).isEmpty()) {
             work(instance, index, environment, hostActive);
             return;
@@ -257,12 +260,17 @@ public final class ApparatusRuntimeEngine {
             }
         });
         Attempt best = null;
+        boolean addonHeld = false;
         for (SourcedMachineRecipe candidate : ordered) {
             Attempt check = executor.canStart(instance.storages(), candidate.recipe(), instance.modifiers(), voids(instance));
-            if (check.success() && !dev.affonso.foundryapparatus.core.runtime.variables.RecipeConditions.hold(
-                    candidate.recipe().conditions(), instance)) {
-                // Everything is there, but a variable condition is not met: the machine waits (a variable change wakes it).
-                check = new Attempt(false, StatusReasonCode.ENVIRONMENT_CONDITION_NOT_MET, Optional.empty());
+            if (check.success()) {
+                var conditions = dev.affonso.foundryapparatus.core.runtime.variables.RecipeConditions.check(candidate.recipe().conditions(), instance);
+                if (!conditions.holds()) {
+                    // Everything is there, but a condition is not met: the machine waits. A variable change wakes it; an
+                    // addon condition may change on its own, so the machine also checks again after a while.
+                    addonHeld |= conditions.askedAddon();
+                    check = new Attempt(false, StatusReasonCode.ENVIRONMENT_CONDITION_NOT_MET, Optional.empty());
+                }
             }
             if (check.success()) {
                 int batches = batches(instance, candidate.recipe());
@@ -291,7 +299,12 @@ public final class ApparatusRuntimeEngine {
             instance.setStatus(ApparatusOperationalState.PAUSED, best.reason(), best.storageId());
         }
         instance.setDormant(true);
+        // set either way: a countdown left over from an earlier evaluation never wakes the machine for nothing
+        instance.recheckIn(addonHeld ? ADDON_CONDITION_RECHECK_TICKS : 0);
     }
+
+    /** How long a machine held back by an addon condition sleeps before checking again (spec 004). */
+    public static final int ADDON_CONDITION_RECHECK_TICKS = 20;
 
     /**
      * How many batches of a recipe that can start once run together: the most, up to the machine's parallelism, whose

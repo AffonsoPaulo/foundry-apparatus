@@ -25,10 +25,23 @@ public final class RecipeConditions {
      * reads as unknown, so it never blocks the recipe.
      */
     public static boolean hold(List<TypedEntry> conditions, dev.affonso.foundryapparatus.core.runtime.ApparatusInstance machine) {
+        return check(conditions, machine).holds();
+    }
+
+    /**
+     * Whether the conditions hold, and whether an addon condition was asked: an addon condition can change without
+     * anything in the machine changing (time, another mod's state), so a machine held back by one checks again later.
+     */
+    public record Outcome(boolean holds, boolean askedAddon) {
+    }
+
+    /** As {@link #hold(List, dev.affonso.foundryapparatus.core.runtime.ApparatusInstance)}, also telling whether an addon condition was asked. */
+    public static Outcome check(List<TypedEntry> conditions, dev.affonso.foundryapparatus.core.runtime.ApparatusInstance machine) {
+        boolean[] asked = {false};
         ConditionEvaluator.Context variables = ConditionEvaluator.variablesOnly(machine.variables());
         dev.affonso.foundryapparatus.core.runtime.InstanceMachineView view =
                 new dev.affonso.foundryapparatus.core.runtime.InstanceMachineView(machine, e -> { });
-        return hold(conditions, new ConditionEvaluator.Context() {
+        boolean holds = hold(conditions, new ConditionEvaluator.Context() {
             @Override
             public VariableStore variables() {
                 return variables.variables();
@@ -37,11 +50,13 @@ public final class RecipeConditions {
             @Override
             public ConditionEvaluator.Tri extension(dev.affonso.foundryapparatus.core.api.Identifier type,
                     dev.affonso.foundryapparatus.core.json.JsonValue.JsonObject params) {
-                return dev.affonso.foundryapparatus.core.integration.ExtensionDispatch.condition(type, params, view,
-                        dev.affonso.foundryapparatus.core.integration.ExtensionDispatch.defaultFaultSink())
-                        .map(ConditionEvaluator.Tri::of).orElse(ConditionEvaluator.Tri.UNKNOWN);
+                var result = dev.affonso.foundryapparatus.core.integration.ExtensionDispatch.condition(type, params, view,
+                        dev.affonso.foundryapparatus.core.integration.ExtensionDispatch.defaultFaultSink());
+                asked[0] |= result.isPresent();
+                return result.map(ConditionEvaluator.Tri::of).orElse(ConditionEvaluator.Tri.UNKNOWN);
             }
         });
+        return new Outcome(holds, asked[0]);
     }
 
     private static boolean hold(List<TypedEntry> conditions, ConditionEvaluator.Context ctx) {
