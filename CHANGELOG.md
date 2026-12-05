@@ -17,7 +17,8 @@ before 1.0.0, any release may change the pack format without a migration.
   out of parallel) and the Animated Turbine (moving parts, particles and sounds).
 - Ten diagnostics corpus cases for logic, buttons, overclock and animated visuals.
 - A skeletal visual whose provider mod (GeckoLib) is not installed, and a logic type from a mod that is not installed,
-  now warn with `FA-COMPAT-001` instead of passing silently or failing as an unknown type.
+  now warn with `FA-COMPAT-001` instead of passing silently or failing as an unknown type. A type a letter or two away
+  from a known one is still reported as a typo (`FA-REF-001` with a suggestion).
 - Machines, blocks, items, recipes and screens defined in JSON inside the `foundry_apparatus` pack folder, validated
   with clear diagnostics (`FA-*` codes) in game and offline.
 - Single-block machines with item, fluid, energy, experience and redstone storages, side configuration, automatic eject

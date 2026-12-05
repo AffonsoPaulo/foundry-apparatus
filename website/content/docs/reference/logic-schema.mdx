@@ -160,7 +160,7 @@ The rule file also uses `chance: 50` and a 20-tick cooldown; graphs have the coo
 
 ### Types from other mods
 
-A trigger, condition or action whose namespace belongs to a mod that is not installed (for example `create:spin_up` without Create) is not an error: it is switched off and the validator warns with [`FA-COMPAT-001`](/docs/errors/fa-compat-001). Install the mod, or guard the file with a `mod_loaded` [load condition](/docs/the-basics/recipes).
+A trigger, condition or action whose namespace belongs to a mod that is not installed (for example `create:spin_up` without Create) is not an error: it is switched off and the validator warns with [`FA-COMPAT-001`](/docs/errors/fa-compat-001). Install the mod, or guard the file with a `mod_loaded` [load condition](/docs/the-basics/recipes). A type that is only a letter or two away from a known one, such as `foundry_aparatus:recipe_completed`, is treated as a typo instead: you get [`FA-REF-001`](/docs/errors/fa-ref-001) with a "Did you mean" suggestion.
 
 ## Values you will meet
 

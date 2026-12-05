@@ -52,6 +52,22 @@
                 }
               ]
             }
+          },
+          {
+            "type": "foundry_apparatus:not",
+            "params": {
+              "condition": {
+                "type": "foundry_apparatus:block_at",
+                "params": {
+                  "offset": [
+                    9,
+                    0,
+                    0
+                  ],
+                  "block": "minecraft:air"
+                }
+              }
+            }
           }
         ],
         "actions": [

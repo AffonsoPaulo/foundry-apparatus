@@ -97,8 +97,11 @@ public final class VocabularyValidator {
                 case WIDGET -> vocabulary.widgetIds();
             };
             String ns = entry.type().namespace();
-            if (!"foundry_apparatus".equals(ns) && !"minecraft".equals(ns) && !ctx.environment().loadedModIds().contains(ns)) {
+            List<String> known = ids.stream().map(Identifier::toString).toList();
+            boolean probableTypo = !ctx.fuzzy().suggest(entry.type().toString(), known).isEmpty();
+            if (!probableTypo && !"foundry_apparatus".equals(ns) && !"minecraft".equals(ns) && !ctx.environment().loadedModIds().contains(ns)) {
                 // A type from an optional mod that is not installed: the element is disabled with a warning, not an error.
+                // A close match to a known type (such as 'foundry_aparatus:recipe_completed') is a typo instead: FA-REF-001 below.
                 ctx.out().report(DiagnosticCodes.FA_COMPAT_001, entry.span().withFieldPath(JsonPointer.child(entry.span().fieldPath(), "type")),
                         Map.of("value", entry.type(), "mod", ns));
                 return Optional.empty();
