@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "type": "foundry_apparatus:machine_recipe",
+  "id": "example:turbine_spin",
+  "machines": ["example:animated_turbine"],
+  "duration": 40,
+  "inputs": [
+    { "type": "foundry_apparatus:fluid", "id": "minecraft:water", "amount": 100 }
+  ],
+  "outputs": [
+    { "type": "foundry_apparatus:energy", "amount": 4000 }
+  ]
+}

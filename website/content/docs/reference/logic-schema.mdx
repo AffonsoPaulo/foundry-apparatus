@@ -86,6 +86,82 @@ Each node:
 
 <SchemaFields file="logic.schema.json" def="node" />
 
+### The same logic, both ways
+
+The example pack's Storm Altar ships the same behavior twice, so you can compare. When copper is thrown near the altar during a thunderstorm, it gains charge, sparks, and two seconds later turns the copper block under it into exposed copper. Otherwise it puffs a little smoke.
+
+As rules (`logic/storm_altar_rules.json`):
+
+```json
+{
+  "schema_version": 1,
+  "id": "example:storm_altar_rules",
+  "rules": [
+    {
+      "id": "copper_offering",
+      "trigger": {
+        "type": "foundry_apparatus:item_thrown_in_area",
+        "params": {
+          "area": { "center": [0, 1, 0], "radius": 2 },
+          "item": "minecraft:copper_ingot"
+        }
+      },
+      "conditions": [
+        { "type": "foundry_apparatus:weather", "params": { "is": "thunder" } }
+      ],
+      "actions": [
+        { "type": "foundry_apparatus:add_variable", "params": { "variable": "charge", "amount": 10 } },
+        { "type": "foundry_apparatus:spawn_particles", "params": { "particle": "minecraft:electric_spark", "count": 16 } },
+        {
+          "delay": 40,
+          "type": "foundry_apparatus:transform_block",
+          "params": {
+            "offset": [0, -1, 0],
+            "from": "minecraft:copper_block",
+            "to": { "block": "minecraft:exposed_copper" }
+          }
+        }
+      ],
+      "else_actions": [
+        { "type": "foundry_apparatus:spawn_particles", "params": { "particle": "minecraft:smoke", "count": 4 } }
+      ]
+    }
+  ]
+}
+```
+
+As a node graph (`logic/storm_altar_graph.json`), the condition becomes a node with a `true` and a `false` exit, and the wait becomes a `delay` node:
+
+```json
+{
+  "schema_version": 1,
+  "id": "example:storm_altar_graph",
+  "node_graph": {
+    "nodes": [
+      { "id": "offering", "kind": "trigger", "type": "foundry_apparatus:item_thrown_in_area", "params": { "area": { "center": [0, 1, 0], "radius": 2 }, "item": "minecraft:copper_ingot" } },
+      { "id": "is_storm", "kind": "condition", "type": "foundry_apparatus:weather", "params": { "is": "thunder" } },
+      { "id": "charge", "kind": "action", "type": "foundry_apparatus:add_variable", "params": { "variable": "charge", "amount": 10 } },
+      { "id": "wait", "kind": "action", "type": "foundry_apparatus:delay", "params": { "ticks": 40 } },
+      { "id": "oxidize", "kind": "action", "type": "foundry_apparatus:transform_block", "params": { "offset": [0, -1, 0], "from": "minecraft:copper_block", "to": { "block": "minecraft:exposed_copper" } } },
+      { "id": "fizzle", "kind": "action", "type": "foundry_apparatus:spawn_particles", "params": { "particle": "minecraft:smoke", "count": 4 } }
+    ],
+    "edges": [
+      { "from": "offering", "to": "is_storm" },
+      { "from": "is_storm", "from_port": "true", "to": "charge" },
+      { "from": "charge", "to": "wait" },
+      { "from": "wait", "to": "oxidize" },
+      { "from": "is_storm", "from_port": "false", "to": "fizzle" }
+    ]
+  }
+}
+```
+
+The rule file also uses `chance: 50` and a 20-tick cooldown; graphs have the cooldown on the trigger node, but no `chance` yet.
+
+### Types from other mods
+
+A trigger, condition or action whose namespace belongs to a mod that is not installed (for example `create:spin_up` without Create) is not an error: it is switched off and the validator warns with [`FA-COMPAT-001`](/docs/errors/fa-compat-001). Install the mod, or guard the file with a `mod_loaded` [load condition](/docs/the-basics/recipes).
+
 ## Values you will meet
 
 - **Positions** (`offset`) are `[dx, dy, dz]`: whole numbers from `-32` to `32`, counted from the [anchor](#values-you-will-meet) and turned with the machine when it faces another way. The server may refuse positions farther than its [`logic.max_action_radius`](/docs/digging-deeper/configuration) (8 by default).

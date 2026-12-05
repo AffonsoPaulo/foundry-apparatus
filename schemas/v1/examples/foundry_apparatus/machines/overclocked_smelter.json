@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "id": "example:overclocked_smelter",
+  "display_name": "Overclocked Smelter",
+  "carrier": {
+    "type": "single_block"
+  },
+  "storages": [
+    { "id": "input", "resource_type": "foundry_apparatus:item", "slots": 1, "slot_limit": 256, "direction": "in" },
+    { "id": "output", "resource_type": "foundry_apparatus:item", "slots": 1, "direction": "out" },
+    { "id": "energy", "resource_type": "foundry_apparatus:energy", "capacity": 100000, "direction": "in" }
+  ],
+  "gui": "example:overclocked_smelter",
+  "upgrades": {
+    "slots": 2,
+    "accepts": ["example:speed_upgrade"],
+    "limits": {
+      "max_speed": 8,
+      "min_efficiency": 0.5
+    },
+    "max_parallelism": 4,
+    "overclock": {
+      "speed_per_tier": 1.5,
+      "cost_per_tier": 2.5,
+      "max_tiers": 4
+    }
+  },
+  "visual": {
+    "states": {
+      "running": { "light_level": 13 }
+    }
+  }
+}

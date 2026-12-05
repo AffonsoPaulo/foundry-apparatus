@@ -33,10 +33,12 @@ class ExternalReferencePassTest {
             Kind.ITEM, ids("minecraft:raw_iron", "minecraft:iron_ingot", "minecraft:obsidian", "minecraft:crying_obsidian",
                     "minecraft:iron_block", "minecraft:golden_apple", "minecraft:enchanted_golden_apple", "minecraft:stick",
                     "minecraft:redstone", "minecraft:sugar", "minecraft:iron_sword", "minecraft:water_bucket", "minecraft:shears",
-                    "minecraft:heavy_core", "minecraft:cobblestone", "minecraft:stone", "minecraft:gravel", "minecraft:sand"),
+                    "minecraft:heavy_core", "minecraft:cobblestone", "minecraft:stone", "minecraft:gravel", "minecraft:sand",
+                    "minecraft:raw_gold", "minecraft:gold_ingot", "minecraft:gold_nugget", "minecraft:heavy_weighted_pressure_plate",
+                    "minecraft:copper_ingot"),
             Kind.COMPONENT_TYPE, ids("minecraft:damage", "minecraft:enchantments", "minecraft:repair_cost"),
             Kind.FLUID, ids("minecraft:water", "minecraft:lava"),
-            Kind.BLOCK, ids("minecraft:stone_bricks", "minecraft:lodestone"),
+            Kind.BLOCK, ids("minecraft:stone_bricks", "minecraft:lodestone", "minecraft:copper_block", "minecraft:exposed_copper"),
             Kind.ITEM_TAG, ids("c:ingots/iron"));
 
     private static Set<Identifier> ids(String... ids) {

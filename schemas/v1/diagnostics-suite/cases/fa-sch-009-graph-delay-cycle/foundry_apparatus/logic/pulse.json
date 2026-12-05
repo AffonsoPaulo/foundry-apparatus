@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "id": "example:pulse",
+  "node_graph": {
+    "nodes": [
+      {
+        "id": "start",
+        "kind": "trigger",
+        "type": "foundry_apparatus:recipe_completed"
+      },
+      {
+        "id": "wait",
+        "kind": "action",
+        "type": "foundry_apparatus:delay",
+        "params": {
+          "ticks": 20
+        }
+      },
+      {
+        "id": "sparks",
+        "kind": "action",
+        "type": "foundry_apparatus:spawn_particles",
+        "params": {
+          "particle": "minecraft:electric_spark",
+          "count": 4
+        }
+      }
+    ],
+    "edges": [
+      {
+        "from": "start",
+        "to": "wait"
+      },
+      {
+        "from": "wait",
+        "to": "sparks"
+      },
+      {
+        "from": "sparks",
+        "to": "wait"
+      }
+    ]
+  }
+}

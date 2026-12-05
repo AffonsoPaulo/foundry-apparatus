@@ -1,0 +1,8 @@
+{
+  "$schema": "../../expected-diagnostics.schema.json",
+  "description": "A GUI button tries a world-changing operation, which buttons cannot run.",
+  "applicability": ["fs", "zip", "browser"],
+  "diagnostics": [
+    {"code": "FA-SCH-002", "file": "guis/press.json", "fieldPath": "/widgets/0/params/operation/type", "suggestion": "Add 'operation.type' with a value of type toggle_variable, cycle_variable, add_variable, subtract_variable, set_variable or fire_trigger."}
+  ]
+}

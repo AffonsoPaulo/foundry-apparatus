@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "id": "example:press",
+  "display_name": "Press",
+  "carrier": {
+    "type": "single_block"
+  },
+  "storages": [
+    {
+      "id": "output",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "out"
+    }
+  ],
+  "variables": [
+    {
+      "name": "heat",
+      "type": "number",
+      "min": 0,
+      "max": 100,
+      "default": 0
+    }
+  ],
+  "upgrades": {
+    "overclock": {
+      "speed_per_tier": 1,
+      "cost_per_tier": 2,
+      "max_tiers": 2
+    }
+  }
+}

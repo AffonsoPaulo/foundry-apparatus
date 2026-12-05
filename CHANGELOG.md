@@ -7,6 +7,13 @@ before 1.0.0, any release may change the pack format without a migration.
 
 ### Added
 
+- Four official examples for machine logic and scaling in the example pack: the Thermal Press (typed variables, variable
+  bar and text, the three button operations and a recipe that waits on a variable), the Storm Altar (the same logic as
+  rules and as a node graph), the Overclocked Smelter (upgrade caps, overclock, parallel batches and a recipe that opts
+  out of parallel) and the Animated Turbine (moving parts, particles and sounds).
+- Ten diagnostics corpus cases for logic, buttons, overclock and animated visuals.
+- A skeletal visual whose provider mod (GeckoLib) is not installed, and a logic type from a mod that is not installed,
+  now warn with `FA-COMPAT-001` instead of passing silently or failing as an unknown type.
 - Machines, blocks, items, recipes and screens defined in JSON inside the `foundry_apparatus` pack folder, validated
   with clear diagnostics (`FA-*` codes) in game and offline.
 - Single-block machines with item, fluid, energy, experience and redstone storages, side configuration, automatic eject

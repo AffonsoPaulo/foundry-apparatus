@@ -1,0 +1,185 @@
+{
+  "schema_version": 1,
+  "id": "example:animated_turbine",
+  "display_name": "Animated Turbine",
+  "carrier": {
+    "type": "single_block"
+  },
+  "storages": [
+    {
+      "id": "steam",
+      "resource_type": "foundry_apparatus:fluid",
+      "capacity": 8000,
+      "direction": "in"
+    },
+    {
+      "id": "energy",
+      "resource_type": "foundry_apparatus:energy",
+      "capacity": 50000,
+      "direction": "out"
+    }
+  ],
+  "variables": [
+    {
+      "name": "rpm",
+      "type": "number",
+      "min": 0,
+      "max": 1200,
+      "default": 0
+    }
+  ],
+  "logic": {
+    "rules": [
+      {
+        "id": "spin_up",
+        "trigger": {
+          "type": "foundry_apparatus:recipe_started"
+        },
+        "actions": [
+          {
+            "type": "foundry_apparatus:set_variable",
+            "params": {
+              "variable": "rpm",
+              "value": 1200
+            }
+          },
+          {
+            "type": "foundry_apparatus:play_animation",
+            "params": {
+              "event": "kick"
+            }
+          }
+        ]
+      },
+      {
+        "id": "spin_down",
+        "trigger": {
+          "type": "foundry_apparatus:state_changed",
+          "params": {
+            "to": "idle"
+          }
+        },
+        "actions": [
+          {
+            "type": "foundry_apparatus:set_variable",
+            "params": {
+              "variable": "rpm",
+              "value": 0
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "visual": {
+    "states": {
+      "running": {
+        "light_level": 6
+      },
+      "errored": {
+        "texture": "minecraft:block/red_concrete"
+      }
+    },
+    "animated_parts": [
+      {
+        "id": "rotor",
+        "model": "minecraft:block/lightning_rod",
+        "pivot": [
+          8,
+          8,
+          8
+        ],
+        "animations": [
+          {
+            "kind": "rotate",
+            "axis": "y",
+            "speed": 18,
+            "drive": {
+              "type": "state",
+              "states": [
+                "running"
+              ]
+            }
+          },
+          {
+            "kind": "scale",
+            "amplitude": 0.05,
+            "period_ticks": 40,
+            "drive": {
+              "type": "variable",
+              "variable": "rpm",
+              "min": 0,
+              "max": 1200
+            }
+          }
+        ]
+      },
+      {
+        "id": "piston",
+        "model": "minecraft:block/piston_head",
+        "pivot": [
+          8,
+          0,
+          8
+        ],
+        "animations": [
+          {
+            "kind": "translate",
+            "axis": "y",
+            "amplitude": 4,
+            "drive": {
+              "type": "progress"
+            }
+          },
+          {
+            "kind": "oscillate",
+            "axis": "x",
+            "amplitude": 5,
+            "period_ticks": 10,
+            "drive": {
+              "type": "event",
+              "event": "kick",
+              "duration_ticks": 10
+            }
+          }
+        ]
+      }
+    ],
+    "particles": [
+      {
+        "particle": "minecraft:cloud",
+        "states": [
+          "running"
+        ],
+        "offset": [
+          0.5,
+          1.1,
+          0.5
+        ],
+        "spread": [
+          0.2,
+          0,
+          0.2
+        ],
+        "speed": 0.01,
+        "count": 2,
+        "interval_ticks": 5
+      }
+    ],
+    "sounds": {
+      "loop": {
+        "sound": "minecraft:block.beacon.ambient",
+        "states": [
+          "running"
+        ],
+        "volume": 0.6,
+        "pitch": 1.4
+      },
+      "events": {
+        "recipe_completed": "minecraft:block.note_block.chime",
+        "errored": "minecraft:block.anvil.land",
+        "broken": "minecraft:block.metal.break"
+      }
+    }
+  }
+}

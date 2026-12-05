@@ -1,0 +1,8 @@
+{
+  "$schema": "../../expected-diagnostics.schema.json",
+  "description": "A skeletal visual needs GeckoLib, which is not installed; the fallback is used.",
+  "applicability": ["fs", "zip", "browser"],
+  "diagnostics": [
+    {"code": "FA-COMPAT-001", "file": "machines/press.json", "fieldPath": "/visual/skeletal/provider", "suggestion": "Install 'geckolib' or guard the element with a mod_loaded load condition."}
+  ]
+}

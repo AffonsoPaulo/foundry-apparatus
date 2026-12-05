@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "id": "example:thermal_press",
+  "width": 176,
+  "height": 166,
+  "widgets": [
+    { "id": "input", "type": "foundry_apparatus:item_slot", "x": 44, "y": 34, "width": 18, "height": 18, "target_binding": "input" },
+    { "id": "progress", "type": "foundry_apparatus:progress_bar", "x": 68, "y": 35, "width": 24, "height": 16 },
+    { "id": "output", "type": "foundry_apparatus:item_slot", "x": 98, "y": 34, "width": 18, "height": 18, "target_binding": "output" },
+    { "id": "energy", "type": "foundry_apparatus:resource_gauge", "x": 152, "y": 16, "width": 16, "height": 54, "target_binding": "energy" },
+    { "id": "heat_bar", "type": "foundry_apparatus:variable_bar", "x": 44, "y": 58, "width": 72, "height": 6, "target_binding": "heat" },
+    { "id": "heat_text", "type": "foundry_apparatus:variable_text", "x": 44, "y": 68, "width": 72, "height": 9, "target_binding": "heat" },
+    {
+      "id": "lock",
+      "type": "foundry_apparatus:button_toggle",
+      "x": 8,
+      "y": 16,
+      "width": 18,
+      "height": 18,
+      "target_binding": "locked",
+      "params": { "label": "Lock", "operation": { "type": "toggle_variable" } }
+    },
+    {
+      "id": "mode",
+      "type": "foundry_apparatus:button_toggle",
+      "x": 8,
+      "y": 36,
+      "width": 18,
+      "height": 18,
+      "target_binding": "mode",
+      "params": { "label": "Mode", "operation": { "type": "cycle_variable" }, "cooldown_ticks": 10 }
+    },
+    {
+      "id": "vent",
+      "type": "foundry_apparatus:button_toggle",
+      "x": 8,
+      "y": 56,
+      "width": 18,
+      "height": 18,
+      "params": { "label": "Vent", "operation": { "type": "fire_trigger" }, "icon": "minecraft:item/feather" }
+    },
+    { "id": "status", "type": "foundry_apparatus:status_indicator", "x": 77, "y": 56, "width": 6, "height": 6 },
+    { "id": "inventory", "type": "foundry_apparatus:player_inventory", "x": 7, "y": 83, "width": 162, "height": 76 }
+  ]
+}

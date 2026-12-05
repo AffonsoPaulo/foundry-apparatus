@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "id": "example:storm_altar_rules",
+  "rules": [
+    {
+      "id": "copper_offering",
+      "trigger": {
+        "type": "foundry_apparatus:item_thrown_in_area",
+        "params": {
+          "area": { "center": [0, 1, 0], "radius": 2 },
+          "item": "minecraft:copper_ingot"
+        }
+      },
+      "cooldown_ticks": 20,
+      "conditions": [
+        { "type": "foundry_apparatus:weather", "params": { "is": "thunder" } }
+      ],
+      "chance": 50,
+      "actions": [
+        {
+          "type": "foundry_apparatus:add_variable",
+          "params": { "variable": "charge", "amount": 10 }
+        },
+        {
+          "id": "sparks",
+          "type": "foundry_apparatus:spawn_particles",
+          "params": { "particle": "minecraft:electric_spark", "count": 16 }
+        },
+        {
+          "id": "oxidize",
+          "delay": 40,
+          "type": "foundry_apparatus:transform_block",
+          "params": {
+            "offset": [0, -1, 0],
+            "from": "minecraft:copper_block",
+            "to": { "block": "minecraft:exposed_copper" }
+          }
+        }
+      ],
+      "else_actions": [
+        {
+          "type": "foundry_apparatus:spawn_particles",
+          "params": { "particle": "minecraft:smoke", "count": 4 }
+        }
+      ]
+    }
+  ]
+}

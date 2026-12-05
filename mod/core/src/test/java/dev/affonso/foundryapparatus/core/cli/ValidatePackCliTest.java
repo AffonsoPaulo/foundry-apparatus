@@ -118,7 +118,8 @@ class ValidatePackCliTest {
     @Test
     void environmentEnablesPass2AndFeatures() throws IOException {
         Path env = temp.resolve("environment.json");
-        Files.writeString(env, "{\"active_features\": [\"logic_runtime\", \"wall_sharing\", \"scaling\", \"variable_widgets\", \"gui_panels\"],"
+        Files.writeString(env, "{\"active_features\": [\"logic_runtime\", \"wall_sharing\", \"scaling\", \"variable_widgets\", \"gui_panels\","
+                + " \"button_toggle\", \"animated_visuals\", \"recipe_variable_conditions\"],"
                 + " \"known_ids\": {\"items\": [\"minecraft:raw_iron\"]}}");
         Run r = run("--pack", repo().resolve("schemas/v1/examples/foundry_apparatus").toString(), "--environment", env.toString());
         assertEquals(1, r.exit(), r.err()); // FA-REF-004 is an error

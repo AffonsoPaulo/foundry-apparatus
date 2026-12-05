@@ -1,0 +1,10 @@
+{
+  "$schema": "../../case-environment.schema.json",
+  "active_features": [
+    "logic_runtime",
+    "button_toggle",
+    "scaling",
+    "animated_visuals",
+    "variable_widgets"
+  ]
+}

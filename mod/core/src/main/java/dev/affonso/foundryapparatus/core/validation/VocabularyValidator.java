@@ -96,6 +96,13 @@ public final class VocabularyValidator {
                 case ACTION -> vocabulary.actionIds();
                 case WIDGET -> vocabulary.widgetIds();
             };
+            String ns = entry.type().namespace();
+            if (!"foundry_apparatus".equals(ns) && !"minecraft".equals(ns) && !ctx.environment().loadedModIds().contains(ns)) {
+                // A type from an optional mod that is not installed: the element is disabled with a warning, not an error.
+                ctx.out().report(DiagnosticCodes.FA_COMPAT_001, entry.span().withFieldPath(JsonPointer.child(entry.span().fieldPath(), "type")),
+                        Map.of("value", entry.type(), "mod", ns));
+                return Optional.empty();
+            }
             reportUnknown(kind.name().toLowerCase(java.util.Locale.ROOT) + " type", entry.type().toString(),
                     ids.stream().map(Identifier::toString).toList(),
                     entry.span().withFieldPath(JsonPointer.child(entry.span().fieldPath(), "type")));

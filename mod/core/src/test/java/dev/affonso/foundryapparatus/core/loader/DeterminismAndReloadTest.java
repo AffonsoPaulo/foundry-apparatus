@@ -38,13 +38,13 @@ class DeterminismAndReloadTest {
     void officialPackLoadsWithoutErrorsOrWarnings() throws IOException {
         LoadSnapshot s = startup(copyExamples(temp.resolve("pack"), false));
         assertTrue(notInfo(s).isEmpty(), () -> "unexpected: " + notInfo(s));
-        assertEquals(14, s.startup().entries().size()); // 9 machines, 2 blocks, 3 items
+        assertEquals(18, s.startup().entries().size()); // 13 machines, 2 blocks, 3 items
         assertEquals(5, s.startup().assets().size()); // 2 models, 1 GUI texture, 2 block textures
-        assertEquals(12, s.reloadable().recipes().size());
-        assertEquals(12, s.reloadable().packFolderRecipeJson().size());
+        assertEquals(15, s.reloadable().recipes().size());
+        assertEquals(15, s.reloadable().packFolderRecipeJson().size());
         assertTrue(s.reloadable().packFolderRecipeJson().get(Identifier.parse("example:smelt_iron")).startsWith("{\"schema_version\":1,"));
         assertTrue(s.disabledElements().isEmpty(), s.disabledElements()::toString);
-        assertEquals(2, s.reloadable().logicPlans().size());
+        assertEquals(5, s.reloadable().logicPlans().size()); // fluid mixer, portable charger, thermal press, storm altar, animated turbine
         assertEquals(1, s.indices().multiblockVariants().get(Identifier.parse("example:ritual_altar")).size());
     }
 
@@ -172,8 +172,8 @@ class DeterminismAndReloadTest {
                 + "\"machines\": [\"example:electric_furnac\"], \"duration\": 20, \"inputs\": [], \"outputs\": []}");
         LoadSnapshot s = startup(root);
         assertEquals(List.of("FA-SYN-001", "FA-REF-001"), notInfo(s).stream().map(d -> d.code()).toList());
-        assertEquals(9, s.startupModels().machines().size());
-        assertEquals(12, s.reloadable().recipes().size());
+        assertEquals(13, s.startupModels().machines().size());
+        assertEquals(15, s.reloadable().recipes().size());
         assertNotEquals(0, s.metrics().filesRejected());
     }
 
