@@ -955,4 +955,39 @@ class LogicRuntimeTest {
         }
         assertEquals(111, heat(m), "rain started and two entities entered: each fires once");
     }
+
+    @Test
+    void thunderIsItsOwnWeather() {
+        LogicRuntime rt = runtime(Map.of());
+        ApparatusInstance m = press();
+        boolean[] storm = {false, false}; // raining, thundering
+        FakeHost host = new FakeHost() {
+            @Override
+            public EnvironmentSnapshot environment() {
+                return new EnvironmentSnapshot(Identifier.parse("minecraft:plains"), Identifier.parse("minecraft:overworld"), storm[0],
+                        storm[1], 1000, 15, 0, 0);
+            }
+        };
+        MachineLogic logic = rt.attach(m, plan("""
+                [{"id": "t", "trigger": {"type": "weather_changed", "params": {"to": "thunder"}},
+                  "actions": [{"type": "add_variable", "params": {"variable": "heat", "amount": 1}}]},
+                 {"id": "c", "trigger": {"type": "weather_changed", "params": {"to": "clear"}},
+                  "actions": [{"type": "add_variable", "params": {"variable": "heat", "amount": 10}}]}]
+                """), host).orElseThrow();
+        long tick = 100;
+        rt.beginTick(tick++);
+        rt.tick(logic);
+        storm[0] = true;
+        rt.beginTick(tick++);
+        rt.tick(logic); // rain: neither rule
+        storm[1] = true;
+        rt.beginTick(tick++);
+        rt.tick(logic); // thunder
+        tick += 5;
+        storm[0] = false;
+        storm[1] = false;
+        rt.beginTick(tick++);
+        rt.tick(logic); // clear
+        assertEquals(11, heat(m));
+    }
 }

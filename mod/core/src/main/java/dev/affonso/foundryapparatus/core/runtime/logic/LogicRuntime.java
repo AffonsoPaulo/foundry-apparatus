@@ -107,7 +107,7 @@ public final class LogicRuntime {
             return false;
         }
 
-        /** Living, non-spectator entities in a box, matching an {@code EntityMatcher} (null: any); never loads chunks. */
+        /** Entities of any kind (mobs, players, dropped items...) in a box, not spectators, matching an {@code EntityMatcher} (null: any); never loads chunks. */
         default int countEntities(long center, int radius, JsonValue matcher) {
             return world().countEntitiesInBox(center, radius);
         }
@@ -376,12 +376,19 @@ public final class LogicRuntime {
         for (CompiledTrigger t : areas) {
             JsonObject p = t.trigger().params();
             int interval = Math.max(intParam(p, "check_interval_ticks", 20), limits.minAreaCheckIntervalTicks());
-            // staggered: machines and rules check on different ticks instead of all at once
-            if (Math.floorMod(logic.ticksAlive + t.stepId().hashCode(), interval) != 0) {
+            // staggered by machine position and rule: machines loaded together still check on different ticks
+            if (Math.floorMod(logic.ticksAlive + t.stepId().hashCode() + Long.hashCode(logic.host.anchorPos()) * 31L, interval) != 0) {
                 continue;
             }
             JsonObject area = p.get("area").orElse(null) instanceof JsonObject a ? a : null;
-            if (area == null || !areaWithin(area) || !spend(logic)) {
+            if (area == null) {
+                continue;
+            }
+            if (!areaWithin(area)) {
+                report("FA-RT-054", logic, "entity_in_area area reaches beyond the server's limit " + limits.maxActionRadius());
+                continue;
+            }
+            if (!spend(logic)) {
                 continue;
             }
             int count = logic.host.countEntities(offsetPos(logic, area.get("center").orElse(null)), intParam(area, "radius", 0),
