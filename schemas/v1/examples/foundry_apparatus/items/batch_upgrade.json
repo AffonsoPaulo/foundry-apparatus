@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "id": "example:batch_upgrade",
+  "display_name": "Batch Upgrade",
+  "tooltip": [
+    "Runs 2 more batches of a recipe at once",
+    "and makes chance outputs 10% likelier."
+  ],
+  "rarity": "rare",
+  "kind": "upgrade",
+  "max_stack_size": 4,
+  "upgrade": {
+    "parallelism": 2,
+    "bonus_chance": 10
+  }
+}

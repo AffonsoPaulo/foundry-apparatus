@@ -28,7 +28,13 @@ import dev.affonso.foundryapparatus.core.runtime.recipe.MachineRecipeIndex;
 import dev.affonso.foundryapparatus.core.runtime.recipe.RecipeExecutor;
 import dev.affonso.foundryapparatus.core.runtime.scaling.ScalingProfile;
 import dev.affonso.foundryapparatus.core.runtime.scaling.ScalingProfileCalculator;
+import dev.affonso.foundryapparatus.core.api.RecipeSourceOrigin;
+import dev.affonso.foundryapparatus.core.runtime.recipe.SourcedMachineRecipe;
 import dev.affonso.foundryapparatus.core.runtime.storage.EnergyResourceStorage;
+import dev.affonso.foundryapparatus.core.runtime.storage.FluidResourceStorage;
+import dev.affonso.foundryapparatus.core.runtime.storage.FluidUnits;
+import dev.affonso.foundryapparatus.core.runtime.storage.FluidVariant;
+import dev.affonso.foundryapparatus.core.runtime.storage.XpResourceStorage;
 import dev.affonso.foundryapparatus.core.runtime.storage.ItemResourceStorage;
 import dev.affonso.foundryapparatus.core.runtime.storage.ItemVariant;
 import dev.affonso.foundryapparatus.core.runtime.storage.RedstoneResourceStorage;
@@ -181,12 +187,93 @@ class ScalingOverclockParallelismTest {
         assertEquals(0, loaded.activeRecipe().orElseThrow().overclockTier());
     }
 
+    /** Above one batch, the machine must already hold the per-tick energy of every batch for the whole recipe. */
+    @Test
+    void extraBatchesNeedTheirPerTickEnergyAlreadyStored() {
+        ApparatusRuntimeEngine engine = engine();
+        MachineRecipeIndex index = exampleIndex();
+        // the furnace's import recipe: 100 ticks at 20 FE/t, 2,000 FE per batch
+        for (long[] c : new long[][] {{1_999, 1}, {2_500, 1}, {4_000, 2}, {7_999, 3}, {10_000, 4}}) {
+            ApparatusInstance furnace = engine.createInstance(withParallelism(machine("example:electric_furnace"), 4), 1,
+                    CarrierHostCallbacks.NONE, Optional.empty());
+            furnace.recomputeModifiers();
+            items(furnace, "input").insert(ItemVariant.of("minecraft:raw_iron"), 10, false);
+            ((EnergyResourceStorage) furnace.storage("energy").orElseThrow()).insert(c[0], false);
+            run(engine, furnace, index, 1);
+            assertEquals(c[1], furnace.activeRecipe().orElseThrow().batchCount(), c[0] + " FE stored");
+        }
+    }
+
+    @Test
+    void recipesThatOptOutAndGridRecipesRunOneBatch() {
+        ApparatusRuntimeEngine engine = engine();
+        // allow_parallel: false (the example overclocked smelting)
+        ApparatusInstance smelter = engine.createInstance(withParallelism(machine("example:overclocked_smelter"), 4), 1,
+                CarrierHostCallbacks.NONE, Optional.empty());
+        smelter.recomputeModifiers();
+        items(smelter, "input").insert(ItemVariant.of("minecraft:raw_gold"), 10, false);
+        ((EnergyResourceStorage) smelter.storage("energy").orElseThrow()).insert(100_000, false);
+        run(engine, smelter, exampleIndex(), 1);
+        assertTrue(smelter.activeRecipe().isPresent(), () -> "the smelter did not start: " + smelter.reasonCode());
+        assertEquals(1, smelter.activeRecipe().orElseThrow().batchCount(), "allow_parallel: false");
+
+        // a shaped grid recipe: the grid is taken once, so it must never multiply its output
+        JsonObject json = (JsonObject) JsoncParser.parse("g.json", """
+                {"schema_version": 1, "id": "mypack:grid", "type": "foundry_apparatus:machine_recipe",
+                 "machines": ["example:assembly_table"], "duration": 5,
+                 "shape": {"storage": "grid", "pattern": ["C"], "key": {"C": {"id": "minecraft:cobblestone"}}},
+                 "outputs": [{"type": "item", "id": "minecraft:gravel", "amount": 1}]}
+                """, 64).value().orElseThrow();
+        MachineRecipe grid = (MachineRecipe) new ReloadableDefinitionValidator(ctx).recipe(json, "recipes/g.json").orElseThrow();
+        MachineRecipeIndex index = MachineRecipeIndex.build(List.of(
+                new SourcedMachineRecipe(Identifier.parse("mypack:grid"), grid, RecipeSourceOrigin.PACK_FOLDER, Optional.empty())));
+        ApparatusInstance table = engine.createInstance(withParallelism(machine("example:assembly_table"), 4), 1,
+                CarrierHostCallbacks.NONE, Optional.empty());
+        table.recomputeModifiers();
+        items(table, "grid").insert(ItemVariant.of("minecraft:cobblestone"), 16, false);
+        run(engine, table, index, 1);
+        assertEquals(1, table.activeRecipe().orElseThrow().batchCount(), "a grid recipe runs one batch");
+        run(engine, table, index, 5);
+        assertEquals(1, items(table, "output").count(v -> v.id().equals(Identifier.parse("minecraft:gravel"))));
+    }
+
+    /** A save from before batches (no batch_count, no overclock_tier) loads as one batch at tier 0. */
+    @Test
+    void aSaveWithoutBatchFieldsLoadsAsOneBatch() {
+        ApparatusRuntimeEngine engine = engine();
+        ApparatusInstance furnace = furnace(engine, 4, 10);
+        run(engine, furnace, exampleIndex(), 1);
+        Map<String, Object> saved = new LinkedHashMap<>(furnace.saveTree(1));
+        @SuppressWarnings("unchecked")
+        Map<String, Object> active = new LinkedHashMap<>((Map<String, Object>) saved.get("active_recipe"));
+        active.remove("batch_count");
+        active.remove("overclock_tier");
+        saved.put("active_recipe", active);
+        ApparatusInstance loaded = engine.createInstance(furnace.definition(), 1, CarrierHostCallbacks.NONE, Optional.empty());
+        loaded.loadTree(saved);
+        assertEquals(1, loaded.activeRecipe().orElseThrow().batchCount());
+        assertEquals(0, loaded.activeRecipe().orElseThrow().overclockTier());
+    }
+
     // ------------------------------------------------------------------------------------------ batches in the executor
 
     private final ValidationContext ctx = ValidationContext.create(LoadEnvironment.defaults(), DefensiveLimits.defaults());
     private final StorageFactory factory = new StorageFactory(TagLookup.NONE, ComponentMatcher.TEXTUAL);
     private final Deque<Double> rolls = new ArrayDeque<>();
-    private final RecipeExecutor executor = new RecipeExecutor(factory, ResourceResolver.SIMPLE, ItemBehavior.NONE,
+    /** Tools store their damage as "d=N" components. */
+    private static final ItemBehavior TOOLS = new ItemBehavior() {
+        @Override
+        public Optional<ItemVariant> craftingRemainder(ItemVariant consumed) {
+            return Optional.empty();
+        }
+
+        @Override
+        public Optional<ItemVariant> damage(ItemVariant tool, int amount) {
+            int current = tool.components().isEmpty() ? 0 : Integer.parseInt(tool.components().substring(2));
+            return Optional.of(new ItemVariant(tool.id(), "d=" + (current + amount), 1, false));
+        }
+    };
+    private final RecipeExecutor executor = new RecipeExecutor(factory, ResourceResolver.SIMPLE, TOOLS,
             () -> rolls.isEmpty() ? 0.99 : rolls.poll());
     private final ItemResourceStorage in = new ItemResourceStorage("in", Direction.IN, 4, OptionalLong.of(1000), v -> true, false);
     private final ItemResourceStorage out = new ItemResourceStorage("out", Direction.OUT, 4, OptionalLong.of(1000), v -> true, false);
@@ -212,10 +299,12 @@ class ScalingOverclockParallelismTest {
         MachineRecipe recipe = recipe("""
                 [{"type": "item", "id": "minecraft:clay", "amount": 2},
                  {"type": "item", "id": "minecraft:diamond", "amount": 1, "consume": false},
+                 {"type": "item", "id": "mypack:hammer", "amount": 1, "damage": 1},
                  {"type": "redstone", "amount": 7, "storage": "signal"}]""",
                 "[{\"type\": \"item\", \"id\": \"minecraft:brick\", \"amount\": 1}]");
         in.insert(ItemVariant.of("minecraft:clay"), 8, false);
         in.insert(ItemVariant.of("minecraft:diamond"), 1, false);
+        in.insert(ItemVariant.of("mypack:hammer", 1), 1, false);
         signal.setReceivedPower(7);
         assertTrue(executor.canStart(storages, recipe, ScalingProfile.IDENTITY, false, 4).success(),
                 "one diamond and a signal of 7 serve four batches");
@@ -223,6 +312,7 @@ class ScalingOverclockParallelismTest {
         assertTrue(executor.complete(storages, recipe, ScalingProfile.IDENTITY, false, 4).success());
         assertEquals(0, count(in, "minecraft:clay"), "two clay per batch");
         assertEquals(1, count(in, "minecraft:diamond"), "the catalyst is never used up");
+        assertEquals(1, in.count(v -> v.components().equals("d=1")), "the hammer lost one durability, not four");
         assertEquals(4, count(out, "minecraft:brick"));
         assertTrue(!executor.canStart(storages, recipe, ScalingProfile.IDENTITY, false, 1).success(), "no clay left");
     }
@@ -238,5 +328,23 @@ class ScalingOverclockParallelismTest {
         assertTrue(executor.complete(storages, recipe, bonus, false, 4).success());
         assertEquals(4, count(out, "minecraft:flint"), "two batches succeeded, two flint each");
         assertTrue(rolls.isEmpty(), "one roll per batch");
+    }
+
+    @Test
+    void fluidsAndFractionalExperienceAreMultipliedExactly() {
+        FluidResourceStorage water = new FluidResourceStorage("water", Direction.IN, FluidUnits.fromMillibuckets(1000), f -> true);
+        XpResourceStorage xp = new XpResourceStorage("xp", Direction.OUT, 1000);
+        storages.put("water", water);
+        storages.put("xp", xp);
+        MachineRecipe recipe = recipe("[{\"type\": \"fluid\", \"id\": \"minecraft:water\", \"amount\": 100}]",
+                "[{\"type\": \"xp\", \"amount\": 0.7}]");
+        water.insert(FluidVariant.of("minecraft:water"), FluidUnits.fromMillibuckets(350), false);
+        assertTrue(!executor.canStart(storages, recipe, ScalingProfile.IDENTITY, false, 4).success(), "400 mB are not there");
+        assertTrue(executor.canStart(storages, recipe, ScalingProfile.IDENTITY, false, 3).success());
+        assertTrue(executor.start(storages, recipe, ScalingProfile.IDENTITY, 3).success());
+        assertTrue(executor.complete(storages, recipe, ScalingProfile.IDENTITY, false, 3).success());
+        assertEquals(FluidUnits.fromMillibuckets(50), water.droplets(), "100 mB per batch");
+        assertEquals(2, xp.points(), "0.7 x 3 = 2.1 points");
+        assertEquals(100, xp.thousandths(), "the 0.1 is kept");
     }
 }

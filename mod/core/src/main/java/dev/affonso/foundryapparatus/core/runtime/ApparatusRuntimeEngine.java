@@ -249,8 +249,10 @@ public final class ApparatusRuntimeEngine {
 
     /**
      * How many batches of a recipe that can start once run together: the most, up to the machine's parallelism, whose
-     * inputs are all there and whose outputs all fit. Feasibility only gets harder with more batches, so a binary search
-     * needs at most 8 simulated checks. Shaped recipes and recipes with {@code allow_parallel: false} run one batch.
+     * inputs are all there, whose outputs all fit, and whose per-tick inputs (energy, fluid) the machine already holds
+     * for the whole recipe, so extra batches never stall a machine that one batch would not. Feasibility only gets
+     * harder with more batches, so a binary search needs at most 8 simulated checks. Shaped recipes and recipes with
+     * {@code allow_parallel: false} run one batch.
      */
     private int batches(ApparatusInstance instance, dev.affonso.foundryapparatus.core.model.RecipeDefinition.MachineRecipe recipe) {
         int most = instance.modifiers().maxParallelism();
@@ -262,7 +264,9 @@ public final class ApparatusRuntimeEngine {
         int high = most;
         while (low < high) {
             int mid = (low + high + 1) >>> 1;
-            if (executor.canStart(instance.storages(), recipe, instance.modifiers(), voids, mid).success()) {
+            if (executor.canStart(instance.storages(), recipe, instance.modifiers(), voids, mid).success()
+                    && executor.canSustain(instance.storages(), recipe, instance.modifiers(), mid,
+                            instance.modifiers().duration(recipe.durationTicks()))) {
                 low = mid;
             } else {
                 high = mid - 1;

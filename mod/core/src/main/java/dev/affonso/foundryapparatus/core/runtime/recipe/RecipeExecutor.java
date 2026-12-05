@@ -193,6 +193,20 @@ public final class RecipeExecutor {
         return perTick(storages, recipe, modifiers, 1);
     }
 
+    /**
+     * Whether the storages already hold every {@code PER_TICK} input of {@code batches} batches for {@code ticks} ticks
+     * (simulated; nothing changes). Used so a machine never starts more batches than it can keep fed with what it has.
+     */
+    public boolean canSustain(Map<String, ResourceStorage> storages, MachineRecipe recipe, ScalingProfile modifiers, int batches, int ticks) {
+        List<Op> ops = new ArrayList<>();
+        for (ResourceEntry e : recipe.inputs()) {
+            if (e.consumption() == ConsumptionTiming.PER_TICK) {
+                ops.add(new Op(e, true, batches, false, null, Math.max(1, ticks)));
+            }
+        }
+        return ops.isEmpty() || transaction(storages, ops, modifiers, false).success();
+    }
+
     /** Consumes one tick of {@code PER_TICK} inputs for {@code batches} batches. */
     public Attempt perTick(Map<String, ResourceStorage> storages, MachineRecipe recipe, ScalingProfile modifiers, int batches) {
         List<Op> ops = inputs(recipe, ConsumptionTiming.PER_TICK, batches);
@@ -311,17 +325,18 @@ public final class RecipeExecutor {
      * @param partial an output that may fall short: what does not fit is thrown away
      * @param shape a shaped recipe's grid (then {@code entry} is null)
      */
-    private record Op(ResourceEntry entry, boolean input, long batches, boolean partial, RecipeShape shape) {
+    /** @param repeat how many ticks of this amount (sustain checks); the per-tick rounding happens before repeating */
+    private record Op(ResourceEntry entry, boolean input, long batches, boolean partial, RecipeShape shape, long repeat) {
         Op(ResourceEntry entry, boolean input, long batches) {
-            this(entry, input, batches, false, null);
+            this(entry, input, batches, false, null, 1);
         }
 
         Op(ResourceEntry entry, boolean input, long batches, boolean partial) {
-            this(entry, input, batches, partial, null);
+            this(entry, input, batches, partial, null, 1);
         }
 
         static Op of(RecipeShape shape) {
-            return new Op(null, true, 1, false, shape);
+            return new Op(null, true, 1, false, shape, 1);
         }
     }
 
@@ -379,9 +394,9 @@ public final class RecipeExecutor {
                 if (!(scaled < Long.MAX_VALUE / 2)) {
                     return Attempt.fail(op.input() ? StatusReasonCode.INSUFFICIENT_INPUT : StatusReasonCode.OUTPUT_FULL, firstId);
                 }
-                amount = (long) Math.max(0, scaled);
+                amount = Math.multiplyExact((long) Math.max(0, scaled), op.repeat());
             } else {
-                amount = Math.multiplyExact(e.amount(), batches);
+                amount = Math.multiplyExact(Math.multiplyExact(e.amount(), batches), op.repeat());
                 if (fraction > 0 && batches > 1) {
                     long thousandths = Math.multiplyExact(fraction, batches);
                     amount = Math.addExact(amount, thousandths / 1000);
