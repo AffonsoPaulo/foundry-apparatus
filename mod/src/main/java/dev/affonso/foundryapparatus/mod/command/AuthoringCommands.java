@@ -336,10 +336,10 @@ public final class AuthoringCommands {
     }
 
     /**
-     * Fills every native storage to capacity for testing ({@code /foundry give <machine> filled}): energy and experience
-     * to capacity; fluid and item storages with the first fluid or item, among the machine's recipe inputs, that they
-     * accept (water for a fluid storage no recipe fills); redstone storages are left alone, and an item storage that no
-     * recipe input fits stays empty.
+     * Fills the machine's input storages to capacity for testing ({@code /foundry give <machine> filled}): energy and
+     * experience to capacity; fluid and item storages with the first fluid or item, among the machine's recipe inputs, that
+     * they accept (water for a fluid storage no recipe fills). Output storages ({@code direction: out}) stay empty so the
+     * first recipe can run; redstone storages are left alone, and an item storage that no recipe input fits stays empty.
      */
     static void fill(ApparatusInstance machine, List<dev.affonso.foundryapparatus.core.runtime.recipe.SourcedMachineRecipe> recipes,
             net.minecraft.core.HolderLookup.Provider registries) {
@@ -362,6 +362,9 @@ public final class AuthoringCommands {
             fluids.add("minecraft:water");
         }
         for (ResourceStorage storage : machine.storages().values()) {
+            if (storage.direction() == dev.affonso.foundryapparatus.core.model.StorageSlotSpec.Direction.OUT) {
+                continue; // outputs stay empty, or the first recipe would have nowhere to put its result
+            }
             switch (storage) {
                 case dev.affonso.foundryapparatus.core.runtime.storage.EnergyResourceStorage e -> e.insert(Long.MAX_VALUE, false);
                 case dev.affonso.foundryapparatus.core.runtime.storage.XpResourceStorage x -> x.insert(Long.MAX_VALUE, false);

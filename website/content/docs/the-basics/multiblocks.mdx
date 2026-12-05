@@ -107,7 +107,7 @@ This is a 3×3×3 furnace: a floor with a hatch in the middle, a middle layer wi
 
 - In controller mode, exactly one character is the controller (`"controller": true`). Controllerless structures have
   [no controller](#multiblocks-without-a-controller).
-- A key entry asks for one block (`"block"`) or any block of a tag (`"tag"`), optionally with block state `"properties"` such as `{"facing": "north"}`. Write directions and axes as the pattern is drawn: when the structure is built turned or mirrored, they turn with it, so `"facing": "north"` asks for `east` in a structure turned a quarter, and `"axis": "x"` asks for `z`. Other properties, such as `"half": "top"`, are compared as written.
+- A key entry asks for one block (`"block"`) or any block of a tag (`"tag"`), optionally with block state `"properties"` such as `{"facing": "north"}`. Write directions and axes as the pattern is drawn: when the structure is built turned or mirrored, they turn with it, so `"facing": "north"` asks for `east` in a structure turned a quarter, and `"axis": "x"` asks for `z`. Properties named after a side, such as a fence's `"north": "true"`, turn the same way. Other properties, such as `"half": "top"`, are compared as written.
 - A **space** matches any block, including air.
 
 ### Capturing a structure you built
