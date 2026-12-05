@@ -225,7 +225,23 @@ public final class ReloadableDefinitionValidator {
                     ctx.gate().use(FeatureGate.Construct.FLUID_COMPONENTS, e.spanOf("components")).ifPresent(ctx.out()::add);
                 }
             }
-            OptionalLong amount = e.integer("amount", true, 1, Long.MAX_VALUE);
+            boolean xpOutput = outputs && type.isPresent() && type.get().equals(dev.affonso.foundryapparatus.core.api.ResourceTypeDescriptor.XP);
+            OptionalLong amount;
+            int thousandths = 0;
+            if (xpOutput) {
+                // Experience outputs may be fractional, like vanilla smelting experience; the machine keeps the fraction.
+                OptionalDouble exact = e.number("amount", true, 0.001, 1.0E15);
+                long scaled = exact.isPresent() ? Math.round(exact.getAsDouble() * 1000) : 0;
+                if (exact.isPresent() && Math.abs(exact.getAsDouble() * 1000 - scaled) > 1.0E-6) {
+                    e.domain("amount", trimNumber(exact.getAsDouble()), "at most three decimals");
+                    amount = OptionalLong.empty();
+                } else {
+                    amount = exact.isPresent() ? OptionalLong.of(scaled / 1000) : OptionalLong.empty();
+                    thousandths = (int) (scaled % 1000);
+                }
+            } else {
+                amount = e.integer("amount", true, 1, Long.MAX_VALUE);
+            }
             OptionalDouble chance = e.chance("chance");
             ConsumptionTiming timing = e.enumValue("consumption", false, List.of("start", "per_tick", "end"))
                     .map(t -> ConsumptionTiming.valueOf(t.toUpperCase(Locale.ROOT))).orElse(ConsumptionTiming.END);
@@ -259,7 +275,7 @@ public final class ReloadableDefinitionValidator {
             e.finish();
             if (type.isPresent() && amount.isPresent()) {
                 result.add(new ResourceEntry(type.get(), resource, amount.getAsLong(), chance, timing, storage, consume, damage,
-                        remainder, e.object().span()));
+                        remainder, thousandths, e.object().span()));
             }
         }
         return result;

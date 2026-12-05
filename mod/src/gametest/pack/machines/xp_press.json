@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "id": "fatest:xp_press",
+  "display_name": "Experience Press Test Machine",
+  "gui": "fatest:mini_press",
+  "carrier": {
+    "type": "single_block"
+  },
+  "storages": [
+    { "id": "input", "resource_type": "foundry_apparatus:item", "slots": 1, "direction": "in" },
+    { "id": "output", "resource_type": "foundry_apparatus:item", "slots": 1, "direction": "out", "experience": "xp" },
+    { "id": "xp", "resource_type": "foundry_apparatus:xp", "capacity": 100, "direction": "out" }
+  ]
+}

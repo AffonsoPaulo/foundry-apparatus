@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "id": "fatest:xp_press",
+  "type": "foundry_apparatus:machine_recipe",
+  "machines": [
+    "fatest:xp_press"
+  ],
+  "duration": 2,
+  "inputs": [
+    { "type": "foundry_apparatus:item", "id": "minecraft:cobblestone", "amount": 1 }
+  ],
+  "outputs": [
+    { "type": "foundry_apparatus:item", "id": "minecraft:stone", "amount": 1 },
+    { "type": "foundry_apparatus:xp", "amount": 0.7 }
+  ]
+}

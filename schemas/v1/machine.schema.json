@@ -600,6 +600,10 @@
             "discard"
           ]
         },
+        "experience": {
+          "description": "Item outputs only: the id of an experience storage of this machine. A player taking items out by hand gets its whole points, like a vanilla furnace; pipes and hoppers never do.",
+          "$ref": "common.schema.json#/$defs/local_name"
+        },
         "automation": {
           "description": "How the storage meets automation and the player. Every field is optional.",
           "type": "object",

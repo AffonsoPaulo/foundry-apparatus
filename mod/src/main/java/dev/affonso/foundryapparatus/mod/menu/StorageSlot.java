@@ -129,6 +129,13 @@ public final class StorageSlot extends Slot {
         return menu.canInsert(storageId, stack);
     }
 
+    /** Taking items out by hand may hand out the machine's stored experience. */
+    @Override
+    public void onTake(Player player, ItemStack stack) {
+        super.onTake(player, stack);
+        menu.outputTaken(player, storageId);
+    }
+
     @Override
     public boolean mayPickup(Player player) {
         return menu.canExtract(storageId);

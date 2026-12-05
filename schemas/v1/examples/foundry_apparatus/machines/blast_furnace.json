@@ -69,7 +69,17 @@
       "id": "items_out",
       "resource_type": "foundry_apparatus:item",
       "slots": 1,
-      "direction": "out"
+      "direction": "out",
+      "experience": "xp"
+    },
+    {
+      "id": "xp",
+      "resource_type": "foundry_apparatus:xp",
+      "capacity": 1000,
+      "direction": "out",
+      "automation": {
+        "exposed": false
+      }
     }
   ],
   "upgrades": {

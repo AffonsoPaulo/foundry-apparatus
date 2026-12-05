@@ -11,6 +11,8 @@ public final class XpResourceStorage extends ResourceStorage {
     private final long capacity;
     private final dev.affonso.foundryapparatus.core.model.XpFluidSpec fluid;
     private long points;
+    /** The fraction of a point beyond {@link #points}, in thousandths (0..999): fractional recipe experience, kept whole. */
+    private int thousandths;
 
     public XpResourceStorage(String storageId, StorageSlotSpec.Direction direction, long capacity) {
         this(storageId, direction, capacity, dev.affonso.foundryapparatus.core.model.XpFluidSpec.AUTO);
@@ -55,18 +57,48 @@ public final class XpResourceStorage extends ResourceStorage {
         return taken;
     }
 
+    public int thousandths() {
+        return thousandths;
+    }
+
+    /**
+     * Adds a fraction of a point (thousandths), carrying whole points into the storage. All or nothing: false, and no
+     * change, when the carried point does not fit.
+     */
+    public boolean insertFraction(int added, boolean simulate) {
+        if (added < 0 || added > 999) {
+            throw new IllegalArgumentException("thousandths out of range: " + added);
+        }
+        int total = thousandths + added;
+        long carry = total / 1000;
+        if (carry > 0 && insert(carry, true) < carry) {
+            return false;
+        }
+        if (!simulate && added > 0) {
+            if (carry > 0) {
+                insert(carry, false);
+            }
+            thousandths = total % 1000;
+            mutated();
+        }
+        return true;
+    }
+
     @Override
     public boolean isEmpty() {
-        return points == 0;
+        return points == 0 && thousandths == 0;
     }
 
     @Override
     public Map<String, Object> toPayload() {
-        if (points == 0) {
+        if (points == 0 && thousandths == 0) {
             return null;
         }
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("points", points);
+        if (thousandths != 0) {
+            payload.put("thousandths", (long) thousandths);
+        }
         return payload;
     }
 
@@ -74,6 +106,8 @@ public final class XpResourceStorage extends ResourceStorage {
     public Map<String, Object> loadPayload(Map<String, Object> payload) {
         long saved = asLong(payload.getOrDefault("points", 0L));
         requirePositive(saved);
+        long fraction = asLong(payload.getOrDefault("thousandths", 0L));
+        thousandths = (int) Math.max(0, Math.min(999, fraction));
         points = Math.min(saved, capacity);
         if (saved > capacity) {
             Map<String, Object> overflow = new LinkedHashMap<>();

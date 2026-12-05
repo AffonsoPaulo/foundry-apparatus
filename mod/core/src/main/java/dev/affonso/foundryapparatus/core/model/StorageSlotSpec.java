@@ -19,9 +19,16 @@ import java.util.OptionalLong;
  * @param acceptAnyItem item input storages: take any item from outside ({@code accept: any}) instead of only recipe inputs
  * @param xpFluid experience storages: how pipes see them as a fluid ({@link XpFluidSpec#AUTO} unless declared)
  * @param automation exposure, manual use, throughput and side rules ({@link AutomationSpec#DEFAULT} unless declared)
+ * @param experience item outputs: the experience storage whose points a player gets when taking items out by hand
  */
 public record StorageSlotSpec(String id, Identifier resourceType, long capacity, int slots, OptionalLong slotLimit, Direction direction,
-        List<ResourceRef> filter, boolean acceptAnyItem, XpFluidSpec xpFluid, AutomationSpec automation, SourceSpan span) {
+        List<ResourceRef> filter, boolean acceptAnyItem, XpFluidSpec xpFluid, AutomationSpec automation, java.util.Optional<String> experience,
+        SourceSpan span) {
+
+    public StorageSlotSpec(String id, Identifier resourceType, long capacity, int slots, OptionalLong slotLimit, Direction direction,
+            List<ResourceRef> filter, boolean acceptAnyItem, XpFluidSpec xpFluid, AutomationSpec automation, SourceSpan span) {
+        this(id, resourceType, capacity, slots, slotLimit, direction, filter, acceptAnyItem, xpFluid, automation, java.util.Optional.empty(), span);
+    }
 
     /** Items one slot holds when the definition declares no limit, for estimates (the vanilla stack size). */
     public static final long DEFAULT_SLOT_LIMIT = 64;
@@ -41,12 +48,17 @@ public record StorageSlotSpec(String id, Identifier resourceType, long capacity,
 
     /** The same storage with another experience-fluid setting. */
     public StorageSlotSpec withXpFluid(XpFluidSpec spec) {
-        return new StorageSlotSpec(id, resourceType, capacity, slots, slotLimit, direction, filter, acceptAnyItem, spec, automation, span);
+        return new StorageSlotSpec(id, resourceType, capacity, slots, slotLimit, direction, filter, acceptAnyItem, spec, automation, experience, span);
     }
 
     /** The same storage with other automation rules. */
     public StorageSlotSpec withAutomation(AutomationSpec spec) {
-        return new StorageSlotSpec(id, resourceType, capacity, slots, slotLimit, direction, filter, acceptAnyItem, xpFluid, spec, span);
+        return new StorageSlotSpec(id, resourceType, capacity, slots, slotLimit, direction, filter, acceptAnyItem, xpFluid, spec, experience, span);
+    }
+
+    /** The same storage handing out the points of another storage when emptied by hand. */
+    public StorageSlotSpec withExperience(java.util.Optional<String> storage) {
+        return new StorageSlotSpec(id, resourceType, capacity, slots, slotLimit, direction, filter, acceptAnyItem, xpFluid, automation, storage, span);
     }
 
     public enum Direction { IN, OUT, BOTH }

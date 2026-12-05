@@ -315,8 +315,9 @@
           "$ref": "#/$defs/identifier"
         },
         "amount": {
-          "type": "integer",
-          "minimum": 1
+          "description": "A whole number of at least 1. Experience outputs may be fractional, with up to three decimals (0.7): the machine keeps the fraction until it adds up to a point.",
+          "type": "number",
+          "exclusiveMinimum": 0
         },
         "chance": {
           "$ref": "#/$defs/chance"

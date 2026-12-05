@@ -290,6 +290,12 @@ public final class RecipeExecutor {
         if (variant.isEmpty()) {
             return Attempt.fail(StatusReasonCode.NO_MATCHING_RECIPE, firstId);
         }
+        if (e.thousandths() > 0 && !insertFraction(targets, e.thousandths())) {
+            return op.partial() ? Attempt.OK : Attempt.fail(StatusReasonCode.OUTPUT_FULL, firstId);
+        }
+        if (remaining == 0) {
+            return Attempt.OK; // a fraction of a point only
+        }
         for (ResourceStorage s : targets) {
             remaining -= insert(s, variant.get(), remaining);
             if (remaining == 0) {
@@ -416,6 +422,16 @@ public final class RecipeExecutor {
             case XpResourceStorage xp -> xp.extract(amount, false);
             case RedstoneResourceStorage ignored -> 0;
         };
+    }
+
+    /** The fraction of a fractional experience output goes to the first experience storage it fits in. */
+    private static boolean insertFraction(List<ResourceStorage> targets, int thousandths) {
+        for (ResourceStorage s : targets) {
+            if (s instanceof XpResourceStorage xp && xp.insertFraction(thousandths, false)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static long insert(ResourceStorage s, Object variant, long amount) {
