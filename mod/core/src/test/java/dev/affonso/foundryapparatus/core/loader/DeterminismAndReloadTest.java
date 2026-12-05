@@ -38,10 +38,10 @@ class DeterminismAndReloadTest {
     void officialPackLoadsWithoutErrorsOrWarnings() throws IOException {
         LoadSnapshot s = startup(copyExamples(temp.resolve("pack"), false));
         assertTrue(notInfo(s).isEmpty(), () -> "unexpected: " + notInfo(s));
-        assertEquals(13, s.startup().entries().size()); // 8 machines, 2 blocks, 3 items
+        assertEquals(14, s.startup().entries().size()); // 9 machines, 2 blocks, 3 items
         assertEquals(5, s.startup().assets().size()); // 2 models, 1 GUI texture, 2 block textures
-        assertEquals(11, s.reloadable().recipes().size());
-        assertEquals(11, s.reloadable().packFolderRecipeJson().size());
+        assertEquals(12, s.reloadable().recipes().size());
+        assertEquals(12, s.reloadable().packFolderRecipeJson().size());
         assertTrue(s.reloadable().packFolderRecipeJson().get(Identifier.parse("example:smelt_iron")).startsWith("{\"schema_version\":1,"));
         assertTrue(s.disabledElements().isEmpty(), s.disabledElements()::toString);
         assertEquals(2, s.reloadable().logicPlans().size());
@@ -172,8 +172,8 @@ class DeterminismAndReloadTest {
                 + "\"machines\": [\"example:electric_furnac\"], \"duration\": 20, \"inputs\": [], \"outputs\": []}");
         LoadSnapshot s = startup(root);
         assertEquals(List.of("FA-SYN-001", "FA-REF-001"), notInfo(s).stream().map(d -> d.code()).toList());
-        assertEquals(8, s.startupModels().machines().size());
-        assertEquals(11, s.reloadable().recipes().size());
+        assertEquals(9, s.startupModels().machines().size());
+        assertEquals(12, s.reloadable().recipes().size());
         assertNotEquals(0, s.metrics().filesRejected());
     }
 
