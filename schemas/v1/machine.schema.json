@@ -206,6 +206,59 @@
         }
       },
       "additionalProperties": false
+    },
+    "interaction": {
+      "description": "How a placed machine's screen opens, from how far, and who may open it. Item machines use their carrier's open_screen.",
+      "type": "object",
+      "properties": {
+        "open_screen": {
+          "enum": [
+            "use",
+            "sneak_use",
+            "never"
+          ],
+          "default": "use"
+        },
+        "max_distance": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 64,
+          "default": 8
+        },
+        "requires": {
+          "type": "object",
+          "properties": {
+            "item": {
+              "$ref": "common.schema.json#/$defs/identifier"
+            },
+            "tag": {
+              "$ref": "common.schema.json#/$defs/identifier"
+            },
+            "owner_only": {
+              "type": "boolean",
+              "default": false
+            },
+            "permission_level": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4,
+              "default": 0
+            },
+            "message": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "not": {
+            "required": [
+              "item",
+              "tag"
+            ]
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
     }
   },
   "unevaluatedProperties": false,
@@ -258,6 +311,16 @@
         "allow_player_side_config": {
           "type": "boolean",
           "default": true
+        },
+        "placement_facing": {
+          "description": "Which way the front looks when placed: at the player, away from them, out of the clicked face, or always north.",
+          "enum": [
+            "player",
+            "away",
+            "clicked_face",
+            "fixed"
+          ],
+          "default": "player"
         }
       },
       "additionalProperties": false
@@ -387,6 +450,16 @@
         "allow_player_side_config": {
           "type": "boolean",
           "default": true
+        },
+        "placement_facing": {
+          "description": "Which way the front looks when placed: at the player, away from them, out of the clicked face, or always north.",
+          "enum": [
+            "player",
+            "away",
+            "clicked_face",
+            "fixed"
+          ],
+          "default": "player"
         }
       },
       "additionalProperties": false

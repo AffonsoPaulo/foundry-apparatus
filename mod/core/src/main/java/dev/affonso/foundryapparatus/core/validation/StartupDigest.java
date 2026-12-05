@@ -40,10 +40,12 @@ public final class StartupDigest {
         sb.append("presentation|").append(presentation.digest()).append('\n');
         switch (carrier) {
             case SingleBlockCarrier s -> sb.append("single_block|").append(s.properties()).append('|')
-                    .append(s.rotation()).append('|').append(s.defaultSides()).append('|').append(s.allowPlayerSideConfig());
+                    .append(s.rotation()).append('|').append(s.defaultSides()).append('|').append(s.allowPlayerSideConfig()).append('|')
+                    .append(s.placementFacing());
             case MultiblockCarrier m -> sb.append("multiblock|").append(m.mode()).append('|').append(m.controllerProperties())
                     .append('|').append(m.allowedRotations()).append('|').append(m.allowMirror()).append('|')
-                    .append(m.assemblyTool()).append('|').append(m.wallSharing()).append('|').append(m.allowPlayerSideConfig());
+                    .append(m.assemblyTool()).append('|').append(m.wallSharing()).append('|').append(m.allowPlayerSideConfig()).append('|')
+                    .append(m.placementFacing());
             case ItemCarrier i -> sb.append("item|").append(i.operationModes()).append('|').append(i.maxStackSize())
                     .append('|').append(i.barBinding()).append('|').append(i.openScreen()).append('|').append(i.maxStateBytes());
         }

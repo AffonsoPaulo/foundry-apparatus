@@ -56,6 +56,7 @@ public class SingleApparatusBlock extends BaseEntityBlock implements MachineBloc
     private final String displayName;
     private final dev.affonso.foundryapparatus.core.model.ItemPresentation presentation;
     private final RotationMode rotation;
+    private final dev.affonso.foundryapparatus.core.model.CarrierDefinition.PlacementFacing placementFacing;
     /** Outline and collision from the JSON boxes; absent for a full cube. */
     private final Optional<BlockShapes> shapes;
     protected final boolean hasGui;
@@ -71,6 +72,9 @@ public class SingleApparatusBlock extends BaseEntityBlock implements MachineBloc
         this.presentation = definition.presentation();
         this.displayName = definition.displayName();
         this.rotation = rotationOf(definition);
+        this.placementFacing = definition.carrier() instanceof SingleBlockCarrier single ? single.placementFacing()
+                : definition.carrier() instanceof dev.affonso.foundryapparatus.core.model.CarrierDefinition.MultiblockCarrier m
+                        ? m.placementFacing() : dev.affonso.foundryapparatus.core.model.CarrierDefinition.PlacementFacing.PLAYER;
         this.shapes = BlockShapes.of(placedProperties(definition));
         this.hasGui = definition.guiRef().isPresent() || definition.inlineGui().isPresent();
         this.showsStatus = definition.visual().hasOperationalStates();
@@ -142,10 +146,23 @@ public class SingleApparatusBlock extends BaseEntityBlock implements MachineBloc
     @Nullable
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         return switch (rotation) {
-            case HORIZONTAL -> defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING,
-                    context.getHorizontalDirection().getOpposite());
-            case ALL_DIRECTIONS -> defaultBlockState().setValue(BlockStateProperties.FACING, context.getNearestLookingDirection().getOpposite());
+            case HORIZONTAL -> defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, placedFront(context, true));
+            case ALL_DIRECTIONS -> defaultBlockState().setValue(BlockStateProperties.FACING, placedFront(context, false));
             case NONE -> defaultBlockState();
+        };
+    }
+
+    /**
+     * The front of a machine being placed, by its {@code placement_facing}: toward the player (default), away from them,
+     * out of the face that was clicked (a horizontal machine clicked on a top or bottom face faces the player), or north.
+     */
+    private Direction placedFront(BlockPlaceContext context, boolean horizontal) {
+        Direction look = horizontal ? context.getHorizontalDirection() : context.getNearestLookingDirection();
+        return switch (placementFacing) {
+            case PLAYER -> look.getOpposite();
+            case AWAY -> look;
+            case CLICKED_FACE -> horizontal && context.getClickedFace().getAxis().isVertical() ? look.getOpposite() : context.getClickedFace();
+            case FIXED -> Direction.NORTH;
         };
     }
 
@@ -312,8 +329,17 @@ public class SingleApparatusBlock extends BaseEntityBlock implements MachineBloc
         if (!hasGui) {
             return InteractionResult.PASS;
         }
+        // how the screen opens is reloadable: read from the running definition on the server (the client claims every
+        // click and the server decides; a refused click does nothing else, as on a locked chest)
         if (player instanceof ServerPlayer serverPlayer && level.getBlockEntity(pos) instanceof ApparatusHostBlockEntity entity) {
-            RuntimeMenu.open(serverPlayer, entity);
+            switch (dev.affonso.foundryapparatus.mod.menu.MachineAccess.decide(serverPlayer, entity, pos, true)) {
+                case dev.affonso.foundryapparatus.mod.menu.MachineAccess.Decision.Pass pass -> {
+                    return InteractionResult.PASS;
+                }
+                case dev.affonso.foundryapparatus.mod.menu.MachineAccess.Decision.Refused refused ->
+                        serverPlayer.displayClientMessage(refused.message(), true);
+                case dev.affonso.foundryapparatus.mod.menu.MachineAccess.Decision.Open open -> RuntimeMenu.open(serverPlayer, entity);
+            }
         }
         return InteractionResult.sidedSuccess(level.isClientSide());
     }

@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "id": "fatest:locked_box",
+  "display_name": "Locked Box Test Machine",
+  "gui": "fatest:mini_press",
+  "carrier": {
+    "type": "single_block",
+    "placement_facing": "away"
+  },
+  "storages": [
+    {
+      "id": "input",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "in"
+    },
+    {
+      "id": "output",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "out"
+    }
+  ],
+  "interaction": {
+    "max_distance": 3,
+    "requires": {
+      "item": "minecraft:stick",
+      "owner_only": true
+    }
+  }
+}

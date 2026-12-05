@@ -466,6 +466,11 @@ public final class StructureMachines extends SavedData {
                     "Part of the structure is in an unloaded area; it resumes when that area loads"), true);
             return;
         }
+        if (dev.affonso.foundryapparatus.mod.menu.MachineAccess.decide(player, machine, pos, false)
+                instanceof dev.affonso.foundryapparatus.mod.menu.MachineAccess.Decision.Refused refused) {
+            player.displayClientMessage(refused.message(), true);
+            return;
+        }
         RuntimeMenu.open(player, machine, pos);
     }
 

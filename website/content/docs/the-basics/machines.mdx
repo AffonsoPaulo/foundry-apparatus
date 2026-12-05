@@ -481,6 +481,61 @@ By default a machine faces the player who places it, like a furnace. `rotation` 
 
 Rotation matters because the [sides](/docs/the-basics/sides-and-automation) of a machine (front, back, left, right, top, bottom) follow it: the front is always where the machine faces.
 
+### Which way it faces when placed
+
+`placement_facing` picks where the front looks when a player places the machine:
+
+```json
+"carrier": {
+  "type": "single_block",
+  "rotation": "horizontal",
+  "placement_facing": "clicked_face"
+}
+```
+
+| Value | Where the front looks |
+| --- | --- |
+| `player` (default) | Towards the player, like a furnace. |
+| `away` | Away from the player, like a piston pointing where you look. |
+| `clicked_face` | Out of the face of the block you clicked, like a hopper or an observer. A `horizontal` machine placed on top of a block faces the player instead. |
+| `fixed` | Always north. |
+
+A multiblock's controller takes the same field. A machine with `"rotation": "none"` never turns, so the validator tells you `placement_facing` does nothing there.
+
+## Who can open it, and from how far
+
+By default anyone opens a machine by using it, and the screen closes when they walk more than 8 blocks away, like a chest. The `interaction` object changes all of that:
+
+```json
+{
+  "id": "mypack:vault",
+  "interaction": {
+    "open_screen": "use",
+    "max_distance": 4,
+    "requires": {
+      "item": "mypack:vault_key",
+      "owner_only": true,
+      "permission_level": 0,
+      "message": "This vault is locked"
+    }
+  }
+}
+```
+
+- `open_screen`: `use` (default) opens with a right-click; `sneak_use` opens only while sneaking with empty hands; `never` gives the machine no screen at all, so it only works through pipes.
+- `max_distance`: how close, in blocks, a player must be to open the screen and keep it open, from `1` to `64`.
+- `requires`: what a player needs to open it. Leave out what you do not need:
+  - `item` or `tag`: an item the player holds in either hand, such as a key or a wrench (`"tag": "c:tools/wrench"`).
+  - `owner_only`: only the player who placed the machine (or formed the multiblock). Operators can always open it.
+  - `permission_level`: the minimum [permission level](https://minecraft.wiki/w/Permission_level), `0` to `4`.
+  - `message`: what a refused player sees above the hotbar. Without it they see the reason in their own language.
+
+These rules are read again on `/reload`, so you can change them without restarting. They work for single blocks, controllers and [structure machines](/docs/the-basics/multiblocks); a structure opens only from its screen cells, so it ignores `open_screen`. [Item machines](/docs/the-basics/item-machines) use their own `open_screen` instead.
+
+<Callout type="info">
+  A machine that needs a held item opens with `use`, never `sneak_use`: sneaking with an item in hand uses the item, not the block, so the validator refuses that pair.
+</Callout>
+
 ## What is next
 
 A machine on its own just sits there. Give it [storages](/docs/the-basics/storages) to hold things, [recipes](/docs/the-basics/recipes) to know what to do, and a [screen](/docs/the-basics/screens) for players. Every field is listed in the [machine reference](/docs/reference/machine-schema).
