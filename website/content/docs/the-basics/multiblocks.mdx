@@ -226,7 +226,7 @@ A formed structure is protected, and nothing it holds is ever lost or duplicated
 
 ### Sharing walls
 
-Tanks and boilers often sit side by side with one wall between them. Set `wall_sharing` to `true` and two structures of such machines may use the same blocks:
+Tanks and boilers often sit side by side with one wall between them. Set `wall_sharing` to `true` on a multiblock **with a controller** and two structures of such machines may use the same blocks:
 
 ```json
 {
@@ -241,10 +241,10 @@ Tanks and boilers often sit side by side with one wall between them. Set `wall_s
 The rules:
 
 - **Both machines** must have `wall_sharing`. A machine that shares walls next to one that doesn't is refused, and the player is told that only one of the two shares walls.
-- **Controllers, the anchor block of a controllerless structure, and [hatches](#hatches-connecting-pipes) are never shared.** They always belong to one structure, even between two machines that share walls.
+- **Controllers and [hatches](#hatches-connecting-pipes) are never shared.** They always belong to one structure, even between two machines that share walls.
 - Up to 8 structures can share one block.
 - **Breaking a shared block** unforms every structure using it, in the same tick. Their contents are kept, as always.
-- **Opening the screen** from a shared block of [controllerless multiblocks](#multiblocks-without-a-controller) opens the structure whose anchor comes first. Mark the blocks that should open each screen with [`interact`](#opening-its-screen) when that matters.
+- **Only multiblocks with a controller** can share walls. [Controllerless multiblocks](#multiblocks-without-a-controller) get their contents back by matching the blocks they remember, which shared blocks would make ambiguous, so the validator refuses `wall_sharing` on them.
 
 ## Multiblocks without a controller
 

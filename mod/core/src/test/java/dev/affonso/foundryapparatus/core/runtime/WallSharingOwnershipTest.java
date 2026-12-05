@@ -223,6 +223,50 @@ class WallSharingOwnershipTest {
     }
 
     @Test
+    void aNinthOwnerIsRefused() {
+        dev.affonso.foundryapparatus.core.multiblock.BlockOwnershipIndex index = new dev.affonso.foundryapparatus.core.multiblock.BlockOwnershipIndex();
+        var walls = new dev.affonso.foundryapparatus.core.multiblock.BlockOwnershipIndex.OwnerRules(true, new long[0]);
+        for (long owner = 1; owner <= 8; owner++) {
+            index.claim(owner, new long[] {500}, walls);
+        }
+        assertEquals(FormationFailureReason.OVERLAPPING_MULTIBLOCK, index.conflict(9, new long[] {500}, walls).orElseThrow().reason());
+    }
+
+    /** A shared casing turned into a hatch while both are formed: exactly one structure keeps it. */
+    @Test
+    void aSharedBlockThatBecomesAHatchEndsWithOneOwner() {
+        World w = new World();
+        tankAt(w, 1, SHARING);
+        tankAt(w, 3, SHARING);
+        MultiblockManager m = manager(w);
+        m.tryForm(at(1), SHARING, true);
+        m.tryForm(at(3), SHARING, true);
+        m.setExclusiveParts(pos -> pos == at(2));
+        List<MultiblockEvent> events = m.onBlockMutated(at(2));
+        assertEquals(1, events.stream().filter(e -> e instanceof MultiblockEvent.Unformed).count(), "one gives the hatch up");
+        assertEquals(1, m.index().ownersAt(at(2)).size());
+    }
+
+    /** The second tank's chunk was unloaded while the shared block changed: loading it again finds the change. */
+    @Test
+    void reloadingAChunkFindsASharedBlockChangedMeanwhile() {
+        World w = new World();
+        tankAt(w, 1, SHARING);
+        tankAt(w, 3, SHARING);
+        MultiblockManager m = manager(w);
+        m.tryForm(at(1), SHARING, true);
+        m.tryForm(at(3), SHARING, true);
+        var transform = m.assembly(at(3)).orElseThrow().transform();
+        m.unload(at(3)); // its host's chunk unloaded
+        w.set(2, LOG);
+        assertEquals(1, m.onBlockMutated(at(2)).size(), "the loaded tank unforms");
+        Optional<MultiblockEvent> back = m.restore(at(3), SHARING, transform);
+        MultiblockEvent.Unformed u = (MultiblockEvent.Unformed) back.orElseThrow();
+        assertEquals(FormationFailureReason.PATTERN_MISMATCH, u.failure().reason());
+        assertEquals(at(2), u.failure().pos());
+    }
+
+    @Test
     void theReportListsAtMostTheLimitAndCountsEveryProblem() {
         World w = new World();
         w.set(0, LONG);

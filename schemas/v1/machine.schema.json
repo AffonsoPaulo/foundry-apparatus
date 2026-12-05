@@ -796,7 +796,7 @@
         "wall_sharing": {
           "type": "boolean",
           "default": false,
-          "description": "Lets this structure share blocks with other formed structures whose machines also set wall_sharing. Controllers, controllerless anchors and hatches are never shared; breaking a shared block unforms every structure using it."
+          "description": "Lets this structure share blocks with other formed structures whose machines also set wall_sharing. Only for mode 'controller': refused on controllerless structures. Controllers and hatches are never shared; breaking a shared block unforms every structure using it."
         },
         "allow_player_side_config": {
           "type": "boolean",
