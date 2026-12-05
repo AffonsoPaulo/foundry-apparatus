@@ -64,7 +64,11 @@ final class ApparatusEnergyStorage implements IEnergyStorage {
 
     @Override
     public int getMaxEnergyStored() {
-        return clamp(storages.stream().mapToLong(e -> ((EnergyResourceStorage) e.storage()).capacity()).sum());
+        // never below what is stored: a storage left over-full by a removed capacity upgrade must not report negative room
+        return clamp(storages.stream().mapToLong(e -> {
+            EnergyResourceStorage s = (EnergyResourceStorage) e.storage();
+            return Math.max(s.capacity(), s.stored());
+        }).sum());
     }
 
     @Override

@@ -502,7 +502,7 @@ In an upgrade item, `bonus_chance` adds percentage points to every chance output
 - It grows every **energy, fluid and experience** storage of the machine. Item storages keep their slot limits.
 - All installed capacity upgrades add up, capped by `max_capacity` (4 times by default). Three upgrades of `1.0` on an 8,000 mB tank make 32,000 mB.
 - Pipes, cables and the screen see the bigger capacity right away.
-- Taking the upgrades out **never destroys anything**: a storage holding more than its normal capacity keeps it all, and only refuses more until it drops below.
+- Taking the upgrades out **never destroys anything**: a storage holding more than its normal capacity keeps it all, and only refuses more until it drops below. That holds across saves too: leaving and rejoining the world keeps it all in the storage. Pipes see a capacity never smaller than what the storage holds, so they never read negative room.
 
 ## Tier upgrades
 

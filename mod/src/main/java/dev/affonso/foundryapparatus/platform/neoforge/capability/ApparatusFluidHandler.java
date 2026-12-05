@@ -97,9 +97,11 @@ public final class ApparatusFluidHandler implements IFluidHandler {
         if (experience.isPresent()) {
             XpResourceStorage storage = xpStorage(experience.get());
             int rate = XpFluids.output(storage.fluid()).map(f -> XpFluids.rate(storage.fluid(), f)).orElse(storage.fluid().millibucketsPerPoint());
-            return toInt(times(storage.capacity(), rate));
+            return toInt(times(Math.max(storage.capacity(), storage.points()), rate));
         }
-        return index < 0 || index >= tanks.size() ? 0 : toInt(FluidUnits.toMillibucketsFloor(tank(index).capacityDroplets()));
+        // never below what is stored (over-full after a capacity upgrade came out)
+        return index < 0 || index >= tanks.size() ? 0
+                : toInt(FluidUnits.toMillibucketsFloor(Math.max(tank(index).capacityDroplets(), tank(index).droplets())));
     }
 
     @Override

@@ -251,6 +251,12 @@ public final class CapabilityGameTests {
         int filled = back.fill(new FluidStack(Fluids.WATER, 40_000), IFluidHandler.FluidAction.EXECUTE);
         helper.assertTrue(filled == 32_000, "the tank takes 32,000 mB, took " + filled);
         helper.assertTrue(back.getTankCapacity(0) == 32_000 || back.getTankCapacity(1) == 32_000, "and reports it");
+        // Taking the upgrades out leaves 32,000 mB in an 8,000 mB tank: pipes see the capacity never below the contents.
+        instance.upgrades().orElseThrow().extract(v -> true, 3, false);
+        int tank = back.getFluidInTank(0).getAmount() == 32_000 ? 0 : 1;
+        helper.assertTrue(back.getFluidInTank(tank).getAmount() == 32_000, "nothing removed");
+        helper.assertTrue(back.getTankCapacity(tank) >= 32_000, "capacity reported never below the contents: " + back.getTankCapacity(tank));
+        helper.assertTrue(back.fill(new FluidStack(Fluids.WATER, 1000), IFluidHandler.FluidAction.SIMULATE) == 0, "and no more goes in");
         helper.succeed();
     }
 }

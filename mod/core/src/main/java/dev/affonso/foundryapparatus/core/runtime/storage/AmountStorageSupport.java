@@ -3,7 +3,14 @@ package dev.affonso.foundryapparatus.core.runtime.storage;
 /** Shared checked arithmetic of amount-based storages (fluid, energy, XP). */
 final class AmountStorageSupport {
 
+    /** Payload flag: the storage was saved above its capacity (a capacity upgrade came out), so it loads whole. */
+    static final String OVER_FULL = "over_full";
+
     private AmountStorageSupport() {
+    }
+
+    static boolean overFull(java.util.Map<String, Object> payload) {
+        return payload.get(OVER_FULL) instanceof Number n && n.longValue() == 1L;
     }
 
     /** Amount that can be inserted without exceeding the capacity. */
