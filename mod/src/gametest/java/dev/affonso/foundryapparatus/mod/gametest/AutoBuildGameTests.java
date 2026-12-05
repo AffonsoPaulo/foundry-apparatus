@@ -249,6 +249,35 @@ public final class AutoBuildGameTests {
         });
     }
 
+    /**
+     * The player looks at the controller across the torch cell, so vanilla places a wall torch on the controller instead of
+     * the standing torch the pattern wants: the spot is reported "in the way", and the torch the placement used is paid for.
+     */
+    @GameTest(template = "empty_3x3x3", timeoutTicks = 40)
+    public static void aDifferentBlockIsStillPaidFor(GameTestHelper helper) {
+        BlockPos controller = new BlockPos(2, 1, 1);
+        BlockPos torch = controller.west();
+        helper.setBlock(controller, BuiltInRegistries.BLOCK.get(ResourceLocation.parse("fatest:torch_press")));
+        helper.setBlock(torch.below(), Blocks.STONE); // a standing torch could survive too
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.getAbilities().instabuild = false;
+        player.getInventory().clearContent();
+        player.getInventory().add(new ItemStack(Items.TORCH, 2));
+        BlockPos stand = helper.absolutePos(torch.west(2));
+        player.moveTo(stand.getX() + 0.5, stand.getY(), stand.getZ() + 0.5, -90, 0); // looking east, level
+        List<AutoBuildPayloads.Report> reports = Collections.synchronizedList(new ArrayList<>());
+        var listener = collect(player, reports);
+        helper.runAfterDelay(2, () -> AutoBuilder.request(player, helper.absolutePos(controller).asLong(), 0));
+        helper.runAfterDelay(10, () -> {
+            AutoBuilder.SENT.remove(listener);
+            helper.assertBlockPresent(Blocks.WALL_TORCH, torch);
+            helper.assertTrue(reports.get(0).placed() == 0 && reports.get(0).obstructed().equals(List.of(helper.absolutePos(torch).asLong())),
+                    "reported in the way: " + reports.get(0));
+            helper.assertTrue(player.getInventory().countItem(Items.TORCH) == 1, "the torch used was taken: " + player.getInventory().countItem(Items.TORCH));
+            helper.succeed();
+        });
+    }
+
     /** Breaking the controller mid-build stops the task: the rest is not placed around a controller that is gone. */
     @GameTest(template = "empty_12x3x12", timeoutTicks = 60)
     public static void breakingTheControllerStopsTheTask(GameTestHelper helper) {
