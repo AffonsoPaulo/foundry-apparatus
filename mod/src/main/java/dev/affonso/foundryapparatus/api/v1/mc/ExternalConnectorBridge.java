@@ -9,7 +9,8 @@ import net.minecraft.core.Direction;
  * Connects the storages of an addon resource type to other mods' pipes, tanks and relays (for example as a Mekanism
  * chemical handler). Loader-neutral; {@code NeoForgeConnectorBindings} ties a bridge to a NeoForge capability.
  *
- * <p>Provisional before 1.0: the method set is settled when the first bridge (Mekanism) uses it.
+ * <p>Foundry's Mekanism integration binds one ({@code foundry_apparatus:chemical} to Mekanism's chemical handler), so machine
+ * faces offer every bound connector. Provisional before 1.0: the method set may still change.
  */
 public interface ExternalConnectorBridge {
 

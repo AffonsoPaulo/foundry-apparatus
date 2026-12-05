@@ -204,6 +204,28 @@ class PreFlightCheckerTest {
         assertTrue(absent.disabledElements().contains("machine:mypack:press/storage:gas"));
     }
 
+    /** Addon storages meet automation like fluids: limits and sides are accepted; without the mod, only FA-COMPAT-001. */
+    @Test
+    void anAddonStorageAcceptsAutomationAndIsOnlyDisabledWithoutItsMod() throws IOException {
+        String withChem = MACHINE.replace("\"storages\": [", "\"storages\": [{\"id\": \"gas\", \"resource_type\": \"foundry_apparatus:chemical\","
+                + " \"capacity\": 1000, \"automation\": {\"max_input_per_tick\": 100, \"default_sides\": {\"top\": \"none\"}}},");
+        LoadSnapshot absent = load("machines/press.json", withChem, "recipes/r.json", recipe("r", ONE_IRON, 0));
+        assertEquals(List.of("machines/press.json#/storages/0/resource_type"), pointers(absent, "FA-COMPAT-001"));
+        assertFalse(has(absent, "FA-SCH-004"), absent.diagnostics()::toString);
+    }
+
+    /** Automatic eject and pull never move addon resources, so asking for them is reported; redstone is never exposed. */
+    @Test
+    void noEffectAutomationOnAddonAndRedstoneStoragesIsReported() throws IOException {
+        String machine = MACHINE.replace("\"storages\": [", "\"storages\": [{\"id\": \"gas\", \"resource_type\": \"foundry_apparatus:chemical\","
+                + " \"capacity\": 1000, \"automation\": {\"auto_pull\": true}},"
+                + " {\"id\": \"signal\", \"resource_type\": \"foundry_apparatus:redstone\", \"direction\": \"in\", \"automation\": {\"exposed\": true}},");
+        LoadSnapshot s = load("machines/press.json", machine, "recipes/r.json", recipe("r", ONE_IRON, 0));
+        List<String> reported = pointers(s, "FA-SCH-004");
+        assertTrue(reported.contains("machines/press.json#/storages/0/automation/auto_pull"), reported::toString);
+        assertTrue(reported.contains("machines/press.json#/storages/1/automation/exposed"), reported::toString);
+    }
+
     @Test
     void compat001OptionalModResource() throws IOException {
         String withChem = MACHINE.replace("\"storages\": [", "\"storages\": [{\"id\": \"gas\", \"resource_type\": \"mekanism:chemical\", \"capacity\": 1000},");

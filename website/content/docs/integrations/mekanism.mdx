@@ -1,0 +1,122 @@
+---
+title: Mekanism
+description: Give your machines tanks of Mekanism chemicals, fill them with Mekanism tubes and use chemicals in recipes.
+since: 0.1.0
+---
+
+With [Mekanism](https://www.curseforge.com/minecraft/mc-mods/mekanism) installed, your machines can hold Mekanism
+chemicals (oxygen, hydrogen, sulfuric acid and every other gas or slurry Mekanism or its addons add). Mekanism's
+pressurized tubes, chemical tanks and machines fill and drain them like any Mekanism block, and your
+[recipes](/docs/the-basics/recipes) can use chemicals as inputs.
+
+Nothing needs to be installed besides Mekanism itself: Foundry Apparatus turns this on by itself when Mekanism is there.
+
+## A chemical storage
+
+Give a machine a [storage](/docs/the-basics/storages) of type `foundry_apparatus:chemical`:
+
+```json title="foundry_apparatus/machines/chemical_infuser.json"
+{
+  "schema_version": 1,
+  "id": "mypack:chemical_infuser",
+  "display_name": "Chemical Infuser",
+  "carrier": {
+    "type": "single_block"
+  },
+  "storages": [
+    {
+      "id": "oxygen",
+      "resource_type": "foundry_apparatus:chemical",
+      "capacity": 4000,
+      "direction": "in"
+    },
+    {
+      "id": "output",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "out"
+    }
+  ]
+}
+```
+
+A chemical storage works like a fluid tank:
+
+- `capacity` is in millibuckets (mB), like Mekanism's own tanks, and can go far beyond what fluid tanks allow.
+- It holds **one chemical at a time**. While it has oxygen, a tube carrying hydrogen can't put any in; once it is empty,
+  any chemical goes in.
+- [Sides](/docs/the-basics/sides-and-automation), the storage's `direction`, `automation.exposed` and the per-tick
+  limits all apply to Mekanism tubes exactly as they do to fluid pipes. A storage with `"exposed": false` is never
+  offered to a tube.
+- When the machine breaks, the chemical follows the same [on_break](/docs/the-basics/machines#what-happens-to-the-contents-when-it-breaks)
+  rules as fluids: by default it stays in the machine's item.
+
+## Chemicals in recipes
+
+Use the same type in a recipe input. `id` is the chemical's Mekanism id and `amount` is in millibuckets:
+
+<Tabs items={['JSON', 'KubeJS', 'CraftTweaker']} groupId="recipe-language" persist>
+<Tab value="JSON">
+
+```json title="foundry_apparatus/recipes/infused_obsidian.json"
+{
+  "schema_version": 1,
+  "id": "mypack:infused_obsidian",
+  "type": "foundry_apparatus:machine_recipe",
+  "machines": [
+    "mypack:chemical_infuser"
+  ],
+  "duration": 80,
+  "inputs": [
+    {
+      "type": "foundry_apparatus:chemical",
+      "id": "mekanism:oxygen",
+      "amount": 100,
+      "storage": "oxygen"
+    }
+  ],
+  "outputs": [
+    {
+      "type": "foundry_apparatus:item",
+      "id": "minecraft:obsidian",
+      "amount": 2
+    }
+  ]
+}
+```
+
+</Tab>
+<Tab value="KubeJS">
+
+The KubeJS integration arrives in a later release. Until then, write this recipe as JSON.
+
+</Tab>
+<Tab value="CraftTweaker">
+
+The CraftTweaker integration arrives in a later release. Until then, write this recipe as JSON.
+
+</Tab>
+</Tabs>
+
+## When Mekanism is not installed
+
+A pack that uses chemicals still loads without Mekanism. Every machine storage or recipe that needs
+`foundry_apparatus:chemical` is switched off, and the report says which mod it needs
+([`FA-COMPAT-001`](/docs/errors/fa-compat-001)). Chemicals already inside machines are never lost: they are
+[kept aside](/docs/errors/fa-rt-003) and come back when Mekanism does.
+
+To keep the report clean in a pack that works with or without Mekanism, load the chemical machines and recipes only when
+Mekanism is there:
+
+```json
+{
+  "load_conditions": [
+    {
+      "type": "mod_loaded",
+      "mod": "mekanism"
+    }
+  ]
+}
+```
+
+The official example pack does exactly this with its `example:chemical_infuser`.

@@ -55,8 +55,9 @@ public record FaceAccess(Identifier machineId, List<Entry> entries) {
         for (ResourceStorage storage : storages) {
             boolean xpAsFluid = storage instanceof dev.affonso.foundryapparatus.core.runtime.storage.XpResourceStorage xp && xp.fluid().exposed();
             if (!(storage instanceof ItemResourceStorage || storage instanceof FluidResourceStorage || storage instanceof EnergyResourceStorage
-                    || xpAsFluid)) {
-                continue; // only what pipes and cables can reach (experience as a liquid experience fluid)
+                    || xpAsFluid || storage instanceof dev.affonso.foundryapparatus.core.runtime.storage.ExtensionResourceStorage)) {
+                continue; // only what pipes and cables can reach (experience as a liquid experience fluid; addon types through
+                          // their connector, when one is bound)
             }
             SideMode mode = face == null ? SideMode.BOTH : sides.mode(storage.storageId(), face);
             boolean insert = SideConfigMatrix.allowsInsertion(mode) && storage.direction() != StorageSlotSpec.Direction.OUT;

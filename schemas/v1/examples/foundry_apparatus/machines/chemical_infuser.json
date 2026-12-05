@@ -1,0 +1,36 @@
+// Optional integration: only loaded when Mekanism is installed. Mekanism tubes fill its oxygen tank.
+{
+  "schema_version": 1,
+  "id": "example:chemical_infuser",
+  "load_conditions": [
+    {
+      "type": "mod_loaded",
+      "mod": "mekanism"
+    }
+  ],
+  "display_name": "Chemical Infuser",
+  "carrier": {
+    "type": "single_block"
+  },
+  "storages": [
+    {
+      "id": "lava_in",
+      "resource_type": "foundry_apparatus:fluid",
+      "capacity": 4000,
+      "direction": "in"
+    },
+    {
+      "id": "oxygen",
+      "resource_type": "foundry_apparatus:chemical",
+      "capacity": 4000,
+      "direction": "in"
+    },
+    {
+      "id": "output",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "out"
+    }
+  ],
+  "gui": "example:chemical_infuser"
+}

@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "id": "fatest:chem_inlet",
+  "load_conditions": [
+    {
+      "type": "mod_loaded",
+      "mod": "mekanism"
+    }
+  ],
+  "display_name": "Chemical Inlet Test Machine",
+  "carrier": {
+    "type": "single_block"
+  },
+  "storages": [
+    {
+      "id": "gas",
+      "resource_type": "foundry_apparatus:chemical",
+      "capacity": 1000,
+      "direction": "in",
+      "automation": {
+        "max_input_per_tick": 100,
+        "default_sides": {
+          "top": "none"
+        }
+      }
+    }
+  ]
+}

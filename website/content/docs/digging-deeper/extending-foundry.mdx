@@ -120,9 +120,21 @@ public final class MyFoundryMcExtension implements FoundryMcExtension {
 com.example.mymod.MyFoundryMcExtension
 ```
 
+To let other mods' pipes reach your type, bind a connector to the capability those pipes ask for. Machine faces then
+offer it wherever they reach a storage of your type, with the face's side mode, the storage's `direction` and its
+per-tick limit already applied; your handler only translates calls:
+
+```java
+registrar.bindConnector(MyIds.MANA, NeoForgeConnectorBindings.forCapability(ManaCapabilities.BLOCK,
+        connections -> new ManaHandler(connections)));
+```
+
+Foundry's own [Mekanism integration](/docs/integrations/mekanism) works this way.
+
 <Callout type="warn">
-  Foundry accepts these bindings and checks them, but nothing uses them yet: screens, recipe viewers, Jade and pipes
-  start reading them in later versions.
+  Connectors work on single-block machines and controller multiblocks; hatches and item machines don't offer them yet.
+  Presentation bindings are accepted and checked, but screens, recipe viewers and Jade start reading them in later
+  versions.
 </Callout>
 
 It runs right after the extensions above. You may bind only types your own mod registered, once each

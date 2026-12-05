@@ -117,6 +117,11 @@ public final class ExtensionBindings<T> {
         closed = true;
     }
 
+    /** Every binding, by resource type, in binding order. */
+    public synchronized java.util.Map<Identifier, T> all() {
+        return java.util.Collections.unmodifiableMap(new LinkedHashMap<>(bound));
+    }
+
     /** The binding for a type, if its owner made one. */
     public synchronized Optional<T> get(Identifier type) {
         return Optional.ofNullable(bound.get(type));

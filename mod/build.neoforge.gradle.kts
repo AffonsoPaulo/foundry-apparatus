@@ -66,6 +66,8 @@ repositories {
 
 /** Optional mods the GameTest server loads, from -Pfoundry.gametest.mods (comma separated); none by default. */
 val gametestMods: List<String> = (findProperty("foundry.gametest.mods") as String? ?: "").split(",").map { it.trim() }.filter { it.isNotEmpty() }
+/** Each profile has its own game directory: a world saved with optional mods' content must never reach another profile. */
+val gametestDir: String = if (gametestMods.isEmpty()) "../../run/gametest/" else "../../run/gametest-${gametestMods.sorted().joinToString("-")}/"
 
 dependencies {
     implementation(project(":core"))
@@ -145,7 +147,7 @@ neoForge {
         register("gameTestServer") {
             type = "gameTestServer"
             sourceSet = gametest
-            gameDirectory = file("../../run/gametest/")
+            gameDirectory = file(gametestDir)
             // the default profile runs every Foundry test; a profile with optional mods runs only their tests
             // (namespace foundry_apparatus_wave1): their mods send packets the mock players of the others can't take
             systemProperty("neoforge.enabledGameTestNamespaces",
@@ -193,13 +195,13 @@ tasks.register("generateVanillaCatalog") {
 val syncGameTestPack = tasks.register<Sync>("syncGameTestPack") {
     from(rootProject.file("../schemas/v1/examples/foundry_apparatus"))
     from(rootProject.file("src/gametest/pack"))
-    into(file("../../run/gametest/foundry_apparatus"))
+    into(file("${gametestDir}foundry_apparatus"))
 }
 // Datapack fixtures (machine recipes from a datapack, some broken on purpose) go to the GameTest world only, so they
 // never show up in the development client or server.
 val syncGameTestDatapack = tasks.register<Sync>("syncGameTestDatapack") {
     from(rootProject.file("src/gametest/datapack"))
-    into(file("../../run/gametest/world/datapacks"))
+    into(file("${gametestDir}world/datapacks"))
 }
 tasks.matching { it.name == "runGameTestServer" }.configureEach {
     dependsOn(syncGameTestPack, syncGameTestDatapack)

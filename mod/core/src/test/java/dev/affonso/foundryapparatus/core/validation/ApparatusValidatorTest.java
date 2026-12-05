@@ -85,7 +85,7 @@ class ApparatusValidatorTest {
         List<ValidationDiagnostic> notInfo = ctx.out().diagnostics().stream()
                 .filter(d -> d.severity() != DiagnosticSeverity.INFO).toList();
         assertTrue(notInfo.isEmpty(), () -> "unexpected: " + notInfo);
-        assertEquals(13, machines.size());
+        assertEquals(14, machines.size()); // every file, the Mekanism-only chemical infuser included
         assertEquals(2, blocks.size());
         // Only phase-gate infos are allowed.
         ctx.out().diagnostics().forEach(d -> assertEquals("FA-COMPAT-006", d.code()));

@@ -24,6 +24,25 @@ public final class CapabilityRegistrar {
         register(event, ApparatusBlockEntities.single());
         register(event, ApparatusBlockEntities.multiblock());
         HatchCapabilities.register(event);
+        // addon resource types (spec 004 §3.3): each connector bound to a NeoForge capability answers on every face that
+        // reaches storages of its type
+        var connectors = dev.affonso.foundryapparatus.platform.neoforge.event.NeoForgeLifecycleHooks.bindings().connectors();
+        connectors.forEach((resourceType, bridge) -> {
+            if (bridge instanceof dev.affonso.foundryapparatus.platform.neoforge.api.v1.NeoForgeConnectorBindings.CapabilityBridge<?> capability) {
+                registerConnector(event, ApparatusBlockEntities.single(), resourceType, capability);
+                registerConnector(event, ApparatusBlockEntities.multiblock(), resourceType, capability);
+            }
+        });
+    }
+
+    private static <C, T extends ApparatusHostBlockEntity> void registerConnector(RegisterCapabilitiesEvent event,
+            net.minecraft.world.level.block.entity.BlockEntityType<T> type, dev.affonso.foundryapparatus.core.api.Identifier resourceType,
+            dev.affonso.foundryapparatus.platform.neoforge.api.v1.NeoForgeConnectorBindings.CapabilityBridge<C> bridge) {
+        event.registerBlockEntity(bridge.capability(), type, (entity, side) -> {
+            var connections = dev.affonso.foundryapparatus.mod.block.FaceConnections.of(entity.access(side), resourceType,
+                    java.util.Optional.ofNullable(side));
+            return connections.isEmpty() ? null : bridge.connect(connections);
+        });
     }
 
     private static <T extends ApparatusHostBlockEntity> void register(RegisterCapabilitiesEvent event,

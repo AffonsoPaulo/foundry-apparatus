@@ -95,7 +95,9 @@ class LogicAndCrossRefTest {
         LoadEnvironment env = LoadEnvironment.defaults();
         List<ApparatusDefinition> machines = new ArrayList<>();
         for (Path f : files("machines")) {
-            startup.machine(read(f), rel(f)).ifPresent(p -> machines.add(p.definition()));
+            startup.machine(read(f), rel(f))
+                    .filter(p -> new LoadCondition.AllOf(p.definition().header().loadConditions()).test(env))
+                    .ifPresent(p -> machines.add(p.definition()));
         }
         List<RecipeDefinition> recipes = new ArrayList<>();
         for (Path f : files("recipes")) {
@@ -105,7 +107,9 @@ class LogicAndCrossRefTest {
         }
         Map<Identifier, GuiLayoutDefinition> guis = new TreeMap<>();
         for (Path f : files("guis")) {
-            reloadable.gui(read(f), rel(f)).ifPresent(g -> guis.put(g.header().orElseThrow().id(), g));
+            reloadable.gui(read(f), rel(f))
+                    .filter(g -> new LoadCondition.AllOf(g.header().orElseThrow().loadConditions()).test(env))
+                    .ifPresent(g -> guis.put(g.header().orElseThrow().id(), g));
         }
         Map<Identifier, LogicDefinition> logics = new TreeMap<>();
         for (Path f : files("logic")) {
