@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "id": "fatest:skeletal_press",
+  "display_name": "Skeletal Press Test Machine",
+  "carrier": {
+    "type": "single_block"
+  },
+  "visual": {
+    "skeletal": {
+      "provider": "geckolib",
+      "model": "fatest:geo/skeletal_press.geo.json",
+      "animations": "fatest:animations/skeletal_press.animation.json",
+      "texture": "minecraft:block/iron_block",
+      "states": { "running": "animation.press.run" },
+      "events": { "slam": "animation.press.slam" },
+      "fallback": "static"
+    }
+  }
+}

@@ -1103,12 +1103,13 @@
           }
         },
         "skeletal": {
-          "description": "An animated model from another mod (GeckoLib), used when that mod is installed (not active yet); without it the 'fallback' is used.",
+          "description": "An animated model from another mod (GeckoLib), drawn on a client that has that mod installed; without it the 'fallback' is drawn.",
           "type": "object",
           "required": [
             "provider",
             "model",
-            "animations"
+            "animations",
+                "texture"
           ],
           "properties": {
             "provider": {
@@ -1120,6 +1121,10 @@
               "$ref": "#/$defs/identifier"
             },
             "animations": {
+              "$ref": "#/$defs/identifier"
+            },
+            "texture": {
+              "description": "The texture the model is drawn with, such as 'mypack:textures/block/press.png'.",
               "$ref": "#/$defs/identifier"
             },
             "states": {

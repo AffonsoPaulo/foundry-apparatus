@@ -169,6 +169,11 @@ public abstract class ApparatusHostBlockEntity extends BlockEntity
     }
 
     /** The machine's animated parts (empty for most machines: the part renderer then returns at once). */
+    /** The machine's {@code visual.skeletal}, if any (drawn by a provider mod on the client). */
+    public Optional<dev.affonso.foundryapparatus.core.model.VisualDefinition.Skeletal> skeletal() {
+        return definition().flatMap(d -> d.visual().skeletal());
+    }
+
     public java.util.List<dev.affonso.foundryapparatus.core.model.AnimatedPartSpec> animatedParts() {
         return definition().map(d -> d.visual().animatedParts()).orElse(java.util.List.of());
     }

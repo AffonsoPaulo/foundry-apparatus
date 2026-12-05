@@ -151,7 +151,7 @@ class ScalingAndVisualFieldsTest {
                                  "drive": {"type": "variable", "variable": "%s", "min": 0, "max": 100}},
                                 {"kind": "oscillate", "axis": "x", "amplitude": 5, "period_ticks": 10,
                                  "drive": {"type": "event", "event": "slam", "duration_ticks": 10}}]}],
-               "skeletal": {"provider": "geckolib", "model": "mypack:geo/press.geo.json", "animations": "mypack:animations/press.animation.json",
+               "skeletal": {"provider": "geckolib", "model": "mypack:geo/press.geo.json", "animations": "mypack:animations/press.animation.json", "texture": "mypack:block/press",
                             "states": {"running": "animation.press.run"}, "events": {"slam": "animation.press.slam"}, "fallback": "animated_parts"},
                "particles": [{"particle": "minecraft:smoke", "states": ["running"], "offset": [0.5, 1.1, 0.5], "spread": [0.2, 0, 0.2],
                               "speed": 0.01, "count": 2, "interval_ticks": 5}],
@@ -167,13 +167,18 @@ class ScalingAndVisualFieldsTest {
                 "the part's model is checked like any other model");
     }
 
-    /** Animated parts, particles and sounds are active; skeletal is still informational. */
+    /** Animated parts, particles, sounds and skeletal models are all active: nothing is gated. */
     @Test
     void animatedPartsAreActive() {
         ApparatusDefinition def = startup.machine(json(machine(ROTOR.formatted("heat"))), "machines/press.json").orElseThrow().definition();
         List<String> gated = ctx.out().diagnostics().stream().filter(d -> d.code().equals("FA-COMPAT-006"))
                 .map(d -> d.location().fieldPath()).toList();
-        assertEquals(List.of("/visual/skeletal"), gated);
+        assertEquals(List.of(), gated);
+        var skeletal = def.visual().skeletal().orElseThrow();
+        assertEquals("mypack:block/press", skeletal.texture().toString());
+        assertEquals("animation.press.run", skeletal.states().get("running"));
+        assertEquals("animation.press.slam", skeletal.events().get("slam"));
+        assertTrue(skeletal.fallbackToParts());
         var effects = def.visual().effects();
         assertEquals(1, effects.particles().size());
         var smoke = effects.particles().get(0);
@@ -240,7 +245,7 @@ class ScalingAndVisualFieldsTest {
         startup.machine(json(machine("""
                 , "visual": {"animated_parts": [{"id": "Rotor", "model": "mypack:block/rotor",
                      "animations": [{"kind": "rotate", "axis": "y", "amplitude": 2, "drive": {"type": "state", "states": ["formed"]}}]}],
-                   "skeletal": {"provider": "geckolib", "model": "mypack:geo/a", "animations": "mypack:animations/a", "fallback": "animated_parts",
+                   "skeletal": {"provider": "geckolib", "model": "mypack:geo/a", "animations": "mypack:animations/a", "texture": "mypack:block/a", "fallback": "animated_parts",
                                 "states": {"working": "x"}},
                    "particles": [{"particle": "minecraft:smoke", "offset": [0, 1], "count": 65}],
                    "sounds": {"events": {"exploded": "mypack:boom"}}}""")), "machines/press.json");
@@ -265,7 +270,7 @@ class ScalingAndVisualFieldsTest {
     @Test
     void theSkeletalFallbackNeedsAnimatedParts() {
         startup.machine(json(machine("""
-                , "visual": {"skeletal": {"provider": "geckolib", "model": "mypack:geo/a", "animations": "mypack:animations/a",
+                , "visual": {"skeletal": {"provider": "geckolib", "model": "mypack:geo/a", "animations": "mypack:animations/a", "texture": "mypack:block/a",
                                           "fallback": "animated_parts"}}""")), "machines/press.json");
         assertEquals(List.of("FA-SCH-004 /visual/skeletal/fallback"), errors());
     }

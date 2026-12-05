@@ -17,10 +17,27 @@ import java.util.OptionalInt;
  * @param animated whether animated parts, skeletal animation, particles or sounds are declared (phase-gated)
  * @param animatedParts the {@code animated_parts}, in declaration order
  * @param effects particles and sounds by state and event
+ * @param skeletal an animated model from another mod (GeckoLib), drawn only on a client that has it
  */
 public record VisualDefinition(Optional<Identifier> model, Optional<Identifier> texture, Map<String, StateVisual> states,
         List<AssetReference> assetReferences, boolean animated, FormedProperties formedProperties, List<VariableUse> variableUses,
-        List<AnimatedPartSpec> animatedParts, StateEffects effects) {
+        List<AnimatedPartSpec> animatedParts, StateEffects effects, Optional<Skeletal> skeletal) {
+
+    public VisualDefinition(Optional<Identifier> model, Optional<Identifier> texture, Map<String, StateVisual> states,
+            List<AssetReference> assetReferences, boolean animated, FormedProperties formedProperties, List<VariableUse> variableUses,
+            List<AnimatedPartSpec> animatedParts, StateEffects effects) {
+        this(model, texture, states, assetReferences, animated, formedProperties, variableUses, animatedParts, effects, Optional.empty());
+    }
+
+    /**
+     * {@code visual.skeletal}: a model and animations of a provider mod ({@code geckolib}). The client plays the animation
+     * named for the machine's state ({@code states}) and the ones named for {@code play_animation} events ({@code events});
+     * without the provider, {@code fallback} decides what is drawn: the block model alone ({@code static}) or the
+     * {@code animated_parts}.
+     */
+    public record Skeletal(String provider, Identifier model, Identifier animations, Identifier texture, Map<String, String> states,
+            Map<String, String> events, boolean fallbackToParts) {
+    }
 
     public VisualDefinition(Optional<Identifier> model, Optional<Identifier> texture, Map<String, StateVisual> states,
             List<AssetReference> assetReferences, boolean animated, FormedProperties formedProperties, List<VariableUse> variableUses,

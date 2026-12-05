@@ -32,3 +32,11 @@ type = "required"
 versionRange = "${minecraft}"
 ordering = "NONE"
 side = "BOTH"
+
+# Optional: animated models of machines that declare 'visual.skeletal' (drawn only on a client that has it).
+[[dependencies.${id}]]
+modId = "geckolib"
+type = "optional"
+versionRange = "[4.9,5)"
+ordering = "AFTER"
+side = "CLIENT"

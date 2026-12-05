@@ -1,0 +1,42 @@
+package dev.affonso.foundryapparatus.mod.gametest;
+
+import dev.affonso.foundryapparatus.mod.registry.RuntimeSnapshotHolder;
+import dev.affonso.foundryapparatus.platform.neoforge.FoundryApparatusNeoForge;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.block.RenderShape;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+/**
+ * Spec 003 T024/T037: a machine with {@code visual.skeletal} on a side without GeckoLib (the GameTest server has none)
+ * loads, is reported with {@code FA-COMPAT-001}, keeps its block model, and works.
+ */
+@GameTestHolder(FoundryApparatusNeoForge.MOD_ID)
+@PrefixGameTestTemplate(false)
+public final class SkeletalVisualGameTests {
+
+    private SkeletalVisualGameTests() {
+    }
+
+    @GameTest(template = "empty_3x3x3")
+    public static void withoutGeckoLibTheMachineLoadsWithItsFallback(GameTestHelper helper) {
+        helper.assertTrue(!net.neoforged.fml.ModList.get().isLoaded("geckolib"), "the GameTest server runs without GeckoLib");
+        var definition = RuntimeSnapshotHolder.active().orElseThrow().machine(dev.affonso.foundryapparatus.core.api.Identifier.of("fatest", "skeletal_press"));
+        helper.assertTrue(definition.isPresent(), "the machine is registered");
+        var skeletal = definition.get().visual().skeletal().orElseThrow();
+        helper.assertTrue(skeletal.texture().toString().equals("minecraft:block/iron_block") && !skeletal.fallbackToParts()
+                && skeletal.events().get("slam").equals("animation.press.slam"), "the declaration is read: " + skeletal);
+        helper.assertTrue(RuntimeSnapshotHolder.active().orElseThrow().snapshot().diagnostics().stream()
+                .anyMatch(d -> d.code().equals("FA-COMPAT-001") && d.location().relativePath().endsWith("skeletal_press.json")),
+                "reported: the provider mod is not installed");
+        BlockPos pos = new BlockPos(1, 1, 1);
+        helper.setBlock(pos, BuiltInRegistries.BLOCK.get(ResourceLocation.parse("fatest:skeletal_press")));
+        helper.assertTrue(helper.getBlockState(pos).getRenderShape() == RenderShape.MODEL, "the block model stays");
+        helper.assertTrue(!dev.affonso.foundryapparatus.mod.visual.SkeletalSupport.active(), "nothing draws skeletal models here");
+        helper.succeed();
+    }
+}

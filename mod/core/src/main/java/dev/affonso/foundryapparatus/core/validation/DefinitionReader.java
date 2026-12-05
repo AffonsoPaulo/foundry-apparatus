@@ -281,18 +281,11 @@ public final class DefinitionReader {
                         light.isPresent() ? java.util.OptionalInt.of((int) light.getAsLong()) : java.util.OptionalInt.empty()));
             }
         });
-        boolean animated = false;
-        animated = r.has("animated_parts") || r.has("particles") || r.has("sounds"); // skeletal is not active yet
-        for (String key : List.of("skeletal")) {
-            if (r.has(key)) {
-                animated = true;
-                ctx.gate().use(FeatureGate.Construct.ANIMATED_VISUALS, r.spanOf(key)).ifPresent(ctx.out()::add);
-            }
-        }
+        boolean animated = r.has("animated_parts") || r.has("particles") || r.has("sounds") || r.has("skeletal");
         List<VisualDefinition.VariableUse> variableUses = new ArrayList<>();
         List<dev.affonso.foundryapparatus.core.model.AnimatedPartSpec> parts = new ArrayList<>();
         Set<String> partIds = animatedParts(r, refs, variableUses, parts);
-        skeletal(r, partIds, refs);
+        Optional<VisualDefinition.Skeletal> skeletal = skeletal(r, partIds, refs);
         List<dev.affonso.foundryapparatus.core.model.StateEffects.Emitter> emitters = particles(r);
         dev.affonso.foundryapparatus.core.model.StateEffects effects = visualSounds(r, emitters);
         VisualDefinition.FormedProperties formed = r.enumValue("formed_properties", false, List.of("none", "formed", "formed_and_connections"))
@@ -303,7 +296,7 @@ public final class DefinitionReader {
             r.domain("formed_properties", "'none'", "the 'formed' and 'unformed' states need the 'formed' property: drop them or keep the property");
         }
         r.finish();
-        return new VisualDefinition(model, texture, stateVisuals, refs, animated, formed, variableUses, parts, effects);
+        return new VisualDefinition(model, texture, stateVisuals, refs, animated, formed, variableUses, parts, effects, skeletal);
     }
 
     /** Most animated parts, particle emitters and animations per part one visual declares. */
@@ -462,12 +455,12 @@ public final class DefinitionReader {
     }
 
     /** {@code visual.skeletal}: an optional animated model from another mod, with a fallback when that mod is missing. */
-    private void skeletal(ObjectReader r, Set<String> partIds, List<VisualDefinition.AssetReference> refs) {
+    private Optional<VisualDefinition.Skeletal> skeletal(ObjectReader r, Set<String> partIds, List<VisualDefinition.AssetReference> refs) {
         Optional<JsonObject> o = r.object("skeletal", false);
         if (o.isEmpty()) {
-            return;
+            return Optional.empty();
         }
-        ObjectReader k = r.child(o.get()).allow("provider", "model", "animations", "states", "events", "fallback");
+        ObjectReader k = r.child(o.get()).allow("provider", "model", "animations", "texture", "states", "events", "fallback");
         Optional<String> provider = k.enumValue("provider", true, List.of("geckolib"));
         Optional<Identifier> skeletalModel = k.identifier("model", true);
         if (provider.isPresent() && !ctx.environment().loadedModIds().contains(provider.get())) {
@@ -475,7 +468,11 @@ public final class DefinitionReader {
             ctx.out().report(DiagnosticCodes.FA_COMPAT_001, k.spanOf("provider"), Map.of("value",
                     skeletalModel.map(Identifier::toString).orElse("visual.skeletal"), "mod", provider.get()));
         }
-        k.identifier("animations", true);
+        Optional<Identifier> animations = k.identifier("animations", true);
+        Optional<Identifier> skeletalTexture = k.identifier("texture", true);
+        skeletalTexture.ifPresent(t -> refs.add(new VisualDefinition.AssetReference(t, "texture", k.spanOf("texture"))));
+        Map<String, String> stateAnimations = new LinkedHashMap<>();
+        Map<String, String> eventAnimations = new LinkedHashMap<>();
         k.object("states", false).ifPresent(states -> {
             ObjectReader sr = k.child(states);
             for (String state : states.members().keySet()) {
@@ -483,7 +480,7 @@ public final class DefinitionReader {
                 if (!VisualDefinition.OPERATIONAL_STATES.contains(state)) {
                     sr.domain(state, "'" + state + "'", "one of " + String.join(", ", VisualDefinition.OPERATIONAL_STATES));
                 }
-                sr.nonEmptyString(state, true);
+                sr.nonEmptyString(state, true).ifPresent(name -> stateAnimations.put(state, name));
             }
             sr.finish();
         });
@@ -494,7 +491,7 @@ public final class DefinitionReader {
                 if (!event.matches(EVENT_NAME)) {
                     er.domain(event, "'" + event + "'", "an event name: lowercase letters, digits and _ (1 to 32)");
                 }
-                er.nonEmptyString(event, true);
+                er.nonEmptyString(event, true).ifPresent(name -> eventAnimations.put(event, name));
             }
             er.finish();
         });
@@ -504,6 +501,11 @@ public final class DefinitionReader {
             k.domain("fallback", "'animated_parts'", "declare 'animated_parts' in the visual, or fall back to 'static'");
         }
         k.finish();
+        if (provider.isEmpty() || skeletalModel.isEmpty() || animations.isEmpty() || skeletalTexture.isEmpty()) {
+            return Optional.empty();
+        }
+        return Optional.of(new VisualDefinition.Skeletal(provider.get(), skeletalModel.get(), animations.get(), skeletalTexture.get(),
+                Map.copyOf(stateAnimations), Map.copyOf(eventAnimations), fallback.orElse("static").equals("animated_parts")));
     }
 
     /** {@code visual.particles}: particles the machine gives off while in some states. */

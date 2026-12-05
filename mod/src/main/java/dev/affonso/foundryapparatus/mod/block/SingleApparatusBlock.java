@@ -68,6 +68,8 @@ public class SingleApparatusBlock extends BaseEntityBlock implements MachineBloc
     /** A redstone storage that emits ({@code out} or {@code both}) makes the block a signal source. */
     private final boolean emitsRedstone;
     private final boolean hasLogic;
+    /** Whether the machine declares {@code visual.skeletal}. */
+    private final boolean skeletal;
 
     public SingleApparatusBlock(ApparatusDefinition definition) {
         super(constructing(definition));
@@ -85,6 +87,7 @@ public class SingleApparatusBlock extends BaseEntityBlock implements MachineBloc
         this.clientEffects = definition.visual().effects().clientSide();
         // machines with logic may set a redstone or light level (set_redstone_output, set_light_level)
         this.hasLogic = definition.logic().isPresent() || !definition.logicRefs().isEmpty();
+        this.skeletal = definition.visual().skeletal().isPresent();
         this.emitsRedstone = hasLogic || definition.storages().stream().anyMatch(s -> s.resourceType().equals(ResourceTypeDescriptor.REDSTONE)
                 && s.direction() != StorageSlotSpec.Direction.IN);
         BlockState initial = stateDefinition.any();
@@ -334,7 +337,9 @@ public class SingleApparatusBlock extends BaseEntityBlock implements MachineBloc
 
     @Override
     protected RenderShape getRenderShape(BlockState state) {
-        return RenderShape.MODEL;
+        // A skeletal model replaces the block model, but only on a client that draws it; everywhere else the model stays.
+        return skeletal && dev.affonso.foundryapparatus.mod.visual.SkeletalSupport.active() ? RenderShape.ENTITYBLOCK_ANIMATED
+                : RenderShape.MODEL;
     }
 
     /** Machines with logic: their light can change without a block state change (the level logic set). */
