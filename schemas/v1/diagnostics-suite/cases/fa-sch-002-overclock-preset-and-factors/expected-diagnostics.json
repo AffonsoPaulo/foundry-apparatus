@@ -3,6 +3,6 @@
   "description": "An overclock takes a preset or its own speed_per_tier and cost_per_tier, never both.",
   "applicability": ["fs", "zip", "browser"],
   "diagnostics": [
-    {"code": "FA-SCH-002", "file": "machines/smelter.json", "fieldPath": "/upgrades/overclock", "suggestion": "Add 'overclock' with a value of type either 'preset' or 'speed_per_tier' with 'cost_per_tier', not both."}
+    {"code": "FA-SCH-002", "file": "machines/smelter.json", "fieldPath": "/upgrades/overclock/preset", "suggestion": "Add 'preset' with a value of type nothing ('preset' cannot be combined with 'speed_per_tier' or 'cost_per_tier')."}
   ]
 }

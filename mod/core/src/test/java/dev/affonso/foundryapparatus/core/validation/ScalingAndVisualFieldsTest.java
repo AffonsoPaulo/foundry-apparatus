@@ -98,13 +98,15 @@ class ScalingAndVisualFieldsTest {
 
         startup.machine(json(machine(", \"upgrades\": {\"overclock\": {\"preset\": \"perfect\", \"speed_per_tier\": 2, \"max_tiers\": 1}}")),
                 "machines/press.json");
-        assertEquals(List.of("FA-SCH-002 /upgrades/overclock"), errors(), "a preset and factors together");
+        assertEquals(List.of("FA-SCH-002 /upgrades/overclock/preset"), errors(), "a preset and factors together");
     }
 
     @Test
     void overclockFactorsComeTogetherInsideTheirRanges() {
         startup.machine(json(machine(", \"upgrades\": {\"overclock\": {\"speed_per_tier\": 2, \"max_tiers\": 1}}")), "machines/press.json");
         assertEquals(List.of("FA-SCH-002 /upgrades/overclock"), errors());
+        assertTrue(ctx.out().diagnostics().stream().anyMatch(d -> d.code().equals("FA-SCH-002") && d.message().contains("'cost_per_tier'")),
+                "names the missing factor");
         reset();
         startup.machine(json(machine(", \"upgrades\": {\"overclock\": {\"max_tiers\": 1}}")), "machines/press.json");
         assertEquals(List.of("FA-SCH-002 /upgrades/overclock"), errors(), "neither a preset nor factors");
@@ -194,6 +196,13 @@ class ScalingAndVisualFieldsTest {
         assertTrue(errors.contains("FA-SCH-002 /visual/particles/0/offset"), errors.toString());
         assertTrue(errors.contains("FA-SCH-004 /visual/particles/0/count"), errors.toString());
         assertTrue(errors.contains("FA-SCH-004 /visual/sounds/events/exploded"), errors.toString());
+        assertFalse(errors.contains("FA-SCH-004 /visual/skeletal/fallback"), "a part with a bad id is still a part: no second error");
+    }
+
+    @Test
+    void capsNeedUpgradeSlots() {
+        startup.machine(json(machine(", \"upgrades\": {\"limits\": {\"max_speed\": 4}}")), "machines/press.json");
+        assertEquals(List.of("FA-SCH-004 /upgrades/limits"), errors(), "without slots no upgrade is installed, so caps do nothing");
     }
 
     @Test

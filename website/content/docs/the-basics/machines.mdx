@@ -394,7 +394,7 @@ How upgrades add up:
 
 - Each slot holds one stack of one upgrade, and **every item of the stack counts**. Four speed upgrades of `0.25` double the speed. Use `max_stack_size` to limit how many fit in a slot, or the machine's limits below to cap the machine as a whole.
 - Different upgrades add together.
-- For now, the speed never goes below 10% of normal, and the energy multiplier stays between 10% and 10 times. Once [the caps](#caps-parallel-batches-and-overclock) start working, they take over.
+- The speed never goes below 10% of normal, and the energy multiplier stays between 10% and 10 times. Once [the caps](#caps-parallel-batches-and-overclock) start working, they set the top speed and the lowest energy; the 10% speed floor and the 10 times energy ceiling stay.
 - Changes apply right away, even in the middle of a recipe. The time already spent counts, and the rest goes faster or slower. Taking speed upgrades out can't undo a finished recipe.
 
 Players see the effects in the upgrade's tooltip, like "+25% speed".

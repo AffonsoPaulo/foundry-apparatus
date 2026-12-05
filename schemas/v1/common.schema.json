@@ -853,7 +853,9 @@
                 "description": "The point the part turns around, in pixels (16 = one block).",
                 "type": "array",
                 "items": {
-                  "type": "number"
+                  "type": "number",
+                  "minimum": -64,
+                  "maximum": 64
                 },
                 "minItems": 3,
                 "maxItems": 3

@@ -648,7 +648,7 @@ public final class ApparatusValidator {
             }
         }
         if (slots == 0) {
-            for (String field : List.of("accepts", "max_per_upgrade", "upgrade_limits")) {
+            for (String field : List.of("accepts", "max_per_upgrade", "upgrade_limits", "limits")) {
                 if (r.has(field)) {
                     r.domain(field, "'" + field + "'", "a machine without upgrade slots takes no upgrade: '" + field + "' has no effect");
                 }
@@ -687,14 +687,16 @@ public final class ApparatusValidator {
             cost = bounded(oc, "cost_per_tier", 1.0, true, 64.0, "between 1 and 64");
             boolean explicit = oc.has("speed_per_tier") || oc.has("cost_per_tier");
             if (oc.has("preset") && explicit) {
-                ctx.out().report(DiagnosticCodes.FA_SCH_002, r.spanOf("overclock"), Map.of("field", "overclock",
-                        "expected", "either 'preset' or 'speed_per_tier' with 'cost_per_tier', not both"));
+                ctx.out().report(DiagnosticCodes.FA_SCH_002, oc.spanOf("preset"), Map.of("field", "preset",
+                        "expected", "nothing ('preset' cannot be combined with 'speed_per_tier' or 'cost_per_tier')"));
             } else if (!oc.has("preset") && oc.has("speed_per_tier") != oc.has("cost_per_tier")) {
-                ctx.out().report(DiagnosticCodes.FA_SCH_002, r.spanOf("overclock"), Map.of("field", "overclock",
-                        "expected", "'speed_per_tier' and 'cost_per_tier' together"));
+                String missing = oc.has("speed_per_tier") ? "cost_per_tier" : "speed_per_tier";
+                String other = oc.has("speed_per_tier") ? "speed_per_tier" : "cost_per_tier";
+                ctx.out().report(DiagnosticCodes.FA_SCH_002, r.spanOf("overclock"), Map.of("field", missing,
+                        "expected", "number (written together with '" + other + "')"));
             } else if (!oc.has("preset") && !explicit) {
-                ctx.out().report(DiagnosticCodes.FA_SCH_002, r.spanOf("overclock"), Map.of("field", "overclock",
-                        "expected", "a 'preset' (standard or perfect) or 'speed_per_tier' with 'cost_per_tier'"));
+                ctx.out().report(DiagnosticCodes.FA_SCH_002, r.spanOf("overclock"), Map.of("field", "preset",
+                        "expected", "'standard' or 'perfect' (or write 'speed_per_tier' with 'cost_per_tier')"));
             }
             OptionalLong t = oc.integer("max_tiers", true, 0, MAX_OVERCLOCK_TIERS);
             tiers = t.isPresent() ? OptionalInt.of((int) t.getAsLong()) : OptionalInt.empty();

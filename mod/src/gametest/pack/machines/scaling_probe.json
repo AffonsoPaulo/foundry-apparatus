@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "id": "fatest:scaling_probe",
+  "display_name": "Scaling Probe",
+  "carrier": { "type": "single_block" },
+  "storages": [
+    { "id": "input", "resource_type": "foundry_apparatus:item", "slots": 1, "direction": "in" },
+    { "id": "output", "resource_type": "foundry_apparatus:item", "slots": 1, "direction": "out" }
+  ],
+  "variables": [
+    { "name": "rpm", "type": "number", "min": 0, "max": 100, "default": 0 }
+  ],
+  "visual": {
+    "animated_parts": [
+      {
+        "id": "rotor",
+        "model": "minecraft:block/stone",
+        "pivot": [8, 8, 8],
+        "animations": [
+          { "kind": "rotate", "axis": "y", "speed": 9, "drive": { "type": "state", "states": ["running"] } },
+          { "kind": "scale", "amplitude": 0.1, "drive": { "type": "variable", "variable": "rpm", "min": 0, "max": 100 } }
+        ]
+      }
+    ],
+    "particles": [
+      { "particle": "minecraft:smoke", "states": ["running"], "offset": [0.5, 1.1, 0.5], "count": 2, "interval_ticks": 5 }
+    ],
+    "sounds": {
+      "loop": { "sound": "minecraft:block.furnace.fire_crackle", "states": ["running"] },
+      "events": { "recipe_completed": "minecraft:block.note_block.bell" }
+    }
+  },
+  "upgrades": {
+    "slots": 1,
+    "limits": { "max_speed": 8, "min_efficiency": 0.5 },
+    "max_parallelism": 2,
+    "overclock": { "speed_per_tier": 2, "cost_per_tier": 3, "max_tiers": 2 }
+  }
+}

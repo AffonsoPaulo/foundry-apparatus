@@ -445,7 +445,8 @@ public final class DefinitionReader {
             er.finish();
         });
         Optional<String> fallback = k.enumValue("fallback", false, List.of("static", "animated_parts"));
-        if (fallback.isPresent() && fallback.get().equals("animated_parts") && partIds.isEmpty()) {
+        boolean hasParts = !partIds.isEmpty() || (r.raw("animated_parts").orElse(null) instanceof JsonArray parts && !parts.elements().isEmpty());
+        if (fallback.isPresent() && fallback.get().equals("animated_parts") && !hasParts) {
             k.domain("fallback", "'animated_parts'", "declare 'animated_parts' in the visual, or fall back to 'static'");
         }
         k.finish();
