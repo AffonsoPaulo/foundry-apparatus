@@ -279,6 +279,9 @@ stays a real lodestone, the bricks stay bricks, and the machine lives in the wor
   hold data, like a barrel full of items, take part and keep what they hold.
 - **It forms the same way** a controller multiblock does: by itself when its last block is placed, or, with an
   [`assembly_tool`](#requiring-an-assembly-tool), when a player uses **any block of the structure** with the tool.
+- **Its owner** is the player who used the tool or placed the last block. A structure completed some other way (a
+  piston, a command) has no owner, so its [logic](/docs/the-basics/machine-logic#changing-the-world) never changes the
+  world around it.
 
 ### Opening its screen
 

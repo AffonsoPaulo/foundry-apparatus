@@ -1,0 +1,270 @@
+---
+title: Machine Logic
+description: Make a machine react to the world - heat up when it works, glow when it's hot, answer a click, a storm or an item thrown at it.
+since: 0.1.0
+---
+
+[Recipes](/docs/the-basics/recipes) make a machine turn inputs into outputs. **Logic** makes it react to everything
+else: a player clicking it, redstone, the weather, an item thrown next to it, its own [variables](/docs/the-basics/machines#variables)
+changing. Each piece of logic is a **rule**:
+
+- **when** something happens (the trigger),
+- **if** some checks pass (the conditions),
+- **do** something (the actions), or something else when the checks fail (the `else_actions`).
+
+The [Logic reference](/docs/reference/logic-schema) lists every trigger, condition and action. This page shows how they
+fit together.
+
+## A machine that heats up
+
+Let's build a furnace that gets hotter every time it smelts something, glows when it's hot, and cools down by itself.
+Start with a `heat` variable on the machine:
+
+```json title="foundry_apparatus/machines/forge.json"
+{
+  "schema_version": 1,
+  "id": "mypack:forge",
+  "display_name": "Forge",
+  "carrier": {
+    "type": "single_block"
+  },
+  "variables": [
+    {
+      "name": "heat",
+      "type": "number",
+      "min": 0,
+      "max": 100,
+      "default": 0
+    }
+  ],
+  "logic": {
+    "rules": [
+      {
+        "id": "heat_up",
+        "trigger": {
+          "type": "foundry_apparatus:recipe_completed"
+        },
+        "actions": [
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "heat",
+              "amount": 10
+            }
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+Every time the forge finishes a recipe, `heat` goes up by 10. It never passes 100: a variable always stays between its
+`min` and `max`.
+
+Now let's make it glow once it's hot. Add a second rule to `rules`:
+
+```json
+{
+  "id": "glow",
+  "trigger": {
+    "type": "foundry_apparatus:variable_changed",
+    "params": {
+      "variable": "heat",
+      "op": "ge",
+      "value": 50
+    }
+  },
+  "actions": [
+    {
+      "type": "foundry_apparatus:set_light_level",
+      "params": {
+        "level": 12
+      }
+    }
+  ]
+}
+```
+
+And a third rule cools it down every second (20 ticks), and turns the light off once it's cold again:
+
+```json
+{
+  "id": "cool_down",
+  "trigger": {
+    "type": "foundry_apparatus:interval",
+    "params": {
+      "period_ticks": 20
+    }
+  },
+  "actions": [
+    {
+      "type": "foundry_apparatus:subtract_variable",
+      "params": {
+        "variable": "heat",
+        "amount": 1
+      }
+    }
+  ]
+},
+{
+  "id": "dark",
+  "trigger": {
+    "type": "foundry_apparatus:variable_changed",
+    "params": {
+      "variable": "heat",
+      "op": "lt",
+      "value": 50
+    }
+  },
+  "actions": [
+    {
+      "type": "foundry_apparatus:set_light_level",
+      "params": {
+        "level": 0
+      }
+    }
+  ]
+}
+```
+
+Save, run `/reload`, and smelt a few things. That's a reacting machine.
+
+<Callout>
+  Logic can also live in its own file in `foundry_apparatus/logic/`, which machines point at with `logic_refs`. That's
+  handy when several machines share the same rules.
+</Callout>
+
+## Conditions and the "else" branch
+
+Conditions are checks the rule makes before it acts. This rule lets a player cool the forge with a water bucket, but
+only when it is actually hot, and puffs some smoke otherwise:
+
+```json
+{
+  "id": "quench",
+  "trigger": {
+    "type": "foundry_apparatus:player_interact",
+    "params": {
+      "item": "minecraft:water_bucket"
+    }
+  },
+  "conditions": [
+    {
+      "type": "foundry_apparatus:variable_compare",
+      "params": {
+        "variable": "heat",
+        "op": "gt",
+        "value": 20
+      }
+    }
+  ],
+  "actions": [
+    {
+      "type": "foundry_apparatus:set_variable",
+      "params": {
+        "variable": "heat",
+        "value": 0
+      }
+    },
+    {
+      "type": "foundry_apparatus:play_sound",
+      "params": {
+        "sound": "minecraft:block.fire.extinguish"
+      }
+    }
+  ],
+  "else_actions": [
+    {
+      "type": "foundry_apparatus:spawn_particles",
+      "params": {
+        "particle": "minecraft:smoke",
+        "count": 4
+      }
+    }
+  ]
+}
+```
+
+When all conditions pass, `actions` run. When one fails, `else_actions` run. A condition the machine **can't check**
+(a block in a chunk that isn't loaded, for example) runs neither: the rule simply stops there.
+
+## Waiting
+
+Give an action a `delay` (in ticks) and only that action waits; the others run right away. Delayed actions that change
+the game (variables, storages, blocks, the world) survive saving the world, unloading the chunk and `/reload`, and run
+with exactly the time they had left. Delayed particles, sounds and animations are only for show, so they are never
+saved: if the chunk unloads first, they are skipped.
+
+```json
+{
+  "id": "slow_door",
+  "delay": 40,
+  "type": "foundry_apparatus:place_block",
+  "params": {
+    "offset": [0, 1, 0],
+    "block": {
+      "block": "minecraft:iron_bars"
+    }
+  }
+}
+```
+
+Waits are capped at 6000 ticks (5 minutes) by default; a longer one is the error [`FA-PF-012`](/docs/errors/fa-pf-012).
+Give every delayed action an `id`, so a wait that's already running still finds it if you reorder the list later.
+
+## When triggers fire
+
+Most triggers fire the moment their event happens. A few deserve a closer look:
+
+- **Things that happen in the world** (redstone, a neighbour changing, a click, an item use, a structure forming or
+  coming apart, explosions, lightning, a block landing) are noted when they happen and their rules run **at the start of
+  the next tick**. A rule never runs in the middle of the game updating a block.
+- **The time of day, the weather and areas** (`time_reached`, `weather_changed`, `entity_in_area`,
+  `item_thrown_in_area`) are checked while the machine runs. Loading the world or placing the machine never counts as a
+  change: `entity_in_area` fires when something **enters** the area, not because it was already there.
+- **Cooldown:** by default the same trigger fires at most once every 2 ticks, whatever the rule asks; the server owner
+  can change that floor with [`logic.min_trigger_cooldown_ticks`](/docs/digging-deeper/configuration#machine-logic-limits).
+  Use `cooldown_ticks` on a rule to space it out more.
+- **Sneaking clicks:** a player who sneaks while holding an item uses the item instead of clicking the machine. A
+  `player_interact` rule with an `item` and `"sneaking": true` therefore never fires, and the validator says so with
+  [`FA-PF-018`](/docs/errors/fa-pf-018).
+- **Structures without a controller** have no block of their own, so they can't use redstone or neighbour triggers, nor
+  set a redstone signal or a light level ([`FA-SCH-002`](/docs/errors/fa-sch-002)). Give the structure a controller if
+  you need those.
+
+## Changing the world
+
+Actions that touch the world, like placing or breaking blocks, dropping items, spawning mobs, hurting entities or
+explosions, act **as the machine's owner**: the player who placed the machine, formed the structure with its tool, or
+placed the last block of a structure that forms by itself.
+
+- Protection mods and spawn protection decide, exactly as if the owner did it by hand. Each entity hurt is checked
+  where it stands.
+- On a server with PvP off, players are never hurt by a machine, and never get harmful effects. Helpful effects still
+  apply.
+- Containers, unbreakable blocks and the machine's own blocks are never broken or replaced.
+- A machine without an owner (placed by a command, or a structure completed by a piston, for example) still changes its
+  own variables, storages, redstone and light, but never the world around it.
+
+Particles, sounds and animations only show on nearby players' screens. If a rule sends the same effect twice in one
+tick, it shows once.
+
+## Server limits
+
+Logic runs inside limits the server owner sets in [`foundry_apparatus-server.toml`](/docs/digging-deeper/configuration):
+how far an action reaches (8 blocks by default), how many steps one machine and the whole server may run per tick, how
+many delayed actions may wait, how deep custom events may chain, and how many effects a machine sends per tick. When a
+rule bumps into a limit, the server log says which one, with an `FA-RT-…` code.
+
+## When something doesn't work
+
+Look at the machine and run:
+
+```text
+/foundry trace on
+```
+
+Use the machine for a moment, then run `/foundry trace` to see what its logic did: which rule ran, the answer of each
+condition, and each action, done or blocked with the reason. While you trace a machine, its warnings also show in your
+chat. See [Commands](/docs/digging-deeper/commands#watch-a-machines-logic) for the details.

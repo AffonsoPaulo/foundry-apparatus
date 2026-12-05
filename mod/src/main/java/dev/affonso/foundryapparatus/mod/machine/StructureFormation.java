@@ -154,6 +154,33 @@ public final class StructureFormation {
 
     // ------------------------------------------------------------------------------------------- automatic
 
+    /** The player who placed a block this tick, so the structure it completes gets that player as its owner. */
+    private static final java.util.Map<ServerLevel, Placer> LAST_PLACER = new java.util.WeakHashMap<>();
+
+    private record Placer(long pos, long gameTime, java.util.UUID player) {
+    }
+
+    /**
+     * A player placed a block. A structure it completed becomes theirs when it has no owner yet; the game may tell
+     * neighbours before or after this event, so the placer is also kept for {@link #onBlockChanged} in the same tick.
+     */
+    public static void onPlacedBy(ServerLevel level, BlockPos pos, java.util.UUID player) {
+        LAST_PLACER.put(level, new Placer(pos.asLong(), level.getGameTime(), player));
+        StructureMachines machines = StructureMachines.of(level);
+        machines.covering(pos.asLong()).flatMap(StructureMachine::instance)
+                .filter(instance -> instance.ownerUuid().isEmpty())
+                .ifPresent(instance -> {
+                    instance.setOwnerUuid(Optional.of(player));
+                    machines.setDirty();
+                });
+    }
+
+    private static Optional<java.util.UUID> placerOf(ServerLevel level, BlockPos pos) {
+        Placer placer = LAST_PLACER.get(level);
+        return placer != null && placer.pos() == pos.asLong() && placer.gameTime() == level.getGameTime()
+                ? Optional.of(placer.player()) : Optional.empty();
+    }
+
     /** A block changed: a structure without an assembly tool that it completes forms now. */
     public static void onBlockChanged(ServerLevel level, BlockPos pos) {
         List<Machine> all = serverMachines();
@@ -174,7 +201,7 @@ public final class StructureFormation {
                 changed = LevelWorldView.info(level, pos);
             }
             for (long anchor : anchors(machine, changed, pos)) {
-                if (tryForm(level, machine, anchor, false, Optional.empty()).filter(FormationResult::success).isPresent()) {
+                if (tryForm(level, machine, anchor, false, placerOf(level, pos)).filter(FormationResult::success).isPresent()) {
                     return;
                 }
             }

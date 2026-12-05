@@ -1,6 +1,7 @@
 package dev.affonso.foundryapparatus.core.logic;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.affonso.foundryapparatus.core.api.Identifier;
@@ -301,7 +302,7 @@ class LogicAndCrossRefTest {
         assertEquals(List.of("/widgets/3/target_binding", "/widgets/5/params/operation/params/value"), pointers("FA-REF-002"));
         assertEquals(List.of("/widgets/4/params/operation/type"), pointers("FA-SCH-002"));
         assertEquals(List.of("/widgets/5/params/operation/params/step"), pointers("FA-SCH-011"));
-        assertEquals(List.of("/widgets/2/type"), pointers("FA-COMPAT-006"), "fire_trigger waits for machine logic: accepted and ignored");
+        assertEquals(List.of(), pointers("FA-COMPAT-006"), "fire_trigger works now that machine logic is active");
     }
 
     @Test
@@ -417,7 +418,7 @@ class LogicAndCrossRefTest {
         LogicDefinition g = reloadable.logic(json(graph), "logic/g.json").orElseThrow();
         crossRef(List.of(), List.of(), Map.of(), Map.of(Identifier.parse("mypack:g"), g));
         assertEquals(List.of("/node_graph/edges/2"), pointers("FA-SCH-009"));
-        assertTrue(codes().contains("FA-COMPAT-006"));
+        assertFalse(codes().contains("FA-COMPAT-006"), "logic is active in this build");
     }
 
     @org.junit.jupiter.api.Timeout(10)
@@ -579,7 +580,7 @@ class LogicAndCrossRefTest {
                 "variables":""");
         ApparatusDefinition def = startup.machine(json(m), "machines/mixer.json").orElseThrow().definition();
         crossRef(List.of(def), List.of(), Map.of(), Map.of());
-        assertEquals(List.of("FA-COMPAT-006"), ctx.out().diagnostics().stream().map(ValidationDiagnostic::code).toList(),
+        assertEquals(List.of(), ctx.out().diagnostics().stream().map(ValidationDiagnostic::code).toList(),
                 () -> ctx.out().diagnostics().toString());
     }
 }
