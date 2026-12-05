@@ -177,7 +177,7 @@ public final class VirtualClientResourcePack {
         RotationMode rotation = dev.affonso.foundryapparatus.mod.block.SingleApparatusBlock.rotationOf(machine);
         boolean follows = dev.affonso.foundryapparatus.mod.block.SingleApparatusBlock.formedPropertiesOf(machine)
                 != VisualDefinition.FormedProperties.NONE;
-        if (!visual.hasOperationalStates() && !follows) {
+        if (!visual.showsStatus() && !follows) {
             block(files, names, id, machine.displayName(), base, rotation);
             return;
         }
@@ -197,7 +197,7 @@ public final class VirtualClientResourcePack {
             return formed.equals("true") && byState.containsKey("formed") ? byState.get("formed") : base;
         };
         putIfAbsent(files, "assets/" + id.namespace() + "/blockstates/" + id.path() + ".json",
-                blockstate(modelFor, rotation, visual.hasOperationalStates(), follows));
+                blockstate(modelFor, rotation, visual.showsStatus(), follows));
         putIfAbsent(files, "assets/" + id.namespace() + "/models/item/" + id.path() + ".json", "{\"parent\":\"" + base + "\"}");
         names.computeIfAbsent(id.namespace(), k -> new TreeMap<>()).put("block." + id.namespace() + "." + id.path(), machine.displayName());
     }

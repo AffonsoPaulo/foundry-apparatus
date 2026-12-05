@@ -25,6 +25,18 @@ public final class FoundryApparatusNeoForgeClient {
         modEventBus.addListener(ModelEvent.BakingCompleted.class,
                 event -> ClientAssetCheck.check(event.getModelManager(), event.getModels()));
         modEventBus.addListener(RegisterMenuScreensEvent.class, event -> event.register(RuntimeMenu.type(), RuntimeScreen::new));
+        // Animated parts (spec 003 US5): extra models for every part, and the renderer on the machine block entity types.
+        modEventBus.addListener(ModelEvent.RegisterAdditional.class, event -> dev.affonso.foundryapparatus.mod.registry.RuntimeSnapshotHolder.startup()
+                .ifPresent(snapshot -> snapshot.startupModels().machines().values().forEach(machine -> machine.visual().animatedParts()
+                        .forEach(part -> event.register(dev.affonso.foundryapparatus.mod.client.visual.ApparatusPartRenderer.partModel(part.model()))))));
+        modEventBus.addListener(net.neoforged.neoforge.client.event.EntityRenderersEvent.RegisterRenderers.class, event -> {
+            event.registerBlockEntityRenderer(dev.affonso.foundryapparatus.mod.block.ApparatusBlockEntities.single(),
+                    dev.affonso.foundryapparatus.mod.client.visual.ApparatusPartRenderer::new);
+            event.registerBlockEntityRenderer(dev.affonso.foundryapparatus.mod.block.ApparatusBlockEntities.multiblock(),
+                    dev.affonso.foundryapparatus.mod.client.visual.ApparatusPartRenderer::new);
+        });
+        dev.affonso.foundryapparatus.mod.client.visual.ClientVisualSettings.install(
+                dev.affonso.foundryapparatus.platform.neoforge.config.FoundryClientConfig::settings);
         ClientPayloadBridge.install(ClientMenuSync::fullSync, ClientMenuSync::delta);
         dev.affonso.foundryapparatus.mod.menu.MenuPayloads.installClientSender(net.neoforged.neoforge.network.PacketDistributor::sendToServer);
         // Last, so the line goes below every other mod's and is skipped when one already printed the same credit.

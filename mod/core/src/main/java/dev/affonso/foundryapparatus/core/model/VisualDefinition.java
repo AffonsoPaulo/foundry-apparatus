@@ -81,4 +81,12 @@ public record VisualDefinition(Optional<Identifier> model, Optional<Identifier> 
     public boolean hasOperationalStates() {
         return OPERATIONAL_STATES.stream().anyMatch(states::containsKey);
     }
+
+    /**
+     * Whether the block carries the {@code status} property: it has per-state looks, or animated parts (whose state drives
+     * read it on the client). States without a look of their own show the base model.
+     */
+    public boolean showsStatus() {
+        return hasOperationalStates() || !animatedParts.isEmpty();
+    }
 }

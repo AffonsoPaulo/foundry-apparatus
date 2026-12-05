@@ -166,6 +166,22 @@ public abstract class ApparatusHostBlockEntity extends BlockEntity
         return instance().map(ApparatusInstance::definition);
     }
 
+    /** The machine's animated parts (empty for most machines: the part renderer then returns at once). */
+    public java.util.List<dev.affonso.foundryapparatus.core.model.AnimatedPartSpec> animatedParts() {
+        return definition().map(d -> d.visual().animatedParts()).orElse(java.util.List.of());
+    }
+
+    /** Client-only animation state of this block, kept by the part renderer and dropped with the block entity. */
+    private Object partAnimations;
+
+    public Object partAnimations() {
+        return partAnimations;
+    }
+
+    public void partAnimations(Object value) {
+        partAnimations = value;
+    }
+
     /** Every storage's mode on every relative face, once the definition is known. */
     public Optional<Map<String, Map<RelativeFace, SideMode>>> sideModes() {
         if (definition().isEmpty()) {

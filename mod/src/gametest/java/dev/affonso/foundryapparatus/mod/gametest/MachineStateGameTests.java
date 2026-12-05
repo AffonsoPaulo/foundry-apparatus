@@ -72,6 +72,17 @@ public final class MachineStateGameTests {
         helper.succeed();
     }
 
+    /** Animated parts read the state on the client, so a machine with parts carries the status property even without per-state looks. */
+    @GameTest(template = "empty_3x3x3")
+    public static void animatedPartsGiveTheBlockItsStatus(GameTestHelper helper) {
+        helper.setBlock(POS, block("fatest:spinner"));
+        BlockState state = helper.getBlockState(POS);
+        helper.assertTrue(state.hasProperty(MachineStatus.PROPERTY) && state.getValue(MachineStatus.PROPERTY) == MachineStatus.IDLE,
+                "the spinner shows its state: " + state);
+        helper.assertTrue(((SingleApparatusBlockEntity) helper.getBlockEntity(POS)).animatedParts().size() == 1, "and knows its part");
+        helper.succeed();
+    }
+
     /** Comparators read how full the machine is: 0 when empty, at least 1 with anything inside. */
     @GameTest(template = "empty_3x3x3")
     public static void comparatorsReadHowFullTheMachineIs(GameTestHelper helper) {
