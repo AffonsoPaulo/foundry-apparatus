@@ -304,6 +304,26 @@ class ScalingOverclockParallelismTest {
         assertEquals(0.0, mixer.variables().number(mixer.variables().schema().indexOf("heat").getAsInt()), 1e-9, "back to the default");
     }
 
+    /** Saved with variable upgrades installed and the variable moved by logic: loading keeps the saved value. */
+    @Test
+    void loadingKeepsAVariableLogicMovedWithUpgradesInstalled() {
+        var factory = new dev.affonso.foundryapparatus.core.runtime.storage.StorageFactory(TagLookup.NONE, ComponentMatcher.TEXTUAL);
+        ApparatusRuntimeEngine engine = new ApparatusRuntimeEngine(factory,
+                new RecipeExecutor(factory, ResourceResolver.SIMPLE, ItemBehavior.NONE, () -> 0.0),
+                new dev.affonso.foundryapparatus.core.runtime.recipe.UpgradeCatalog(Map.of(
+                        dev.affonso.foundryapparatus.core.api.Identifier.parse("example:speed_upgrade"), silenceAndHeat(0, 300))));
+        ApparatusInstance mixer = engine.createInstance(machine("example:fluid_mixer"), 1, CarrierHostCallbacks.NONE, Optional.empty());
+        int heat = mixer.variables().schema().indexOf("heat").getAsInt();
+        assertEquals(1, mixer.upgrades().orElseThrow().insert(dev.affonso.foundryapparatus.core.runtime.storage.ItemVariant.of("example:speed_upgrade"), 1, false));
+        assertEquals(300.0, mixer.variables().number(heat), 1e-9, "installing raises it");
+        mixer.setVariable("heat", 420.0);
+        ApparatusInstance loaded = engine.createInstance(machine("example:fluid_mixer"), 1, CarrierHostCallbacks.NONE, Optional.empty());
+        loaded.loadTree(mixer.saveTree(1));
+        assertEquals(420.0, loaded.variables().number(heat), 1e-9, "loading keeps what logic set");
+        loaded.upgrades().orElseThrow().extract(v -> true, 1, false);
+        assertEquals(0.0, loaded.variables().number(heat), 1e-9, "taking it out after loading still puts the default back");
+    }
+
     /** Taking a capacity upgrade out never destroys anything: the storage stays over-full and only refuses more. */
     @Test
     void aSmallerCapacityKeepsWhatIsAlreadyStored() {
