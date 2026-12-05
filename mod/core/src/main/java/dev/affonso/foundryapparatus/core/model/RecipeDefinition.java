@@ -85,10 +85,20 @@ public sealed interface RecipeDefinition permits RecipeDefinition.MachineRecipe,
     /**
      * @param outputs outputs always produced or rolled independently with their {@code chance}
      * @param outputGroups {@code one_of} groups
+     * @param allowOverclock whether the machine may overclock this recipe (default {@code true}; phase-gated {@code scaling})
+     * @param allowParallel whether the machine may run several batches of this recipe at once (default {@code true}; phase-gated)
      */
     record MachineRecipe(DefinitionHeader header, boolean enabled, int priority, List<Identifier> machines,
             int durationTicks, List<ResourceEntry> inputs, List<ResourceEntry> outputs, List<OutputGroup> outputGroups,
-            List<TypedEntry> conditions, Optional<RecipeShape> shape) implements RecipeDefinition {
+            List<TypedEntry> conditions, Optional<RecipeShape> shape, boolean allowOverclock, boolean allowParallel)
+            implements RecipeDefinition {
+
+        /** A recipe that allows overclock and parallel batches. */
+        public MachineRecipe(DefinitionHeader header, boolean enabled, int priority, List<Identifier> machines, int durationTicks,
+                List<ResourceEntry> inputs, List<ResourceEntry> outputs, List<OutputGroup> outputGroups, List<TypedEntry> conditions,
+                Optional<RecipeShape> shape) {
+            this(header, enabled, priority, machines, durationTicks, inputs, outputs, outputGroups, conditions, shape, true, true);
+        }
 
         /** A recipe without a grid shape. */
         public MachineRecipe(DefinitionHeader header, boolean enabled, int priority, List<Identifier> machines, int durationTicks,

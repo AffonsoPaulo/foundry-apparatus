@@ -162,6 +162,66 @@ A state you leave out keeps the base look. If you only want the machine to glow 
 
 When a machine has states, its block gets a `status` property (`idle`, `running`, `paused`, `errored`), so you can also write your own blockstate file for it. A blockstate file of yours always wins over the generated one.
 
+### Moving parts, particles and sounds
+
+<Callout type="info">
+  You can already write these fields, and the [validator](/docs/digging-deeper/commands#find-and-fix-problems) checks them, but machines don't play them yet. They start working in a later release; until then the validator reminds you with an informational [`FA-COMPAT-006`](/docs/errors/fa-compat-006).
+</Callout>
+
+Four more fields bring a machine to life:
+
+```json
+"visual": {
+  "animated_parts": [
+    {
+      "id": "rotor",
+      "model": "mypack:block/press_rotor",
+      "pivot": [8, 8, 8],
+      "animations": [
+        {
+          "kind": "rotate",
+          "axis": "y",
+          "speed": 9,
+          "drive": {
+            "type": "state",
+            "states": ["running"]
+          }
+        }
+      ]
+    }
+  ],
+  "particles": [
+    {
+      "particle": "minecraft:smoke",
+      "states": ["running"],
+      "offset": [0.5, 1.1, 0.5],
+      "spread": [0.2, 0, 0.2],
+      "count": 2,
+      "interval_ticks": 5
+    }
+  ],
+  "sounds": {
+    "loop": {
+      "sound": "mypack:press_loop",
+      "states": ["running"],
+      "volume": 0.8
+    },
+    "events": {
+      "recipe_completed": "mypack:press_done"
+    }
+  }
+}
+```
+
+- **`animated_parts`**: separate models that move on top of the machine. Each part has an `id`, a `model`, a `pivot` (the point it turns around, in pixels: `16` is one block) and up to 16 `animations`:
+  - `kind`: `rotate` (turns at `speed` degrees per tick around an `axis`), `translate` and `oscillate` (move by `amplitude` along an `axis`), or `scale` (grows by `amplitude`). `period_ticks` sets how long one back-and-forth takes.
+  - `drive`, what moves it: `state` (while the machine is in one of `states`), `progress` (with the recipe progress), `variable` (with one of the machine's number [variables](#variables), between `min` and `max`) or `event` (for `duration_ticks` after a [logic](/docs/reference/logic-schema) event of that name).
+- **`skeletal`**: a model animated with [GeckoLib](https://modrinth.com/mod/geckolib), used when that mod is installed. Name the `model`, the `animations` file, which animation plays in each state (`states`) and on each event (`events`). Without GeckoLib, the machine uses its `fallback`: `static` (the normal model, the default) or `animated_parts`.
+- **`particles`**: up to 16 emitters, each with a `particle`, the `states` it plays in, where it starts (`offset`, in blocks from the machine's corner), how far around that it spreads (`spread`), and `count` particles every `interval_ticks`.
+- **`sounds`**: a `loop` that plays while the machine is in some `states` (with `volume` and `pitch`), and one-shot sounds per event: `placed`, `broken`, `formed`, `disassembled`, `recipe_started`, `recipe_completed` and `errored`.
+
+The validator checks the shapes and ranges, that every state is one of `idle`, `running`, `paused` or `errored`, and that a `variable` drive names a number variable of the machine ([`FA-REF-001`](/docs/errors/fa-ref-001) suggests the closest name).
+
 ## Redstone, comparators and owner
 
 - **Comparators** read how full the machine is, like a chest: `0` when everything is empty, and `1` to `15` with the average fill of its item, fluid, energy and experience [storages](/docs/the-basics/storages).
@@ -334,7 +394,7 @@ How upgrades add up:
 
 - Each slot holds one stack of one upgrade, and **every item of the stack counts**. Four speed upgrades of `0.25` double the speed. Use `max_stack_size` to limit how many fit in a slot, or the machine's limits below to cap the machine as a whole.
 - Different upgrades add together.
-- The speed never goes below 10% of normal, and the energy multiplier stays between 10% and 10 times.
+- The speed never goes below 10% of normal, and the energy multiplier stays between 10% and 10 times. Once [the caps](#caps-parallel-batches-and-overclock) start working, they set the top speed and the lowest energy; the 10% speed floor and the 10 times energy ceiling stay.
 - Changes apply right away, even in the middle of a recipe. The time already spent counts, and the rest goes faster or slower. Taking speed upgrades out can't undo a finished recipe.
 
 Players see the effects in the upgrade's tooltip, like "+25% speed".
@@ -382,7 +442,38 @@ Anyone with the machine's screen open sees it close.
 
 To show the slots, add [upgrade slots](/docs/the-basics/screens#upgrade-slot) to the screen.
 
-`bonus_chance`, `capacity` and `parallelism` are accepted in the `upgrade` block, but they don't do anything yet. The validator tells you so.
+### Caps, parallel batches and overclock
+
+<Callout type="info">
+  These fields are already checked, but they don't change how machines work yet: they start working in a later release. Until then the validator reminds you with an informational [`FA-COMPAT-006`](/docs/errors/fa-compat-006). The same goes for `bonus_chance`, `capacity` and `parallelism` in an upgrade item.
+</Callout>
+
+```json
+"upgrades": {
+  "slots": 4,
+  "limits": {
+    "max_speed": 8,
+    "min_efficiency": 0.5
+  },
+  "max_parallelism": 2,
+  "overclock": {
+    "preset": "standard",
+    "max_tiers": 3
+  }
+}
+```
+
+- **`limits`** caps what all installed upgrades can do together: `max_speed` (default `16`, so recipes never run more than 16 times faster), `min_efficiency` (default `0.25`, so energy never drops below a quarter), `max_bonus_chance` (default `50` percentage points) and `max_capacity` (default `4` times the storage). Don't mix it up with `upgrade_limits`, which caps how many of **one item** the machine holds.
+- **`max_parallelism`** is how many batches of one recipe the machine runs at once, from `1` to `256`. Upgrades with `parallelism` add to it.
+- **`overclock`** runs recipes faster for more energy, in tiers. Pick a `preset`:
+  - `standard`: each tier is twice as fast and uses 4 times the energy per tick, so twice the energy in total;
+  - `perfect`: each tier is twice as fast and uses twice the energy per tick, so the same energy in total.
+
+  Or write your own `speed_per_tier` (more than `1`, up to `16`) and `cost_per_tier` (`1` to `64`) instead of a preset, never both ([`FA-SCH-002`](/docs/errors/fa-sch-002)). `max_tiers` (`0` to `8`) is always required.
+
+A recipe can say no to both with `"allow_overclock": false` or `"allow_parallel": false` in its [recipe file](/docs/the-basics/recipes).
+
+In an upgrade item, `bonus_chance` adds percentage points to chance outputs (`0` to `100`), `capacity` adds to the storage capacity the same way `speed` adds to the speed (`0.5` is half the base capacity more), and `parallelism` adds batches (`0` to `256`).
 
 ## Tier upgrades
 

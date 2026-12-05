@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "type": "foundry_apparatus:machine_recipe",
+  "id": "fatest:scaling_probe_nuggets",
+  "machines": ["fatest:scaling_probe"],
+  "duration": 20,
+  "allow_overclock": false,
+  "allow_parallel": false,
+  "inputs": [
+    { "type": "foundry_apparatus:item", "id": "minecraft:iron_ingot", "amount": 1 }
+  ],
+  "outputs": [
+    { "type": "foundry_apparatus:item", "id": "minecraft:iron_nugget", "amount": 9 }
+  ]
+}

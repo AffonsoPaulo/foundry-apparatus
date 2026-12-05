@@ -17,7 +17,16 @@ import java.util.OptionalInt;
  * @param animated whether animated parts, skeletal animation, particles or sounds are declared (phase-gated)
  */
 public record VisualDefinition(Optional<Identifier> model, Optional<Identifier> texture, Map<String, StateVisual> states,
-        List<AssetReference> assetReferences, boolean animated, FormedProperties formedProperties) {
+        List<AssetReference> assetReferences, boolean animated, FormedProperties formedProperties, List<VariableUse> variableUses) {
+
+    /** A machine variable an animation reads ({@code drive.variable}); checked against the machine's variables. */
+    public record VariableUse(String name, SourceSpan span) {
+    }
+
+    public VisualDefinition(Optional<Identifier> model, Optional<Identifier> texture, Map<String, StateVisual> states,
+            List<AssetReference> assetReferences, boolean animated, FormedProperties formedProperties) {
+        this(model, texture, states, assetReferences, animated, formedProperties, List.of());
+    }
 
     /**
      * Which block state properties a pack block or controller carries so its look can follow its structure (FR-048):
@@ -57,6 +66,7 @@ public record VisualDefinition(Optional<Identifier> model, Optional<Identifier> 
     public VisualDefinition {
         states = java.util.Collections.unmodifiableMap(new java.util.TreeMap<>(states));
         assetReferences = List.copyOf(assetReferences);
+        variableUses = List.copyOf(variableUses);
     }
 
     /** True when the block changes with its operational state (the block then carries a {@code status} property). */

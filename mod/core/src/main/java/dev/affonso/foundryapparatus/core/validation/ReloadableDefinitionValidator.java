@@ -96,7 +96,14 @@ public final class ReloadableDefinitionValidator {
     }
 
     private RecipeBody machineRecipeBody(ObjectReader r) {
-        r.allow("priority", "machines", "duration", "inputs", "outputs", "conditions", "shape");
+        r.allow("priority", "machines", "duration", "inputs", "outputs", "conditions", "shape", "allow_overclock", "allow_parallel");
+        for (String scaling : List.of("allow_overclock", "allow_parallel")) {
+            if (r.has(scaling)) { // accepted, applied once scaling ships
+                ctx.gate().use(FeatureGate.Construct.SCALING, r.spanOf(scaling)).ifPresent(ctx.out()::add);
+            }
+        }
+        boolean allowOverclock = r.bool("allow_overclock", true);
+        boolean allowParallel = r.bool("allow_parallel", true);
         int priority = (int) r.integer("priority", false, Integer.MIN_VALUE, Integer.MAX_VALUE).orElse(0);
         List<Identifier> machines = r.identifiers("machines", true);
         if (r.raw("machines").orElse(null) instanceof JsonValue.JsonArray a && a.elements().isEmpty()) {
@@ -129,7 +136,7 @@ public final class ReloadableDefinitionValidator {
             }
         }
         return (header, enabled) -> new MachineRecipe(header, enabled, priority, machines,
-                (int) duration.orElse(1), inputs, outputs, groups, conditions, shape);
+                (int) duration.orElse(1), inputs, outputs, groups, conditions, shape, allowOverclock, allowParallel);
     }
 
     /** Most rows and columns a shape may have (a 16 × 16 grid is the largest a storage declares). */

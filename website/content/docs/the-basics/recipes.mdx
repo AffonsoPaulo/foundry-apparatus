@@ -227,6 +227,38 @@ If more than one recipe could run with what is inside the machine, the one with 
 
 To switch a recipe off without deleting its file, add `"enabled": false`.
 
+## Overclock and parallel batches
+
+A machine can be set up to [overclock or run several batches at once](/docs/the-basics/machines#caps-parallel-batches-and-overclock). A recipe that should always run one batch at normal speed can say so:
+
+```json
+{
+  "schema_version": 1,
+  "type": "foundry_apparatus:machine_recipe",
+  "id": "mypack:press_iron",
+  "machines": ["mypack:press"],
+  "duration": 20,
+  "allow_overclock": false,
+  "allow_parallel": false,
+  "inputs": [
+    {
+      "type": "foundry_apparatus:item",
+      "id": "minecraft:iron_ingot",
+      "amount": 1
+    }
+  ],
+  "outputs": [
+    {
+      "type": "foundry_apparatus:item",
+      "id": "minecraft:iron_nugget",
+      "amount": 9
+    }
+  ]
+}
+```
+
+Both default to `true`. Like overclock itself, they are checked now and take effect in a later release.
+
 ## When a recipe cannot go on
 
 Two things can stop a recipe: there is no room for what it makes, or it runs out of something it uses

@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "id": "fatest:bonus_upgrade",
+  "display_name": "Bonus Upgrade",
+  "kind": "upgrade",
+  "upgrade": {
+    "speed": 0.25,
+    "bonus_chance": 10,
+    "capacity": 0.5,
+    "parallelism": 1
+  }
+}

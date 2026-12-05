@@ -27,8 +27,16 @@ before 1.0.0, any release may change the pack format without a migration.
 - Logic buttons: `button_toggle` takes an `operation` (`toggle_variable`, `cycle_variable`, `add_variable`,
   `subtract_variable`, `set_variable` or `fire_trigger`), a `cooldown_ticks` and an `icon`.
 - Server settings for logic, the multiblock auto-builder and logic buttons in `foundry_apparatus-server.toml`.
+- Upgrade caps (`upgrades.limits`: `max_speed`, `min_efficiency`, `max_bonus_chance`, `max_capacity`), recipe opt-outs
+  (`allow_overclock`, `allow_parallel`) and the full shape of `visual.animated_parts`, `skeletal`, `particles` and
+  `sounds`, all checked now and taking effect in a later release.
 
 ### Changed
 
 - Logic comparisons use `op` with `eq`, `ne`, `lt`, `le`, `gt` or `ge` (was `operator` with `==`, `<`…), and
   `state_changed` uses `from`/`to` (was `state`). Old files are reported with `FA-SCH-011` and `FA-SCH-002`.
+- `upgrades.overclock` follows the contract: `max_tiers` (`0` to `8`) is required, `speed_per_tier` is more than `1`
+  and up to `16`, `cost_per_tier` is `1` to `64`, and a `preset` cannot be mixed with explicit factors (`FA-SCH-002`).
+  `max_parallelism` and an upgrade item's `parallelism` go up to `256`; `bonus_chance` is `0` to `100`; `capacity` is a
+  bonus (`0.5` = half the base capacity more), like `speed`.
+- `visual.sounds` is an object (`loop`, `events`) instead of a list.

@@ -1,0 +1,8 @@
+{
+  "$schema": "../../expected-diagnostics.schema.json",
+  "description": "An animation driven by a variable reads a variable the machine declares.",
+  "applicability": ["fs", "zip", "browser"],
+  "diagnostics": [
+    {"code": "FA-REF-001", "file": "machines/turbine.json", "fieldPath": "/visual/animated_parts/0/animations/0/drive/variable", "suggestion": "Did you mean 'rpm'?"}
+  ]
+}

@@ -193,6 +193,16 @@
           "items": {
             "$ref": "common.schema.json#/$defs/typed_entry"
           }
+        },
+        "allow_overclock": {
+          "type": "boolean",
+          "default": true,
+          "description": "Whether machines may overclock this recipe (not active yet)."
+        },
+        "allow_parallel": {
+          "type": "boolean",
+          "default": true,
+          "description": "Whether machines may run several batches of this recipe at once (not active yet)."
         }
       },
       "anyOf": [

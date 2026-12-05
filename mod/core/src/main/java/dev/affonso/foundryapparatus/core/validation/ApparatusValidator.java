@@ -143,6 +143,7 @@ public final class ApparatusValidator {
             ctx.gate().use(FeatureGate.Construct.LOGIC, r.spanOf("logic_refs")).ifPresent(ctx.out()::add);
         }
         VisualDefinition visual = reader.visual(r);
+        visualVariables(visual, variables);
         if (visual.formedProperties() != VisualDefinition.FormedProperties.NONE && carrier.isPresent()
                 && !(carrier.get() instanceof CarrierDefinition.MultiblockCarrier mbc && mbc.mode() == CarrierDefinition.FormationMode.CONTROLLER)
                 && r.raw("visual").orElse(null) instanceof JsonObject vo && vo.members().containsKey("formed_properties")) {
@@ -631,7 +632,7 @@ public final class ApparatusValidator {
         if (o.isEmpty()) {
             return UpgradeConfig.NONE;
         }
-        ObjectReader r = parent.child(o.get()).allow("slots", "max_parallelism", "overclock", "accepts", "max_per_upgrade", "upgrade_limits");
+        ObjectReader r = parent.child(o.get()).allow("slots", "max_parallelism", "overclock", "accepts", "max_per_upgrade", "upgrade_limits", "limits");
         int slots = r.integer("slots", 0, (int) MAX_ITEM_SLOTS, 0);
         List<StorageSlotSpec.ResourceRef> accepts = new ArrayList<>();
         Optional<JsonArray> acceptList = r.array("accepts", false);
@@ -647,7 +648,7 @@ public final class ApparatusValidator {
             }
         }
         if (slots == 0) {
-            for (String field : List.of("accepts", "max_per_upgrade", "upgrade_limits")) {
+            for (String field : List.of("accepts", "max_per_upgrade", "upgrade_limits", "limits")) {
                 if (r.has(field)) {
                     r.domain(field, "'" + field + "'", "a machine without upgrade slots takes no upgrade: '" + field + "' has no effect");
                 }
@@ -668,7 +669,8 @@ public final class ApparatusValidator {
             }
             l.finish();
         }
-        int parallelism = r.integer("max_parallelism", 1, Integer.MAX_VALUE, 1);
+        UpgradeConfig.EffectLimits effectLimits = effectLimits(r);
+        int parallelism = r.integer("max_parallelism", 1, MAX_PARALLELISM, 1);
         if (r.has("max_parallelism")) {
             ctx.gate().use(FeatureGate.Construct.SCALING, r.spanOf("max_parallelism")).ifPresent(ctx.out()::add);
         }
@@ -681,22 +683,81 @@ public final class ApparatusValidator {
             ctx.gate().use(FeatureGate.Construct.SCALING, r.spanOf("overclock")).ifPresent(ctx.out()::add);
             ObjectReader oc = r.child(overclock.get()).allow("preset", "speed_per_tier", "cost_per_tier", "max_tiers");
             preset = oc.enumValue("preset", false, List.of("standard", "perfect"));
-            speed = positive(oc, "speed_per_tier");
-            cost = positive(oc, "cost_per_tier");
-            OptionalLong t = oc.integer("max_tiers", false, 1, Integer.MAX_VALUE);
+            speed = bounded(oc, "speed_per_tier", 1.0, false, 16.0, "greater than 1 and at most 16");
+            cost = bounded(oc, "cost_per_tier", 1.0, true, 64.0, "between 1 and 64");
+            boolean explicit = oc.has("speed_per_tier") || oc.has("cost_per_tier");
+            if (oc.has("preset") && explicit) {
+                ctx.out().report(DiagnosticCodes.FA_SCH_002, oc.spanOf("preset"), Map.of("field", "preset",
+                        "expected", "nothing ('preset' cannot be combined with 'speed_per_tier' or 'cost_per_tier')"));
+            } else if (!oc.has("preset") && oc.has("speed_per_tier") != oc.has("cost_per_tier")) {
+                String missing = oc.has("speed_per_tier") ? "cost_per_tier" : "speed_per_tier";
+                String other = oc.has("speed_per_tier") ? "speed_per_tier" : "cost_per_tier";
+                ctx.out().report(DiagnosticCodes.FA_SCH_002, r.spanOf("overclock"), Map.of("field", missing,
+                        "expected", "number (written together with '" + other + "')"));
+            } else if (!oc.has("preset") && !explicit) {
+                ctx.out().report(DiagnosticCodes.FA_SCH_002, r.spanOf("overclock"), Map.of("field", "preset",
+                        "expected", "'standard' or 'perfect' (or write 'speed_per_tier' with 'cost_per_tier')"));
+            }
+            OptionalLong t = oc.integer("max_tiers", true, 0, MAX_OVERCLOCK_TIERS);
             tiers = t.isPresent() ? OptionalInt.of((int) t.getAsLong()) : OptionalInt.empty();
             oc.finish();
         }
         r.finish();
         return new UpgradeConfig(slots, parallelism, preset, speed, cost, tiers, accepts,
-                perUpgrade.isPresent() ? OptionalInt.of((int) perUpgrade.getAsLong()) : OptionalInt.empty(), limits);
+                perUpgrade.isPresent() ? OptionalInt.of((int) perUpgrade.getAsLong()) : OptionalInt.empty(), limits, Optional.empty(),
+                effectLimits);
     }
 
-    private static OptionalDouble positive(ObjectReader r, String name) {
+    /**
+     * Animations driven by a variable read a number variable of the machine: unknown names are {@code FA-REF-001} (pack
+     * blocks and items have no variables), other types {@code FA-REF-002}.
+     */
+    private void visualVariables(VisualDefinition visual, List<VariableDefinition> variables) {
+        List<String> names = variables.stream().map(VariableDefinition::name).toList();
+        for (VisualDefinition.VariableUse use : visual.variableUses()) {
+            Optional<VariableDefinition> v = variables.stream().filter(x -> x.name().equals(use.name())).findFirst();
+            if (v.isEmpty()) {
+                Map<String, Object> args = new java.util.HashMap<>(Map.of("kind", "variable", "value", use.name()));
+                FuzzyIdMatcher.formatCandidates(ctx.fuzzy().suggest(use.name(), names)).ifPresent(c -> args.put("candidates", c));
+                ctx.out().report(DiagnosticCodes.FA_REF_001, use.span(), args);
+            } else if (!(v.get() instanceof VariableDefinition.NumberVariable)) {
+                ctx.out().report(DiagnosticCodes.FA_REF_002, use.span(), Map.of("detail",
+                        "the animation reads '" + use.name() + "', which is not a number", "expected", "a number variable"));
+            }
+        }
+    }
+
+    /** Most batches a machine runs at once, upgrades included (contract §6.1). */
+    static final int MAX_PARALLELISM = 256;
+    /** Most overclock tiers (contract §6.3). */
+    static final int MAX_OVERCLOCK_TIERS = 8;
+
+    /** {@code upgrades.limits}: caps of the combined upgrade effects (phase-gated {@code scaling}). */
+    private UpgradeConfig.EffectLimits effectLimits(ObjectReader r) {
+        Optional<JsonObject> o = r.object("limits", false);
+        if (o.isEmpty()) {
+            return UpgradeConfig.EffectLimits.DEFAULT;
+        }
+        ctx.gate().use(FeatureGate.Construct.SCALING, r.spanOf("limits")).ifPresent(ctx.out()::add);
+        ObjectReader l = r.child(o.get()).allow("max_speed", "min_efficiency", "max_bonus_chance", "max_capacity");
+        UpgradeConfig.EffectLimits d = UpgradeConfig.EffectLimits.DEFAULT;
+        double speed = bounded(l, "max_speed", 1.0, true, Double.MAX_VALUE, "at least 1").orElse(d.maxSpeed());
+        double efficiency = bounded(l, "min_efficiency", 0.0, false, 1.0, "greater than 0 and at most 1").orElse(d.minEfficiency());
+        double chance = bounded(l, "max_bonus_chance", 0.0, true, 100.0, "between 0 and 100").orElse(d.maxBonusChance());
+        double capacity = bounded(l, "max_capacity", 1.0, true, Double.MAX_VALUE, "at least 1").orElse(d.maxCapacity());
+        l.finish();
+        return new UpgradeConfig.EffectLimits(speed, efficiency, chance, capacity);
+    }
+
+    /** An optional number in ({@code min}, {@code max}] or [{@code min}, {@code max}]; out of range is {@code FA-SCH-004}. */
+    static OptionalDouble bounded(ObjectReader r, String name, double min, boolean minInclusive, double max, String constraint) {
         OptionalDouble v = r.number(name, false);
-        if (v.isPresent() && v.getAsDouble() <= 0) {
-            r.domain(name, v.getAsDouble(), "> 0");
-            return OptionalDouble.empty();
+        if (v.isPresent()) {
+            double x = v.getAsDouble();
+            if ((minInclusive ? x < min : x <= min) || x > max || Double.isNaN(x)) {
+                r.domain(name, lexeme(r.raw(name)), constraint);
+                return OptionalDouble.empty();
+            }
         }
         return v;
     }
@@ -1155,6 +1216,7 @@ public final class ApparatusValidator {
                     Map.of("field", "hatch", "expected", "nothing ('hatch' is only allowed when kind is 'hatch')"));
         }
         VisualDefinition visual = reader.visual(r);
+        visualVariables(visual, List.of());
         dev.affonso.foundryapparatus.core.model.ItemPresentation presentation = reader.presentation(r);
         Optional<DefinitionHeader> header = parts.map(p -> reader.finishHeader(p, r));
         if (header.isEmpty()) {
@@ -1236,9 +1298,10 @@ public final class ApparatusValidator {
                         ctx.gate().use(FeatureGate.Construct.SCALING, u.spanOf(scaling)).ifPresent(ctx.out()::add);
                     }
                 }
-                OptionalLong p = u.integer("parallelism", false, 0, Integer.MAX_VALUE);
+                OptionalLong p = u.integer("parallelism", false, 0, MAX_PARALLELISM);
                 upgrade = Optional.of(new UpgradeModifierSpec(u.number("speed", false), u.number("efficiency", false),
-                        u.number("bonus_chance", false), u.number("capacity", false),
+                        bounded(u, "bonus_chance", 0.0, true, 100.0, "between 0 and 100"),
+                        bounded(u, "capacity", 0.0, true, Double.MAX_VALUE, "at least 0 (0.5 adds half the base capacity)"),
                         p.isPresent() ? OptionalInt.of((int) p.getAsLong()) : OptionalInt.empty()));
                 u.finish();
             }
@@ -1262,6 +1325,7 @@ public final class ApparatusValidator {
             }
         }
         VisualDefinition visual = reader.visual(r);
+        visualVariables(visual, List.of());
         dev.affonso.foundryapparatus.core.model.ItemPresentation presentation = reader.presentation(r);
         Optional<DefinitionHeader> header = parts.map(pp -> reader.finishHeader(pp, r));
         if (header.isEmpty()) {
