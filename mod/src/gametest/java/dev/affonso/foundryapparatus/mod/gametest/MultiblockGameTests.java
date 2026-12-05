@@ -174,6 +174,46 @@ public final class MultiblockGameTests {
         });
     }
 
+    /** Two wall-sharing presses share the iron block between them; breaking it unforms both in the same tick. */
+    @GameTest(template = "empty_3x3x3")
+    public static void wallSharingPressesShareABlock(GameTestHelper helper) {
+        BlockPos first = new BlockPos(1, 1, 0); // iron (0,1,0), controller, iron (2,1,0)
+        BlockPos second = new BlockPos(2, 1, 1); // along Z: shares the iron at (2,1,0), plus iron at (2,1,2)
+        helper.setBlock(first.west(), Blocks.IRON_BLOCK);
+        helper.setBlock(first, block("fatest:shared_press"));
+        helper.setBlock(first.east(), Blocks.IRON_BLOCK);
+        helper.setBlock(second, block("fatest:shared_press"));
+        helper.setBlock(second.south(), Blocks.IRON_BLOCK);
+        helper.runAfterDelay(4, () -> {
+            helper.assertTrue(host(helper, first).isFormed() && host(helper, second).isFormed(), "both formed");
+            long shared = helper.absolutePos(first.east()).asLong();
+            helper.assertTrue(MultiblockWorlds.of(helper.getLevel()).index().ownersAt(shared).size() == 2, "the iron has two owners");
+            helper.setBlock(first.east(), Blocks.AIR);
+            helper.assertTrue(!host(helper, first).isFormed() && !host(helper, second).isFormed(), "both unformed in the same tick");
+            helper.assertTrue(MultiblockWorlds.of(helper.getLevel()).index().ownersAt(shared).isEmpty(), "and the block is free");
+            helper.succeed();
+        });
+    }
+
+    /** A wall-sharing press next to one that shares nothing: the second is refused with the readable reason. */
+    @GameTest(template = "empty_3x3x3")
+    public static void sharingNeedsBothMachines(GameTestHelper helper) {
+        BlockPos first = new BlockPos(1, 1, 0);
+        buildPress(helper, first, false); // shares nothing
+        BlockPos second = new BlockPos(2, 1, 1);
+        helper.runAfterDelay(2, () -> {
+            helper.setBlock(second, block("fatest:shared_press"));
+            helper.setBlock(second.south(), Blocks.IRON_BLOCK);
+        });
+        helper.runAfterDelay(4, () -> {
+            FormationResult r = host(helper, second).tryForm(Optional.empty(), false);
+            helper.assertTrue(r.failure().map(f -> f.reason()).equals(Optional.of(FormationFailureReason.WALL_SHARING_NOT_ALLOWED)),
+                    "refused: " + r.failure());
+            helper.assertTrue(host(helper, first).isFormed() && !host(helper, second).isFormed(), "the first keeps running");
+            helper.succeed();
+        });
+    }
+
     /**
      * A piston cannot push a block of a formed structure. The piston pushes into free space inside the test area, and its
      * redstone block sits away from the test's structure block (powering that block would reload the template).

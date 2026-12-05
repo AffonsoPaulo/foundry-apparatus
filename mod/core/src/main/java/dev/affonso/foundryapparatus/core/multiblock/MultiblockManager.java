@@ -60,6 +60,21 @@ public final class MultiblockManager {
     private record Pending(Identifier machineId, PatternTransform transform) {
     }
 
+    /** Positions whose block is always one structure's alone (hatches): never shared, even between wall-sharing machines. */
+    private java.util.function.LongPredicate exclusivePart = pos -> false;
+
+    /** Which blocks are exclusive parts (the platform's hatches); anchors are always exclusive. */
+    public void setExclusiveParts(java.util.function.LongPredicate predicate) {
+        this.exclusivePart = predicate == null ? pos -> false : predicate;
+    }
+
+    /** How the structure at {@code anchor} holds {@code positions}: shared walls per its definition, anchor and hatches its own. */
+    private BlockOwnershipIndex.OwnerRules rules(long anchor, MultiblockCarrier carrier, long[] positions) {
+        long[] exclusive = java.util.stream.LongStream.concat(java.util.stream.LongStream.of(anchor),
+                java.util.Arrays.stream(positions).filter(p -> p != anchor && exclusivePart.test(p))).toArray();
+        return new BlockOwnershipIndex.OwnerRules(carrier.wallSharing(), exclusive);
+    }
+
     /** Told the blocks of a structure whenever what it exposes changes: formed, unformed, paused or resumed. */
     private java.util.function.Consumer<long[]> exposureListener = positions -> {
     };
@@ -128,15 +143,16 @@ public final class MultiblockManager {
         for (TransformedPatternVariant variant : MultiblockCarrier.allTransforms(c.pattern(), c.allowedRotations(), c.allowMirror())) {
             MultiblockMatcher.Match m = MultiblockMatcher.match(machineId, c, variant, world, anchor, false);
             if (m.success()) {
-                OptionalLong conflict = index.conflict(anchor, m.positions());
+                BlockOwnershipIndex.OwnerRules rules = rules(anchor, c, m.positions());
+                Optional<BlockOwnershipIndex.Conflict> conflict = index.conflict(anchor, m.positions(), rules);
                 if (conflict.isPresent()) {
                     if (overlap == null) {
-                        overlap = overlapFailure(conflict.getAsLong());
+                        overlap = overlapFailure(conflict.get());
                     }
                     continue;
                 }
                 MultiblockAssembly assembly = MultiblockAssembly.of(machineId, anchor, m.transform(), m.positions());
-                install(assembly);
+                install(assembly, rules);
                 exposureListener.accept(assembly.occupied());
                 return FormationResult.formed(assembly);
             }
@@ -157,14 +173,23 @@ public final class MultiblockManager {
      * A complete structure that overlaps another reports the overlap.
      */
     public java.util.List<FormationFailure> check(long anchor, Identifier machineId, int limit) {
+        return report(anchor, machineId, limit).shown();
+    }
+
+    /**
+     * {@link #check} with how many problems there are in all (the orientation closest to complete). A complete structure
+     * whose blocks another structure owns reports the conflict.
+     */
+    public MismatchReport report(long anchor, Identifier machineId, int limit) {
         if (formed.containsKey(anchor)) {
-            return java.util.List.of();
+            return MismatchReport.NONE;
         }
         Optional<MultiblockCarrier> carrier = definitions.apply(machineId);
         if (carrier.isEmpty()) {
-            return java.util.List.of(new FormationFailure(FormationFailureReason.COMPONENT_DISABLED, anchor, machineId.toString(), ""));
+            return new MismatchReport(java.util.List.of(new FormationFailure(FormationFailureReason.COMPONENT_DISABLED, anchor,
+                    machineId.toString(), "")), 1);
         }
-        java.util.List<FormationFailure> problems = MultiblockMatcher.problems(machineId, carrier.get(), world, anchor, limit);
+        MismatchReport problems = MultiblockMatcher.report(machineId, carrier.get(), world, anchor, limit);
         if (!problems.isEmpty()) {
             return problems;
         }
@@ -172,28 +197,26 @@ public final class MultiblockManager {
                 carrier.get().allowMirror())) {
             MultiblockMatcher.Match m = MultiblockMatcher.match(machineId, carrier.get(), variant, world, anchor, false);
             if (m.success()) {
-                OptionalLong conflict = index.conflict(anchor, m.positions());
+                Optional<BlockOwnershipIndex.Conflict> conflict = index.conflict(anchor, m.positions(), rules(anchor, carrier.get(), m.positions()));
                 if (conflict.isEmpty()) {
-                    return java.util.List.of();
+                    return MismatchReport.NONE;
                 }
-                problems = java.util.List.of(overlapFailure(conflict.getAsLong()));
+                problems = new MismatchReport(java.util.List.of(overlapFailure(conflict.get())), 1);
             }
         }
         return problems;
     }
 
-    private FormationFailure overlapFailure(long pos) {
-        Set<Long> owners = index.ownersAt(pos);
-        String owner = owners.isEmpty() ? "" : formed.containsKey(owners.iterator().next())
-                ? formed.get(owners.iterator().next()).machineId().toString() : "";
-        return new FormationFailure(FormationFailureReason.OVERLAPPING_MULTIBLOCK, pos, "", owner);
+    private FormationFailure overlapFailure(BlockOwnershipIndex.Conflict conflict) {
+        MultiblockAssembly other = formed.get(conflict.otherOwner());
+        return new FormationFailure(conflict.reason(), conflict.pos(), "", other == null ? "" : other.machineId().toString());
     }
 
-    private void install(MultiblockAssembly assembly) {
+    private void install(MultiblockAssembly assembly, BlockOwnershipIndex.OwnerRules rules) {
         long anchor = assembly.anchor();
         forgetCandidate(anchor);
         unregisterChunks(anchor);
-        index.claim(anchor, assembly.occupied());
+        index.claim(anchor, assembly.occupied(), rules);
         formed.put(anchor, assembly);
         pending.remove(anchor);
         paused.remove(anchor);
@@ -257,12 +280,13 @@ public final class MultiblockManager {
         if (!m.success()) {
             return Optional.of(unformInternal(anchor, p.machineId(), m.failure()));
         }
-        OptionalLong conflict = index.conflict(anchor, m.positions());
+        BlockOwnershipIndex.OwnerRules rules = rules(anchor, c, m.positions());
+        Optional<BlockOwnershipIndex.Conflict> conflict = index.conflict(anchor, m.positions(), rules);
         if (conflict.isPresent()) {
-            return Optional.of(unformInternal(anchor, p.machineId(), overlapFailure(conflict.getAsLong())));
+            return Optional.of(unformInternal(anchor, p.machineId(), overlapFailure(conflict.get())));
         }
         MultiblockAssembly assembly = MultiblockAssembly.of(p.machineId(), anchor, p.transform(), m.positions());
-        install(assembly);
+        install(assembly, rules);
         if (!wasFormed || wasPaused) {
             exposureListener.accept(assembly.occupied());
         }

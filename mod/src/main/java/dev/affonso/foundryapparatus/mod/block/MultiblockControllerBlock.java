@@ -131,6 +131,10 @@ public final class MultiblockControllerBlock extends SingleApparatusBlock {
                     name(f.expected()), where, name(f.found()));
             case OVERLAPPING_MULTIBLOCK -> Component.translatableWithFallback(key,
                     "The block at %s already belongs to another structure (%s)", where, name(f.found()));
+            case WALL_SHARING_NOT_ALLOWED -> Component.translatableWithFallback(key,
+                    "The block at %s belongs to %s, and only one of the two machines shares walls", where, name(f.found()));
+            case EXCLUSIVE_POSITION_OWNED -> Component.translatableWithFallback(key,
+                    "The block at %s is a controller or hatch of %s: it cannot be shared", where, name(f.found()));
             case MISSING_ASSEMBLY_TOOL -> Component.translatableWithFallback(key, "Use %s to assemble this structure", itemName(f.expected()));
             case CHUNK_NOT_LOADED -> Component.translatableWithFallback(key, "Part of the structure is in an unloaded area (%s)", where);
             case COMPONENT_DISABLED -> Component.translatableWithFallback(key, "This machine is disabled");
