@@ -160,4 +160,27 @@ class LogicEquivalenceAndSafetyTest {
         List<Object> steps = (List<Object>) m.saveTree(1).get("scheduled_actions");
         return steps;
     }
+
+    /** A machine over its delayed-step cap reports FA-RT-050 and the extra step never runs; the others still do. */
+    @Test
+    void aFullDelayQueueReportsAndDropsOnlyTheExtraStep() {
+        String rules = """
+                {"schema_version": 1, "id": "mypack:same", "rules": [
+                  {"id": "go", "trigger": {"type": "custom_event", "params": {"event": "go"}},
+                   "actions": [{"id": "a", "delay": 3, "type": "add_variable", "params": {"variable": "heat", "amount": 1}},
+                               {"id": "b", "delay": 3, "type": "add_variable", "params": {"variable": "heat", "amount": 10}}]}]}
+                """;
+        LogicRuntime rt = new LogicRuntime(LogicSafetyLimits.of(Map.of("logic.max_pending_scheduled_actions_per_machine", 1)),
+                RandomGenerator.of("L64X128MixRandom"), reports::add);
+        ApparatusInstance m = press();
+        MachineLogic logic = rt.attach(m, plan(rules), new LogicRuntimeTest.FakeHost()).orElseThrow();
+        rt.beginTick(1);
+        go(rt, logic);
+        assertEquals(List.of("FA-RT-050"), reports.stream().map(LogicReport::code).toList());
+        for (int t = 2; t < 8; t++) {
+            rt.beginTick(t);
+            rt.tick(logic);
+        }
+        assertEquals(1.0, m.variables().value("heat").orElseThrow(), "only the step that fit ran");
+    }
 }
