@@ -59,5 +59,25 @@ public final class GameTestProfileGameTest {
             helper.assertTrue(extra.isEmpty(), "mods loaded that the profile doesn't name: " + extra);
             helper.succeed();
         }
+
+        /**
+         * With Mekanism loaded, the official example's {@code infused_obsidian} (loaded only with Mekanism) uses
+         * {@code foundry_apparatus:chemical}: never an unknown type. Until the Mekanism module registers the type it is
+         * {@code FA-COMPAT-001} naming Mekanism; afterwards, nothing at all.
+         */
+        @GameTest(template = "empty_3x3x3")
+        public static void theChemicalTypeIsNeverUnknownWithMekanism(GameTestHelper helper) {
+            if (!profileMods().contains("mekanism")) {
+                helper.succeed();
+                return;
+            }
+            var snapshot = dev.affonso.foundryapparatus.mod.registry.RuntimeSnapshotHolder.active().orElseThrow().snapshot();
+            var aboutIt = snapshot.diagnostics().stream().filter(d -> d.location().relativePath().contains("infused_obsidian")).toList();
+            helper.assertTrue(aboutIt.stream().noneMatch(d -> d.code().equals("FA-REF-001")), "an unknown type: " + aboutIt);
+            // until the Mekanism module registers the type (T009) it is FA-COMPAT-001 naming Mekanism; then nothing
+            helper.assertTrue(aboutIt.stream().allMatch(d -> d.code().equals("FA-COMPAT-001") && d.message().contains("mekanism")),
+                    "only FA-COMPAT-001 naming Mekanism: " + aboutIt);
+            helper.succeed();
+        }
     }
 }

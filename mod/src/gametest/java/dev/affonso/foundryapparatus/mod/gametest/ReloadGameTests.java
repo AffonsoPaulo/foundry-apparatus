@@ -83,8 +83,7 @@ public final class ReloadGameTests {
                     helper.assertTrue(reload[0].isDone() && generation() > before[0], "waiting for the reload commit");
                     long millis = (System.nanoTime() - started[0]) / 1_000_000;
                     // SC: the reload commits, with every machine rebound, in under 2 s (measured up to the tick that saw it)
-                    // the budget is for a pack on its own; with optional mods loaded, their own datapack reload counts too
-                    if (millis >= 2000 && GameTestProfileGameTest.profileMods().isEmpty()) {
+                    if (millis >= 2000) {
                         throw new AssertionError("the reload took " + millis + " ms to commit, over the 2 s budget");
                     }
                     com.mojang.logging.LogUtils.getLogger().info("Foundry Apparatus reload commit took {} ms", millis);
