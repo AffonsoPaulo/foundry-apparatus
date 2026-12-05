@@ -186,7 +186,7 @@ Change what the faces show with `face_content` in `params`:
 | --- | --- |
 | `neighbor` | The block next to that side (the default) |
 | `machine_face` | The machine's own texture on that side |
-| `letter` | The first letter of the face's name (F, B, L, R, T, B) |
+| `letter` | A letter for the face: F, B, L, R, T and D (down) for the bottom, from the language file (`gui.foundry_apparatus.face.<face>.letter`), so you can change them |
 | `icon` | Your own sprite: `face_icons` is a prefix, and the face adds its name, as in `mypack:side/front` |
 | `none` | Only the color and the mode arrow |
 
@@ -227,7 +227,7 @@ The storage's name is drawn above the faces. Three more options shape that area:
 }
 ```
 
-Using `face_positions` without `"free"`, `"free"` without every face, or `"icon"` without `face_icons` is reported by the validator.
+The faces must fit inside the widget, below the Eject and Pull buttons when they are shown: the default layout takes 54×54 pixels, `cross` 54×72, and `free` as much as your positions need. `title` can be a translation key. Faces that do not fit, `face_positions` without `"free"`, `"free"` without every face, or `"icon"` without `face_icons` are reported by the validator.
 
 ## The automatic side buttons
 

@@ -88,4 +88,17 @@ class SidePanelOptionsTest {
         assertTrue(DefinitionReader.facePositionsProblem("side:1,1").contains("not face:x,y"));
         assertTrue(DefinitionReader.facePositionsProblem("front:a,b").contains("0 to 512"));
     }
+
+    @Test
+    void facesThatDoNotFitTheWidgetAreReported() throws IOException {
+        List<String> cross = messages(load("""
+                {"layout": "cross"}"""));
+        assertTrue(cross.size() == 1 && cross.get(0).contains("54x72") && cross.get(0).contains("Eject"), cross.toString());
+        assertEquals(List.of(), messages(load("""
+                {"layout": "cross", "auto_buttons": "none"}""")));
+        List<String> free = messages(load("""
+                {"layout": "free", "auto_buttons": "none",
+                 "face_positions": "front:18,18;back:90,36;left:0,18;right:36,18;top:18,0;bottom:18,36"}"""));
+        assertTrue(free.size() == 1 && free.get(0).contains("108x54"), free.toString());
+    }
 }

@@ -10,9 +10,9 @@
       "id": "faces",
       "type": "foundry_apparatus:side_config_panel",
       "x": 60,
-      "y": 14,
+      "y": 4,
       "width": 72,
-      "height": 66,
+      "height": 76,
       "params": { "face_content": "machine_face", "layout": "cross", "indicator": "square", "title": "Items Config", "auto_buttons": "none" }
     }
   ]

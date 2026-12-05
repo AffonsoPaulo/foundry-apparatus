@@ -125,7 +125,8 @@ final class SidePanel {
             java.util.function.IntFunction<FacePicture> pictures) {
         int line = headingY - HEADING;
         if (!options.title().isEmpty()) {
-            String title = font.plainSubstrByWidth(options.title(), Math.max(8, width));
+            String title = font.plainSubstrByWidth(Component.translatableWithFallback(options.title(), options.title()).getString(),
+                    Math.max(8, width));
             graphics.drawString(font, title, x + (width - font.width(title)) / 2, line - (options.showName() ? font.lineHeight + 1 : 0),
                     colors.title(), false);
         }
@@ -169,8 +170,7 @@ final class SidePanel {
                     }
                 }
                 case "letter" -> {
-                    String letter = Component.translatable("gui.foundry_apparatus.face." + FACES[i].toLowerCase(Locale.ROOT)).getString();
-                    letter = letter.isEmpty() ? "?" : letter.substring(0, 1).toUpperCase(Locale.ROOT);
+                    String letter = Component.translatable("gui.foundry_apparatus.face." + FACES[i].toLowerCase(Locale.ROOT) + ".letter").getString();
                     graphics.drawString(font, letter, cx + (CELL - font.width(letter)) / 2, cy + (CELL - font.lineHeight) / 2 + 1,
                             0xFFFFFFFF, true);
                     continue; // the letter takes the glyph's place

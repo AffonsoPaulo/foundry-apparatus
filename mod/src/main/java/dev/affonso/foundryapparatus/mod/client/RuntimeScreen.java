@@ -489,8 +489,11 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
         };
     }
 
-    private static SidePanel.Options panelOptions(MenuLayout.Widget w) {
-        return SidePanel.Options.decode(w.direction(), w.icon(), w.tooltip());
+    private final java.util.Map<MenuLayout.Widget, SidePanel.Options> panelOptions = new java.util.IdentityHashMap<>();
+
+    /** The panel's options, decoded once per widget. */
+    private SidePanel.Options panelOptions(MenuLayout.Widget w) {
+        return panelOptions.computeIfAbsent(w, k -> SidePanel.Options.decode(k.direction(), k.icon(), k.tooltip()));
     }
 
     /** The storage colour shown next to the name: the selected storage's, or none when the faces mix storages. */
