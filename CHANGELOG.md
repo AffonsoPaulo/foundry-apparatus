@@ -7,6 +7,8 @@ before 1.0.0, any release may change the pack format without a migration.
 
 ### Added
 
+- `/foundry machine set-var <name> <value>` (permission 4) sets a variable of the machine you look at or the item
+  machine you hold, with typed parsing, clamping, suggestions and an audit log line.
 - Machine variables are kept by the running machine: numbers stay in their range, strings within their allowed values,
   only non-default values are saved, and pack updates migrate saved values (`FA-RT-059` when one is reset).
 - Recipe `conditions` with `variable_compare` (and `all`, `any`, `not` around it) now hold a recipe until the machine's

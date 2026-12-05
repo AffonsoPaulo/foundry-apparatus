@@ -259,5 +259,14 @@
   "tooltip.foundry_apparatus.contents.xp": "%s experience",
   "command.foundry_apparatus.inspect.no_machine": "Look at a machine, or hold an item machine in your main hand.",
   "command.foundry_apparatus.give.too_large": "Filled, %s would hold %s bytes, over the %s byte limit of a machine item.",
-  "command.foundry_apparatus.give.done_filled": "Gave %s, filled"
+  "command.foundry_apparatus.give.done_filled": "Gave %s, filled",
+  "command.foundry_apparatus.set_var.placeholder": "[FA-RT-001] This is a placeholder for a missing machine: its variables cannot change.",
+  "command.foundry_apparatus.set_var.no_machine": "Look at a machine, or hold an item machine.",
+  "command.foundry_apparatus.set_var.read_only": "[FA-RT-002] This machine is read-only protected (saved by a newer version): its variables cannot change.",
+  "command.foundry_apparatus.set_var.unknown": "This machine has no variable '%s'. Its variables: %s",
+  "command.foundry_apparatus.set_var.unknown_suggest": "This machine has no variable '%s'. Did you mean '%s'?",
+  "command.foundry_apparatus.set_var.bad_value": "'%s' is not a valid value for %s (%s).",
+  "command.foundry_apparatus.set_var.title": "%s = %s",
+  "command.foundry_apparatus.set_var.clamped": "%s is outside the range of %s: it was kept at %s.",
+  "command.foundry_apparatus.set_var.copy": "Copy as a set_variable action"
 }
