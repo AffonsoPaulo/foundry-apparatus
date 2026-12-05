@@ -154,7 +154,7 @@ A structure is checked only when something happens. Nothing scans the world ever
 
 ### Seeing what is wrong
 
-When a player tries to form a structure and it fails, every wrong block is **outlined in the world** for 10 seconds, only for that player. The outline colour says what is wrong:
+When a player tries to form a structure and it fails, every wrong block is **outlined in the world** for 10 seconds, or until the structure forms, only for that player. The outline colour says what is wrong:
 
 | Colour | Meaning |
 | --- | --- |
@@ -163,7 +163,7 @@ When a player tries to form a structure and it fails, every wrong block is **out
 | Yellow | The right block, turned the wrong way (wrong `facing`, `axis`...) |
 | Purple | The right block, but it already belongs to another structure it cannot be [shared](#sharing-walls) with |
 
-The action bar says how many blocks need fixing. The outlines are sent when the player uses the controller, uses the [assembly tool](#requiring-an-assembly-tool), or runs [`/foundry structure check`](/docs/digging-deeper/commands) while looking at the controller. A structure forming by itself never sends them. Up to 64 blocks are outlined at once; the command's chat list counts all of them.
+The action bar still names the first wrong block, with what was expected and what was found. The outlines are sent when the player uses the controller, uses the [assembly tool](#requiring-an-assembly-tool), or runs [`/foundry structure check`](/docs/digging-deeper/commands) while looking at the controller. A structure forming by itself never sends them. Up to 64 blocks are outlined at once; the command's chat list counts all of them.
 
 On a dedicated server, the outlines come from the server's pattern, datapack changes included, never from the player's own files.
 

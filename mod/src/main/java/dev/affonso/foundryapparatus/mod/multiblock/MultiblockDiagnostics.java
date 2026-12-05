@@ -23,6 +23,8 @@ public final class MultiblockDiagnostics {
     public static final int COOLDOWN_TICKS = 10;
 
     private static final Map<ServerLevel, Map<UUID, Long>> LAST = new WeakHashMap<>();
+    /** Per level, which players are shown outlines of which structure (by anchor): cleared when it forms. */
+    private static final Map<ServerLevel, Map<Long, java.util.Set<UUID>>> SHOWN = new WeakHashMap<>();
 
     /** Test hook: told every payload sent, with its player. */
     public static volatile java.util.function.BiConsumer<ServerPlayer, MultiblockDiagnosticPayload> SENT;
@@ -60,7 +62,18 @@ public final class MultiblockDiagnostics {
         }
         List<MultiblockDiagnosticPayload.Entry> entries = report.shown().stream()
                 .map(f -> new MultiblockDiagnosticPayload.Entry(f.pos(), f.kind(), f.expected(), f.found())).toList();
-        MultiblockDiagnosticPayload payload = new MultiblockDiagnosticPayload(machineId.toString(), anchor, entries, report.total());
+        synchronized (LAST) { // the client keeps one diagnostic: the player now sees this anchor's outlines, or none
+            Map<Long, java.util.Set<UUID>> shown = SHOWN.computeIfAbsent(level, l -> new java.util.HashMap<>());
+            shown.values().forEach(players -> players.remove(player.getUUID()));
+            shown.values().removeIf(java.util.Set::isEmpty);
+            if (!entries.isEmpty()) {
+                shown.computeIfAbsent(anchor, a -> new java.util.HashSet<>()).add(player.getUUID());
+            }
+        }
+        deliver(player, new MultiblockDiagnosticPayload(machineId.toString(), anchor, entries, report.total()));
+    }
+
+    private static void deliver(ServerPlayer player, MultiblockDiagnosticPayload payload) {
         dev.affonso.foundryapparatus.platform.PlatformServices.get().sendToPlayer(player, payload);
         java.util.function.BiConsumer<ServerPlayer, MultiblockDiagnosticPayload> hook = SENT;
         if (hook != null) {
@@ -68,10 +81,32 @@ public final class MultiblockDiagnostics {
         }
     }
 
-    /** Forgets a level's cooldowns (the level unloaded). */
+    /**
+     * The structure at {@code anchor} formed: whoever is shown its outlines gets an empty diagnostic, which clears them at
+     * once (no cooldown: it is one packet per player who asked).
+     */
+    public static void formed(ServerLevel level, long anchor) {
+        java.util.Set<UUID> players;
+        synchronized (LAST) {
+            Map<Long, java.util.Set<UUID>> shown = SHOWN.get(level);
+            players = shown == null ? null : shown.remove(anchor);
+        }
+        if (players == null) {
+            return;
+        }
+        for (UUID id : players) {
+            ServerPlayer player = level.getServer().getPlayerList().getPlayer(id);
+            if (player != null && player.serverLevel() == level) {
+                deliver(player, new MultiblockDiagnosticPayload("", anchor, List.of(), 0));
+            }
+        }
+    }
+
+    /** Forgets a level's cooldowns and shown outlines (the level unloaded). */
     public static void forget(ServerLevel level) {
         synchronized (LAST) {
             LAST.remove(level);
+            SHOWN.remove(level);
         }
     }
 

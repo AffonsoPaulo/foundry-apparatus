@@ -94,6 +94,15 @@ public final class MultiblockManager {
      * Called with a structure's blocks whenever what they expose changes (formed, unformed, paused, resumed), never when a
      * check finds nothing new: hatches refresh their pipe connections there without feeding back into another check.
      */
+    public void onFormed(java.util.function.LongConsumer listener) {
+        this.formedListener = listener == null ? anchor -> {
+        } : listener;
+    }
+
+    /** Told the anchor of every structure {@link #tryForm} forms (not a restore after loading). */
+    private java.util.function.LongConsumer formedListener = anchor -> {
+    };
+
     public void onExposureChanged(java.util.function.Consumer<long[]> listener) {
         this.exposureListener = listener == null ? positions -> {
         } : listener;
@@ -154,6 +163,7 @@ public final class MultiblockManager {
                 MultiblockAssembly assembly = MultiblockAssembly.of(machineId, anchor, m.transform(), m.positions());
                 install(assembly, rules);
                 exposureListener.accept(assembly.occupied());
+                formedListener.accept(anchor);
                 return FormationResult.formed(assembly);
             }
             if (best == null || m.matched() > best.matched()) {
@@ -291,6 +301,7 @@ public final class MultiblockManager {
             exposureListener.accept(assembly.occupied());
         }
         if (!wasFormed) {
+            formedListener.accept(anchor);
             return Optional.of(new Formed(assembly));
         }
         return wasPaused ? Optional.of(new Resumed(anchor)) : Optional.empty();
