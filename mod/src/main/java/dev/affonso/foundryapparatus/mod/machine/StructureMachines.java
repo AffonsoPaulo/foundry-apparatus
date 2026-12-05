@@ -307,7 +307,7 @@ public final class StructureMachines extends SavedData {
                 return false;
             }
             PatternKeyEntry entry = c.pattern().key().get(o.symbol());
-            if (entry != null && MultiblockMatcher.matches(machine.definitionId(), entry, LevelWorldView.info(level, at))) {
+            if (entry != null && MultiblockMatcher.matches(machine.definitionId(), entry, LevelWorldView.info(level, at), t, false)) {
                 return false;
             }
         }

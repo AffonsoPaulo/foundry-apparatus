@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "id": "fatest:axis_structure",
+  "display_name": "Oriented Structure Test Machine",
+  "gui": "fatest:mini_press",
+  "carrier": {
+    "type": "multiblock",
+    "mode": "controllerless",
+    "pattern": {
+      "layers": [
+        [
+          "BKB"
+        ]
+      ]
+    },
+    "key": {
+      "B": {
+        "block": "minecraft:bone_block",
+        "properties": {
+          "axis": "x"
+        }
+      },
+      "K": {
+        "block": "minecraft:smooth_basalt",
+        "interact": true
+      }
+    },
+    "allowed_rotations": [
+      "horizontal"
+    ]
+  },
+  "storages": [
+    {
+      "id": "input",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "in"
+    },
+    {
+      "id": "output",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "out"
+    }
+  ]
+}

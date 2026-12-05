@@ -51,7 +51,7 @@ public final class MultiblockMatcher {
                 continue;
             }
             BlockMatchInfo found = world.getBlockAt(pos);
-            if (entry == null || !matches(machineId, entry, found)) {
+            if (entry == null || !matches(machineId, entry, found, transform, false)) {
                 return new Match(transform, positions, new FormationFailure(FormationFailureReason.PATTERN_MISMATCH, pos,
                         expected(machineId, entry), describe(found)), matched);
             }
@@ -72,6 +72,7 @@ public final class MultiblockMatcher {
         for (TransformedPatternVariant variant : MultiblockCarrier.allTransforms(carrier.pattern(), carrier.allowedRotations(),
                 carrier.allowMirror())) {
             java.util.List<FormationFailure> found = new java.util.ArrayList<>();
+            PatternTransform transform = new PatternTransform(variant.rotation(), variant.mirrored());
             int count = 0;
             for (PatternOffset o : variant.offsets()) {
                 long pos = BlockPosKey.offset(anchor, o.dx(), o.dy(), o.dz());
@@ -81,7 +82,7 @@ public final class MultiblockMatcher {
                 } else {
                     PatternKeyEntry entry = carrier.pattern().key().get(o.symbol());
                     BlockMatchInfo block = world.getBlockAt(pos);
-                    if (entry == null || !matches(machineId, entry, block)) {
+                    if (entry == null || !matches(machineId, entry, block, transform, false)) {
                         failure = new FormationFailure(FormationFailureReason.PATTERN_MISMATCH, pos, expected(machineId, entry), describe(block));
                     }
                 }
@@ -103,8 +104,18 @@ public final class MultiblockMatcher {
         return best == null ? java.util.List.of() : java.util.List.copyOf(best);
     }
 
-    /** Whether a block satisfies a key entry: the controller symbol wants the machine's own block. */
+    /** Whether a block satisfies a key entry as written (an unrotated structure). */
     public static boolean matches(Identifier machineId, PatternKeyEntry entry, BlockMatchInfo found) {
+        return matches(machineId, entry, found, PatternTransform.IDENTITY, false);
+    }
+
+    /**
+     * Whether a block satisfies a key entry in a structure placed with {@code transform}: the controller symbol wants the
+     * machine's own block, and directional state properties ({@code facing: north}, {@code axis: x}) turn with the
+     * structure. With {@code anyOrientation}, directional properties are not checked (finding candidate anchors).
+     */
+    public static boolean matches(Identifier machineId, PatternKeyEntry entry, BlockMatchInfo found, PatternTransform transform,
+            boolean anyOrientation) {
         if (entry.controller()) {
             return machineId.equals(found.block());
         }
@@ -118,11 +129,55 @@ public final class MultiblockMatcher {
             return false;
         }
         for (Map.Entry<String, String> wanted : entry.properties().entrySet()) {
-            if (!wanted.getValue().equals(found.properties().get(wanted.getKey()))) {
+            String value = wanted.getValue();
+            if (anyOrientation && (direction(value) != null || isAxis(wanted.getKey(), value))) {
+                continue;
+            }
+            if (!oriented(wanted.getKey(), value, transform).equals(found.properties().get(wanted.getKey()))) {
                 return false;
             }
         }
         return true;
+    }
+
+    private static final String[] NAMES = {"east", "west", "up", "down", "south", "north"};
+
+    private static int[] direction(String value) {
+        return switch (value) {
+            case "east" -> new int[] {1, 0, 0};
+            case "west" -> new int[] {-1, 0, 0};
+            case "up" -> new int[] {0, 1, 0};
+            case "down" -> new int[] {0, -1, 0};
+            case "south" -> new int[] {0, 0, 1};
+            case "north" -> new int[] {0, 0, -1};
+            default -> null;
+        };
+    }
+
+    private static boolean isAxis(String key, String value) {
+        return key.equals("axis") && (value.equals("x") || value.equals("y") || value.equals("z"));
+    }
+
+    /** A property value as it reads once the structure is turned: directions and axes follow the pattern's matrix. */
+    static String oriented(String key, String value, PatternTransform transform) {
+        int[] v = direction(value);
+        boolean axis = v == null && isAxis(key, value);
+        if (axis) {
+            v = value.equals("x") ? new int[] {1, 0, 0} : value.equals("y") ? new int[] {0, 1, 0} : new int[] {0, 0, 1};
+        }
+        if (v == null) {
+            return value;
+        }
+        java.util.List<Integer> m = transform.matrix();
+        int[] r = new int[3];
+        for (int i = 0; i < 3; i++) {
+            r[i] = m.get(i * 3) * v[0] + m.get(i * 3 + 1) * v[1] + m.get(i * 3 + 2) * v[2];
+        }
+        int k = r[0] != 0 ? 0 : r[1] != 0 ? 1 : 2;
+        if (axis) {
+            return k == 0 ? "x" : k == 1 ? "y" : "z";
+        }
+        return NAMES[k * 2 + (r[k] > 0 ? 0 : 1)];
     }
 
     static String expected(Identifier machineId, PatternKeyEntry entry) {
