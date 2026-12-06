@@ -306,8 +306,6 @@
   "foundry_apparatus.viewer.one_of_group": "One result of group %s",
   "foundry_apparatus.viewer.duration": "%s s",
   "foundry_apparatus.viewer.transfer.missing": "Missing items",
-  "foundry_apparatus.viewer.transfer.shaped": "Recipes with a grid can't be filled automatically yet",
-  "foundry_apparatus.viewer.transfer.item_machine": "Item machines can't be filled automatically",
   "foundry_apparatus.viewer.transfer.no_inventory": "This screen doesn't show your inventory",
   "foundry_apparatus.viewer.transfer.no_item_inputs": "This recipe has no items to move",
   "foundry_apparatus.viewer.transfer.other_machine": "This recipe belongs to another machine",

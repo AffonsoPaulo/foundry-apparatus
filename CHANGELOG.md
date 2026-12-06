@@ -6,6 +6,8 @@ before 1.0.0, any release may change the pack format without a migration.
 ## [Unreleased]
 
 ### Added
+- The recipe viewers' "+" button now fills grid recipes (one item per pattern cell) and item machines.
+- Foundry declares its optional integrations (Mekanism, Ars Nouveau, JEI, EMI, Jade, KubeJS, CraftTweaker) in its mod metadata.
 - `recipe_import` reads Mekanism's crushing, enriching and smelting recipes (the input's item or tag and amount, the result's count), through an adapter active only with Mekanism installed.
 - Item machines can have moving parts (`animated_parts` with `state` drives), drawn on the item in the inventory, the hand and on the ground; state-change bursts (`transitions`) take coloured dust too. The example pack shows them: the Pocket Furnace lights up while it smelts, the Hand Grinder spins a wheel, and the Fluid Mixer gives off blue dust.
 - State particles can be coloured dust: an emitter with `"particle": "minecraft:dust"` takes a `color` (`#RRGGBB`) and a `scale`. `color`/`scale` on another particle, and `states.idle` or `light_level` on an item machine, are refused because they would do nothing.

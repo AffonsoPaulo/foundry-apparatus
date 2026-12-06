@@ -40,3 +40,59 @@ type = "optional"
 versionRange = "[4.6,5)" # every GeckoLib 4 for 1.21.1: the bridge uses only classes present since 4.6
 ordering = "AFTER"
 side = "CLIENT"
+
+# Optional (Mekanism: chemical storages and pipes, recipe imports of its machines.) Any version loads: an untested one is reported in /foundry integrations, never refused.
+[[dependencies.${id}]]
+modId = "mekanism"
+type = "optional"
+versionRange = "*"
+ordering = "NONE"
+side = "BOTH"
+
+# Optional (Ars Nouveau: Source storages fed by jars and relays.) Any version loads: an untested one is reported in /foundry integrations, never refused.
+[[dependencies.${id}]]
+modId = "ars_nouveau"
+type = "optional"
+versionRange = "*"
+ordering = "NONE"
+side = "BOTH"
+
+# Optional (JEI: machine recipe categories, recipe transfer.) Any version loads: an untested one is reported in /foundry integrations, never refused.
+[[dependencies.${id}]]
+modId = "jei"
+type = "optional"
+versionRange = "*"
+ordering = "NONE"
+side = "BOTH"
+
+# Optional (EMI: machine recipe categories.) Any version loads: an untested one is reported in /foundry integrations, never refused.
+[[dependencies.${id}]]
+modId = "emi"
+type = "optional"
+versionRange = "*"
+ordering = "NONE"
+side = "BOTH"
+
+# Optional (Jade: machine tooltips.) Any version loads: an untested one is reported in /foundry integrations, never refused.
+[[dependencies.${id}]]
+modId = "jade"
+type = "optional"
+versionRange = "*"
+ordering = "NONE"
+side = "BOTH"
+
+# Optional (KubeJS: typed machine recipes and script hooks for machine logic.) Any version loads: an untested one is reported in /foundry integrations, never refused.
+[[dependencies.${id}]]
+modId = "kubejs"
+type = "optional"
+versionRange = "*"
+ordering = "NONE"
+side = "BOTH"
+
+# Optional (CraftTweaker: typed machine recipe manager.) Any version loads: an untested one is reported in /foundry integrations, never refused.
+[[dependencies.${id}]]
+modId = "crafttweaker"
+type = "optional"
+versionRange = "*"
+ordering = "NONE"
+side = "BOTH"

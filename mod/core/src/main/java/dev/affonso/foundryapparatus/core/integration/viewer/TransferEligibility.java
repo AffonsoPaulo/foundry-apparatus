@@ -11,28 +11,25 @@ import dev.affonso.foundryapparatus.core.integration.viewer.RecipeViewerEntrySet
 public final class TransferEligibility {
 
     /** Why the "+" is offered or not; anything but {@link #OFFERED} shows as a disabled button with a reason. */
-    public enum Result { OFFERED, OTHER_MACHINE, SHAPED, ITEM_MACHINE, NO_INVENTORY, NO_ITEM_INPUTS }
+    public enum Result { OFFERED, OTHER_MACHINE, NO_INVENTORY, NO_ITEM_INPUTS }
 
     private TransferEligibility() {
     }
 
     /**
      * @param openMachine the machine whose screen is open
-     * @param itemMachine whether that screen belongs to an item machine
+     * @param itemMachine whether that screen belongs to an item machine (offered too: each craft is committed on its own)
      * @param hasInventory whether that screen shows the player's inventory (the transfer takes items from it)
      */
     public static Result check(MachineRecipeView recipe, Identifier openMachine, boolean itemMachine, boolean hasInventory) {
         if (!recipe.machineId().equals(openMachine)) {
             return Result.OTHER_MACHINE;
         }
-        if (itemMachine) {
-            return Result.ITEM_MACHINE;
-        }
         if (!hasInventory) {
             return Result.NO_INVENTORY;
         }
         if (recipe.shape().isPresent()) {
-            return Result.SHAPED;
+            return Result.OFFERED; // a grid recipe's items are its pattern cells (or its ingredients list)
         }
         boolean items = recipe.inputs().stream().anyMatch(e -> e.type().equals(ResourceTypeDescriptor.ITEM) && e.resource().isPresent() && e.amount() > 0);
         return items ? Result.OFFERED : Result.NO_ITEM_INPUTS;

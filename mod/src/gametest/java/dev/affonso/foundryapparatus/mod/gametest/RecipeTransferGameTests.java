@@ -212,4 +212,38 @@ public final class RecipeTransferGameTests {
         helper.assertTrue(inInventory(b, Items.IRON_INGOT) == 10 && inInventory(b, Items.OAK_PLANKS) == 5, "the refused player keeps everything");
         helper.succeed();
     }
+
+    /**
+     * Spec 004 T014: a grid recipe fills its pattern cells, at the grid's top-left corner: "C " / " C" on a 3-wide grid
+     * puts one cobblestone in slots 0 and 4, "transfer all" stacks more crafts on the same cells, and a grid holding
+     * anything else moves nothing.
+     */
+    @GameTest(template = "empty_3x3x3")
+    public static void aGridRecipeFillsItsPatternCells(GameTestHelper helper) {
+        helper.setBlock(POS, BuiltInRegistries.BLOCK.get(ResourceLocation.parse("fatest:grid_crafter")));
+        SingleApparatusBlockEntity entity = (SingleApparatusBlockEntity) helper.getBlockEntity(POS);
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        BlockPos at = helper.absolutePos(POS.east());
+        player.setPos(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
+        player.getInventory().clearContent();
+        RuntimeMenu menu = RuntimeMenu.server(MENU, player.getInventory(), entity).orElseThrow();
+        player.containerMenu = menu;
+        Setup s = new Setup(entity, player, menu);
+        give(s, Items.COBBLESTONE, 9);
+        helper.assertTrue(send(s, "fatest:grid_by_hand", false) == Outcome.MOVED, "moved");
+        ItemResourceStorage grid = (ItemResourceStorage) entity.instance().orElseThrow().storage("grid").orElseThrow();
+        java.util.function.IntUnaryOperator count = i -> (int) grid.slot(i).map(v -> v.count()).orElse(0L).longValue();
+        helper.assertTrue(count.applyAsInt(0) == 1 && count.applyAsInt(4) == 1 && inStorage(s, "grid") == 2,
+                "one cobblestone in slots 0 and 4: " + inStorage(s, "grid"));
+        helper.assertTrue(send(s, "fatest:grid_by_hand", true) == Outcome.MOVED, "transfer all");
+        helper.assertTrue(count.applyAsInt(0) == 4 && count.applyAsInt(4) == 4 && inInventory(s, Items.COBBLESTONE) == 1,
+                "stacked on the same cells until one cobblestone is left: " + count.applyAsInt(0) + "/" + count.applyAsInt(4));
+        grid.insert(dev.affonso.foundryapparatus.mod.persistence.MinecraftVariants.toVariant(new ItemStack(Items.DIRT),
+                helper.getLevel().registryAccess()), 1, false);
+        give(s, Items.COBBLESTONE, 8);
+        long before = inStorage(s, "grid");
+        helper.assertTrue(send(s, "fatest:grid_by_hand", false) == Outcome.NOT_POSSIBLE && inStorage(s, "grid") == before,
+                "dirt in the grid: nothing moves");
+        helper.succeed();
+    }
 }

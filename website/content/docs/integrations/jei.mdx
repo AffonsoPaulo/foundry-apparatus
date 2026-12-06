@@ -79,15 +79,18 @@ The server checks the move with the same rules as clicking the items in yourself
 - items go only into input slots that accept them (the storage's `direction`, `filter`, `accept` and
   [`automation.manual`](/docs/the-basics/sides-and-automation)); upgrade slots are never filled;
 - each craft is all or nothing: if one ingredient is missing, none of that craft's items move;
-- fluids, energy and other resources aren't moved: fill those as usual.
+- fluids, energy and other resources aren't moved: fill those as usual;
+- a [grid recipe](/docs/the-basics/recipes) puts one item in each cell of its pattern, starting at the grid's top-left
+  corner (a shapeless one fills the first slots). Shift-click stacks more crafts on the same cells. If the grid already
+  holds anything that isn't part of the pattern, nothing moves;
+- on an [item machine](/docs/the-basics/item-machines), the items are written into the machine's stack. The machine
+  itself is never used up as an ingredient, and a craft that would take it past its data limit is undone.
 
 The button is greyed out, with the reason in its tooltip, when the move can't happen:
 
 | Situation | Why |
 |---|---|
 | You don't carry enough of an ingredient | the missing ingredients are highlighted |
-| The recipe has a [grid shape](/docs/the-basics/recipes) | grid recipes can't be filled automatically yet |
-| The screen is an [item machine](/docs/the-basics/item-machines)'s | item machines can't be filled automatically |
 | The screen doesn't show your inventory | there is nowhere to take the items from |
 | The recipe has no item inputs | there is nothing to move |
 

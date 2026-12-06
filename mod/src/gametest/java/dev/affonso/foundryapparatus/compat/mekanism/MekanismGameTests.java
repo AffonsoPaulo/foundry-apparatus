@@ -173,6 +173,9 @@ public final class MekanismGameTests {
      */
     @GameTest(template = "empty_3x3x3")
     public static void mekanismMachineRecipesCanBeImported(GameTestHelper helper) {
+        if (skip(helper)) {
+            return;
+        }
         var index = dev.affonso.foundryapparatus.mod.registry.RuntimeSnapshotHolder.active().orElseThrow().index();
         var cookie = index.find(Identifier.of("fatest", "import_mekanism_crushing/mekanism/crushing/biofuel/cookie"))
                 .orElseThrow(() -> new AssertionError("cookie crushing not imported"));
