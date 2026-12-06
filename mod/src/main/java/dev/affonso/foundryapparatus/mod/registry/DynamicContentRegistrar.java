@@ -142,6 +142,11 @@ public final class DynamicContentRegistrar {
                 public net.minecraft.network.chat.Component getName(net.minecraft.world.item.ItemStack stack) {
                     return dev.affonso.foundryapparatus.mod.item.ItemLook.name(getBlock().getName(), look);
                 }
+
+                @Override
+                public String getCreatorModId(net.minecraft.world.item.ItemStack stack) {
+                    return dev.affonso.foundryapparatus.mod.item.CreatorAttribution.creatorModId(stack);
+                }
             };
             register.accept(id, item);
             ITEMS.add(item);
