@@ -99,10 +99,14 @@ public final class NeoForgeLifecycleHooks {
                     RuntimeSnapshotHolder.commitReload(e.getPlayerList().getServer());
                     dev.affonso.foundryapparatus.mod.multiblock.MultiblockHolograms.reloaded(e.getPlayerList().getServer());
                     dev.affonso.foundryapparatus.mod.multiblock.AutoBuilder.reloaded(e.getPlayerList().getServer());
+                    dev.affonso.foundryapparatus.mod.integration.ViewerSyncPayload.sendToAll(e.getPlayerList());
                 } catch (RuntimeException failure) {
                     // The game's own reload steps after this event must still run.
                     org.slf4j.LoggerFactory.getLogger("Foundry Apparatus").error("Foundry Apparatus reload commit failed", failure);
                 }
+            } else {
+                // a player joining: recipes and tags go out now, so the viewers' structures and interactions go with them
+                dev.affonso.foundryapparatus.mod.integration.ViewerSyncPayload.sendTo(e.getPlayer());
             }
         });
     }

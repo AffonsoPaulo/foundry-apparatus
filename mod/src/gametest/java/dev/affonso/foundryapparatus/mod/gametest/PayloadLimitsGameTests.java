@@ -50,6 +50,30 @@ public final class PayloadLimitsGameTests {
         return new FriendlyByteBuf(Unpooled.buffer());
     }
 
+    /**
+     * The viewer sync (spec 004 T013a) carries the server's multiblocks and logic interactions, round-trips, and a forged
+     * one past its byte limit is refused.
+     */
+    @GameTest(template = "empty_3x3x3")
+    public static void viewerSyncCarriesTheServersStructuresAndInteractions(GameTestHelper helper) {
+        var payload = new dev.affonso.foundryapparatus.mod.integration.ViewerSyncPayload(
+                dev.affonso.foundryapparatus.mod.integration.ViewerSyncPayload.encodeActive());
+        var back = roundTrip(dev.affonso.foundryapparatus.mod.integration.ViewerSyncPayload.CODEC, payload);
+        helper.assertTrue(java.util.Arrays.equals(back.json(), payload.json()), "round-trips");
+        var sync = dev.affonso.foundryapparatus.core.integration.viewer.ViewerSyncCodec.decode(
+                new String(back.json(), java.nio.charset.StandardCharsets.UTF_8));
+        helper.assertTrue(sync.structures().stream().anyMatch(v -> v.machineId().toString().equals("fatest:auto_hatch_structure")),
+                "the server's multiblocks: " + sync.structures().stream().map(v -> v.machineId().toString()).toList());
+        helper.assertTrue(sync.interactions().stream().anyMatch(i -> i.machine().toString().equals("fatest:logic_switch")
+                && i.trigger().path().equals("player_interact")), "and its logic interactions");
+        helper.assertTrue(!sync.truncated(), "nothing left out");
+        FriendlyByteBuf forged = buf();
+        forged.writeVarInt(dev.affonso.foundryapparatus.core.integration.viewer.ViewerSyncCodec.MAX_BYTES + 1);
+        forged.writeBytes(new byte[dev.affonso.foundryapparatus.core.integration.viewer.ViewerSyncCodec.MAX_BYTES + 1]);
+        helper.assertTrue(refused(dev.affonso.foundryapparatus.mod.integration.ViewerSyncPayload.CODEC, forged), "over the limit is refused");
+        helper.succeed();
+    }
+
     @GameTest(template = "empty_3x3x3")
     public static void widgetTriggerKeepsItsIdUpToTheLimit(GameTestHelper helper) {
         String id = "w".repeat(MenuPayloads.WidgetTrigger.MAX_ID);

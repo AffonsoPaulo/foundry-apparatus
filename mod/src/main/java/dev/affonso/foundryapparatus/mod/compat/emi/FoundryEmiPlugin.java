@@ -57,6 +57,17 @@ public final class FoundryEmiPlugin implements EmiPlugin {
                 registry.addRecipe(new MachineEmiRecipe(category, recipe, id, view.layout()));
             }
         }
+        var extras = dev.affonso.foundryapparatus.mod.integration.ViewerSyncPayload.current();
+        if (!extras.structures().isEmpty()) {
+            registry.addCategory(ExtraEmiRecipes.STRUCTURES);
+            extras.structures().forEach(v -> registry.addRecipe(new ExtraEmiRecipes.Structure(v)));
+        }
+        if (!extras.interactions().isEmpty()) {
+            registry.addCategory(ExtraEmiRecipes.INTERACTIONS);
+            for (int i = 0; i < extras.interactions().size(); i++) {
+                registry.addRecipe(new ExtraEmiRecipes.Interaction(extras.interactions().get(i), i));
+            }
+        }
         if (RuntimeMenu.type() != null) {
             registry.addRecipeHandler(RuntimeMenu.type(), new MachineEmiTransfer());
         }
