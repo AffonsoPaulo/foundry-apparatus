@@ -6,8 +6,54 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-API-001" />
 
+## Why this happened
+
+Addons add things to Foundry (resource types, conditions, actions) through a Java [extension](/docs/digging-deeper/extending-foundry). Each extension says which version of Foundry's API it was built for, and Foundry checks it before running anything.
+
+The versions are `major.minor`. An addon runs when its major version is the same as Foundry's and its minor version is not newer. This addon asked for a version this Foundry doesn't have: usually the addon is newer than your Foundry, or it was made for another major version.
+
+Foundry doesn't run the addon at all, so nothing it would have registered exists. Machines and recipes in your pack that use its ids are switched off like those of a missing mod ([`FA-COMPAT-001`](/docs/errors/fa-compat-001)).
+
+This comes from another mod's Java code, not from your pack: you can't fix it in a pack file.
+
+## Wrong
+
+An addon built against API 1.1, installed with a Foundry that provides 1.0:
+
+```java title="src/main/java/com/example/mymod/MyFoundryExtension.java"
+public final class MyFoundryExtension implements FoundryExtension {
+
+    @Override
+    public ApiVersion requiredApiVersion() {
+        return new ApiVersion(1, 1);
+    }
+
+    @Override
+    public void register(ExtensionRegistrar registrar) {
+        registrar.registerResourceType(new ManaType());
+    }
+}
+```
+
+The game log, when it starts:
+
+```text
+Foundry Apparatus extension: FA-API-001 Addon 'mymod' requires API version 1.1, but 1.0 is provided; all its registrations were rejected.
+```
+
+## Fixed
+
+Use versions that match: a Foundry that provides the API the addon asks for, or a build of the addon made for your Foundry. An addon author compiling against the Foundry they ship with returns the constant:
+
+```java
+@Override
+public ApiVersion requiredApiVersion() {
+    return FoundryApiV1.API_VERSION;
+}
+```
+
 ## How to fix
 
-Update Foundry Apparatus or the addon.
-
-This comes from an addon's code, not from your pack files: report it to the addon's author.
+1. Update Foundry Apparatus, or install the version of the addon made for your Foundry (its download page usually says which one).
+2. If no such version exists, report it to the addon author, with the full line from the log or from [`/foundry report`](/docs/digging-deeper/commands#foundry-report).
+3. Until then, the rest of your pack still works; only what uses the addon's ids is switched off. See [when something goes wrong](/docs/digging-deeper/extending-foundry#when-something-goes-wrong) for how Foundry handles broken addons.

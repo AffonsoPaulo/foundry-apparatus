@@ -6,8 +6,46 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-API-003" />
 
+## Why this happened
+
+An addon registered the same thing twice: two resource types, two conditions or two actions with the same id, or two bindings of the same kind for one of its resource types. Foundry keeps the first one and refuses the second, so the result is always the same, whatever order things happen in.
+
+Since ids must use the addon's own namespace ([`FA-API-002`](/docs/errors/fa-api-002)), a duplicate always comes from one mod: the same extension registering an id twice, or two extension classes of the same mod both registering it. A condition and an action may share an id; only the same kind twice is a duplicate.
+
+The message names who registered it first and who tried again. For a registration, those are extension class names; for a binding, they are mod ids.
+
+This comes from another mod's Java code, not from your pack: you can't fix it in a pack file.
+
+## Wrong
+
+An extension that registers the same condition twice:
+
+```java title="src/main/java/com/example/mymod/MyFoundryExtension.java"
+@Override
+public void register(ExtensionRegistrar registrar) {
+    registrar.registerCondition(new FullMoonCondition());
+    registrar.registerCondition(new FullMoonCondition());
+}
+```
+
+The game log, when it starts:
+
+```text
+Foundry Apparatus extension: FA-API-003 Duplicate condition 'mymod:full_moon' from 'com.example.mymod.MyFoundryExtension': 'com.example.mymod.MyFoundryExtension' registered it first; the later registration was rejected.
+```
+
+## Fixed
+
+Register each id once:
+
+```java
+@Override
+public void register(ExtensionRegistrar registrar) {
+    registrar.registerCondition(new FullMoonCondition());
+}
+```
+
 ## How to fix
 
-Register each id only once.
-
-This comes from an addon's code, not from your pack files: report it to the addon's author.
+1. Report it to the addon author, with the full line from the log or from [`/foundry report`](/docs/digging-deeper/commands#foundry-report).
+2. Meanwhile, nothing changes for your pack: the first registration is kept and works. The message only means the addon has a mistake in its code.

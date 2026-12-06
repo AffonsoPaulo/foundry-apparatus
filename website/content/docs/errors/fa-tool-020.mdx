@@ -6,8 +6,26 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-TOOL-020" />
 
+## Why this happened
+
+The pack editor that runs in your browser keeps unsaved work (drafts) in the browser's own storage, so a closed tab doesn't lose it. Browsers give each site a limited amount of that storage, and it is full. New drafts can't be kept until you make room.
+
+This version of Foundry Apparatus does not raise this code yet: it is reserved for the pack tools outside the game, and this page explains what it will mean.
+
+## Wrong
+
+Many old projects and drafts are still stored in the browser:
+
+```text
+Draft storage quota reached.
+```
+
+## Fixed
+
+Export the drafts you want to keep as files, then delete them and other old drafts from the editor.
+
 ## How to fix
 
-Export or delete old drafts.
-
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+1. Export the drafts you still need, and copy them into your [pack folder](/docs/getting-started/the-pack-folder).
+2. Delete old drafts and projects you no longer use.
+3. Clearing the site's data in the browser settings also frees the space, but it deletes every draft, so export first.

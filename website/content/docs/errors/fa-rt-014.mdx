@@ -6,8 +6,34 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-RT-014" />
 
+## Why this happened
+
+Each machine saves its contents in a small versioned package. This machine's package could not be read: it is damaged, has an invalid version, or holds data in a form Foundry doesn't expect. A crash during saving, a world editor or an external tool that touched the save can cause this.
+
+Foundry doesn't guess and doesn't reset the machine. It makes the machine **read-only protected**: it stops working, nothing in it changes, and the original saved data is written back unchanged every time the world saves. That way nothing is lost while the problem is looked at.
+
+In this version the code is not written to the log or to `/foundry report`; you notice it because the machine stands still, and commands refuse to change it.
+
+## Wrong
+
+A machine whose save was damaged, for example by editing the world with an external tool. Trying to change one of its variables:
+
+```text
+/foundry machine set-var heat 10
+```
+
+```text
+[FA-RT-002] This machine is read-only protected (saved by a newer version): its variables cannot change.
+```
+
+The command uses the same refusal for every protected machine, so it names `FA-RT-002` even when the save is unreadable rather than newer.
+
+## Fixed
+
+Restore the world (or the region file with that machine) from a backup taken before the damage. The machine reads its save again and runs normally.
+
 ## How to fix
 
-Report this error with the world backup.
-
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+1. Don't break or replace the machine: while it is protected, its original data is still kept.
+2. Restore a backup if you have one.
+3. Report the problem to Foundry Apparatus with a copy of the world backup, so the save can be examined.

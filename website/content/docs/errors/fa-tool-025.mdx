@@ -6,8 +6,24 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-TOOL-025" />
 
+## Why this happened
+
+The browser pack editor is meant to open documentation examples straight from a link. To keep a link from loading something unexpected, the editor only opens examples from a list of known sources (the official documentation). This link pointed somewhere else, so the example was not opened.
+
+This version of Foundry Apparatus does not raise this code yet: it is reserved for the pack tools outside the game, and this page explains what it will mean.
+
+## Wrong
+
+Following an "open in editor" link copied from a forum post that points at another website:
+
+```text
+Deep-link example is outside the allowlist.
+```
+
+## Fixed
+
+Open the example from its page in the official documentation, or copy its JSON into a new file by hand.
+
 ## How to fix
 
-Open the example from the official documentation.
-
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+Use the links on the [official documentation](/docs). If you trust the other source, download its files and open them yourself instead of through the link.

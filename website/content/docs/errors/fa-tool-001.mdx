@@ -6,8 +6,25 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-TOOL-001" />
 
+## Why this happened
+
+Foundry's tools can open a whole pack from a zip file. This file could not be opened as a zip at all: it is damaged (often a download that stopped halfway), it is another kind of archive renamed to `.zip`, or it isn't an archive. Nothing was imported. The message gives the reason the zip reader reported.
+
+This version of Foundry Apparatus does not raise this code yet: it is reserved for the pack tools outside the game, and this page explains what it will mean.
+
+## Wrong
+
+Opening a `.rar` file renamed to `mypack.zip`:
+
+```text
+Unreadable zip file: the end of the central directory was not found.
+```
+
+## Fixed
+
+Zip the `foundry_apparatus` folder again with a normal zip tool (on Windows: right-click, *Send to*, *Compressed (zipped) folder*) and open the new file.
+
 ## How to fix
 
-Re-create the zip archive.
-
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+1. Re-create the zip from the [pack folder](/docs/getting-started/the-pack-folder).
+2. If you downloaded it, download it again and check that the download finished.

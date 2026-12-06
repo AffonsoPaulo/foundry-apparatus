@@ -6,8 +6,24 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-TOOL-006" />
 
+## Why this happened
+
+Foundry's tools only read plain files from a zip. This entry is something else: a link to another file (which could point outside the pack), a file protected with a password, or a special file. The zip was refused.
+
+This version of Foundry Apparatus does not raise this code yet: it is reserved for the pack tools outside the game, and this page explains what it will mean.
+
+## Wrong
+
+A pack zipped with a password:
+
+```text
+Zip entry 'machines/press.json' is a symlink, encrypted or not a regular file.
+```
+
+## Fixed
+
+Zip the pack again without a password, and replace links by copies of the real files.
+
 ## How to fix
 
-Store only regular, unencrypted files.
-
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+Store only regular, unencrypted files: zip the [pack folder](/docs/getting-started/the-pack-folder) with a normal zip tool, without encryption, and copy linked files into the folder before zipping.

@@ -6,8 +6,52 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-API-006" />
 
+## Why this happened
+
+An addon's extension crashed while Foundry was setting it up: its constructor, its `requiredApiVersion` or its `register` threw an exception. A common cause is an addon that needs another mod which isn't installed, so one of its classes can't be loaded.
+
+Foundry catches the crash, so the game keeps starting, but it can't trust half a registration. It throws away **everything** that addon registered, and switches its ids off like those of a missing mod. Machines and recipes in your pack that use them are disabled with [`FA-COMPAT-001`](/docs/errors/fa-compat-001), and any contents of those types already in machines are [kept aside](/docs/errors/fa-rt-003).
+
+The same message appears, in a log line starting with `Foundry Apparatus extension binding:`, when the addon's `FoundryMcExtension` (presentation and connectors) throws; then only what that call bound is dropped.
+
+This comes from another mod's Java code, not from your pack: you can't fix it in a pack file.
+
+## Wrong
+
+An extension whose `register` throws:
+
+```java title="src/main/java/com/example/mymod/MyFoundryExtension.java"
+@Override
+public void register(ExtensionRegistrar registrar) {
+    registrar.registerResourceType(new ManaType());
+    registrar.registerCondition(new FullMoonCondition()); // throws IllegalStateException: moon phase table missing
+}
+```
+
+The game log, when it starts:
+
+```text
+Foundry Apparatus extension: FA-API-006 Extension 'mymod' threw during registration: IllegalStateException: moon phase table missing; all its registrations were discarded.
+```
+
+`mymod:mana` was registered before the crash, but it is discarded too.
+
+## Fixed
+
+The addon's code no longer throws, so both registrations are kept:
+
+```java
+@Override
+public void register(ExtensionRegistrar registrar) {
+    registrar.registerResourceType(new ManaType());
+    registrar.registerCondition(new FullMoonCondition());
+}
+```
+
 ## How to fix
 
-Report this error to the addon author.
+1. Read the error after `threw during registration:`. A `NoClassDefFoundError` naming another mod's classes usually means the addon needs that mod: install it.
+2. Check that the addon's version is made for your Minecraft and Foundry versions.
+3. Otherwise, report it to the addon author, with the full line from the log or from [`/foundry report`](/docs/digging-deeper/commands#foundry-report).
 
-This comes from an addon's code, not from your pack files: report it to the addon's author.
+See [when something goes wrong](/docs/digging-deeper/extending-foundry#when-something-goes-wrong) for how Foundry contains broken addons.

@@ -6,8 +6,108 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-RT-053" />
 
+## Why this happened
+
+A rule can set off another rule with `emit_event`, which fires every `custom_event` rule listening for that event. That rule can emit another event, and so on. So that a chain like that can't run forever, it may only go 8 levels deep by default.
+
+This chain went deeper, so the trigger at the limit was stopped. The rules before it already ran; the ones after it don't, that time.
+
+The server log names the machine and the trigger, at most once every 10 seconds. Its wording differs from the catalog's: it says how deep the chain went.
+
+## Wrong
+
+A chain of rules, each emitting the next event. Two of the links:
+
+```json title="foundry_apparatus/logic/relay.json"
+{
+  "schema_version": 1,
+  "id": "mypack:relay",
+  "rules": [
+    {
+      "id": "step_1",
+      "trigger": {
+        "type": "foundry_apparatus:custom_event",
+        "params": {
+          "event": "step_1"
+        }
+      },
+      "actions": [
+        {
+          "type": "foundry_apparatus:emit_event",
+          "params": {
+            "event": "step_2"
+          }
+        }
+      ]
+    },
+    {
+      "id": "step_2",
+      "trigger": {
+        "type": "foundry_apparatus:custom_event",
+        "params": {
+          "event": "step_2"
+        }
+      },
+      "actions": [
+        {
+          "type": "foundry_apparatus:emit_event",
+          "params": {
+            "event": "step_3"
+          }
+        }
+      ]
+    }
+  ]
+}
+```
+
+With more than eight such links, the server log shows:
+
+```text
+[FA-RT-053] mypack:relay_station: trigger foundry_apparatus:custom_event nested 8 levels deep; stopped
+```
+
+## Fixed
+
+Put the work of the chain into fewer rules: one rule can have many actions, so there is no need to pass the work on.
+
+```json title="foundry_apparatus/logic/relay.json"
+{
+  "schema_version": 1,
+  "id": "mypack:relay",
+  "rules": [
+    {
+      "id": "all_steps",
+      "trigger": {
+        "type": "foundry_apparatus:custom_event",
+        "params": {
+          "event": "step_1"
+        }
+      },
+      "actions": [
+        {
+          "type": "foundry_apparatus:add_variable",
+          "params": {
+            "variable": "stage",
+            "amount": 1
+          }
+        },
+        {
+          "type": "foundry_apparatus:play_sound",
+          "params": {
+            "sound": "minecraft:block.note_block.chime"
+          }
+        }
+      ]
+    }
+  ]
+}
+```
+
 ## How to fix
 
-Remove recursive triggers from the rules.
+1. Run [`/foundry trace`](/docs/digging-deeper/commands#watch-a-machines-logic) to see the chain of rules.
+2. Merge links of the chain into one rule, and make sure no event leads back to one earlier in the chain.
+3. If a longer chain is really needed, the server owner can raise `logic.max_recursion_depth` (up to 32) in the [server configuration](/docs/digging-deeper/configuration#machine-logic-limits).
 
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+Then save the file and run `/reload` in game.

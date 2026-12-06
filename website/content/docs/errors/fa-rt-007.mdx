@@ -6,8 +6,97 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-RT-007" />
 
+## Why this happened
+
+After a `/reload`, every formed [multiblock](/docs/the-basics/multiblocks) is checked again against its machine's pattern. This structure no longer matches it: you changed the pattern, the `key`, or a tag the key uses, and the blocks in the world are now wrong.
+
+A structure that doesn't match can't keep running, so it **unforms**. Its blocks stay where they are and its contents are kept. As soon as the structure matches again, it forms again with everything it held.
+
+[`/foundry report`](/docs/digging-deeper/commands#foundry-report) lists each machine type once under this code, however many of its structures unformed.
+
+## Wrong
+
+The press used to be iron blocks around the controller, and the pattern now asks for gold blocks:
+
+```json title="foundry_apparatus/machines/mini_press.json"
+{
+  "schema_version": 1,
+  "id": "mypack:mini_press",
+  "display_name": "Mini Press",
+  "carrier": {
+    "type": "multiblock",
+    "mode": "controller",
+    "controller_properties": {
+      "hardness": 3,
+      "blast_resistance": 6
+    },
+    "pattern": {
+      "layers": [
+        [
+          "CKC"
+        ]
+      ]
+    },
+    "key": {
+      "C": {
+        "block": "minecraft:gold_block"
+      },
+      "K": {
+        "controller": true
+      }
+    },
+    "allowed_rotations": [
+      "horizontal"
+    ]
+  }
+}
+```
+
+```text
+[FA-RT-007] Formed multiblock 'mypack:mini_press' no longer matches its pattern and was safely unformed.
+```
+
+## Fixed
+
+Either rebuild the structures in the world to match the new pattern, or put the pattern back:
+
+```json title="foundry_apparatus/machines/mini_press.json"
+{
+  "schema_version": 1,
+  "id": "mypack:mini_press",
+  "display_name": "Mini Press",
+  "carrier": {
+    "type": "multiblock",
+    "mode": "controller",
+    "controller_properties": {
+      "hardness": 3,
+      "blast_resistance": 6
+    },
+    "pattern": {
+      "layers": [
+        [
+          "CKC"
+        ]
+      ]
+    },
+    "key": {
+      "C": {
+        "block": "minecraft:iron_block"
+      },
+      "K": {
+        "controller": true
+      }
+    },
+    "allowed_rotations": [
+      "horizontal"
+    ]
+  }
+}
+```
+
 ## How to fix
 
-Rebuild the structure to match the current pattern.
+1. Look at the controller and run [`/foundry structure check`](/docs/the-basics/multiblocks#seeing-what-is-wrong) to see every wrong block.
+2. Replace those blocks (the [build guide](/docs/the-basics/multiblocks#the-build-guide) can help), or change the pattern back and run `/reload`.
 
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+Players' structures form again by themselves once they match.

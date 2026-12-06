@@ -6,8 +6,25 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-TOOL-003" />
 
+## Why this happened
+
+A zip stores its files compressed. Foundry's tools refuse any single file that would grow beyond a size limit once unpacked, so that a small zip can't fill your memory or disk (a "zip bomb"). One file in this zip is over that limit. Pack files are small text files and images, so a file that big is almost always something that doesn't belong to the pack, like a video or a world backup.
+
+This version of Foundry Apparatus does not raise this code yet: it is reserved for the pack tools outside the game, and this page explains what it will mean.
+
+## Wrong
+
+A zip that also contains a world backup:
+
+```text
+Zip entry 'backups/world.tar' decompresses beyond the per-entry limit.
+```
+
+## Fixed
+
+Take the oversized file out of the zip and open it again.
+
 ## How to fix
 
-Remove or split the oversized entry.
-
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+1. Remove the file the message names, or split it if it really is pack content.
+2. Pack files are limited to 2 MiB each anyway, so a bigger JSON file wouldn't load in the game either. See the [pack folder](/docs/getting-started/the-pack-folder) for what belongs in it.

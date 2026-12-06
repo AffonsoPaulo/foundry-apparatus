@@ -6,8 +6,25 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-EDIT-001" />
 
+## Why this happened
+
+The pack editor will let operators read and change pack files from inside the game. Each of its operations needs a permission level, and the player who asked for this one doesn't have it, so the server refused. The message says what was refused.
+
+This version of Foundry Apparatus does not raise this code yet: it is reserved for the in-game editor, and this page explains what it will mean.
+
+## Wrong
+
+A player without operator rights tries to save a machine file from the editor:
+
+```text
+Permission denied: saving 'machines/press.json' needs permission level 2.
+```
+
+## Fixed
+
+A server operator gives the player the permission level (for example with the vanilla `/op` command), or makes the change for them.
+
 ## How to fix
 
-Ask a server operator for the required permission level.
-
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+1. Ask a server operator for the permission level the message names. Like the other [operator commands](/docs/digging-deeper/commands#commands-for-operators), changing the pack needs at least level 2.
+2. On a dedicated server, writing files also needs the server owner's consent ([`FA-EDIT-002`](/docs/errors/fa-edit-002)).

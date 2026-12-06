@@ -6,8 +6,26 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-EDIT-004" />
 
+## Why this happened
+
+After a [conflict](/docs/errors/fa-edit-003), the pack editor lets you replace the file anyway. To be sure you saw the version you are replacing, a forced save must carry the conflict token you got with the conflict. This one had no token, or a token that no longer matches the file because it changed again, so it was refused and the file was left as it is.
+
+This version of Foundry Apparatus does not raise this code yet: it is reserved for the in-game editor, and this page explains what it will mean.
+
+## Wrong
+
+You force a save of `machines/press.json` with a token from an older conflict:
+
+```text
+Forced overwrite of 'machines/press.json' without a valid conflict token.
+```
+
+## Fixed
+
+Reload the file to get a fresh token, look at what changed, then force the save again if you still want to replace it.
+
 ## How to fix
 
-Reload the file to obtain a fresh conflict token.
-
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+1. Reload the file.
+2. Read the current version: someone may have changed it for a reason.
+3. Save again, and force the overwrite only if you really mean to replace their change.

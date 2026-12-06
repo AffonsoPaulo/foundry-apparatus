@@ -6,8 +6,100 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-RT-055" />
 
+## Why this happened
+
+A `spawn_entity` action counts the entities already around the machine (within the server's action radius) before it spawns anything. If the new ones would take that count over the server's cap, 16 by default, the spawn is skipped. That stops a mob farm or a chicken machine from filling the area with entities and lagging the server.
+
+Only that spawn is skipped; the rest of the rule runs, and the next spawn works again once there is room.
+
+The server log names the machine, at most once every 10 seconds. Its wording differs from the catalog's: it gives the count the spawn would have reached.
+
+## Wrong
+
+A rule that spawns four chickens every 5 seconds, which nothing ever removes:
+
+```json title="foundry_apparatus/machines/hatchery.json"
+{
+  "schema_version": 1,
+  "id": "mypack:hatchery",
+  "display_name": "Hatchery",
+  "carrier": {
+    "type": "single_block"
+  },
+  "logic": {
+    "rules": [
+      {
+        "id": "hatch",
+        "trigger": {
+          "type": "foundry_apparatus:interval",
+          "params": {
+            "period_ticks": 100
+          }
+        },
+        "actions": [
+          {
+            "type": "foundry_apparatus:spawn_entity",
+            "params": {
+              "entity": "minecraft:chicken",
+              "offset": [0, 1, 0],
+              "count": 4
+            }
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+After a minute:
+
+```text
+[FA-RT-055] mypack:hatchery: spawn_entity would leave 18 entities around the machine (limit 16)
+```
+
+## Fixed
+
+Spawn one chicken at a time, less often, so the area doesn't fill up:
+
+```json title="foundry_apparatus/machines/hatchery.json"
+{
+  "schema_version": 1,
+  "id": "mypack:hatchery",
+  "display_name": "Hatchery",
+  "carrier": {
+    "type": "single_block"
+  },
+  "logic": {
+    "rules": [
+      {
+        "id": "hatch",
+        "trigger": {
+          "type": "foundry_apparatus:interval",
+          "params": {
+            "period_ticks": 400
+          }
+        },
+        "actions": [
+          {
+            "type": "foundry_apparatus:spawn_entity",
+            "params": {
+              "entity": "minecraft:chicken",
+              "offset": [0, 1, 0],
+              "count": 1
+            }
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
 ## How to fix
 
-Reduce the number of spawned entities.
+1. Spawn fewer entities, less often, or remove them with another action (for example `damage_entities`).
+2. Add an `entity_count` condition to the rule, so it doesn't try when the area is full (see the [logic reference](/docs/reference/logic-schema)).
+3. If the pack needs more, the server owner can raise `logic.max_spawned_entities_in_area` (up to 128) in the [server configuration](/docs/digging-deeper/configuration#machine-logic-limits).
 
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+Then save the file and run `/reload` in game.

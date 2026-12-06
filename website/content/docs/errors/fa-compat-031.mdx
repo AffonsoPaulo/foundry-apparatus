@@ -6,8 +6,79 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-COMPAT-031" />
 
+## Why this happened
+
+Minecraft sometimes removes or splits one of its own blocks or items, and the old id has no single replacement. This message means your file uses such an id, so the entry can't work in this Minecraft version. Old ids like these usually come from files copied from older packs or tutorials.
+
+This version doesn't raise this code yet. Today an old vanilla id is simply unknown: the validator reports it as an id that [does not exist](/docs/errors/fa-ref-004). The page explains what the message will mean.
+
+## Wrong
+
+`minecraft:sign` was split into one sign per wood type in Minecraft 1.14:
+
+```json title="foundry_apparatus/recipes/cut_sign.json"
+{
+  "schema_version": 1,
+  "id": "mypack:cut_sign",
+  "type": "foundry_apparatus:machine_recipe",
+  "machines": [
+    "mypack:saw"
+  ],
+  "duration": 40,
+  "inputs": [
+    {
+      "type": "item",
+      "id": "minecraft:sign",
+      "amount": 1
+    }
+  ],
+  "outputs": [
+    {
+      "type": "item",
+      "id": "minecraft:stick",
+      "amount": 2
+    }
+  ]
+}
+```
+
+```text
+Vanilla id 'minecraft:sign' was removed in Minecraft 1.14.
+```
+
+## Fixed
+
+Pick the id you mean today, or a tag that covers every variant:
+
+```json title="foundry_apparatus/recipes/cut_sign.json"
+{
+  "schema_version": 1,
+  "id": "mypack:cut_sign",
+  "type": "foundry_apparatus:machine_recipe",
+  "machines": [
+    "mypack:saw"
+  ],
+  "duration": 40,
+  "inputs": [
+    {
+      "type": "item",
+      "tag": "minecraft:signs",
+      "amount": 1
+    }
+  ],
+  "outputs": [
+    {
+      "type": "item",
+      "id": "minecraft:stick",
+      "amount": 2
+    }
+  ]
+}
+```
+
 ## How to fix
 
-Replace '…' or guard it with an mc_version load condition.
+1. Replace the id with one that exists today. Hold the item and run [`/foundry hand`](/docs/digging-deeper/commands#commands-every-player-can-use) to get it, or `/foundry hand tags` for a tag.
+2. If your pack supports several Minecraft versions, keep the old entry in a file of its own with an `mc_version` load condition, so each version loads the file it understands.
 
 Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).

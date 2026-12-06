@@ -15,6 +15,7 @@
   "unevaluatedProperties": false,
   "$defs": {
     "layout": {
+      "description": "A machine screen: its size, background, title, widgets, panels and colours.",
       "type": "object",
       "required": [
         "width",
@@ -31,6 +32,7 @@
           "minimum": 1
         },
         "background_texture": {
+          "description": "An image from your pack's assets: 'mypack:gui/iron_smelter' is assets/mypack/textures/gui/iron_smelter.png. Without it the screen draws a plain vanilla-style panel.",
           "$ref": "common.schema.json#/$defs/identifier"
         },
         "theme": {
@@ -103,14 +105,17 @@
               "additionalProperties": false,
               "properties": {
                 "energy": {
+                  "description": "Label after energy amounts. Default: the translated 'FE'.",
                   "type": "string",
                   "maxLength": 32
                 },
                 "fluid": {
+                  "description": "Label after fluid amounts. Default: the translated 'mB'.",
                   "type": "string",
                   "maxLength": 32
                 },
                 "xp": {
+                  "description": "Label after experience amounts. Default: the translated 'points'.",
                   "type": "string",
                   "maxLength": 32
                 }
@@ -167,9 +172,11 @@
             "type": "object",
             "properties": {
               "name": {
+                "description": "The storage's name in gauge tooltips, on side configuration buttons and above the side panel.",
                 "type": "string"
               },
               "color": {
+                "description": "The storage's colour on side configuration buttons and in the side panel, as #RRGGBB.",
                 "type": "string",
                 "pattern": "^#[0-9a-fA-F]{6}$"
               }
@@ -186,6 +193,7 @@
           }
         },
         "colors": {
+          "description": "Colours that are not part of a sprite: storages, side faces, title, focus light, progress fill and status light. They win over the theme's.",
           "$ref": "#/$defs/colors"
         }
       }
@@ -201,6 +209,7 @@
       "unevaluatedProperties": false
     },
     "widget": {
+      "description": "One element of the screen, placed by 'x' and 'y' and sized by 'width' and 'height' in pixels.",
       "type": "object",
       "required": [
         "id",
@@ -215,6 +224,7 @@
           "$ref": "common.schema.json#/$defs/local_name"
         },
         "type": {
+          "description": "What the widget is, such as 'foundry_apparatus:item_slot' or 'foundry_apparatus:resource_gauge'. A bare name means the foundry_apparatus namespace.",
           "$ref": "common.schema.json#/$defs/vocabulary_type"
         },
         "x": {
@@ -238,6 +248,7 @@
           "$ref": "common.schema.json#/$defs/local_name"
         },
         "params": {
+          "description": "Extra options of this widget type, such as 'slot' for an item slot. Which ones exist depends on 'type'.",
           "type": "object"
         },
         "style": {
@@ -364,6 +375,7 @@
                 "type": "object",
                 "properties": {
                   "operation": {
+                    "description": "What the button does when clicked. Default: 'toggle_variable'.",
                     "$ref": "#/$defs/button_operation"
                   },
                   "cooldown_ticks": {
@@ -372,9 +384,11 @@
                     "description": "Ticks between two clicks of one player; never below the server's gui.widget_trigger_cooldown_ticks (default 4)."
                   },
                   "label": {
+                    "description": "Text written on the button when it fits (about 6 pixels per letter). It always shows when hovered.",
                     "type": "string"
                   },
                   "icon": {
+                    "description": "A texture drawn on the button instead of the label, such as 'minecraft:item/feather'.",
                     "$ref": "common.schema.json#/$defs/identifier"
                   }
                 },
@@ -386,6 +400,7 @@
       ]
     },
     "panel": {
+      "description": "An extra area of the screen with its own widgets, beside the main window, over part of it, or as a window.",
       "type": "object",
       "required": [
         "id"
@@ -404,6 +419,7 @@
           ]
         },
         "show": {
+          "description": "'always': the panel is always there. 'toggle' (default): a button opens and closes it.",
           "enum": [
             "always",
             "toggle"
@@ -427,10 +443,12 @@
           ],
           "properties": {
             "to": {
+              "description": "What the panel attaches to: 'main' (default) or the id of another panel.",
               "type": "string",
               "default": "main"
             },
             "side": {
+              "description": "Which side of it the panel attaches to, or 'inside' to sit within it.",
               "enum": [
                 "left",
                 "right",
@@ -440,12 +458,15 @@
               ]
             },
             "x": {
+              "description": "Moves the panel right from where it attaches, in pixels.",
               "type": "integer"
             },
             "y": {
+              "description": "Moves the panel down from where it attaches, in pixels.",
               "type": "integer"
             },
             "align": {
+              "description": "Lines the panel up with the start, center or end of that side.",
               "enum": [
                 "start",
                 "center",
@@ -457,10 +478,12 @@
           "additionalProperties": false
         },
         "width": {
+          "description": "Width in pixels. Required unless 'placement' is 'inventory' or 'content', which size the panel for you.",
           "type": "integer",
           "minimum": 1
         },
         "height": {
+          "description": "Height in pixels. Required unless 'placement' is 'inventory' or 'content', which size the panel for you.",
           "type": "integer",
           "minimum": 1
         },
@@ -748,6 +771,7 @@
       ],
       "properties": {
         "type": {
+          "description": "The operation: toggle, cycle, add to, subtract from or set a variable, or fire this widget's 'gui_button' logic rules.",
           "enum": [
             "foundry_apparatus:toggle_variable",
             "foundry_apparatus:cycle_variable",
@@ -764,6 +788,7 @@
           ]
         },
         "params": {
+          "description": "Options of the operation, such as 'amount' for 'add_variable' or 'value' for 'set_variable'.",
           "type": "object"
         }
       },
@@ -813,6 +838,7 @@
                 "type": "object",
                 "properties": {
                   "reverse": {
+                    "description": "true goes backwards through the allowed values.",
                     "type": "boolean"
                   }
                 },

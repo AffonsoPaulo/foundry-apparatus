@@ -48,6 +48,20 @@ public final class ExtensionRegistry {
             .thenComparing(ExtensionProvider::providerClassName);
 
     private final java.util.Set<String> failedOwners;
+    private final List<ExtensionSummary> summaries;
+
+    /**
+     * What one mod's extensions did in the window (spec 004 T027a, for {@code /foundry integrations}).
+     *
+     * @param ownerModId the mod
+     * @param requiredApiVersion the API version it asked for, or {@code ?} when it couldn't even say
+     * @param accepted registrations that joined the registry
+     * @param rejected registrations refused one by one inside the window (wrong namespace, duplicate, malformed); calls made
+     *        after the window closed are reported as {@code FA-API-004} but not counted here
+     * @param failed whether the whole extension was switched off (it threw, or needs a newer API)
+     */
+    public record ExtensionSummary(String ownerModId, String requiredApiVersion, int accepted, int rejected, boolean failed) {
+    }
     private final ResourceTypeRegistry resourceTypes;
     private final VocabularyRegistry vocabulary;
     private final Map<Identifier, String> owners;
@@ -60,6 +74,8 @@ public final class ExtensionRegistry {
 
     private ExtensionRegistry(Window window) {
         this.failedOwners = java.util.Set.copyOf(window.failedOwners);
+        this.summaries = window.summaries.values().stream().map(s -> new ExtensionSummary(s.owner, s.required, s.accepted, s.rejected,
+                s.failed)).toList();
         this.resourceTypes = ResourceTypeRegistry.of(window.types.values().stream().map(t -> t.descriptor).toList())
                 .withUnavailableNamespaces(failedOwners);
         List<VocabularyDescriptor> words = new ArrayList<>();
@@ -154,6 +170,11 @@ public final class ExtensionRegistry {
     }
 
     /** Mods whose extension was rejected whole ({@code FA-API-001}, {@code FA-API-006}). */
+    /** What each mod other than Foundry registered, by mod id. */
+    public List<ExtensionSummary> extensionSummaries() {
+        return summaries;
+    }
+
     public java.util.Set<String> failedOwners() {
         return failedOwners;
     }
@@ -194,6 +215,25 @@ public final class ExtensionRegistry {
         /** Owners already told they use a deprecated element: {@code FA-API-008} is reported once per owner. */
         final java.util.Set<String> deprecationReported = new java.util.HashSet<>();
         final java.util.Set<String> failedOwners = new java.util.TreeSet<>();
+        /** Per third-party owner, for {@link #extensionSummaries()}. */
+        final Map<String, Tally> summaries = new TreeMap<>();
+
+        static final class Tally {
+            final String owner;
+            String required = "?";
+            int accepted;
+            int rejected;
+            boolean failed;
+
+            Tally(String owner) {
+                this.owner = owner;
+            }
+        }
+
+        Tally tally(String owner, String providerName) {
+            return isBuiltIn(providerName) || BuiltInFoundryExtension.OWNER.equals(owner) ? new Tally(owner)
+                    : summaries.computeIfAbsent(owner, Tally::new);
+        }
 
         Window(DiagnosticCatalog catalog) {
             this.catalog = catalog;
@@ -213,15 +253,19 @@ public final class ExtensionRegistry {
                 return;
             }
             String owner = provider.ownerModId().get();
+            Tally tally = tally(owner, name);
             ApiVersion required;
             try {
                 required = provider.extension().requiredApiVersion();
             } catch (Throwable e) { // an addon's StackOverflowError or AssertionError must not stop the game either
+                tally.failed = true;
                 fail(owner, name);
                 report(DiagnosticCodes.FA_API_006, Map.of("mod", owner, "detail", describe(e)));
                 return;
             }
+            tally.required = String.valueOf(required);
             if (required == null || !required.runsOn(FoundryApiV1.API_VERSION)) {
+                tally.failed = true;
                 fail(owner, name);
                 report(DiagnosticCodes.FA_API_001, Map.of("mod", owner, "required", String.valueOf(required),
                         "provided", FoundryApiV1.API_VERSION.toString()));
@@ -233,11 +277,15 @@ public final class ExtensionRegistry {
             } catch (Throwable e) {
                 // the extension's own refusals stay in the report; what it staged is dropped
                 staging.closed = true;
+                tally.failed = true;
+                tally.rejected += staging.rejected;
                 fail(owner, name);
                 report(DiagnosticCodes.FA_API_006, Map.of("mod", owner, "detail", describe(e)));
                 return;
             }
             staging.closed = true;
+            tally.accepted += staging.types.size() + staging.words.size();
+            tally.rejected += staging.rejected;
             staging.types.forEach(types::put);
             staging.words.forEach(words::put);
             staging.claims.forEach(providerOf::put);
@@ -278,6 +326,7 @@ public final class ExtensionRegistry {
         final Map<String, Word> words = new LinkedHashMap<>();
         final Map<String, String> claims = new LinkedHashMap<>();
         volatile boolean closed;
+        int rejected;
 
         Staging(Window window, String owner, String providerName) {
             this.window = window;
@@ -363,6 +412,7 @@ public final class ExtensionRegistry {
         /** The checks every registration goes through: window open, well-formed id, owner's namespace, no duplicate. */
         private Optional<RegistrationResult> check(String kind, Identifier id) {
             if (closed || window.frozen.get()) {
+                rejected++;
                 window.report(DiagnosticCodes.FA_API_004, Map.of("id", id == null ? "?" : id.toString()));
                 return Optional.of(RegistrationResult.rejected(DiagnosticCodes.FA_API_004));
             }
@@ -370,12 +420,14 @@ public final class ExtensionRegistry {
                 return Optional.of(malformed(null, "it has no id"));
             }
             if (!id.namespace().equals(owner)) {
+                rejected++;
                 window.report(DiagnosticCodes.FA_API_002, Map.of("id", id.toString(), "mod", owner));
                 return Optional.of(RegistrationResult.rejected(DiagnosticCodes.FA_API_002));
             }
             String key = kind + " " + id;
             String previous = claims.containsKey(key) ? providerName : window.providerOf.get(key);
             if (previous != null) {
+                rejected++;
                 window.report(DiagnosticCodes.FA_API_003, Map.of("kind", kind, "id", id.toString(), "provider", providerName,
                         "previous", previous));
                 return Optional.of(RegistrationResult.rejected(DiagnosticCodes.FA_API_003));
@@ -384,6 +436,7 @@ public final class ExtensionRegistry {
         }
 
         private RegistrationResult malformed(Identifier id, String detail) {
+            rejected++;
             window.report(DiagnosticCodes.FA_API_007, Map.of("id", id == null ? "?" : id.toString(), "detail", detail));
             return RegistrationResult.rejected(DiagnosticCodes.FA_API_007);
         }

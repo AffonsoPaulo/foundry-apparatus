@@ -6,8 +6,50 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-API-007" />
 
+## Why this happened
+
+An addon registered something that isn't complete, so Foundry couldn't use it. The message names the id (or `?` when there isn't one) and what is wrong:
+
+- **it has no id**, or **the factory has no descriptor**: the registration doesn't say what it is called;
+- **its descriptor must carry the same id**: a resource type's id and its descriptor's id differ;
+- **a storage factory and a codec go together**: a resource type gave one without the other;
+- **an addon resource type needs a storage factory and a codec**: an addon's resource type gave neither, so Foundry wouldn't know how to store or save it.
+
+Only that registration is refused. Everything else the addon registered is kept.
+
+This comes from another mod's Java code, not from your pack: you can't fix it in a pack file.
+
+## Wrong
+
+A resource type whose `storageFactory()` and `codec()` both return `Optional.empty()`:
+
+```java title="src/main/java/com/example/mymod/MyFoundryExtension.java"
+@Override
+public void register(ExtensionRegistrar registrar) {
+    registrar.registerResourceType(new ManaType()); // no storage factory, no codec
+}
+```
+
+The game log, when it starts:
+
+```text
+Foundry Apparatus extension: FA-API-007 Malformed registration 'mymod:mana': an addon resource type needs a storage factory and a codec.
+```
+
+## Fixed
+
+`ManaType` returns both a storage factory and a codec, so Foundry can create and save its storages:
+
+```java
+@Override
+public void register(ExtensionRegistrar registrar) {
+    registrar.registerResourceType(new ManaType()); // storageFactory() and codec() both present
+}
+```
+
 ## How to fix
 
-Fix the registration according to the API documentation.
+1. Report it to the addon author, with the full line from the log or from [`/foundry report`](/docs/digging-deeper/commands#foundry-report).
+2. Meanwhile, the refused id doesn't exist: pack files that use it get an error for an unknown id. Leave that part out of your pack until the addon is fixed.
 
-This comes from an addon's code, not from your pack files: report it to the addon's author.
+For addon authors: see [What your mod can add](/docs/digging-deeper/extending-foundry#what-your-mod-can-add) and the Javadoc of `ResourceTypeDefinition`.

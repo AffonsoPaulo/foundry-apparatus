@@ -2,7 +2,9 @@ package dev.affonso.foundryapparatus.testaddon;
 
 import dev.affonso.foundryapparatus.api.v1.ApiVersion;
 import dev.affonso.foundryapparatus.api.v1.ConditionResult;
+import dev.affonso.foundryapparatus.api.v1.CustomActionFactory;
 import dev.affonso.foundryapparatus.api.v1.CustomConditionFactory;
+import dev.affonso.foundryapparatus.api.v1.MachineActions;
 import dev.affonso.foundryapparatus.api.v1.ExtensionRegistrar;
 import dev.affonso.foundryapparatus.api.v1.ExtensionStorage;
 import dev.affonso.foundryapparatus.api.v1.FoundryApiV1;
@@ -13,6 +15,7 @@ import dev.affonso.foundryapparatus.api.v1.ResourceStorageFactory;
 import dev.affonso.foundryapparatus.api.v1.ResourceTypeDefinition;
 import dev.affonso.foundryapparatus.core.api.Identifier;
 import dev.affonso.foundryapparatus.core.api.ResourceTypeDescriptor;
+import dev.affonso.foundryapparatus.core.api.VocabularyDescriptors.ActionDescriptor;
 import dev.affonso.foundryapparatus.core.api.VocabularyDescriptors.ConditionDescriptor;
 import dev.affonso.foundryapparatus.core.json.JsonValue.JsonObject;
 import java.util.List;
@@ -29,6 +32,10 @@ public final class TestAddonExtension implements FoundryExtension {
     public static final Identifier MANA = Identifier.of(TestAddonMod.MOD_ID, "mana");
     public static final Identifier GATE = Identifier.of(TestAddonMod.MOD_ID, "gate");
     public static final String GATE_PROPERTY = "fa_test_addon.gate";
+    /** Adds 1 to the machine's number variable {@code bumps}. */
+    public static final Identifier BUMP = Identifier.of(TestAddonMod.MOD_ID, "bump");
+    /** Always throws, to show that only that step is skipped ({@code FA-API-009}). */
+    public static final Identifier CRASH = Identifier.of(TestAddonMod.MOD_ID, "crash");
 
     @Override
     public ApiVersion requiredApiVersion() {
@@ -48,6 +55,28 @@ public final class TestAddonExtension implements FoundryExtension {
             @Override
             public ConditionResult test(JsonObject params, MachineView machine) {
                 return "open".equals(System.getProperty(GATE_PROPERTY)) ? ConditionResult.TRUE : ConditionResult.FALSE;
+            }
+        });
+        registrar.registerAction(new CustomActionFactory() {
+            @Override
+            public ActionDescriptor descriptor() {
+                return new ActionDescriptor(BUMP, List.of(), false);
+            }
+
+            @Override
+            public boolean execute(JsonObject params, MachineActions machine) {
+                return machine.setVariable("bumps", machine.variable("bumps").orElse(0) + 1);
+            }
+        });
+        registrar.registerAction(new CustomActionFactory() {
+            @Override
+            public ActionDescriptor descriptor() {
+                return new ActionDescriptor(CRASH, List.of(), false);
+            }
+
+            @Override
+            public boolean execute(JsonObject params, MachineActions machine) {
+                throw new IllegalStateException("the test addon's action broke on purpose");
             }
         });
     }

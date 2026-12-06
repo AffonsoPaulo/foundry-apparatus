@@ -6,8 +6,65 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-RT-058" />
 
+## Why this happened
+
+When a player clicks a [variable button](/docs/the-basics/screens#variable-button) on a machine's screen, the server checks the click before it does anything:
+
+- the player has that machine's screen open, it is still valid, and the machine is running;
+- the widget really is a button of this machine's screen;
+- the button isn't cooling down: each button waits at least 4 ticks between clicks, longer with its `cooldown_ticks`;
+- the player isn't clicking too fast: at most 10 clicks in 20 ticks.
+
+A click that fails one of these is ignored, and the server log notes it, at most once a second per player. Fast clicking is the usual cause. A screen that was open during a `/reload` that removed the button, or a modified client, can cause it too. Spectators can't use buttons at all.
+
+## Wrong
+
+A player clicks a button with a long cooldown several times in a row:
+
+```json title="foundry_apparatus/guis/reactor.json"
+{
+  "schema_version": 1,
+  "id": "mypack:reactor",
+  "width": 176,
+  "height": 166,
+  "widgets": [
+    {
+      "id": "boost",
+      "type": "foundry_apparatus:button_toggle",
+      "x": 8,
+      "y": 16,
+      "width": 36,
+      "height": 18,
+      "target_binding": "power",
+      "params": {
+        "label": "Boost",
+        "cooldown_ticks": 40,
+        "operation": {
+          "type": "add_variable",
+          "params": {
+            "amount": 50
+          }
+        }
+      }
+    }
+  ]
+}
+```
+
+```text
+[FA-RT-058] Widget trigger rejected: button 'boost' is cooling down (player Steve).
+```
+
+Other reasons read `too many clicks`, `spectators cannot use buttons`, `the machine screen is no longer valid`, `the machine is not running` or `'boost' is not a button of this machine`.
+
+## Fixed
+
+Nothing has to change: the next click after the cooldown works. If players often click faster than the button allows, shorten its `cooldown_ticks` (or remove it to use the server's 4 ticks).
+
 ## How to fix
 
-Wait for the cooldown or use a machine you own.
+1. Wait for the cooldown, or click a bit slower.
+2. As the pack author, pick a `cooldown_ticks` that fits how often the button should be used.
+3. The 4-tick floor is `gui.widget_trigger_cooldown_ticks` in the [server configuration](/docs/digging-deeper/configuration#machine-logic-limits).
 
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+After changing the screen file, save it and run `/reload` in game.

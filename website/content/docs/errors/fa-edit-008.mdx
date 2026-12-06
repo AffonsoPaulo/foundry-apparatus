@@ -6,8 +6,24 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-EDIT-008" />
 
+## Why this happened
+
+Some content is registered with the game only once, when it starts: machines, blocks, items and creative tabs. A `/reload` can't add or change those, so after you save one of these files from the pack editor, the change waits for the next restart. The file was saved; nothing is wrong with it.
+
+This version of Foundry Apparatus does not raise this code yet: it is reserved for the in-game editor, and this page explains what it will mean. A `/reload` that meets the same kind of change today reports [`FA-COMPAT-003`](/docs/errors/fa-compat-003).
+
+## Wrong
+
+You change the carrier of a machine in the editor and save it:
+
+```text
+The change to 'machines/press.json' is startup-scoped; a restart is required.
+```
+
+## Fixed
+
+Restart the server (or the game, in singleplayer). The change applies on startup.
+
 ## How to fix
 
-Restart the server to apply the change.
-
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+Restart when it suits you. See [Restart or `/reload`?](/docs/getting-started/the-pack-folder#restart-or-reload) for which files need which.

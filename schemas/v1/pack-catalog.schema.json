@@ -25,7 +25,7 @@
       "required": ["section"],
       "properties": {
         "section": { "enum": ["blocks", "items", "fluids", "tags", "components", "mods", "assets"] },
-        "namespace": { "type": "string", "pattern": "^[a-z0-9_.-]+$" }
+        "namespace": { "description": "The namespace the list was narrowed to, when one was given to the command.", "type": "string", "pattern": "^[a-z0-9_.-]+$" }
       },
       "additionalProperties": false
     },
@@ -55,21 +55,22 @@
         "models": { "$ref": "#/$defs/ids" },
         "textures": { "$ref": "#/$defs/ids" },
         "blockstates": { "$ref": "#/$defs/ids" },
-        "sounds": { "$ref": "#/$defs/ids" }
+        "sounds": { "description": "Every sound file (.ogg) the client can load, by id.", "$ref": "#/$defs/ids" }
       },
       "additionalProperties": false
     },
     "resource_types": {
+      "description": "Resource types the game knew (item, fluid, energy, xp, redstone and any from addons), so offline tools can check 'type' and 'resource_type' fields.",
       "type": "array",
       "items": {
         "allOf": [{ "$ref": "#/$defs/descriptor" }],
         "required": ["authoring_unit", "supports_tags", "supports_probability", "optional_external"],
         "properties": {
           "id": true, "owner": true, "active": true, "parameters": true,
-          "authoring_unit": { "type": "string" },
-          "supports_tags": { "type": "boolean" },
-          "supports_probability": { "type": "boolean" },
-          "optional_external": { "type": "boolean" }
+          "authoring_unit": { "description": "The unit amounts of this type are written in, such as 'items', 'mB' or 'FE'.", "type": "string" },
+          "supports_tags": { "description": "Whether entries of this type may name a 'tag' instead of an 'id'.", "type": "boolean" },
+          "supports_probability": { "description": "Whether outputs of this type may have a 'chance'.", "type": "boolean" },
+          "optional_external": { "description": "Whether the type comes from an optional mod; without that mod, entries using it are switched off with a warning (FA-COMPAT-001).", "type": "boolean" }
         },
         "unevaluatedProperties": false
       }
@@ -90,18 +91,19 @@
         "required": ["id"],
         "properties": {
           "id": { "$ref": "#/$defs/id" },
-          "display_name": { "type": "string" },
+          "display_name": { "description": "The name the game showed for it, when it has one.", "type": "string" },
           "tags": { "$ref": "#/$defs/ids" }
         },
         "additionalProperties": false
       }
     },
     "parameter": {
+      "description": "One parameter an entry of this type accepts in its 'params'.",
       "type": "object",
       "required": ["name", "type", "required"],
       "properties": {
         "name": { "type": "string" },
-        "type": { "type": "string" },
+        "type": { "description": "The kind of value it takes, such as 'integer', 'string', 'item_id', 'tag' or 'storage_ref' for a reference to one of the machine's storages.", "type": "string" },
         "required": { "type": "boolean" },
         "min": { "type": "number" },
         "max": { "type": "number" },
@@ -110,12 +112,13 @@
       "additionalProperties": false
     },
     "descriptor": {
+      "description": "One registered type and the parameters it accepts.",
       "type": "object",
       "required": ["id", "owner", "active", "parameters"],
       "properties": {
         "id": { "$ref": "#/$defs/id" },
-        "owner": { "type": "string" },
-        "active": { "type": "boolean" },
+        "owner": { "description": "The mod that registered the type.", "type": "string" },
+        "active": { "description": "Whether the type works in this game. An inactive type belongs to a missing mod or to a feature not switched on yet.", "type": "boolean" },
         "parameters": { "type": "array", "items": { "$ref": "#/$defs/parameter" } }
       }
     },

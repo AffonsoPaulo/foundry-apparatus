@@ -6,8 +6,24 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-TOOL-021" />
 
+## Why this happened
+
+The browser pack editor noticed the same project open in a second tab. Both tabs keep their own copy of your changes, so saving in one can quietly undo what you did in the other. This is a warning so you can close one of them before that happens.
+
+This version of Foundry Apparatus does not raise this code yet: it is reserved for the pack tools outside the game, and this page explains what it will mean.
+
+## Wrong
+
+You open the same project from a bookmark while it is already open:
+
+```text
+The project is open in another tab.
+```
+
+## Fixed
+
+Keep working in one tab and close the other.
+
 ## How to fix
 
-Close the other tab to avoid conflicting edits.
-
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+Close the other tab. If both tabs have changes, save the ones you want to keep from one tab first, then reload the other before continuing.

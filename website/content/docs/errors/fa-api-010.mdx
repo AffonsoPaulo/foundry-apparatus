@@ -6,8 +6,53 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-API-010" />
 
+## Why this happened
+
+Besides registering resource types, an addon can [describe how they look and connect](/docs/digging-deeper/extending-foundry#how-your-types-look-and-connect) to other mods' pipes, by binding a presentation or a connector to them. Foundry only accepts a binding from the mod that registered the type, so one mod can't change how another mod's type behaves.
+
+This binding was ignored. The end of the message says why:
+
+- **it belongs to '…'**: the type was registered by another mod;
+- **no mod registered that resource type**: the id isn't a registered resource type (a typo, or a registration that was refused earlier in the report);
+- **its extension failed to register**: the addon's own extension crashed ([`FA-API-006`](/docs/errors/fa-api-006)), so it has no types to bind;
+- **the binding is empty**: the addon passed nothing to bind.
+
+Only that binding is ignored. The type still works in machines, with Foundry's generic look, and without that connection to pipes.
+
+This comes from another mod's Java code, not from your pack: you can't fix it in a pack file.
+
+## Wrong
+
+The mod `mymod` binding a connector to Foundry's own energy type:
+
+```java title="src/main/java/com/example/mymod/MyFoundryMcExtension.java"
+@Override
+public void register(McExtensionRegistrar registrar) {
+    registrar.bindConnector(FOUNDRY_ENERGY, NeoForgeConnectorBindings.forCapability(MyCapabilities.BLOCK,
+            connections -> new MyEnergyHandler(connections)));
+}
+```
+
+The game log, when it starts:
+
+```text
+Foundry Apparatus extension binding: FA-API-010 Binding for resource type 'foundry_apparatus:energy' from 'mymod' was ignored: it belongs to 'foundry_apparatus'.
+```
+
+## Fixed
+
+The addon binds only the types it registered itself, once each:
+
+```java
+@Override
+public void register(McExtensionRegistrar registrar) {
+    registrar.bindConnector(MyIds.MANA, NeoForgeConnectorBindings.forCapability(ManaCapabilities.BLOCK,
+            connections -> new ManaHandler(connections)));
+}
+```
+
 ## How to fix
 
-A mod may bind only resource types it registered itself, once each; fix the binding in '…'.
-
-This comes from an addon's code, not from your pack files: report it to the addon's author.
+1. If the message says `its extension failed to register`, fix the [`FA-API-006`](/docs/errors/fa-api-006) error reported for the same mod first; this one goes away with it.
+2. Otherwise, report it to the addon author, with the full line from the log or from [`/foundry report`](/docs/digging-deeper/commands#foundry-report).
+3. Meanwhile, machines still use the type; only what the binding would add (its look, or pipes reaching it) is missing.

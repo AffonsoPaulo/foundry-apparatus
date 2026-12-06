@@ -6,8 +6,30 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-RT-011" />
 
+## Why this happened
+
+Machines, blocks and items are registered when the game starts, and the server and every player must register exactly the same ones. When a player joins, Foundry compares a fingerprint of both sides' startup content and of their [placeholders](/docs/digging-deeper/renaming-and-removing#when-a-definition-disappears).
+
+They differ, so the player is disconnected before anything can go wrong (missing blocks, swapped items). Usually the player has an older or newer copy of the `foundry_apparatus` folder than the server, or one side has a file the other doesn't.
+
+## Wrong
+
+The server got a new machine in a pack update, and the player still has the old folder. The disconnect screen says:
+
+```text
+FA-RT-011: your Foundry Apparatus content differs from the server's. Install the same foundry_apparatus folder as the server. (startup content differs (server 3f9a1c2b7d4e, client 9b0e5a71c2f8))
+```
+
+When only the placeholders differ, the note in parentheses lists them instead, for example `placeholders differ (server only: [mypack:old_press], client only: [])`.
+
+## Fixed
+
+Give the player the same `foundry_apparatus` folder as the server (usually by updating the modpack), and join again.
+
 ## How to fix
 
-Install the same foundry_apparatus/ content as the server.
+1. Ship the `foundry_apparatus` folder inside the modpack, so players always get the server's copy (see [Playing on a server](/docs/getting-started/installation#playing-on-a-server)).
+2. After every pack update, update the server and the players' packs together.
+3. If only placeholders differ, a definition is missing or broken on one side: compare the startup logs of both for [`FA-RT-001`](/docs/errors/fa-rt-001).
 
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+Recipes and screens come from the server and don't cause this; only machines, blocks and items do.

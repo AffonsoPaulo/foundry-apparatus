@@ -6,8 +6,52 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-RT-001" />
 
+## Why this happened
+
+A machine, block or item that existed the last time the game started has no working definition now. Its file was deleted, it has an error, or its load conditions switched it off.
+
+Foundry never deletes it from your worlds because of that. Instead it registers a **placeholder** with the same id: the block stays where it was, the item stays in inventories, and everything saved inside is kept untouched. The placeholder does nothing (no recipes, no screen, nothing for pipes) and can't be broken, pushed or blown up, so nothing is lost by accident. See [When a definition disappears](/docs/digging-deeper/renaming-and-removing#when-a-definition-disappears).
+
+The server log lists every placeholder at startup. Using one, reading its tooltip, or running `/foundry machine inspect` or `/foundry machine set-var` on it also says why it is a placeholder.
+
+## Wrong
+
+`machines/electric_furnace.json` was deleted (or renamed without `previous_ids`) after worlds already had electric furnaces in them. At the next start, the log shows:
+
+```text
+Foundry Apparatus FA-RT-001: 1 id(s) have no active definition and are kept as inert placeholders: [mypack:electric_furnace]
+```
+
+Right-clicking one of those blocks shows:
+
+```text
+FA-RT-001: mypack:electric_furnace has no definition any more; kept as an inert placeholder
+```
+
+## Fixed
+
+Bring the definition back, or, if you renamed the machine, list the old id in `previous_ids` of the new one:
+
+```json title="foundry_apparatus/machines/arc_furnace.json"
+{
+  "schema_version": 1,
+  "id": "mypack:arc_furnace",
+  "previous_ids": [
+    "mypack:electric_furnace"
+  ],
+  "display_name": "Arc Furnace",
+  "carrier": {
+    "type": "single_block"
+  }
+}
+```
+
+Restart the game: the old blocks run again as arc furnaces, with everything they held.
+
 ## How to fix
 
-Restore or fix the definition of '…' and restart.
+1. Check the startup report (or [`/foundry report`](/docs/digging-deeper/commands#foundry-report)) for an error in the file: fixing it brings the content back.
+2. If you deleted the file by mistake, restore it. If you [renamed](/docs/digging-deeper/renaming-and-removing#renaming-a-machine) the content, add the old id to `previous_ids`.
+3. If you really want it gone, run [`/foundry purge-missing`](/docs/digging-deeper/renaming-and-removing#removing-content-for-good) to see what would be removed, then `/foundry purge-missing confirm`.
 
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+Machines, blocks and items are registered at startup, so restart the game after any of these changes.

@@ -6,8 +6,102 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-RT-056" />
 
+## Why this happened
+
+Actions with a `delay` that change the game are saved while they wait, so they survive `/reload`, saving the world and unloading the chunk. Each one remembers which action it belongs to by the action's `id` (or its place in the rule when it has no `id`).
+
+After a `/reload`, or when a machine loaded, some waiting actions pointed at actions that no longer exist: you removed them, renamed their `id`, or moved an action without an `id` to another place in the list. Those waiting actions are dropped; everything else keeps waiting.
+
+The server log names the machine and how many were dropped, at most once every 10 seconds. Its wording differs from the catalog's: it gives a count instead of the step's name.
+
+## Wrong
+
+A delayed action without an `id`. Adding another action before it changes its place, so after `/reload` the actions already waiting can't find it:
+
+```json title="foundry_apparatus/machines/gate.json"
+{
+  "schema_version": 1,
+  "id": "mypack:gate",
+  "display_name": "Gate",
+  "carrier": {
+    "type": "single_block"
+  },
+  "logic": {
+    "rules": [
+      {
+        "id": "open",
+        "trigger": {
+          "type": "foundry_apparatus:redstone_changed"
+        },
+        "actions": [
+          {
+            "type": "foundry_apparatus:play_sound",
+            "params": {
+              "sound": "minecraft:block.iron_door.open"
+            }
+          },
+          {
+            "delay": 40,
+            "type": "foundry_apparatus:break_block",
+            "params": {
+              "offset": [0, 1, 0]
+            }
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+```text
+[FA-RT-056] mypack:gate: 1 delayed step(s) were removed by the reload and dropped
+```
+
+When a machine loads from the save, it reads `… saved delayed step(s) no longer exist in the logic and were dropped` instead.
+
+## Fixed
+
+Give every delayed action an `id`, so it is found wherever it moves in the list:
+
+```json title="foundry_apparatus/machines/gate.json"
+{
+  "schema_version": 1,
+  "id": "mypack:gate",
+  "display_name": "Gate",
+  "carrier": {
+    "type": "single_block"
+  },
+  "logic": {
+    "rules": [
+      {
+        "id": "open",
+        "trigger": {
+          "type": "foundry_apparatus:redstone_changed"
+        },
+        "actions": [
+          {
+            "type": "foundry_apparatus:play_sound",
+            "params": {
+              "sound": "minecraft:block.iron_door.open"
+            }
+          },
+          {
+            "id": "open_late",
+            "delay": 40,
+            "type": "foundry_apparatus:break_block",
+            "params": {
+              "offset": [0, 1, 0]
+            }
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
 ## How to fix
 
-No action needed.
-
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+1. Give every delayed action an `id`, as the [Waiting](/docs/the-basics/machine-logic#waiting) section recommends, and keep it when you edit the rule.
+2. If you removed the action on purpose, nothing is needed: the dropped steps would have run an action that doesn't exist any more.
