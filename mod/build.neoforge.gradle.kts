@@ -131,6 +131,8 @@ dependencies {
     if ("crafttweaker" in gametestMods) { // its scripts come from src/gametest/crafttweaker
         "gametestRuntimeOnly"("com.blamejared.crafttweaker:CraftTweaker-neoforge-${sc.current.version}:${sc.properties["deps.crafttweaker"]}") { isTransitive = false }
     }
+    // the CraftTweaker GameTests read the typed manager's reports (spec 004 T024)
+    "gametestCompileOnly"("com.blamejared.crafttweaker:CraftTweaker-neoforge-${sc.current.version}:${sc.properties["deps.crafttweaker"]}") { isTransitive = false }
 }
 
 neoForge {

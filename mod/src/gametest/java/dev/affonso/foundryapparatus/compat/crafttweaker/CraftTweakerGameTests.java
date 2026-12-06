@@ -78,4 +78,44 @@ public final class CraftTweakerGameTests {
                 == dev.affonso.foundryapparatus.core.api.RecipeSourceOrigin.DATAPACK, "a datapack recipe");
         helper.succeed();
     }
+
+    /** T023: addRecipe and the builder make machine recipes attributed to CraftTweaker. */
+    @GameTest(template = "empty_3x3x3")
+    public static void theTypedManagerBuildsMachineRecipes(GameTestHelper helper) {
+        if (!GameTestProfileGameTest.profileHas("crafttweaker")) {
+            helper.succeed();
+            return;
+        }
+        SourcedMachineRecipe typed = index().find(Identifier.of("crafttweaker", "ct_typed")).orElse(null);
+        helper.assertTrue(typed != null && typed.recipe().durationTicks() == 25, "addRecipe(name, machines, outputs, inputs, 25): " + typed);
+        helper.assertTrue(typed.recipe().inputs().get(0).amount() == 3, "<item:minecraft:coal> * 3: " + typed.recipe().inputs());
+        helper.assertTrue(typed.origin() == dev.affonso.foundryapparatus.core.api.RecipeSourceOrigin.CRAFTTWEAKER, "from CraftTweaker: "
+                + typed.origin());
+        SourcedMachineRecipe built = index().find(Identifier.of("crafttweaker", "ct_builder")).orElse(null);
+        helper.assertTrue(built != null && built.recipe().priority() == 7 && built.recipe().durationTicks() == 200,
+                "the builder with its priority and the default duration: " + built);
+        helper.assertTrue(built.recipe().outputs().size() == 2 && built.recipe().outputs().get(1).chance().orElse(0) == 25,
+                "an always output and a 25% one: " + built.recipe().outputs());
+        helper.assertTrue(built.origin() == dev.affonso.foundryapparatus.core.api.RecipeSourceOrigin.CRAFTTWEAKER, "from CraftTweaker");
+        helper.succeed();
+    }
+
+    /** T023: removal by machine, output and input; one that matches nothing is FA-COMPAT-013. */
+    @GameTest(template = "empty_3x3x3")
+    public static void removalsByMachineOutputAndInput(GameTestHelper helper) {
+        if (!GameTestProfileGameTest.profileHas("crafttweaker")) {
+            helper.succeed();
+            return;
+        }
+        helper.assertTrue(index().find(Identifier.of("fatest", "hud_press")).isEmpty(), "removed by machine");
+        helper.assertTrue(index().find(Identifier.of("fatest", "scaling_probe_nuggets")).isEmpty(), "removed by output");
+        helper.assertTrue(index().find(Identifier.of("fatest", "transfer_outbox")).isEmpty(), "removed by input");
+        helper.assertTrue(index().find(Identifier.of("fatest", "transfer_sealed")).isPresent(), "the machine's other recipes stay");
+        java.util.List<String> reported = FoundryMachineRecipeManager.reportedRemovals();
+        helper.assertTrue(reported.contains("machine 'fatest:no_such_machine'"), "FA-COMPAT-013 for the empty removal: " + reported);
+        // with KubeJS too, its script already removed hud_press's recipes, so CraftTweaker's removal rightly finds none
+        helper.assertTrue(GameTestProfileGameTest.profileHas("kubejs") || !reported.contains("machine 'fatest:hud_press'"),
+                "not for one that found recipes: " + reported);
+        helper.succeed();
+    }
 }

@@ -904,7 +904,7 @@ public final class LogicRuntime {
         JsonObject p = step.action().params();
         String blocked = "";
         boolean applied = false;
-        if (!type.namespace().equals(NS)) {
+        if (!type.namespace().equals(NS) || dev.affonso.foundryapparatus.core.integration.ExtensionDispatch.handlesAction(type)) {
             Optional<Boolean> done = dev.affonso.foundryapparatus.core.integration.ExtensionDispatch.action(type, p, view(logic),
                     fault -> extensionFault(logic, fault));
             if (done.isEmpty()) {

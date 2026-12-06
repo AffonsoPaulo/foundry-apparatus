@@ -4,7 +4,7 @@ description: Take a machine recipe out of the game, whether it comes from your p
 since: 0.1.0
 ---
 
-To stop the Iron Smelter from smelting raw iron, remove `mypack:smelt_iron`. Every way below works by the recipe's **id**: find it with `/foundry recipes mypack:iron_smelter`, which lists each recipe of the machine with where it comes from.
+To stop the Iron Smelter from smelting raw iron, remove `mypack:smelt_iron`. Every way below works by the recipe's **id**: find it with `/foundry recipes mypack:iron_smelter`, which lists each recipe of the machine with where it comes from. Scripts can also remove many recipes at once by machine, output or input.
 
 <Tabs items={['JSON', 'KubeJS', 'CraftTweaker']} groupId="recipe-language" persist>
 <Tab value="JSON">
@@ -49,7 +49,21 @@ ServerEvents.recipes(event => {
 })
 ```
 
-This removes the recipe wherever it comes from: your pack folder, a datapack or another script. Removing by `output` doesn't find machine recipes yet, so always remove them by id.
+This removes the recipe wherever it comes from: your pack folder, a datapack or another script.
+
+To remove every recipe of a machine, or every machine recipe that makes or takes an item:
+
+```js title="kubejs/server_scripts/remove_recipes.js"
+ServerEvents.recipes(event => {
+  event.remove({ machine: 'mypack:old_smelter' })
+  event.remove({
+    type: 'foundry_apparatus:machine_recipe',
+    output: 'minecraft:iron_nugget'
+  })
+})
+```
+
+See [KubeJS](/docs/integrations/kubejs#overriding-and-removing-recipes) for every filter.
 
 </Tab>
 <Tab value="CraftTweaker">
@@ -59,6 +73,14 @@ This removes the recipe wherever it comes from: your pack folder, a datapack or 
 ```
 
 This removes the recipe wherever it comes from: your pack folder, a datapack or another script.
+
+To remove every recipe of a machine, or every machine recipe that makes or takes an item:
+
+```zenscript title="scripts/remove_recipes.zs"
+<recipetype:foundry_apparatus:machine_recipe>.removeByMachine("mypack:old_smelter");
+<recipetype:foundry_apparatus:machine_recipe>.removeByOutput(<item:minecraft:iron_nugget>);
+<recipetype:foundry_apparatus:machine_recipe>.removeByInput(<item:minecraft:raw_copper>);
+```
 
 </Tab>
 </Tabs>

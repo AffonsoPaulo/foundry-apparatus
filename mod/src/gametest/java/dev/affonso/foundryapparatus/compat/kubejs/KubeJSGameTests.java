@@ -107,4 +107,132 @@ public final class KubeJSGameTests {
                 == dev.affonso.foundryapparatus.core.api.RecipeSourceOrigin.DATAPACK, "a datapack recipe");
         helper.succeed();
     }
+
+    private static String firstInput(SourcedMachineRecipe r) {
+        return r.recipe().inputs().get(0).resource().map(ref -> (ref.tag() ? "#" : "") + ref.id()).orElse("");
+    }
+
+    /** The typed schema (T022): constructors, the 'machine' alias and builder methods make machine recipes. */
+    @GameTest(template = "empty_3x3x3")
+    public static void theTypedSchemaBuildsMachineRecipes(GameTestHelper helper) {
+        if (!GameTestProfileGameTest.profileHas("kubejs")) {
+            helper.succeed();
+            return;
+        }
+        SourcedMachineRecipe typed = index().find(Identifier.of("fatest", "kubejs_typed")).orElse(null);
+        helper.assertTrue(typed != null, "machine_recipe(machines, outputs, inputs, duration)");
+        helper.assertTrue(typed.recipe().durationTicks() == 30 && typed.recipe().priority() == 5, "duration and .priority(): " + typed.recipe());
+        helper.assertTrue(firstInput(typed).equals("minecraft:coal") && typed.recipe().inputs().get(0).amount() == 2, "'2x minecraft:coal': "
+                + typed.recipe().inputs());
+        helper.assertTrue(typed.origin() == dev.affonso.foundryapparatus.core.api.RecipeSourceOrigin.KUBEJS, "from KubeJS: " + typed.origin());
+        SourcedMachineRecipe alias = index().find(Identifier.of("fatest", "kubejs_alias")).orElse(null);
+        helper.assertTrue(alias != null, "event.recipes.foundry_apparatus.machine(...) writes the real type");
+        helper.assertTrue(alias.recipe().durationTicks() == 200, "the default duration: " + alias.recipe().durationTicks());
+        helper.assertTrue(firstInput(alias).equals("#minecraft:logs"), "a tag input: " + alias.recipe().inputs());
+        SourcedMachineRecipe built = index().find(Identifier.of("fatest", "kubejs_builder")).orElse(null);
+        helper.assertTrue(built != null && built.recipe().durationTicks() == 40, "machine_recipe(machines, outputs) with .input() and"
+                + " .duration('2s'): " + built);
+        helper.assertTrue(!built.recipe().allowOverclock(), ".allowOverclock(false) survives the recipe getting its game id");
+        helper.assertTrue(firstInput(built).equals("minecraft:gold_ingot") && built.recipe().inputs().get(0).amount() == 9, "the input: "
+                + built.recipe().inputs());
+        helper.succeed();
+    }
+
+    /** Removal by output, machine and input finds machine recipes (T022): KubeJS alone can't see what they make. */
+    @GameTest(template = "empty_3x3x3")
+    public static void filtersFindMachineRecipesByOutputMachineAndInput(GameTestHelper helper) {
+        if (!GameTestProfileGameTest.profileHas("kubejs")) {
+            helper.succeed();
+            return;
+        }
+        helper.assertTrue(index().find(Identifier.of("fatest", "scaling_probe_nuggets")).isEmpty(), "removed by output");
+        helper.assertTrue(index().find(Identifier.of("fatest", "hud_press")).isEmpty(), "removed by machine");
+        helper.assertTrue(index().find(Identifier.of("fatest", "transfer_outbox")).isEmpty(), "removed by machine and input");
+        helper.assertTrue(index().find(Identifier.of("fatest", "transfer_sealed")).isPresent(), "the machine's other recipes stay");
+        helper.assertTrue(index().find(Identifier.of("fatest", "mini_press")).isPresent(), "other machines' recipes stay");
+        helper.succeed();
+    }
+
+    /** replaceInput repoints the entry and keeps its amount; the recipe becomes KubeJS's. */
+    @GameTest(template = "empty_3x3x3")
+    public static void replaceInputRepointsTheEntry(GameTestHelper helper) {
+        if (!GameTestProfileGameTest.profileHas("kubejs")) {
+            helper.succeed();
+            return;
+        }
+        SourcedMachineRecipe r = index().find(Identifier.of("fatest", "import_gold_by_hand")).orElse(null);
+        helper.assertTrue(r != null && firstInput(r).equals("minecraft:raw_copper") && r.recipe().inputs().get(0).amount() == 1,
+                "raw_gold replaced by raw_copper: " + (r == null ? null : r.recipe().inputs()));
+        helper.assertTrue(r.origin() == dev.affonso.foundryapparatus.core.api.RecipeSourceOrigin.KUBEJS, "changed by KubeJS: " + r.origin());
+        helper.succeed();
+    }
+
+    /** A removal with Foundry's key that matches nothing is FA-COMPAT-013; a lookup that finds nothing isn't. */
+    @GameTest(template = "empty_3x3x3")
+    public static void aRemovalThatMatchesNothingIsReported(GameTestHelper helper) {
+        if (!GameTestProfileGameTest.profileHas("kubejs")) {
+            helper.succeed();
+            return;
+        }
+        java.util.List<String> reported = KubeJSRecipeFilters.reportedFilters();
+        helper.assertTrue(reported.stream().anyMatch(f -> f.contains("dragon_egg")), "the empty removal: " + reported);
+        helper.assertTrue(reported.stream().noneMatch(f -> f.contains("no_such_machine")), "not the lookup: " + reported);
+        helper.assertTrue(reported.stream().noneMatch(f -> f.contains("hud_press")), "not a removal that found recipes: " + reported);
+        helper.succeed();
+    }
+
+    private static dev.affonso.foundryapparatus.core.runtime.ApparatusInstance hookBox(GameTestHelper helper) {
+        net.minecraft.core.BlockPos pos = new net.minecraft.core.BlockPos(1, 1, 1);
+        helper.setBlock(pos, net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(
+                net.minecraft.resources.ResourceLocation.parse("fatest:kubejs_hook_box")));
+        return ((dev.affonso.foundryapparatus.mod.block.SingleApparatusBlockEntity) helper.getBlockEntity(pos)).instance().orElseThrow();
+    }
+
+    /** T022a: a hook condition and a hook action run from machine logic with the step's args. */
+    @GameTest(template = "empty_3x3x3")
+    public static void hooksRunFromMachineLogic(GameTestHelper helper) {
+        if (!GameTestProfileGameTest.profileHas("kubejs")) {
+            helper.succeed();
+            return;
+        }
+        var machine = hookBox(helper);
+        machine.setVariable("heat", 10.0);
+        machine.setVariable("go", 1.0);
+        helper.assertTrue(machine.variables().value("heat").orElseThrow().equals(1.0), "heat 10 > 5, so the vent hook set it to 1: "
+                + machine.variables().value("heat"));
+        helper.succeed();
+    }
+
+    /** T022a: a hook that throws is switched off (FA-COMPAT-015) and reads as unknown; the rule doesn't run. */
+    @GameTest(template = "empty_3x3x3")
+    public static void aThrowingHookIsSwitchedOff(GameTestHelper helper) {
+        if (!GameTestProfileGameTest.profileHas("kubejs")) {
+            helper.succeed();
+            return;
+        }
+        var machine = hookBox(helper);
+        machine.setVariable("go", 2.0);
+        helper.assertTrue(machine.variables().value("after").orElseThrow().equals(0.0), "the rule was skipped");
+        helper.assertTrue(!KubeJSLogicHooks.active("explodes"), "switched off until /reload");
+        helper.assertTrue(KubeJSLogicHooks.recentReports().stream().anyMatch(r -> r.code().equals("FA-COMPAT-015")
+                && r.hook().equals("foundry_apparatus:kubejs/explodes") && r.detail().contains("boom from the test script")),
+                "FA-COMPAT-015 with the script's message: " + KubeJSLogicHooks.recentReports());
+        helper.succeed();
+    }
+
+    /** T022a: a declared hook no server script binds is FA-COMPAT-014 and reads as unknown. */
+    @GameTest(template = "empty_3x3x3")
+    public static void anUnboundHookIsReported(GameTestHelper helper) {
+        if (!GameTestProfileGameTest.profileHas("kubejs")) {
+            helper.succeed();
+            return;
+        }
+        var machine = hookBox(helper);
+        machine.setVariable("go", 3.0);
+        helper.assertTrue(machine.variables().value("after").orElseThrow().equals(0.0), "the rule was skipped");
+        helper.assertTrue(KubeJSLogicHooks.recentReports().stream().anyMatch(r -> r.code().equals("FA-COMPAT-014")
+                && r.hook().equals("foundry_apparatus:kubejs/never_bound")), "FA-COMPAT-014: " + KubeJSLogicHooks.recentReports());
+        helper.assertTrue(KubeJSLogicHooks.active("hot_enough") && !KubeJSLogicHooks.active("never_bound"), "bound vs unbound");
+        helper.succeed();
+    }
 }

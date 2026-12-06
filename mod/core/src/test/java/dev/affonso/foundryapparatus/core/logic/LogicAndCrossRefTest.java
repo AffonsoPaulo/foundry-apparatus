@@ -211,6 +211,16 @@ class LogicAndCrossRefTest {
         assertEquals("Did you mean 'foundry_apparatus:recipe_completed'?", d.suggestion().orElseThrow());
     }
 
+    /** Spec 004 T022a: a KubeJS hook without KubeJS installed is a word of a missing optional mod, not an unknown type. */
+    @Test
+    void aKubeJSHookWithoutKubeJSOnlyWarnsNamingKubeJS() {
+        logicOnMixer("[{\"id\": \"r\", \"trigger\": {\"type\": \"recipe_completed\"}, \"conditions\": [{\"type\": \"foundry_apparatus:kubejs/hot_enough\"}],"
+                + " \"actions\": [{\"type\": \"set_variable\", \"params\": {\"variable\": \"on\", \"value\": true}}]}]");
+        assertEquals(List.of("/logic/rules/0/conditions/0/type"), pointers("FA-COMPAT-001"));
+        assertTrue(withCode("FA-COMPAT-001").get(0).message().contains("kubejs"), withCode("FA-COMPAT-001").get(0).message());
+        assertEquals(List.of(), pointers("FA-REF-001"));
+    }
+
     @Test
     void typesFromAbsentModsOnlyWarnAndTheMachineStillLoads() {
         String gui = """

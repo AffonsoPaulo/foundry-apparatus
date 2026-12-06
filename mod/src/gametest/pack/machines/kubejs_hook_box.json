@@ -1,0 +1,137 @@
+{
+  "schema_version": 1,
+  "id": "fatest:kubejs_hook_box",
+  "load_conditions": [
+    {
+      "type": "mod_loaded",
+      "mod": "kubejs"
+    }
+  ],
+  "display_name": "KubeJS Hook Box Test Machine",
+  "gui": "fatest:mini_press",
+  "carrier": {
+    "type": "single_block"
+  },
+  "storages": [
+    {
+      "id": "input",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "in"
+    },
+    {
+      "id": "output",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "out"
+    }
+  ],
+  "variables": [
+    {
+      "name": "go",
+      "type": "number",
+      "min": 0,
+      "max": 1000,
+      "default": 0
+    },
+    {
+      "name": "heat",
+      "type": "number",
+      "min": 0,
+      "max": 1000,
+      "default": 0
+    },
+    {
+      "name": "after",
+      "type": "number",
+      "min": 0,
+      "max": 1000,
+      "default": 0
+    }
+  ],
+  "logic": {
+    "rules": [
+      {
+        "id": "vent",
+        "trigger": {
+          "type": "variable_changed",
+          "params": {
+            "variable": "go",
+            "op": "eq",
+            "value": 1
+          }
+        },
+        "conditions": [
+          {
+            "type": "foundry_apparatus:kubejs/hot_enough",
+            "params": {
+              "args": {
+                "threshold": 5
+              }
+            }
+          }
+        ],
+        "actions": [
+          {
+            "type": "foundry_apparatus:kubejs/vent",
+            "params": {
+              "args": {
+                "to": 1
+              }
+            }
+          }
+        ]
+      },
+      {
+        "id": "boom",
+        "trigger": {
+          "type": "variable_changed",
+          "params": {
+            "variable": "go",
+            "op": "eq",
+            "value": 2
+          }
+        },
+        "conditions": [
+          {
+            "type": "foundry_apparatus:kubejs/explodes"
+          }
+        ],
+        "actions": [
+          {
+            "type": "add_variable",
+            "params": {
+              "variable": "after",
+              "amount": 1
+            }
+          }
+        ]
+      },
+      {
+        "id": "unbound",
+        "trigger": {
+          "type": "variable_changed",
+          "params": {
+            "variable": "go",
+            "op": "eq",
+            "value": 3
+          }
+        },
+        "conditions": [
+          {
+            "type": "foundry_apparatus:kubejs/never_bound"
+          }
+        ],
+        "actions": [
+          {
+            "type": "add_variable",
+            "params": {
+              "variable": "after",
+              "amount": 1
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

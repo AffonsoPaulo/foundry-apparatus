@@ -1,16 +1,116 @@
 ---
 title: KubeJS
-description: Add, override and remove machine recipes from KubeJS scripts.
+description: Add, change and remove machine recipes from KubeJS scripts, and give machine logic hooks that a script decides.
 since: 0.1.0
 ---
 
 If your pack already uses [KubeJS](https://www.curseforge.com/minecraft/mc-mods/kubejs), you can write
-[machine recipes](/docs/the-basics/recipes) in its scripts instead of JSON files. Nothing extra needs installing: KubeJS
-and Foundry Apparatus work together as they are.
+[machine recipes](/docs/the-basics/recipes) in its scripts instead of JSON files, and let a script make decisions for a
+machine's [logic](/docs/the-basics/machine-logic). Nothing extra needs installing: KubeJS and Foundry Apparatus work
+together as they are.
 
 ## Adding a recipe
 
 Put this in `kubejs/server_scripts/`:
+
+```js title="kubejs/server_scripts/machine_recipes.js"
+ServerEvents.recipes(event => {
+  event.recipes.foundry_apparatus.machine_recipe(
+    'mypack:iron_smelter',
+    '2x minecraft:iron_ingot',
+    'minecraft:raw_iron',
+    100
+  ).id('mypack:smelt_iron')
+})
+```
+
+The arguments are, in order:
+
+1. The machine, or a list of machines (`['mypack:iron_smelter', 'mypack:big_smelter']`).
+2. The outputs: one, or a list.
+3. The inputs: one, or a list. Leave it out for a recipe with only a [`shape`](/docs/the-basics/recipes).
+4. The duration, in ticks (`100`) or as a time (`'5s'`). Leave it out and the recipe takes 200 ticks, like a furnace.
+
+`event.recipes.foundry_apparatus.machine(...)` is a shorter name for the same thing.
+
+Give the recipe its id with `.id()`. Without one, KubeJS makes one up, and the recipe can't be found again by a stable
+name.
+
+Run `/reload` after editing a script, like after editing a recipe file.
+
+### Writing inputs and outputs
+
+Each input or output can be written as:
+
+| You write | It means |
+| --- | --- |
+| `'minecraft:raw_iron'` | one raw iron |
+| `'4x minecraft:raw_iron'` | four raw iron |
+| `'#c:ores/iron'` | one item with the tag (inputs only) |
+| `Item.of('minecraft:iron_ingot', 2)` | two iron ingots |
+| `Fluid.of('minecraft:water', 250)` | 250 mB of water |
+| `{ type: 'foundry_apparatus:energy', amount: 2000 }` | anything a recipe file can say, as its object |
+
+The object form is the recipe file's entry, so it takes `chance`, `consumption`, `one_of` groups, energy, experience and
+the types of other mods:
+
+```js title="kubejs/server_scripts/machine_recipes.js"
+ServerEvents.recipes(event => {
+  event.recipes.foundry_apparatus.machine_recipe(
+    'mypack:iron_smelter',
+    [
+      '2x minecraft:iron_ingot',
+      {
+        type: 'item',
+        id: 'minecraft:iron_nugget',
+        amount: 3,
+        chance: 25
+      }
+    ],
+    [
+      'minecraft:raw_iron',
+      {
+        type: 'foundry_apparatus:energy',
+        amount: 2000
+      }
+    ],
+    '5s'
+  ).id('mypack:smelt_iron')
+})
+```
+
+### More settings
+
+Every other field of a recipe file has a method of its own, chained after the recipe:
+
+```js title="kubejs/server_scripts/machine_recipes.js"
+ServerEvents.recipes(event => {
+  event.recipes.foundry_apparatus.machine_recipe('mypack:iron_smelter', 'minecraft:iron_block')
+    .input('9x minecraft:iron_ingot')
+    .input(Fluid.of('minecraft:lava', 100))
+    .output('minecraft:iron_nugget')
+    .machine('mypack:big_smelter')
+    .duration(400)
+    .priority(5)
+    .condition({
+      type: 'variable_compare',
+      params: {
+        variable: 'heat',
+        op: 'gte',
+        value: 500
+      }
+    })
+    .allowOverclock(false)
+    .id('mypack:compress_iron')
+})
+```
+
+`.input()`, `.output()`, `.machine()` and `.condition()` add one more each time you call them; `.inputs([...])`,
+`.outputs([...])` and `.conditions([...])` replace the whole list.
+
+### The recipe file's object
+
+You can also pass the whole recipe as one object, with exactly the fields of a recipe file, without `type` and `id`:
 
 ```js title="kubejs/server_scripts/machine_recipes.js"
 ServerEvents.recipes(event => {
@@ -38,26 +138,160 @@ ServerEvents.recipes(event => {
 })
 ```
 
-The object takes exactly the fields of a recipe file, without `type` and `id`. Give the recipe its id with `.id()`;
-without one, KubeJS makes one up, and the recipe can't be found again by a stable name.
-
 `event.custom({...})` works too, with `type: 'foundry_apparatus:machine_recipe'` in the object.
-
-Run `/reload` after editing a script, like after editing a recipe file.
 
 ## Overriding and removing recipes
 
-Remove a recipe by its id, whether it comes from your pack folder, a datapack or another script:
+Machine recipes work with KubeJS's own filters, plus a `machine` filter of Foundry's. They find recipes from your pack
+folder, datapacks and other scripts alike:
 
 ```js title="kubejs/server_scripts/machine_recipes.js"
 ServerEvents.recipes(event => {
+  // one recipe, by its id
   event.remove({ id: 'mypack:smelt_iron' })
+
+  // every recipe a machine runs
+  event.remove({ machine: 'mypack:old_smelter' })
+
+  // the machine recipes that make iron nuggets (without 'type', crafting recipes too)
+  event.remove({
+    type: 'foundry_apparatus:machine_recipe',
+    output: 'minecraft:iron_nugget'
+  })
+
+  // the Iron Smelter's recipes that take raw copper
+  event.remove({
+    machine: 'mypack:iron_smelter',
+    input: 'minecraft:raw_copper'
+  })
 })
 ```
 
-To change a recipe, add a new one with the same `.id()`.
+`input` finds an item whether the recipe names it or a tag that holds it. Both look inside `one_of` output groups.
 
-Removing by `output` doesn't find machine recipes yet: remove them by id.
+The `type` filter needs the real type, `foundry_apparatus:machine_recipe`: the shorter `foundry_apparatus:machine` only
+names the recipe function, not a type.
+
+To change a recipe, add a new one with the same `.id()`. To swap one item for another in many recipes, use
+`replaceInput` and `replaceOutput`:
+
+```js title="kubejs/server_scripts/machine_recipes.js"
+ServerEvents.recipes(event => {
+  event.replaceInput(
+    { machine: 'mypack:iron_smelter' },
+    'minecraft:raw_iron',
+    '#c:raw_materials/iron'
+  )
+})
+```
+
+The entry keeps its amount, chance and other fields: only the item changes. Pass a whole object as the third argument to
+replace the entry as it is.
+
+When a removal or replacement that uses `machine` matches no recipe at all, Foundry warns with
+[FA-COMPAT-013](/docs/errors/fa-compat-013) in the server log and in KubeJS's log, so a typo doesn't go unnoticed.
+`findRecipes` and `countRecipes` never warn: finding nothing is a fine answer there.
+
+## Hooks: decisions in a script
+
+A hook is a logic condition or action whose behaviour lives in a KubeJS script. Use one when a decision is easier to write
+in JavaScript than in [logic](/docs/the-basics/machine-logic) rules.
+
+First declare the hook names in a **startup** script:
+
+```js title="kubejs/startup_scripts/machine_hooks.js"
+FoundryApparatusEvents.registerHooks(event => {
+  event.condition('hot_enough')
+  event.action('vent_steam')
+})
+```
+
+Each name becomes a logic word, `foundry_apparatus:kubejs/<name>`, that machines use like any other:
+
+```json title="foundry_apparatus/machines/boiler.json"
+{
+  "logic": {
+    "rules": [
+      {
+        "id": "vent",
+        "trigger": {
+          "type": "timer",
+          "params": {
+            "interval_ticks": 20
+          }
+        },
+        "conditions": [
+          {
+            "type": "foundry_apparatus:kubejs/hot_enough",
+            "params": {
+              "args": {
+                "threshold": 800
+              }
+            }
+          }
+        ],
+        "actions": [
+          {
+            "type": "foundry_apparatus:kubejs/vent_steam",
+            "params": {
+              "args": {
+                "keep": 200
+              }
+            }
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+Then give the hooks their behaviour in a **server** script:
+
+```js title="kubejs/server_scripts/machine_hooks.js"
+FoundryApparatusEvents.bindHooks(event => {
+  event.condition('hot_enough', ctx => {
+    return ctx.variable('heat') >= ctx.args.threshold
+  })
+
+  event.action('vent_steam', ctx => {
+    ctx.setVariable('heat', ctx.args.keep)
+    ctx.emitEvent('vented')
+  })
+})
+```
+
+What the script gets as `ctx`:
+
+| | |
+| --- | --- |
+| `ctx.args` | the step's `args` object (empty when the step has none) |
+| `ctx.variable(name)` | a number variable (booleans read as 0 or 1), or `null` |
+| `ctx.amount(storage)` | a storage's amount in its unit (items, mB, FE...), or `null` |
+| `ctx.state` | `idle`, `running`, `paused` or `errored` |
+| `ctx.formed` | whether a multiblock is formed (`null` for other machines) |
+| `ctx.setVariable(name, value)` | actions only: sets a number variable, clamped to its range |
+| `ctx.emitEvent(name)` | actions only: fires the machine's `custom_event` trigger |
+
+A condition returns `true` or `false`; anything else (or nothing) reads as unknown, which skips the rule. An action can
+return `false` to show "did nothing" in the [logic trace](/docs/digging-deeper/commands).
+
+### What hooks can't do
+
+- **Hook names are fixed when the game starts.** Declare every hook in a startup script. `/kubejs reload_startup_scripts`
+  does not declare new ones: restart the game after adding a hook.
+- **Behaviours reload.** `/reload` runs `bindHooks` again and replaces every behaviour, so you can edit the server script
+  while the game runs.
+- **Each hook call is one logic step.** It counts against the server's
+  [logic limits](/docs/digging-deeper/configuration#machine-logic-limits) like a built-in condition or action. A script
+  call can't be stopped half way, so keep hooks short: no loops over the world.
+- **A hook that throws is switched off** until the next `/reload`, with [FA-COMPAT-015](/docs/errors/fa-compat-015)
+  logged once. It then reads as unknown (a condition) or does nothing (an action).
+- **A hook nobody binds** is [FA-COMPAT-014](/docs/errors/fa-compat-014) and behaves the same way.
+- **Without KubeJS**, a machine that uses a hook still loads: the step is disabled with
+  [FA-COMPAT-001](/docs/errors/fa-compat-001) naming `kubejs`. If the machine makes no sense without KubeJS, keep it out
+  of the game with `"load_conditions": [{ "type": "mod_loaded", "mod": "kubejs" }]`, as in
+  [this Mekanism example](/docs/cookbook/mekanism-chemical-recipe).
 
 ## When a script recipe is wrong
 

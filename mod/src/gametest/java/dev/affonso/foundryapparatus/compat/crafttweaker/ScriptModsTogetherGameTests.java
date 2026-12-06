@@ -33,6 +33,12 @@ public final class ScriptModsTogetherGameTests {
                 .stream().map(SourcedMachineRecipe::origin).collect(Collectors.toSet());
         helper.assertTrue(origins.containsAll(Set.of(RecipeSourceOrigin.PACK_FOLDER, RecipeSourceOrigin.KUBEJS, RecipeSourceOrigin.CRAFTTWEAKER)),
                 "the pack's, KubeJS's and CraftTweaker's recipes: " + origins);
+        // the typed APIs of both (T022/T023) on the same machine
+        var index = RuntimeSnapshotHolder.active().orElseThrow().index();
+        helper.assertTrue(index.find(Identifier.of("fatest", "kubejs_typed")).map(SourcedMachineRecipe::origin).orElse(null) == RecipeSourceOrigin.KUBEJS,
+                "KubeJS's typed recipe");
+        helper.assertTrue(index.find(Identifier.of("crafttweaker", "ct_typed")).map(SourcedMachineRecipe::origin).orElse(null)
+                == RecipeSourceOrigin.CRAFTTWEAKER, "CraftTweaker's typed recipe");
         helper.succeed();
     }
 }

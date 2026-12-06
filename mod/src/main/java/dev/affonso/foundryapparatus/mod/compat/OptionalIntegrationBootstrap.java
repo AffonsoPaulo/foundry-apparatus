@@ -66,7 +66,10 @@ public final class OptionalIntegrationBootstrap {
                     () -> new dev.affonso.foundryapparatus.compat.mekanism.MekanismConnector()),
             new Module("ars_nouveau", "ars_nouveau", ActivationPhase.EXTENSION_WINDOW, "5.x", v -> v.startsWith("5."),
                     () -> new dev.affonso.foundryapparatus.compat.arsnouveau.ArsSourceType(),
-                    () -> new dev.affonso.foundryapparatus.compat.arsnouveau.ArsSourceBridge()));
+                    () -> new dev.affonso.foundryapparatus.compat.arsnouveau.ArsSourceBridge()),
+            // KubeJS hooks (spec 004 T022a): the startup scripts declare them; KubeJS ran them in its constructor already
+            new Module("kubejs", "kubejs", ActivationPhase.EXTENSION_WINDOW, "2101.x", v -> v.startsWith("2101."),
+                    () -> dev.affonso.foundryapparatus.compat.kubejs.KubeJSLogicHooks.extension()));
 
     private static volatile List<IntegrationModuleDescriptor> descriptors = List.of();
 
@@ -121,8 +124,7 @@ public final class OptionalIntegrationBootstrap {
             new HostModule("crafttweaker", "21.x", v -> v.startsWith("21.")),
             new HostModule("emi", "1.1.x", v -> v.startsWith("1.1.")),
             new HostModule("jade", "15.x", v -> v.startsWith("15.")),
-            new HostModule("jei", "19.x", v -> v.startsWith("19.")),
-            new HostModule("kubejs", "2101.x", v -> v.startsWith("2101.")));
+            new HostModule("jei", "19.x", v -> v.startsWith("19.")));
 
     /** Every known module, extension-window and host-callback alike, by module id (for {@code /foundry integrations}). */
     public static List<IntegrationModuleDescriptor> allModules() {
