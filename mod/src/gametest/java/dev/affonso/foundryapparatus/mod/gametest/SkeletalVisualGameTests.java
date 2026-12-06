@@ -43,7 +43,10 @@ public final class SkeletalVisualGameTests {
         helper.succeed();
     }
 
-    /** Spec 003 T046: unknown particles and particles that need data (in emitters and state-change bursts) are reported when the pack loads, not skipped silently. */
+    /**
+     * Spec 003 T046: unknown particles and particles that need data (in emitters and state-change bursts) are reported when
+     * the pack loads, not skipped silently. Dust in an emitter is drawn with its colour (T023); in a burst it still isn't.
+     */
     @GameTest(template = "empty_3x3x3")
     public static void particlesThatCannotBeShownAreReported(GameTestHelper helper) {
         var found = RuntimeSnapshotHolder.active().orElseThrow().snapshot().diagnostics().stream()
@@ -51,8 +54,10 @@ public final class SkeletalVisualGameTests {
         helper.assertTrue(found.size() == 3, "three problems: " + found);
         helper.assertTrue(found.stream().anyMatch(d -> d.message().contains("minecraft:dust")
                 && d.location().fieldPath().equals("/visual/transitions/0/particle")), "a state-change burst is checked too: " + found);
-        helper.assertTrue(found.stream().anyMatch(d -> d.message().contains("minecraft:dust") && d.message().contains("extra data")
-                && d.location().fieldPath().equals("/visual/particles/1/particle") && d.location().line() == 11), "dust needs a colour, at its own line: " + found);
+        helper.assertTrue(found.stream().anyMatch(d -> d.message().contains("minecraft:block") && d.message().contains("extra data")
+                && d.location().fieldPath().equals("/visual/particles/1/particle") && d.location().line() == 11), "block particles need a block, at their own line: " + found);
+        helper.assertTrue(found.stream().noneMatch(d -> d.location().fieldPath().equals("/visual/particles/3/particle")),
+                "an emitter draws dust with its colour (spec 003 T023): " + found);
         helper.assertTrue(found.stream().anyMatch(d -> d.message().contains("minecraft:no_such_particle") && d.message().contains("not a particle")),
                 "unknown particle: " + found);
         helper.assertTrue(RuntimeSnapshotHolder.active().orElseThrow().machine(dev.affonso.foundryapparatus.core.api.Identifier.of("fatest", "particle_press"))

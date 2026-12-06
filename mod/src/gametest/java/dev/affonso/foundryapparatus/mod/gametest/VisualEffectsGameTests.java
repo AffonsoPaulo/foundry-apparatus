@@ -387,4 +387,23 @@ public final class VisualEffectsGameTests {
             helper.succeed();
         });
     }
+
+    /** Spec 003 T023: state particles draw coloured dust; a simple particle stays simple and one needing a block is skipped. */
+    @GameTest(template = "empty_3x3x3")
+    public static void dustParticlesGetTheirColourAndSize(GameTestHelper helper) {
+        var dust = dev.affonso.foundryapparatus.mod.visual.ApparatusEffects.particle(
+                net.minecraft.resources.ResourceLocation.parse("minecraft:dust"), 0x33CCFF, 1.5);
+        helper.assertTrue(dust instanceof net.minecraft.core.particles.DustParticleOptions d
+                && Math.abs(d.getColor().x() - 0x33 / 255f) < 1e-4 && Math.abs(d.getColor().z() - 1f) < 1e-4 && d.getScale() == 1.5f,
+                "dust with the emitter's colour and size: " + dust);
+        var red = dev.affonso.foundryapparatus.mod.visual.ApparatusEffects.particle(
+                net.minecraft.resources.ResourceLocation.parse("minecraft:dust"), -1, 1);
+        helper.assertTrue(red instanceof net.minecraft.core.particles.DustParticleOptions d && d.getColor().x() == 1f && d.getColor().y() == 0f,
+                "no colour: red");
+        helper.assertTrue(dev.affonso.foundryapparatus.mod.visual.ApparatusEffects.particle(
+                net.minecraft.resources.ResourceLocation.parse("minecraft:smoke"), -1, 1) == net.minecraft.core.particles.ParticleTypes.SMOKE, "simple");
+        helper.assertTrue(dev.affonso.foundryapparatus.mod.visual.ApparatusEffects.particle(
+                net.minecraft.resources.ResourceLocation.parse("minecraft:block"), -1, 1) == null, "needs a block: skipped");
+        helper.succeed();
+    }
 }

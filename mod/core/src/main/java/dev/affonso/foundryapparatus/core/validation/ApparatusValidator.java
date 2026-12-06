@@ -169,6 +169,15 @@ public final class ApparatusValidator {
         InteractionRules interaction = interaction(r, carrier);
         dev.affonso.foundryapparatus.core.model.InspectionRules inspection = inspection(r, storages, variables);
         dev.affonso.foundryapparatus.core.model.ViewerLayoutRules viewerLayout = recipeViewer(r);
+        if (carrier.isPresent() && carrier.get() instanceof ItemCarrier) {
+            // an item shows its base look while idle and gives off no light: these state fields would do nothing
+            if (visual.states().containsKey("idle")) {
+                r.domain("visual", "'states.idle'", "an item machine shows its base look while idle: give the look to 'visual' itself");
+            }
+            if (visual.states().values().stream().anyMatch(s -> s.lightLevel().isPresent())) {
+                r.domain("visual", "'light_level'", "an item gives off no light: 'light_level' has no effect on an item machine");
+            }
+        }
         if (r.has("inspection") && carrier.isPresent() && carrier.get() instanceof ItemCarrier) {
             r.domain("inspection", "'inspection'", "an item machine is never placed, so Jade never shows it: 'inspection' has no effect");
         }

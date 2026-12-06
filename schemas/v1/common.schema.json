@@ -1222,7 +1222,7 @@
             ],
             "properties": {
               "particle": {
-                "description": "The particle to show, such as 'minecraft:smoke'. Only simple particles work; ones that need extra data, like coloured dust, are skipped.",
+                "description": "The particle to show, such as 'minecraft:smoke'. Simple particles work, and 'minecraft:dust' with 'color' and 'scale'; other particles that need extra data (a block, an item) are skipped.",
                 "$ref": "#/$defs/identifier"
               },
               "states": {
@@ -1271,6 +1271,17 @@
                 "type": "integer",
                 "minimum": 1,
                 "maximum": 72000
+              },
+              "color": {
+                "description": "The colour of 'minecraft:dust' particles, as #RRGGBB (default red). Only on 'minecraft:dust'.",
+                "type": "string",
+                "pattern": "^#[0-9a-fA-F]{6}$"
+              },
+              "scale": {
+                "description": "The size of 'minecraft:dust' particles (default 1, like redstone dust). Only on 'minecraft:dust'.",
+                "type": "number",
+                "minimum": 0.01,
+                "maximum": 4
               }
             },
             "additionalProperties": false

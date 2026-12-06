@@ -32,6 +32,9 @@ public final class ParticlePass {
         DiagnosticCollector out = new DiagnosticCollector(DiagnosticCatalog.bundled());
         for (ApparatusDefinition machine : snapshot.startupModels().machines().values()) {
             for (StateEffects.Emitter emitter : machine.visual().effects().particles()) {
+                if (emitter.particle().toString().equals("minecraft:dust")) {
+                    continue; // an emitter draws dust with its own colour and size (spec 003 T023)
+                }
                 checker.problem(emitter.particle()).ifPresent(problem -> out.report(DiagnosticCodes.FA_RT_062, emitter.particleSpan(),
                         Map.of("particle", emitter.particle().toString(), "detail", problem)));
             }
