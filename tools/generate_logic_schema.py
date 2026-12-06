@@ -52,6 +52,15 @@ def params(kind,name,rest):
     return props,[n for _,n,_,r in items if r]
 p=root+'/schemas/v1/logic.schema.json'
 d=json.load(open(p,encoding='utf-8'),object_pairs_hook=O); defs=d['$defs']
+# Field descriptions written by hand survive regeneration: remembered by JSON path here, put back before writing.
+def descriptions(node,path,out):
+    if isinstance(node,dict):
+        if isinstance(node.get('description'),str): out[path]=node['description']
+        for k,v in node.items(): descriptions(v,path+(k,),out)
+    elif isinstance(node,list):
+        for i,v in enumerate(node): descriptions(v,path+(i,),out)
+    return out
+kept=descriptions(defs,(),{})
 for k in [k for k in defs if k.split('.')[0] in ('trigger','condition','action') or k.endswith('_entry')]: del defs[k]
 for kind,name,rest in entries:
     props,req=params(kind,name,rest)
@@ -78,6 +87,16 @@ rule['cooldown_ticks']={"description":"Minimum ticks between two firings of this
 node=defs['node']
 node['properties']['cooldown_ticks']={"description":"Trigger nodes only: minimum ticks between two firings.","type":"integer","minimum":0,"maximum":72000}
 node['allOf']=[{"if":{"required":["kind","type"],"properties":{"kind":{"const":k},"type":{"enum":[f"foundry_apparatus:{n}",n]}}},"then":{"$ref":f"#/$defs/{k}.{n}"}} for k,n,_ in entries]
+def restore(path,text):
+    parent,key,node=None,None,defs
+    for step in path:
+        if isinstance(node,dict) and step in node or isinstance(node,list) and isinstance(step,int) and step<len(node):
+            parent,key,node=node,step,node[step]
+        else:
+            return
+    if isinstance(node,dict) and 'description' not in node and parent is not None:
+        parent[key]=O([("description",text)]+list(node.items()))
+for path,text in sorted(kept.items(),key=lambda e:len(e[0]),reverse=True): restore(path,text)
 open(p,'w',encoding='utf-8',newline='\n').write(json.dumps(d,indent=2,ensure_ascii=False)+'\n')
 print(len(entries), collections.Counter(e[0] for e in entries))
 # Carrier rules for logic written inside a machine (machine.schema.json): a type a machine shape does not support is rejected.
