@@ -1,0 +1,2 @@
+# Loaded by KubeJS only when KubeJS is installed (spec 004 T022).
+dev.affonso.foundryapparatus.compat.kubejs.FoundryKubeJSPlugin kubejs

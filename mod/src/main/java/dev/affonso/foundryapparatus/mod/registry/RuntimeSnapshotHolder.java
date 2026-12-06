@@ -408,7 +408,7 @@ public final class RuntimeSnapshotHolder {
         }
         return new MachineRecipe(new DefinitionHeader(h.schemaVersion(), gameId, h.loadConditions(), h.extensionFields(), h.source()),
                 recipe.enabled(), recipe.priority(), recipe.machines(), recipe.durationTicks(), recipe.inputs(), recipe.outputs(),
-                recipe.outputGroups(), recipe.conditions());
+                recipe.outputGroups(), recipe.conditions(), recipe.shape(), recipe.allowOverclock(), recipe.allowParallel());
     }
 
     public static synchronized void onServerStopped() {

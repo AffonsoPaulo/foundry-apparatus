@@ -8,23 +8,45 @@ since: "0.1.0"
 
 ## Why this happened
 
-This code is reserved for KubeJS hooks: places where a machine would hand a decision to a KubeJS script. The message means a hook was declared, but no script gave it a behaviour, so the machine had nothing to call.
+A startup script declared a [KubeJS hook](/docs/integrations/kubejs#hooks-decisions-in-a-script) in `FoundryApparatusEvents.registerHooks`, but no server script gave it a behaviour in `FoundryApparatusEvents.bindHooks`. Machines can still use the hook, but there is nothing to run: a condition hook reads as unknown, so its rule is skipped, and an action hook does nothing.
 
-This version doesn't have KubeJS hooks yet, so the code is never raised. Today KubeJS can [add, override and remove machine recipes](/docs/integrations/kubejs); everything else a machine does is written in its [logic](/docs/the-basics/machine-logic).
+Foundry checks this every time server scripts load: when the world opens and on every `/reload`.
 
 ## Wrong
 
-A hook that a pack declares, with no KubeJS script binding a behaviour to it:
+The startup script declares `hot_enough`, and the server script binds a different name:
+
+```js title="kubejs/startup_scripts/machine_hooks.js"
+FoundryApparatusEvents.registerHooks(event => {
+  event.condition('hot_enough')
+})
+```
+
+```js title="kubejs/server_scripts/machine_hooks.js"
+FoundryApparatusEvents.bindHooks(event => {
+  event.condition('hot_enuogh', ctx => {
+    return ctx.variable('heat') >= 800
+  })
+})
+```
 
 ```text
-KubeJS hook 'mypack:on_overheat' is declared without a bound behavior.
+[FA-COMPAT-014] KubeJS hook 'foundry_apparatus:kubejs/hot_enough': the hook is declared in a startup script but no server script binds a behaviour to it, so it reads as unknown
 ```
 
 ## Fixed
 
-Write the behaviour in a KubeJS script for that hook, or remove the hook from the pack.
+```js title="kubejs/server_scripts/machine_hooks.js"
+FoundryApparatusEvents.bindHooks(event => {
+  event.condition('hot_enough', ctx => {
+    return ctx.variable('heat') >= 800
+  })
+})
+```
 
 ## How to fix
 
-1. Nothing to do in this version.
-2. To react to events in a machine today, use [machine logic](/docs/the-basics/machine-logic) rules: triggers, conditions and actions in the machine's file.
+1. Bind the hook in a server script with the exact name you declared. The log also warns about a bound name nobody declared, and suggests the closest one.
+2. If no machine needs the hook any more, remove it from the startup script and restart the game: hook names are only read at startup.
+
+Then run `/reload` in game.

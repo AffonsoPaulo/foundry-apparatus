@@ -91,7 +91,7 @@ public final class ConditionEvaluator {
     }
 
     public static Tri evaluate(Identifier type, JsonObject params, Context ctx) {
-        if (!type.namespace().equals(NS)) {
+        if (!type.namespace().equals(NS) || dev.affonso.foundryapparatus.core.integration.ExtensionDispatch.handlesCondition(type)) {
             return ctx.extension(type, params);
         }
         return switch (type.path()) {

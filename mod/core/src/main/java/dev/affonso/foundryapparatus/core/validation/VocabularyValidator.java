@@ -79,6 +79,9 @@ public final class VocabularyValidator {
     private static final Identifier VARIABLE_BAR = Identifier.of("foundry_apparatus", "variable_bar");
     private static final Identifier VARIABLE_TEXT = Identifier.of("foundry_apparatus", "variable_text");
 
+    /** Path prefix of KubeJS hook words (spec 004 T022a). */
+    static final String SCRIPT_HOOK_PREFIX = "kubejs/";
+
     private final ValidationContext ctx;
     private final VocabularyRegistry vocabulary;
 
@@ -106,12 +109,15 @@ public final class VocabularyValidator {
             List<String> known = ids.stream().map(Identifier::toString).toList();
             boolean probableTypo = !ctx.fuzzy().suggest(entry.type().toString(), known).isEmpty();
             boolean failedExtension = vocabulary.unavailableNamespaces().contains(ns);
-            if (failedExtension || !probableTypo && !"foundry_apparatus".equals(ns) && !"minecraft".equals(ns)
+            // A KubeJS hook (foundry_apparatus:kubejs/<name>) without KubeJS installed: like any word of a missing optional mod.
+            boolean hookWithoutKubeJS = "foundry_apparatus".equals(ns) && entry.type().path().startsWith(SCRIPT_HOOK_PREFIX)
+                    && !ctx.environment().loadedModIds().contains("kubejs");
+            if (hookWithoutKubeJS || failedExtension || !probableTypo && !"foundry_apparatus".equals(ns) && !"minecraft".equals(ns)
                     && !ctx.environment().loadedModIds().contains(ns)) {
                 // A type from an optional mod that is not installed: the element is disabled with a warning, not an error.
                 // A close match to a known type (such as 'foundry_aparatus:recipe_completed') is a typo instead: FA-REF-001 below.
                 ctx.out().report(DiagnosticCodes.FA_COMPAT_001, entry.span().withFieldPath(JsonPointer.child(entry.span().fieldPath(), "type")),
-                        Map.of("value", entry.type(), "mod", ns));
+                        Map.of("value", entry.type(), "mod", hookWithoutKubeJS ? "kubejs" : ns));
                 return Optional.empty();
             }
             reportUnknown(kind.name().toLowerCase(java.util.Locale.ROOT) + " type", entry.type().toString(),

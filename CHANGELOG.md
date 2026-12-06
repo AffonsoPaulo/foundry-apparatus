@@ -9,6 +9,21 @@ before 1.0.0, any release may change the pack format without a migration.
 - Item machines can have moving parts (`animated_parts` with `state` drives), drawn on the item in the inventory, the hand and on the ground; state-change bursts (`transitions`) take coloured dust too. The example pack shows them: the Pocket Furnace lights up while it smelts, the Hand Grinder spins a wheel, and the Fluid Mixer gives off blue dust.
 - State particles can be coloured dust: an emitter with `"particle": "minecraft:dust"` takes a `color` (`#RRGGBB`) and a `scale`. `color`/`scale` on another particle, and `states.idle` or `light_level` on an item machine, are refused because they would do nothing.
 - Item machines change their look with their state: `visual.states` (`running`, `paused`, `errored`) picks another texture or model for the item while it works, through the `foundry_apparatus:status` item property.
+- **KubeJS typed machine recipes.** `event.recipes.foundry_apparatus.machine_recipe(machines, outputs, inputs?, duration?)`
+  (also as `event.recipes.foundry_apparatus.machine(...)`) with item strings (`'2x minecraft:coal'`, `'#c:ores/iron'`),
+  stacks, fluids or recipe-file objects, plus `.input()`, `.output()`, `.machine()`, `.condition()`, `.priority()`,
+  `.duration()` and the other fields as methods. The one-object form keeps working.
+- **KubeJS filters find machine recipes.** `output` and `input` filters, `replaceInput`/`replaceOutput`, and a new
+  `machine` filter key work on machine recipes. A removal or replacement with `machine` that matches nothing warns
+  (`FA-COMPAT-013`); `findRecipes`/`countRecipes` never do.
+- **KubeJS hooks.** Startup scripts declare logic conditions and actions in `FoundryApparatusEvents.registerHooks`; they
+  become `foundry_apparatus:kubejs/<name>` logic words. Server scripts give them behaviours in
+  `FoundryApparatusEvents.bindHooks`, bound again on every `/reload`. Each call is one logic step under the logic limits;
+  an unbound hook (`FA-COMPAT-014`) reads as unknown and a throwing one is switched off until `/reload`
+  (`FA-COMPAT-015`). Without KubeJS a hook step is disabled with `FA-COMPAT-001`.
+- **CraftTweaker typed machine recipes.** `<recipetype:foundry_apparatus:machine_recipe>.addRecipe(...)` and
+  `.builder(name)` (fluids, energy, chances, conditions, priority), plus `removeByMachine`, `removeByOutput` and
+  `removeByInput`, which warn (`FA-COMPAT-013`) when they match nothing.
 - The validator warns (`FA-PF-019`) when a logic step uses `"anchor": "target"` under a trigger that never points at a block, so the step would be skipped every time.
 - Recipe viewer layout per machine (`recipe_viewer`): input and output columns, a vertical flow, the arrow (hidden, another sprite, its size), a background texture, exact spots for each part, resources shown as text, and the minimum width. JEI and EMI both follow it; without it, recipes look as before. Text lines now name items, fluids and addon types (through a presentation binding) instead of printing their ids.
 
@@ -171,6 +186,8 @@ before 1.0.0, any release may change the pack format without a migration.
 
 ### Fixed
 
+- Machine recipes whose game id differs from the file's `id` (script recipes, datapack recipes) no longer lose `shape`,
+  `allow_overclock` and `allow_parallel` when they are indexed.
 - Loading a formed multiblock controller no longer announces its structure as newly formed, so logic rules
   on the `formed` trigger and the `formed` sound and effects don't run again each time its chunk loads.
 - The `formed` and `disassembled` event sounds now play on multiblocks without machine logic: the structure change was

@@ -67,6 +67,21 @@ public final class ExtensionDispatch {
         return r.resourceTypeDefinition(id).flatMap(d -> d.storageFactory().flatMap(f -> d.codec().map(c -> new AddonType(owner, d, f, c))));
     }
 
+    /**
+     * Whether {@code type} is a condition run as extension code. Words in Foundry's own namespace can be extension code too:
+     * an optional integration module (such as the KubeJS hooks, {@code foundry_apparatus:kubejs/<name>}) registers them.
+     */
+    public static boolean handlesCondition(Identifier type) {
+        ExtensionRegistry r = registry;
+        return r != null && r.customCondition(type).isPresent();
+    }
+
+    /** Whether {@code type} is an action run as extension code (see {@link #handlesCondition}). */
+    public static boolean handlesAction(Identifier type) {
+        ExtensionRegistry r = registry;
+        return r != null && r.customAction(type).isPresent();
+    }
+
     /** Test hook: forget the installed registry. */
     public static void reset() {
         registry = null;

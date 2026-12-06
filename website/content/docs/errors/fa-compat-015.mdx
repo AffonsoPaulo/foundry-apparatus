@@ -1,6 +1,6 @@
 ---
 title: "FA-COMPAT-015"
-description: "KubeJS hook '…' failed or exceeded its budget: …."
+description: "KubeJS hook '…' failed and is switched off until the next reload: …."
 since: "0.1.0"
 ---
 
@@ -8,23 +8,41 @@ since: "0.1.0"
 
 ## Why this happened
 
-This code is reserved for KubeJS hooks: places where a machine would hand a decision to a KubeJS script. The message means the script behind a hook threw an error, or took longer than it is allowed to, so its result was ignored to keep the server running smoothly.
+The server script behind a [KubeJS hook](/docs/integrations/kubejs#hooks-decisions-in-a-script) threw an error while a machine ran it. Foundry switches the hook off for every machine until the next `/reload`, and logs this once, so a broken script can't flood the log or slow the server. While it is off, a condition hook reads as unknown (its rule is skipped) and an action hook does nothing.
 
-This version doesn't have KubeJS hooks yet, so the code is never raised. Today KubeJS can [add, override and remove machine recipes](/docs/integrations/kubejs); everything else a machine does is written in its [logic](/docs/the-basics/machine-logic).
+The detail after the colon is the script's error, with its file and line.
+
+Each hook call also counts as one logic step under the server's [logic limits](/docs/digging-deeper/configuration#machine-logic-limits). A script call can't be stopped half way, so a hook that loops forever freezes the server: keep hooks short.
 
 ## Wrong
 
-A hook whose script throws:
+An action hook that reads an `args` field the machine never passes:
+
+```js title="kubejs/server_scripts/machine_hooks.js"
+FoundryApparatusEvents.bindHooks(event => {
+  event.action('vent_steam', ctx => {
+    ctx.setVariable('heat', ctx.args.keep.value)
+  })
+})
+```
 
 ```text
-KubeJS hook 'mypack:on_overheat' failed or exceeded its budget: TypeError: Cannot read property "heat" of undefined.
+[FA-COMPAT-015] KubeJS hook 'foundry_apparatus:kubejs/vent_steam': <the script's error> (server_scripts:machine_hooks.js#3); the hook is off until the next /reload
 ```
 
 ## Fixed
 
-Fix the script error the message shows, or make the script do less work each time it runs.
+```js title="kubejs/server_scripts/machine_hooks.js"
+FoundryApparatusEvents.bindHooks(event => {
+  event.action('vent_steam', ctx => {
+    const keep = ctx.args.keep != null ? ctx.args.keep : 200
+    ctx.setVariable('heat', keep)
+  })
+})
+```
 
 ## How to fix
 
-1. Nothing to do in this version.
-2. Machine [logic](/docs/the-basics/machine-logic) has its own limits, which the server owner sets in the [server configuration](/docs/digging-deeper/configuration#machine-logic-limits).
+1. Read the error and line in the message, and fix the hook's server script.
+2. Guard against missing `args` fields: a machine step without `params.args` gives the script an empty object.
+3. Run `/reload`: the hook is switched back on with the new behaviour.

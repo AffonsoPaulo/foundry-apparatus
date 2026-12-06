@@ -396,7 +396,7 @@
       "severity": "WARNING",
       "category": "compat",
       "message": "Script removal or replacement '{filter}' matched no recipe.",
-      "suggestion": "Check the recipe id or filter used by the script.",
+      "suggestion": "Check the machine, item or recipe id the script uses; /foundry recipes <machine> lists the real ones.",
       "docs_slug": "fa-compat-013",
       "since": "0.1.0",
       "scope": "mod"
@@ -415,8 +415,8 @@
       "code": "FA-COMPAT-015",
       "severity": "WARNING",
       "category": "compat",
-      "message": "KubeJS hook '{hook}' failed or exceeded its budget: {detail}.",
-      "suggestion": "Simplify the hook behavior or fix the script error.",
+      "message": "KubeJS hook '{hook}' failed and is switched off until the next reload: {detail}.",
+      "suggestion": "Fix the error in the hook's server script, then run /reload.",
       "docs_slug": "fa-compat-015",
       "since": "0.1.0",
       "scope": "mod"
