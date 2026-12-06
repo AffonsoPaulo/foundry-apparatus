@@ -290,7 +290,22 @@ public final class LogicServer {
         return runtime == null ? 0 : runtime.attachedCount();
     }
 
+    /** The last runtime reports, before the log's rate limit (newest last, at most {@value #RECENT_REPORTS}). */
+    private static final java.util.ArrayDeque<LogicReport> RECENT = new java.util.ArrayDeque<>();
+    static final int RECENT_REPORTS = 64;
+
+    /** The last runtime reports of any machine (tests and diagnostics read them; the log is rate-limited). */
+    public static synchronized java.util.List<LogicReport> recentReports() {
+        return java.util.List.copyOf(RECENT);
+    }
+
     private static void log(LogicReport report) {
+        synchronized (LogicServer.class) {
+            if (RECENT.size() == RECENT_REPORTS) {
+                RECENT.removeFirst();
+            }
+            RECENT.addLast(report);
+        }
         tellTracers(report); // its own limit per traced machine: another machine of the same type never hides it
         String key = report.code() + "|" + report.machine();
         long[] last = LAST_REPORT.computeIfAbsent(key, k -> new long[] {Long.MIN_VALUE, 0});
