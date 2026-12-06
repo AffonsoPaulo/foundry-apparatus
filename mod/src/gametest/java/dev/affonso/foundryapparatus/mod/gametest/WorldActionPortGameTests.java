@@ -122,6 +122,34 @@ public final class WorldActionPortGameTests {
         helper.succeed();
     }
 
+    /**
+     * A claim mod that clears the blocks of an explosion set off by someone else (as Open Parties and Claims and FTB
+     * Chunks do) sees the machine's explosion as its owner's: the event carries the owner's fake player.
+     */
+    @GameTest(template = "empty_3x3x3")
+    public static void claimModsSeeTheOwnerBehindAMachinesExplosion(GameTestHelper helper) {
+        BlockPos center = new BlockPos(1, 1, 1);
+        BlockPos dirt = new BlockPos(2, 1, 1);
+        helper.setBlock(dirt, Blocks.DIRT);
+        BlockPos at = helper.absolutePos(center);
+        AtomicBoolean active = new AtomicBoolean(true);
+        java.util.concurrent.atomic.AtomicReference<java.util.UUID> seen = new java.util.concurrent.atomic.AtomicReference<>();
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.level.ExplosionEvent.Detonate e) -> {
+            if (active.get() && e.getExplosion().center().distanceToSqr(at.getCenter()) < 1
+                    && e.getExplosion().getIndirectSourceEntity() instanceof FakePlayer player) {
+                seen.set(player.getUUID());
+                e.getAffectedBlocks().clear(); // as a claim mod protecting the area would
+            }
+        });
+        WorldActionOutcome r = run(host(helper, center, p -> false).world(), "controlled_explosion", at.asLong(),
+                "{\"power\": 3, \"breaks_blocks\": true}");
+        active.set(false);
+        helper.assertTrue(r == WorldActionOutcome.ALLOWED, "allowed, was " + r);
+        helper.assertTrue(OWNER.get().equals(seen.get()), "the explosion is the owner's: " + seen.get());
+        helper.assertBlockPresent(Blocks.DIRT, dirt);
+        helper.succeed();
+    }
+
     /** The blocks of a controller-less structure are the machine's own: logic never breaks them. */
     @GameTest(template = "empty_3x3x3")
     public static void logicNeverBreaksItsOwnStructure(GameTestHelper helper) {

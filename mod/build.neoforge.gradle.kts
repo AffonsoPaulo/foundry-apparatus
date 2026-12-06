@@ -37,6 +37,9 @@ repositories {
         }
     }
     // Ars Nouveau and CraftTweaker (compile-only).
+    maven("https://maven.ftb.dev/releases") { // FTB Chunks and its libraries, GameTest only (spec 003 T040)
+        content { includeGroup("dev.ftb.mods") }
+    }
     maven("https://maven.blamejared.com/") {
         name = "BlameJared"
         content {
@@ -122,6 +125,16 @@ dependencies {
         "gametestRuntimeOnly"("software.bernie.geckolib:geckolib-neoforge-${sc.current.version}:${sc.properties["deps.geckolib"]}") { isTransitive = false }
     }
     "gametestCompileOnly"("com.hollingsworth.ars_nouveau:ars_nouveau-${sc.current.version}:${sc.properties["deps.ars_nouveau"]}") { isTransitive = false }
+    // spec 003 T040: how a claim mod treats machine logic acting as its owner (FTB Chunks, with FTB Library, FTB Teams and Architectury)
+    if ("ftbchunks" in gametestMods) {
+        "gametestRuntimeOnly"("dev.ftb.mods:ftb-chunks-neoforge:${sc.properties["deps.ftbchunks"]}") { isTransitive = false }
+        "gametestRuntimeOnly"("dev.ftb.mods:ftb-library-neoforge:${sc.properties["deps.ftblibrary"]}") { isTransitive = false }
+        "gametestRuntimeOnly"("dev.ftb.mods:ftb-teams-neoforge:${sc.properties["deps.ftbteams"]}") { isTransitive = false }
+        "gametestRuntimeOnly"("maven.modrinth:architectury-api:${sc.properties["deps.architectury"]}") { isTransitive = false }
+    }
+    "gametestCompileOnly"("dev.ftb.mods:ftb-chunks-neoforge:${sc.properties["deps.ftbchunks"]}") { isTransitive = false }
+    "gametestCompileOnly"("dev.ftb.mods:ftb-library-neoforge:${sc.properties["deps.ftblibrary"]}") { isTransitive = false }
+    "gametestCompileOnly"("dev.ftb.mods:ftb-teams-neoforge:${sc.properties["deps.ftbteams"]}") { isTransitive = false }
     if ("kubejs" in gametestMods) { // KubeJS needs Rhino at runtime; its scripts come from src/gametest/kubejs
         "gametestRuntimeOnly"("dev.latvian.mods:kubejs-neoforge:${sc.properties["deps.kubejs"]}") { isTransitive = false }
         "gametestRuntimeOnly"("dev.latvian.mods:rhino:${sc.properties["deps.rhino"]}") { isTransitive = false }

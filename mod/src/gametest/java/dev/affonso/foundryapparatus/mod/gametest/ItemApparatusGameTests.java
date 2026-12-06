@@ -444,6 +444,24 @@ public final class ItemApparatusGameTests {
         long water = ((dev.affonso.foundryapparatus.core.runtime.storage.FluidResourceStorage) reread.storage("tank").orElseThrow()).droplets();
         helper.assertTrue(fe == 300 && hidden == 0, "the stack's saved state has the energy: " + fe + "/" + hidden);
         helper.assertTrue(water == 500 * 81, "and the water: " + water);
+        // off the server thread (as on a client, where a charger's slot checks the item before taking it): a read-only view
+        ItemStack copy = fresh.copy();
+        String[] seen = new String[1];
+        Thread client = new Thread(() -> {
+            var e = copy.getCapability(net.neoforged.neoforge.capabilities.Capabilities.EnergyStorage.ITEM);
+            var f = copy.getCapability(net.neoforged.neoforge.capabilities.Capabilities.FluidHandler.ITEM);
+            seen[0] = e == null || f == null ? "missing" : e.getEnergyStored() + "/" + e.getMaxEnergyStored() + " sim " + e.receiveEnergy(100, true)
+                    + " real " + e.receiveEnergy(100, false) + " water " + f.getFluidInTank(0).getAmount() + " fill "
+                    + f.fill(new net.neoforged.neoforge.fluids.FluidStack(net.minecraft.world.level.material.Fluids.WATER, 100),
+                            net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction.EXECUTE);
+        });
+        client.start();
+        try {
+            client.join(5000);
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+        }
+        helper.assertTrue("300/1000 sim 100 real 0 water 500 fill 0".equals(seen[0]), "a client sees the stack, changing nothing: " + seen[0]);
         helper.succeed();
     }
 }
