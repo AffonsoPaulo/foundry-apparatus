@@ -23,7 +23,15 @@ public final class ScheduledActionQueue {
     public record HolderAnchor(UUID holder, Identifier dimension, UUID itemSessionToken) {
     }
 
-    public record ScheduledAction(String stepId, int remainingTicks, boolean game, int depth, Optional<HolderAnchor> anchor) {
+    /**
+     * @param target the position the firing aimed at ({@code anchor: "target"}), kept so the delayed step acts where its
+     *     trigger pointed; empty when the trigger gave none
+     */
+    public record ScheduledAction(String stepId, int remainingTicks, boolean game, int depth, Optional<HolderAnchor> anchor,
+            java.util.OptionalLong target) {
+        public ScheduledAction(String stepId, int remainingTicks, boolean game, int depth, Optional<HolderAnchor> anchor) {
+            this(stepId, remainingTicks, game, depth, anchor, java.util.OptionalLong.empty());
+        }
     }
 
     /** Steps pending across the server, shared by every queue (the global cap). */
@@ -66,7 +74,8 @@ public final class ScheduledActionQueue {
         List<ScheduledAction> due = new ArrayList<>();
         for (int i = 0; i < entries.size(); i++) {
             ScheduledAction a = entries.get(i);
-            ScheduledAction next = new ScheduledAction(a.stepId(), Math.max(0, a.remainingTicks() - 1), a.game(), a.depth(), a.anchor());
+            ScheduledAction next = new ScheduledAction(a.stepId(), Math.max(0, a.remainingTicks() - 1), a.game(), a.depth(), a.anchor(),
+                    a.target());
             entries.set(i, next);
             // a due step stays queued (and saved) until it actually runs: see remove
             if (next.remainingTicks() == 0) {
@@ -149,6 +158,7 @@ public final class ScheduledActionQueue {
                 anchor.put("session", h.itemSessionToken().toString());
                 m.put("anchor", anchor);
             });
+            a.target().ifPresent(t -> m.put("target", t));
             out.add(m);
         }
         return out;
@@ -184,6 +194,7 @@ public final class ScheduledActionQueue {
                 return Optional.empty();
             }
         }
-        return Optional.of(new ScheduledAction(id, Math.max(0, ticks.intValue()), true, Math.max(0, depth), anchor));
+        java.util.OptionalLong target = m.get("target") instanceof Number t ? java.util.OptionalLong.of(t.longValue()) : java.util.OptionalLong.empty();
+        return Optional.of(new ScheduledAction(id, Math.max(0, ticks.intValue()), true, Math.max(0, depth), anchor, target));
     }
 }

@@ -289,6 +289,33 @@ public final class LogicRuntimeGameTests {
         });
     }
 
+    /**
+     * {@code anchor: "target"} measures from what the trigger pointed at: a diamond block put next to the machine gets an
+     * emerald block on top of it, not on top of the machine.
+     */
+    @GameTest(template = "empty_3x3x3")
+    public static void targetAnchoredActionsActAtTheChangedNeighbour(GameTestHelper helper) {
+        owned(helper);
+        helper.setBlock(POS.east(), Blocks.DIAMOND_BLOCK);
+        helper.runAfterDelay(3, () -> {
+            helper.assertBlockPresent(Blocks.EMERALD_BLOCK, POS.east().above());
+            helper.assertBlockPresent(Blocks.AIR, POS.above());
+            helper.succeed();
+        });
+    }
+
+    /** The target of {@code item_used} is the block the player looks at within reach (no target at all: LogicRuntimeTest). */
+    @GameTest(template = "empty_3x3x3")
+    public static void itemUseAimsAtTheBlockInSight(GameTestHelper helper) {
+        helper.setBlock(POS, Blocks.STONE);
+        var player = helper.makeMockServerPlayerInLevel();
+        BlockPos above = helper.absolutePos(POS.above());
+        player.moveTo(above.getX() + 0.5, above.getY(), above.getZ() + 0.5, 0, 90); // looking straight down
+        BlockPos aimed = LogicServer.aimedBlock(player);
+        helper.assertTrue(helper.absolutePos(POS).equals(aimed), "aims at the stone below, got " + aimed);
+        helper.succeed();
+    }
+
     /** player_interact fires for a click with the matching item only. */
     @GameTest(template = "empty_3x3x3")
     public static void clicksWithTheRightItemFirePlayerInteract(GameTestHelper helper) {

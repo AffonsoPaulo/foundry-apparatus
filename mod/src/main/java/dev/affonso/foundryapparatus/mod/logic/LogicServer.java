@@ -245,21 +245,30 @@ public final class LogicServer {
         return logic != null && runtime != null && runtime.subscribes(logic, "player_interact");
     }
 
-    /** A player used the machine with {@code held} in the hand that clicked. */
-    public static void playerInteract(ApparatusInstance machine, net.minecraft.world.item.ItemStack held, boolean sneaking) {
+    /** A player clicked {@code clicked} (the machine's block, or a cell of a structure) with {@code held} in the hand that clicked. */
+    public static void playerInteract(ApparatusInstance machine, net.minecraft.world.item.ItemStack held, boolean sneaking,
+            net.minecraft.core.BlockPos clicked) {
         MachineLogic logic = BY_MACHINE.get(machine);
         if (logic != null && runtime != null) {
             net.minecraft.world.item.ItemStack copy = held.copy();
-            runtime.playerInteract(logic, matcher -> itemMatches(copy, matcher), sneaking);
+            runtime.playerInteract(logic, matcher -> itemMatches(copy, matcher), sneaking, java.util.OptionalLong.of(clicked.asLong()));
         }
     }
 
-    /** The player started using a held item machine. */
-    public static void itemUsed(ApparatusInstance machine, boolean sneaking) {
+    /** The player started using a held item machine; {@code aimedAt}: the block they were looking at (null: none in reach). */
+    public static void itemUsed(ApparatusInstance machine, boolean sneaking, @Nullable net.minecraft.core.BlockPos aimedAt) {
         MachineLogic logic = BY_MACHINE.get(machine);
         if (logic != null && runtime != null) {
-            runtime.itemUsed(logic, sneaking);
+            runtime.itemUsed(logic, sneaking, aimedAt == null ? java.util.OptionalLong.empty() : java.util.OptionalLong.of(aimedAt.asLong()));
         }
+    }
+
+    /** The block {@code player} is looking at within their block reach, if any (the {@code item_used} target). */
+    @Nullable
+    public static net.minecraft.core.BlockPos aimedBlock(net.minecraft.world.entity.player.Player player) {
+        net.minecraft.world.phys.HitResult hit = player.pick(player.blockInteractionRange(), 1.0f, false);
+        return hit instanceof net.minecraft.world.phys.BlockHitResult block && hit.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK
+                ? block.getBlockPos().immutable() : null;
     }
 
     /** An {@code ItemMatcher}: an item id, {@code #tag}, or {@code {"item"|"tag": ...}}. */

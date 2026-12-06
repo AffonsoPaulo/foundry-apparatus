@@ -250,6 +250,60 @@ placed the last block of a structure that forms by itself.
 Particles, sounds and animations only show on nearby players' screens. If a rule sends the same effect twice in one
 tick, it shows once.
 
+## Where an action happens
+
+An `offset` such as `[0, 1, 0]` counts from the machine and turns with it: `[0, 0, -1]` is always the block in front.
+The `block_at` condition and the actions that touch the world (`place_block`, `break_block`, `transform_block`,
+`drop_item`, `spawn_entity`, `damage_entities`, `apply_effect`, `controlled_explosion`) also take an `anchor` that
+says where the offset starts:
+
+- `"machine"` (the default) and `"holder"` both start at the machine itself: its block, the controller of a
+  structure (or its anchor block when it has no controller), or the player carrying an item machine.
+- `"target"` starts at the block the trigger points at.
+
+| Trigger | Its target |
+| --- | --- |
+| `neighbor_changed` | the neighbouring block that changed |
+| `player_interact` | the block the player clicked (on a structure, the part they clicked) |
+| `item_used` | the block the player is looking at, within reach |
+| `explosion_nearby`, `lightning_struck`, `falling_block_landed` | where it happened |
+
+This rule puts a torch on top of any stone block placed next to the machine:
+
+```json
+{
+  "id": "light_neighbours",
+  "trigger": {
+    "type": "foundry_apparatus:neighbor_changed",
+    "params": {
+      "block": "minecraft:stone"
+    }
+  },
+  "actions": [
+    {
+      "type": "foundry_apparatus:place_block",
+      "params": {
+        "offset": [0, 1, 0],
+        "anchor": "target",
+        "block": {
+          "block": "minecraft:torch"
+        }
+      }
+    }
+  ]
+}
+```
+
+A few rules keep this safe:
+
+- Events a rule raises while it runs (`emit_event`, a variable it changes) and its delayed actions keep the same target,
+  even after the world is saved and loaded again.
+- Other triggers (recipes, intervals, buttons, custom events fired by nothing else...) have no target. A step anchored
+  at the target is then **skipped**, never done at the machine instead, and `/foundry trace` shows it as `no-target`. A
+  `block_at` condition with no target can't be checked, so its rule stops there.
+- The spot, plus the radius of an area, must stay within the server's action radius of the machine (8 blocks by
+  default). A target farther away is refused with [`FA-RT-054`](/docs/errors/fa-rt-054).
+
 ## Server limits
 
 Logic runs inside limits the server owner sets in [`foundry_apparatus-server.toml`](/docs/digging-deeper/configuration):
