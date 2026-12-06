@@ -10,26 +10,84 @@ Foundry Apparatus lets you add **machines** to Minecraft by writing small text f
 
 You describe the machine in a file, the game reads it, and the machine exists. You decide what it is called, what it looks like, what it stores, what it crafts, how its screen looks and how pipes connect to it.
 
-## Who is it for?
+It is made for **modpack authors**. If you can copy a block of text, change a few words and save a file, you can build a machine. You do not need to know Java, you do not need to build a mod, and you do not need any other mod installed. If you already write scripts with [KubeJS](/docs/integrations/kubejs) or [CraftTweaker](/docs/integrations/crafttweaker), you can add and remove machine recipes from your scripts too.
 
-Modpack authors. If you can copy a block of text, change a few words and save a file, you can build a machine. You do not need to know Java, you do not need to build a mod, and you do not need any other mod installed.
+## Getting Started
 
-If you already write scripts with KubeJS or CraftTweaker, you can keep doing that too: those integrations are on the way.
+New here? These pages take you from nothing to a working machine in a few minutes. Read them in order.
+
+<Cards>
+  <Card title="Installation" href="/docs/getting-started/installation" description="Put the mod in your instance and create the folder where your machines live." />
+  <Card title="Your First Machine" href="/docs/getting-started/your-first-machine" description="Build an Iron Smelter with its own screen and recipe. Two small files, no code." />
+  <Card title="The Pack Folder" href="/docs/getting-started/the-pack-folder" description="Where every file goes, how ids work and when /reload is enough." />
+</Cards>
+
+## The Basics
+
+Each part of a machine, in depth.
+
+<Cards>
+  <Card title="Machines" href="/docs/the-basics/machines" description="The machine file: shape, looks, redstone, variables, upgrades and tiers." />
+  <Card title="Multiblocks" href="/docs/the-basics/multiblocks" description="Machines built from many blocks, with or without a controller." />
+  <Card title="Item Machines" href="/docs/the-basics/item-machines" description="Machines that live inside an item and work in your inventory or hand." />
+  <Card title="Storages" href="/docs/the-basics/storages" description="Inventories, tanks and batteries, with directions and filters." />
+  <Card title="Recipes" href="/docs/the-basics/recipes" description="Inputs and outputs, fluids and energy, chances, grid recipes and imports." />
+  <Card title="Screens" href="/docs/the-basics/screens" description="Slots, gauges, the progress arrow, buttons and the player inventory." />
+  <Card title="Sides and Automation" href="/docs/the-basics/sides-and-automation" description="Hoppers, pipes and cables, side configuration, eject and pull." />
+  <Card title="Machine Logic" href="/docs/the-basics/machine-logic" description="Make a machine react to clicks, redstone, the weather and more." />
+</Cards>
+
+## Digging Deeper
+
+For when the basics feel easy.
+
+<Cards>
+  <Card title="Customizing Everything" href="/docs/digging-deeper/customization" description="Every part of a machine you can change, at a glance." />
+  <Card title="Panels and Buttons" href="/docs/digging-deeper/panels-and-buttons" description="Extra panels, windows, buttons and storage colors." />
+  <Card title="Styles, Themes and Colors" href="/docs/digging-deeper/styles-and-themes" description="Sprites, themes, colors, numbers and sounds of a screen." />
+  <Card title="Items and Creative Tabs" href="/docs/digging-deeper/items-and-creative-tabs" description="Descriptions, rarity, name colors and creative tabs of your own." />
+  <Card title="Renaming and Removing" href="/docs/digging-deeper/renaming-and-removing" description="What happens to worlds when you rename or delete content." />
+  <Card title="Commands" href="/docs/digging-deeper/commands" description="Look up ids, check your pack, inspect and trace machines." />
+  <Card title="Configuration" href="/docs/digging-deeper/configuration" description="The startup, server and client settings files." />
+  <Card title="Extending Foundry" href="/docs/digging-deeper/extending-foundry" description="For mod developers: add resource types, conditions and actions." />
+</Cards>
+
+## Integrations
+
+Every integration is optional and turns on by itself when its mod is installed.
+
+<Cards>
+  <Card title="JEI" href="/docs/integrations/jei" description="A recipe category per machine, and a + button that fills it." />
+  <Card title="EMI" href="/docs/integrations/emi" description="The same categories in EMI, with the machine as workstation." />
+  <Card title="Jade" href="/docs/integrations/jade" description="Machine state, progress and your variables when you look at it." />
+  <Card title="KubeJS" href="/docs/integrations/kubejs" description="Add, override and remove machine recipes from scripts." />
+  <Card title="CraftTweaker" href="/docs/integrations/crafttweaker" description="Add and remove machine recipes from scripts." />
+  <Card title="Mekanism" href="/docs/integrations/mekanism" description="Chemical tanks, Mekanism tubes and chemicals in recipes." />
+  <Card title="Ars Nouveau" href="/docs/integrations/ars-nouveau" description="Source storages fed by jars and relays, and Source in recipes." />
+</Cards>
+
+## Reference and help
+
+<Cards>
+  <Card title="Reference" href="/docs/reference/machine-schema" description="Every field of every file, generated straight from the official schemas." />
+  <Card title="Error Codes" href="/docs/errors" description="Every message the mod can show you, why it happens and how to fix it." />
+  <Card title="Upgrade Guide" href="/docs/upgrade-guide" description="What to change in your files when you update the mod." />
+</Cards>
+
+## I want to...
+
+- **Build my very first machine:** follow [Your First Machine](/docs/getting-started/your-first-machine).
+- **Make a furnace that uses energy:** add an energy storage ([Storages](/docs/the-basics/storages#fluid-energy-and-experience-storages)), then an energy input to the recipe ([Fluids and energy](/docs/the-basics/recipes#fluids-and-energy)).
+- **Let pipes and hoppers connect:** read [Sides and Automation](/docs/the-basics/sides-and-automation), and [Automatic eject and pull](/docs/the-basics/sides-and-automation#automatic-eject-and-pull) to push results out by itself.
+- **Build a multiblock:** start with [A first multiblock](/docs/the-basics/multiblocks#a-first-multiblock).
+- **Turn every furnace recipe into a machine recipe:** see [Importing a whole recipe type](/docs/the-basics/recipes#importing-a-whole-recipe-type).
+- **Add a recipe with KubeJS:** see [Adding a recipe](/docs/integrations/kubejs#adding-a-recipe), or the [CraftTweaker](/docs/integrations/crafttweaker#adding-a-recipe) version.
+- **Make machines faster with upgrades:** see [Upgrades](/docs/the-basics/machines#upgrades).
+- **Fix an error code like `FA-SCH-004`:** look it up in [Error Codes](/docs/errors).
+- **Find the exact name of a field:** search the [Reference](/docs/reference/machine-schema).
 
 ## How this documentation is organized
 
-The menu on the left is in learning order. Read it from top to bottom the first time:
-
-- **Getting Started** takes you from nothing to a working machine in a few minutes. Start with [Installation](/docs/getting-started/installation), then build [Your First Machine](/docs/getting-started/your-first-machine).
-- **The Basics** explains each part of a machine in depth: [machines](/docs/the-basics/machines), [storages](/docs/the-basics/storages), [recipes](/docs/the-basics/recipes), [screens](/docs/the-basics/screens) and [sides](/docs/the-basics/sides-and-automation).
-- **Digging Deeper** covers what you need once the basics feel easy, such as [panels and buttons](/docs/digging-deeper/panels-and-buttons) and [commands](/docs/digging-deeper/commands).
-- **Reference** lists every field of every file, generated straight from the official [schemas](/docs/reference/machine-schema), so it is always correct.
-- **Error Codes** explains every message the mod can show you. When something goes wrong, the message has a code like `FA-SCH-004`; its page in [Error Codes](/docs/errors) tells you why it happened and how to fix it.
-
-When you update the mod, the [Upgrade Guide](/docs/upgrade-guide) tells you what to change in your files.
-
-New guides are added with every release, and each page shows the version that introduced what it describes.
-
-## Next steps
+The menu on the left is in learning order, so the first time, read it from top to bottom. Each page shows the version that introduced what it describes, and new guides are added with every release.
 
 Ready? Head to [Installation](/docs/getting-started/installation). It takes two minutes.
