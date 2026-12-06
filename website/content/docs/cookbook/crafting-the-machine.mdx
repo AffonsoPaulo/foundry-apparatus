@@ -1,0 +1,98 @@
+---
+title: Craft the Machine Itself
+description: Acquisition recipes, the crafting table recipes that let survival players make your machines, tools and upgrades.
+since: 0.1.0
+---
+
+A machine players can't get is a machine nobody uses in survival. An **acquisition recipe** is a normal crafting table recipe that makes something from your pack: the machine's item, an [assembly tool](/docs/the-basics/multiblocks#requiring-an-assembly-tool) or an [upgrade](/docs/the-basics/machines#upgrades). It lives in `foundry_apparatus/recipes/` like machine recipes.
+
+## Shaped: the position matters
+
+This one crafts the Iron Smelter from eight iron ingots around a furnace:
+
+```json title="foundry_apparatus/recipes/iron_smelter.json"
+{
+  "schema_version": 1,
+  "id": "mypack:iron_smelter",
+  "type": "foundry_apparatus:crafting_shaped",
+  "pattern": [
+    "III",
+    "IFI",
+    "III"
+  ],
+  "key": {
+    "I": {
+      "id": "minecraft:iron_ingot"
+    },
+    "F": {
+      "id": "minecraft:furnace"
+    }
+  },
+  "result": {
+    "id": "mypack:iron_smelter"
+  }
+}
+```
+
+- `pattern` draws the crafting grid, one string per row, at most 3 × 3. A space is an empty slot.
+- `key` says what each letter is: an item `id` or a `tag`.
+- `result` is the item made: its `id`, and optionally a `count` (1 to 99) and data `components`.
+
+## Shapeless: any position
+
+This one crafts the same machine from a furnace and a block of iron, anywhere in the grid:
+
+```json title="foundry_apparatus/recipes/iron_smelter_shapeless.json"
+{
+  "schema_version": 1,
+  "id": "mypack:iron_smelter_shapeless",
+  "type": "foundry_apparatus:crafting_shapeless",
+  "ingredients": [
+    {
+      "id": "minecraft:furnace"
+    },
+    {
+      "id": "minecraft:iron_block"
+    }
+  ],
+  "result": {
+    "id": "mypack:iron_smelter"
+  }
+}
+```
+
+`ingredients` lists one entry per grid slot used, from 1 to 9.
+
+## Assembly tools need one
+
+A multiblock that requires an assembly tool from your pack can only be formed if players can get the tool. When nothing in the pack crafts it, the report warns with [`FA-PF-005`](/docs/errors/fa-pf-005). The official example pack crafts its Assembly Wrench like this:
+
+```json title="foundry_apparatus/recipes/assembly_wrench.json"
+{
+  "schema_version": 1,
+  "id": "example:assembly_wrench",
+  "type": "foundry_apparatus:crafting_shaped",
+  "pattern": [
+    " I ",
+    " SI",
+    "S  "
+  ],
+  "key": {
+    "I": {
+      "id": "minecraft:iron_ingot"
+    },
+    "S": {
+      "id": "minecraft:stick"
+    }
+  },
+  "result": {
+    "id": "example:assembly_wrench"
+  }
+}
+```
+
+## From scripts
+
+The [KubeJS](/docs/integrations/kubejs) and [CraftTweaker](/docs/integrations/crafttweaker) integrations cover machine recipes. Write acquisition recipes as files, as above.
+
+Every field is listed in the [recipe reference](/docs/reference/recipe-schema).

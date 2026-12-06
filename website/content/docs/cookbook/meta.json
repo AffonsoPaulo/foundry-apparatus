@@ -1,0 +1,12 @@
+{
+  "title": "Cookbook",
+  "pages": [
+    "adding-a-recipe",
+    "replacing-a-recipe",
+    "removing-a-recipe",
+    "mekanism-chemical-recipe",
+    "ars-nouveau-source-recipe",
+    "crafting-the-machine",
+    "example-pack"
+  ]
+}

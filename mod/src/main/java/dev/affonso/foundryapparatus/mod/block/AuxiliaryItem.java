@@ -8,6 +8,11 @@ import net.minecraft.world.item.ItemStack;
 /** An auxiliary item (assembly tool, upgrade) registered from its JSON definition; its role arrives with spec 002 US2/US5. */
 public final class AuxiliaryItem extends Item {
 
+    @Override
+    public String getCreatorModId(net.minecraft.world.item.ItemStack stack) {
+        return dev.affonso.foundryapparatus.mod.item.CreatorAttribution.creatorModId(stack);
+    }
+
     private final String displayName;
     private final dev.affonso.foundryapparatus.core.model.ItemPresentation presentation;
     private final java.util.Optional<dev.affonso.foundryapparatus.core.model.AuxiliaryDefinitions.UpgradeModifierSpec> upgrade;

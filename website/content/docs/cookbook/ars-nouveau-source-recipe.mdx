@@ -1,0 +1,203 @@
+---
+title: A Recipe with Ars Nouveau Source
+description: A machine recipe that takes items, water and Ars Nouveau Source together and makes an amethyst shard.
+since: 0.1.0
+---
+
+<Callout type="warn">
+  This recipe needs [Ars Nouveau](/docs/integrations/ars-nouveau) installed. Without it, Source storages and recipes that use Source are switched off and the report shows [`FA-COMPAT-001`](/docs/errors/fa-compat-001).
+</Callout>
+
+A **Source Infuser** takes two lapis lazuli, 250 mB of water and 200 Source, and makes an amethyst shard in 3 seconds.
+
+## The machine
+
+One storage per resource: an item slot for the lapis, a fluid tank for the water, a Source storage and an item slot for the result.
+
+```json title="foundry_apparatus/machines/source_infuser.json"
+{
+  "schema_version": 1,
+  "id": "mypack:source_infuser",
+  "display_name": "Source Infuser",
+  "load_conditions": [
+    {
+      "type": "mod_loaded",
+      "mod": "ars_nouveau"
+    }
+  ],
+  "carrier": {
+    "type": "single_block"
+  },
+  "storages": [
+    {
+      "id": "input",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "in"
+    },
+    {
+      "id": "water",
+      "resource_type": "foundry_apparatus:fluid",
+      "capacity": 4000,
+      "direction": "in"
+    },
+    {
+      "id": "source",
+      "resource_type": "foundry_apparatus:source",
+      "capacity": 5000,
+      "direction": "in"
+    },
+    {
+      "id": "output",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "out"
+    }
+  ]
+}
+```
+
+The `load_conditions` keep the machine out of the game, and out of the report, when Ars Nouveau is not installed. Because the `source` storage takes Source in, filled Source jars placed near the machine feed it by themselves.
+
+## The recipe
+
+A Source input has the type `foundry_apparatus:source`, the id `foundry_apparatus:source` (there is only one kind of Source) and an amount in Source, the unit Ars Nouveau's jars show.
+
+<Tabs items={['JSON', 'KubeJS', 'CraftTweaker']} groupId="recipe-language" persist>
+<Tab value="JSON">
+
+```json title="foundry_apparatus/recipes/infuse_amethyst.json"
+{
+  "schema_version": 1,
+  "id": "mypack:infuse_amethyst",
+  "type": "foundry_apparatus:machine_recipe",
+  "load_conditions": [
+    {
+      "type": "mod_loaded",
+      "mod": "ars_nouveau"
+    }
+  ],
+  "machines": [
+    "mypack:source_infuser"
+  ],
+  "duration": 60,
+  "inputs": [
+    {
+      "type": "foundry_apparatus:item",
+      "id": "minecraft:lapis_lazuli",
+      "amount": 2
+    },
+    {
+      "type": "foundry_apparatus:fluid",
+      "id": "minecraft:water",
+      "amount": 250,
+      "storage": "water"
+    },
+    {
+      "type": "foundry_apparatus:source",
+      "id": "foundry_apparatus:source",
+      "amount": 200,
+      "storage": "source"
+    }
+  ],
+  "outputs": [
+    {
+      "type": "foundry_apparatus:item",
+      "id": "minecraft:amethyst_shard",
+      "amount": 1
+    }
+  ]
+}
+```
+
+</Tab>
+<Tab value="KubeJS">
+
+```js title="kubejs/server_scripts/infuse_amethyst.js"
+ServerEvents.recipes(event => {
+  event.recipes.foundry_apparatus.machine_recipe({
+    schema_version: 1,
+    machines: [
+      'mypack:source_infuser'
+    ],
+    duration: 60,
+    inputs: [
+      {
+        type: 'foundry_apparatus:item',
+        id: 'minecraft:lapis_lazuli',
+        amount: 2
+      },
+      {
+        type: 'foundry_apparatus:fluid',
+        id: 'minecraft:water',
+        amount: 250,
+        storage: 'water'
+      },
+      {
+        type: 'foundry_apparatus:source',
+        id: 'foundry_apparatus:source',
+        amount: 200,
+        storage: 'source'
+      }
+    ],
+    outputs: [
+      {
+        type: 'foundry_apparatus:item',
+        id: 'minecraft:amethyst_shard',
+        amount: 1
+      }
+    ]
+  }).id('mypack:infuse_amethyst')
+})
+```
+
+</Tab>
+<Tab value="CraftTweaker">
+
+```zenscript title="scripts/infuse_amethyst.zs"
+<recipetype:foundry_apparatus:machine_recipe>.addJsonRecipe("infuse_amethyst", {
+    schema_version: 1,
+    machines: [
+        "mypack:source_infuser"
+    ],
+    duration: 60,
+    inputs: [
+        {
+            type: "foundry_apparatus:item",
+            id: "minecraft:lapis_lazuli",
+            amount: 2
+        },
+        {
+            type: "foundry_apparatus:fluid",
+            id: "minecraft:water",
+            amount: 250,
+            storage: "water"
+        },
+        {
+            type: "foundry_apparatus:source",
+            id: "foundry_apparatus:source",
+            amount: 200,
+            storage: "source"
+        }
+    ],
+    outputs: [
+        {
+            type: "foundry_apparatus:item",
+            id: "minecraft:amethyst_shard",
+            amount: 1
+        }
+    ]
+});
+```
+
+CraftTweaker names this recipe `crafttweaker:infuse_amethyst`.
+
+</Tab>
+</Tabs>
+
+The script versions leave `load_conditions` out: use them in packs that always ship Ars Nouveau.
+
+## Going further
+
+- How jars and relays move Source, and the server settings that tune it: [Ars Nouveau](/docs/integrations/ars-nouveau).
+- Chance outputs, priorities and conditions work as in any other [recipe](/docs/the-basics/recipes).

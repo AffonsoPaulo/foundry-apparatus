@@ -68,6 +68,13 @@ your content is credited as **My Pack · Foundry Apparatus** everywhere a game s
 
 Without `pack.json`, or without a `name`, your content is credited to **Foundry Apparatus**.
 
+Recipe viewers are a bit different, because they can only show the name of a real mod:
+
+- [JEI](/docs/integrations/jei) shows **Foundry Apparatus** as the mod of your items, with or without a name. When you
+  turn the credit off (below), it shows your namespace instead, as it would without Foundry.
+- [EMI](/docs/integrations/emi) always shows your namespace, capitalized (`mypack` becomes **Mypack**): it has no way for
+  another mod to change that line.
+
 To change the text, or to turn the credit off, use `attribution`:
 
 ```json

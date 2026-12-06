@@ -81,6 +81,9 @@ public final class MultiblockWorlds {
         if (queue == null) {
             return;
         }
+        java.util.Set<Long> chunks = new java.util.TreeSet<>();
+        queue.forEach(p -> chunks.add(dev.affonso.foundryapparatus.core.multiblock.BlockPosKey.chunkOf(p)));
+        chunks.forEach(chunk -> sendCells(level, chunk));
         for (long p : queue) {
             BlockPos pos = BlockPos.of(p);
             if (!level.isLoaded(pos)) {
@@ -92,6 +95,24 @@ public final class MultiblockWorlds {
                 level.updateNeighborsAt(pos, block);
             }
         }
+    }
+
+    /** The formed-structure blocks of one chunk, to every player who has that chunk. */
+    private static void sendCells(ServerLevel level, long chunk) {
+        MultiblockCells.Payload payload = new MultiblockCells.Payload(chunk, of(level).formedPositionsIn(chunk));
+        for (net.minecraft.server.level.ServerPlayer player : level.getChunkSource().chunkMap.getPlayers(new net.minecraft.world.level.ChunkPos(chunk), false)) {
+            dev.affonso.foundryapparatus.platform.PlatformServices.get().sendToPlayer(player, payload);
+        }
+    }
+
+    /** A chunk reached a player: its formed-structure blocks follow (nothing is sent for a chunk without any). */
+    public static void onChunkSent(net.minecraft.server.level.ServerPlayer player, net.minecraft.world.level.ChunkPos chunk) {
+        existing(player.serverLevel()).ifPresent(manager -> {
+            long[] cells = manager.formedPositionsIn(chunk.toLong());
+            if (cells.length > 0) {
+                dev.affonso.foundryapparatus.platform.PlatformServices.get().sendToPlayer(player, new MultiblockCells.Payload(chunk.toLong(), cells));
+            }
+        });
     }
 
     private static synchronized Optional<MultiblockManager> existing(ServerLevel level) {

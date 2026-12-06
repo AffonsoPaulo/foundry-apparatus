@@ -18,13 +18,56 @@ the ones JEI shows.
   in it, one after the other.
 - **Everything else as text** under the slots: energy, experience and any type an addon adds (Mekanism chemicals, Ars
   Nouveau Source). Each line says whether the recipe uses or produces it; a per-tick input shows its rate and its
-  total for the whole recipe, such as `Uses 20 FE/tick (1,600 FE)`.
+  total for the whole recipe, such as `Uses 20 FE/tick (1,600 FE)`. An addon type is named the way its mod names it.
 - **Tooltips** tell what the slot alone can't: the exact amount when it is larger than a stack, the chance of an
   output, a per-tick rate, an input that is kept or only loses durability, and which outputs come from the same
   group.
 - **The duration**, in seconds, on the last line.
+- **Foundry Apparatus as the mod** of your pack's items, where JEI shows which mod something comes from, instead of your
+  namespace. JEI can only show a real mod's name, so it doesn't use your pack's name; see
+  [who gets the credit](/docs/getting-started/the-pack-folder#naming-your-pack-packjson).
 
 Disabled recipes (`"enabled": false`) never show up, and neither do recipes of machines that failed to load.
+
+## Changing the layout
+
+The layout above is only the default. Add `recipe_viewer` to a [machine](/docs/the-basics/machines) to arrange its
+recipes your way; JEI and EMI both follow it. Every field is optional:
+
+```json title="foundry_apparatus/machines/press.json"
+{
+    "recipe_viewer": {
+        "input_columns": 1,
+        "output_columns": 1,
+        "flow": "vertical",
+        "arrow": "mypack:viewer/press_arrow",
+        "background": {
+            "texture": "mypack:gui/viewer/press",
+            "width": 120,
+            "height": 80
+        },
+        "as_text": ["foundry_apparatus:fluid"]
+    }
+}
+```
+
+| Field | What it does | Default |
+| --- | --- | --- |
+| `input_columns`, `output_columns` | How many slots go in one row, from 1 to 9. | `3`, `2` |
+| `flow` | `horizontal`: inputs, arrow, outputs from left to right. `vertical`: from top to bottom, the arrow pointing down. | `horizontal` |
+| `arrow` | `"none"` hides it. A sprite id (`assets/mypack/textures/gui/sprites/viewer/press_arrow.png`) replaces it at 24×16; `{ "sprite": "...", "width": 22, "height": 15 }` sets its size too. | the furnace arrow |
+| `background` | A texture (`assets/mypack/textures/gui/viewer/press.png`) drawn from the top-left corner. The recipe is at least as big as `width` × `height`. | none |
+| `inputs_at`, `outputs_at`, `arrow_at`, `text_at` | `{ "x": 4, "y": 6 }`: put that part exactly there, instead of where the layout would. | computed |
+| `as_text` | Resource types drawn as text lines even though JEI could draw a slot, such as `foundry_apparatus:fluid`. | none |
+| `min_width` | The narrowest the recipe is drawn. | `120` |
+
+A resource shown as text can't be looked up or clicked in JEI, and the "+" button doesn't mark it as missing. Keep
+`as_text` for things players don't need to search for; it only takes `foundry_apparatus:item` and
+`foundry_apparatus:fluid`, since everything else is already text. The recipe gets wider when a text line needs it.
+
+The layout is read at startup, like the machine's [display name](/docs/the-basics/machines), so changing it needs a
+restart. It is purely visual: each player's game draws it from its own copy of the pack, and a server doesn't check
+that the copies agree.
 
 ## The "+" button
 

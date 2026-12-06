@@ -56,6 +56,10 @@ class PackIdentityTest {
         PackIdentity off = new PackIdentity(java.util.Optional.of("My Pack"), java.util.Optional.empty(), List.of("mypack"), false,
                 PackIdentity.DEFAULT_FORMAT, true);
         assertEquals("My Pack", off.credit("mypack"));
+        assertEquals("mypack", off.creatorModId("mypack"), "named, attribution off: viewers keep the namespace");
+        assertEquals("foundry_apparatus", off.creatorModId("other"));
+        assertEquals("foundry_apparatus", named.creatorModId("mypack"), "viewers show the mod's name for pack content");
+        assertEquals("foundry_apparatus", none.creatorModId("mypack"));
         assertEquals("Foundry Apparatus", off.credit("other"), "a namespace the pack does not list stays credited to the mod");
         assertFalse(off.tooltipLine("mypack"), "attribution off drops the tooltip line");
 

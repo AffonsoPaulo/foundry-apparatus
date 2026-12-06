@@ -16,9 +16,13 @@ Nothing needs to be written.
   it. Chances show on the output itself.
 - **Everything else as text** under the slots (energy, experience, addon types), each saying whether the recipe uses
   or produces it, with the per-tick rate where there is one; then the duration in seconds. The arrow fills over the
-  recipe's duration.
+  recipe's duration. A machine's [`recipe_viewer`](/docs/integrations/jei#changing-the-layout) changes this layout
+  in EMI too; a custom or downward arrow doesn't fill.
 - **Tooltips** for per-tick rates, inputs that are kept or only lose durability, and outputs that come from the same
   group.
+- **Your namespace as the mod** of your items, capitalized (`mypack` shows as **Mypack**). EMI reads the mod's name
+  from the item's id and gives other mods no way to change it, so neither your pack's name nor Foundry Apparatus
+  appears there.
 
 ## The "+" button
 

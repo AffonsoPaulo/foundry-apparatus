@@ -1,0 +1,77 @@
+---
+title: Remove a Recipe
+description: Take a machine recipe out of the game, whether it comes from your pack folder, a datapack or a script.
+since: 0.1.0
+---
+
+To stop the Iron Smelter from smelting raw iron, remove `mypack:smelt_iron`. Every way below works by the recipe's **id**: find it with `/foundry recipes mypack:iron_smelter`, which lists each recipe of the machine with where it comes from.
+
+<Tabs items={['JSON', 'KubeJS', 'CraftTweaker']} groupId="recipe-language" persist>
+<Tab value="JSON">
+
+For a recipe in your own pack folder, delete its file, or keep the file and switch the recipe off with `"enabled": false`:
+
+```json title="foundry_apparatus/recipes/smelt_iron.json"
+{
+  "schema_version": 1,
+  "id": "mypack:smelt_iron",
+  "type": "foundry_apparatus:machine_recipe",
+  "enabled": false,
+  "machines": [
+    "mypack:iron_smelter"
+  ],
+  "duration": 100,
+  "inputs": [
+    {
+      "type": "foundry_apparatus:item",
+      "id": "minecraft:raw_iron",
+      "amount": 1
+    }
+  ],
+  "outputs": [
+    {
+      "type": "foundry_apparatus:item",
+      "id": "minecraft:iron_ingot",
+      "amount": 1
+    }
+  ]
+}
+```
+
+`enabled` is handy while testing: flip it back to `true` and `/reload` to bring the recipe back.
+
+</Tab>
+<Tab value="KubeJS">
+
+```js title="kubejs/server_scripts/remove_recipes.js"
+ServerEvents.recipes(event => {
+  event.remove({ id: 'mypack:smelt_iron' })
+})
+```
+
+This removes the recipe wherever it comes from: your pack folder, a datapack or another script. Removing by `output` doesn't find machine recipes yet, so always remove them by id.
+
+</Tab>
+<Tab value="CraftTweaker">
+
+```zenscript title="scripts/remove_recipes.zs"
+<recipetype:foundry_apparatus:machine_recipe>.removeByName("mypack:smelt_iron");
+```
+
+This removes the recipe wherever it comes from: your pack folder, a datapack or another script.
+
+</Tab>
+</Tabs>
+
+Run `/reload`, then check with `/foundry recipes mypack:iron_smelter` that the recipe is gone.
+
+## Recipes you don't own
+
+When the recipe is not in your pack folder, such as one a datapack adds in `data/<namespace>/recipe/`, you don't need to touch the datapack: remove it from a script, with the KubeJS or CraftTweaker tab above and that recipe's id. A datapack recipe's id comes from where its file is, so `data/mypack/recipe/smelt_copper.json` is `mypack:smelt_copper` (see [Recipes from datapacks](/docs/the-basics/recipes#recipes-from-datapacks)).
+
+Recipes made by an [import](/docs/the-basics/recipes#importing-a-whole-recipe-type) are easier to leave out at the source: add their source recipe ids to the import's `exclude` list.
+
+## Related
+
+- To change a recipe instead of removing it, see [Replace a Recipe](/docs/cookbook/replacing-a-recipe).
+- To remove a whole machine or other content safely from existing worlds, see [Renaming and Removing](/docs/digging-deeper/renaming-and-removing).

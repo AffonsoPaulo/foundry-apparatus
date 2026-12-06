@@ -31,6 +31,16 @@ public record PackIdentity(Optional<String> name, Optional<String> author, List<
     }
 
     /**
+     * The mod id reported as the creator of the pack's items ({@code Item#getCreatorModId}), which JEI and others turn into
+     * a mod name. A viewer can only show a real mod's name, not the credit text, so this is {@code foundry_apparatus}
+     * (shown as "Foundry Apparatus"), matching {@link #credit} except where the credit is the pack's name alone (the author
+     * named the pack and turned attribution off): there the namespace is kept, as it would be without Foundry.
+     */
+    public String creatorModId(String namespace) {
+        return covers(namespace) && !attribution && name.isPresent() ? namespace : "foundry_apparatus";
+    }
+
+    /**
      * The credit shown for content of {@code namespace}: {@code "<name> · Foundry Apparatus"} by default, the name alone
      * with attribution off, and {@code "Foundry Apparatus"} without a name or for a namespace the pack does not cover.
      */

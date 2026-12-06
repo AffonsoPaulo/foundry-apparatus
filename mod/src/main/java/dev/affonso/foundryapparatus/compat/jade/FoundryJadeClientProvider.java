@@ -27,13 +27,35 @@ enum FoundryJadeClientProvider implements IBlockComponentProvider {
         HudInspectionSnapshot.decode(accessor.getServerData().getByteArray(FoundryJadeServerProvider.KEY)).ifPresent(s -> draw(tooltip, s));
     }
 
-    private static void draw(ITooltip tooltip, HudInspectionSnapshot s) {
-        Component state = Component.translatable("gui.foundry_apparatus.state." + s.state().toLowerCase(Locale.ROOT));
-        if (s.totalDurationTicks() > 0 && s.state().equals("RUNNING")) {
-            state = Component.translatable("foundry_apparatus.hud.state_progress", state, (int) (100L * s.progressTicks() / s.totalDurationTicks()));
+    /**
+     * After every provider ran: when the machine's {@code inspection} picks its storages, Jade's own item, fluid and
+     * energy lines give way to that list.
+     */
+    static void onTooltipCollected(snownee.jade.api.ui.IBoxElement root, snownee.jade.api.Accessor<?> accessor) {
+        if (!(accessor instanceof BlockAccessor block) || !block.getServerData().contains(FoundryJadeServerProvider.KEY)) {
+            return;
         }
-        tooltip.add(state);
-        if (!s.reasonCode().equals("NONE")) {
+        HudInspectionSnapshot.decode(block.getServerData().getByteArray(FoundryJadeServerProvider.KEY))
+                .filter(s -> s.parts().replaceHostStorages())
+                .ifPresent(s -> {
+                    root.getTooltip().remove(snownee.jade.api.JadeIds.UNIVERSAL_ITEM_STORAGE);
+                    root.getTooltip().remove(snownee.jade.api.JadeIds.UNIVERSAL_FLUID_STORAGE);
+                    root.getTooltip().remove(snownee.jade.api.JadeIds.UNIVERSAL_ENERGY_STORAGE);
+                });
+    }
+
+    private static void draw(ITooltip tooltip, HudInspectionSnapshot s) {
+        HudInspectionSnapshot.Parts parts = s.parts();
+        Component state = Component.translatable("gui.foundry_apparatus.state." + s.state().toLowerCase(Locale.ROOT));
+        int percent = s.totalDurationTicks() > 0 && s.state().equals("RUNNING") ? (int) (100L * s.progressTicks() / s.totalDurationTicks()) : -1;
+        if (parts.state() && parts.progress() && percent >= 0) {
+            tooltip.add(Component.translatable("foundry_apparatus.hud.state_progress", state, percent));
+        } else if (parts.state()) {
+            tooltip.add(state);
+        } else if (parts.progress() && percent >= 0) {
+            tooltip.add(Component.translatable("foundry_apparatus.hud.progress", percent));
+        }
+        if (parts.reason() && !s.reasonCode().equals("NONE")) {
             String code = s.reasonCode().toLowerCase(Locale.ROOT);
             tooltip.add(Component.translatableWithFallback("gui.foundry_apparatus.reason." + code, code.replace('_', ' '))
                     .withStyle(ChatFormatting.GRAY));
@@ -46,6 +68,25 @@ enum FoundryJadeClientProvider implements IBlockComponentProvider {
         }
         for (HudInspectionSnapshot.Variable v : s.variables()) {
             tooltip.add(Component.translatable("foundry_apparatus.hud.variable", v.name(), v.value()));
+        }
+        if (!s.sharedWith().isEmpty()) {
+            // the same machine twice reads "Shared Press ×2", in first-seen order
+            java.util.Map<dev.affonso.foundryapparatus.core.api.Identifier, Integer> counts = new java.util.LinkedHashMap<>();
+            s.sharedWith().forEach(id -> counts.merge(id, 1, Integer::sum));
+            Component names = Component.empty();
+            boolean first = true;
+            for (var e : counts.entrySet()) {
+                if (!first) {
+                    names = names.copy().append(", ");
+                }
+                first = false;
+                Component name = Component.translatable("block." + e.getKey().namespace() + "." + e.getKey().path());
+                names = names.copy().append(e.getValue() > 1 ? Component.translatable("foundry_apparatus.hud.shared_count", name, e.getValue()) : name);
+            }
+            tooltip.add(Component.translatable("foundry_apparatus.hud.shared_with", names).withStyle(ChatFormatting.GRAY));
+        }
+        for (HudInspectionSnapshot.Line l : s.lines()) {
+            tooltip.add(l.translate() ? Component.translatable(l.text(), l.args().toArray()) : Component.literal(l.text()));
         }
     }
 }

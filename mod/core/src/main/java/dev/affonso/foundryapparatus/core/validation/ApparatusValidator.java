@@ -53,8 +53,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalDouble;
-import java.util.OptionalInt;
 import java.util.OptionalLong;
+import java.util.OptionalInt;
 import java.util.Set;
 
 /**
@@ -93,7 +93,7 @@ public final class ApparatusValidator {
         }
         Optional<DefinitionReader.HeaderParts> parts = reader.header(r);
         r.allow("previous_ids", "display_name", "tooltip", "rarity", "name_color", "carrier", "storages", "on_break", "variables", "gui", "logic",
-                "logic_refs", "visual", "upgrades", "processing", "tier", "interaction");
+                "logic_refs", "visual", "upgrades", "processing", "tier", "interaction", "inspection", "recipe_viewer");
         List<IdentityValidator.PreviousId> previous = List.of();
         if (parts.isPresent()) {
             identity.checkDeclaration(parts.get().id(), root, relativePath);
@@ -163,6 +163,15 @@ public final class ApparatusValidator {
         }
         ProcessingRules processing = processing(r);
         InteractionRules interaction = interaction(r, carrier);
+        dev.affonso.foundryapparatus.core.model.InspectionRules inspection = inspection(r, storages, variables);
+        dev.affonso.foundryapparatus.core.model.ViewerLayoutRules viewerLayout = recipeViewer(r);
+        if (r.has("inspection") && carrier.isPresent() && carrier.get() instanceof ItemCarrier) {
+            r.domain("inspection", "'inspection'", "an item machine is never placed, so Jade never shows it: 'inspection' has no effect");
+        }
+        if (r.raw("inspection").filter(v -> v instanceof JsonObject o && o.members().containsKey("shared_walls")).isPresent() && carrier.isPresent()
+                && !(carrier.get() instanceof CarrierDefinition.MultiblockCarrier mb && mb.wallSharing())) {
+            r.domain("inspection", "'shared_walls'", "only a multiblock with 'wall_sharing' has shared walls: 'shared_walls' has no effect");
+        }
         if (carrier.isPresent() && !processing.redstone().equals(ProcessingRules.RedstoneControl.DEFAULT)
                 && (carrier.get() instanceof ItemCarrier || carrier.get() instanceof CarrierDefinition.MultiblockCarrier mb
                         && mb.mode() == CarrierDefinition.FormationMode.CONTROLLERLESS)) {
@@ -197,8 +206,200 @@ public final class ApparatusValidator {
         String digest = StartupDigest.machine(header.get().id(), previousIds, displayName.get(), carrier.get(), storages,
                 onBreak, visual, presentation);
         ApparatusDefinition definition = new ApparatusDefinition(header.get(), previousIds, displayName.get(), carrier.get(),
-                storages, onBreak, variables, guiRef, inlineGui, logic, logicRefs, visual, upgrades, processing, presentation, interaction, digest);
+                storages, onBreak, variables, guiRef, inlineGui, logic, logicRefs, visual, upgrades, processing, presentation, interaction, inspection, viewerLayout, digest);
         return Optional.of(new Parsed<>(definition, new IdentityValidator.IdentityEntry(header.get().id(), previous)));
+    }
+
+    /**
+     * {@code inspection}: what Jade shows for this machine. A profile name ({@code full}, the default, {@code compact},
+     * {@code minimal}, {@code hidden}) or an object: {@code state}, {@code reason}, {@code progress} (booleans),
+     * {@code storages} and {@code variables} (true for the default, false for none, or a list of ids in display order) and
+     * {@code lines} (at most 4: {@code text}, or {@code translate} with the variables of {@code with}).
+     */
+    private dev.affonso.foundryapparatus.core.model.InspectionRules inspection(ObjectReader r, List<StorageSlotSpec> storages,
+            List<VariableDefinition> variables) {
+        Optional<JsonValue> raw = r.raw("inspection");
+        if (raw.isEmpty()) {
+            return dev.affonso.foundryapparatus.core.model.InspectionRules.FULL;
+        }
+        if (raw.get() instanceof JsonValue.JsonString s) {
+            return switch (s.value()) {
+                case "full" -> dev.affonso.foundryapparatus.core.model.InspectionRules.FULL;
+                case "compact" -> dev.affonso.foundryapparatus.core.model.InspectionRules.COMPACT;
+                case "minimal" -> dev.affonso.foundryapparatus.core.model.InspectionRules.MINIMAL;
+                case "hidden" -> dev.affonso.foundryapparatus.core.model.InspectionRules.HIDDEN;
+                default -> {
+                    r.domain("inspection", "'" + s.value() + "'", "the inspection profiles are 'full', 'compact', 'minimal' and 'hidden'");
+                    yield dev.affonso.foundryapparatus.core.model.InspectionRules.FULL;
+                }
+            };
+        }
+        Optional<JsonObject> object = r.object("inspection", false);
+        if (object.isEmpty()) {
+            return dev.affonso.foundryapparatus.core.model.InspectionRules.FULL;
+        }
+        ObjectReader in = r.child(object.get()).allow("state", "reason", "progress", "storages", "variables", "lines", "shared_walls");
+        java.util.Set<String> storageIds = new java.util.HashSet<>();
+        storages.forEach(s -> storageIds.add(s.id()));
+        java.util.Set<String> variableNames = new java.util.HashSet<>();
+        variables.forEach(v -> variableNames.add(v.name()));
+        Optional<List<String>> shownStorages = selection(in, "storages", storageIds, "storage");
+        Optional<List<String>> shownVariables = selection(in, "variables", variableNames, "variable");
+        List<dev.affonso.foundryapparatus.core.model.InspectionRules.Line> lines = new ArrayList<>();
+        List<ObjectReader> rawLines = in.objects("lines", false);
+        if (rawLines.size() > dev.affonso.foundryapparatus.core.model.InspectionRules.MAX_LINES) {
+            in.domain("lines", rawLines.size() + " lines", "at most " + dev.affonso.foundryapparatus.core.model.InspectionRules.MAX_LINES
+                    + " extra lines fit in the inspection box");
+        }
+        for (ObjectReader line : rawLines.subList(0, Math.min(rawLines.size(), dev.affonso.foundryapparatus.core.model.InspectionRules.MAX_LINES))) {
+            line.allow("text", "translate", "with");
+            Optional<String> text = line.nonEmptyString("text", false);
+            Optional<String> translate = line.nonEmptyString("translate", false);
+            if (text.isPresent() == translate.isPresent()) {
+                line.domain(text.isPresent() ? "translate" : "text", "a line", "a line has either 'text' or 'translate', not both and not neither");
+                line.finish();
+                continue;
+            }
+            for (String key : List.of("text", "translate")) {
+                Optional<String> value = key.equals("text") ? text : translate;
+                if (value.isPresent() && value.get().length() > dev.affonso.foundryapparatus.core.model.InspectionRules.MAX_LINE_TEXT) {
+                    line.domain(key, value.get().length() + " characters", "at most "
+                            + dev.affonso.foundryapparatus.core.model.InspectionRules.MAX_LINE_TEXT + " characters");
+                }
+            }
+            List<String> with = line.strings("with", false);
+            if (text.isPresent() && !with.isEmpty()) {
+                line.domain("with", "'with'", "only a 'translate' line takes variables");
+            }
+            if (with.size() > dev.affonso.foundryapparatus.core.model.InspectionRules.MAX_LINE_ARGS) {
+                line.domain("with", with.size() + " variables", "at most " + dev.affonso.foundryapparatus.core.model.InspectionRules.MAX_LINE_ARGS);
+            }
+            for (String name : with) {
+                if (!variableNames.contains(name)) {
+                    line.domain("with", "'" + name + "'", "not a variable of this machine");
+                }
+            }
+            line.finish();
+            lines.add(new dev.affonso.foundryapparatus.core.model.InspectionRules.Line(text, translate,
+                    with.stream().filter(variableNames::contains).limit(dev.affonso.foundryapparatus.core.model.InspectionRules.MAX_LINE_ARGS).toList()));
+        }
+        var rules = new dev.affonso.foundryapparatus.core.model.InspectionRules(in.bool("state", true), in.bool("reason", true),
+                in.bool("progress", true), shownStorages, shownVariables, lines, in.bool("shared_walls", true));
+        in.finish();
+        return rules;
+    }
+
+    /**
+     * How JEI and EMI lay out this machine's recipes ({@code recipe_viewer}, spec 004 T047): {@code input_columns},
+     * {@code output_columns}, {@code flow} ({@code horizontal} or {@code vertical}), {@code arrow} ({@code "none"}, a sprite
+     * id, or {@code {sprite, width, height}}), {@code background} ({@code {texture, width, height}}), the spots
+     * {@code inputs_at}, {@code outputs_at}, {@code arrow_at} and {@code text_at} ({@code {x, y}}), {@code as_text}
+     * (resource types drawn as text lines) and {@code min_width}. Absent: the default layout.
+     */
+    private dev.affonso.foundryapparatus.core.model.ViewerLayoutRules recipeViewer(ObjectReader r) {
+        var d = dev.affonso.foundryapparatus.core.model.ViewerLayoutRules.DEFAULT;
+        Optional<JsonObject> object = r.object("recipe_viewer", false);
+        if (object.isEmpty()) {
+            return d;
+        }
+        int max = dev.affonso.foundryapparatus.core.model.ViewerLayoutRules.MAX_POSITION;
+        ObjectReader v = r.child(object.get()).allow("input_columns", "output_columns", "flow", "arrow", "background", "inputs_at",
+                "outputs_at", "arrow_at", "text_at", "as_text", "min_width");
+        int inputColumns = v.integer("input_columns", 1, dev.affonso.foundryapparatus.core.model.ViewerLayoutRules.MAX_COLUMNS, d.inputColumns());
+        int outputColumns = v.integer("output_columns", 1, dev.affonso.foundryapparatus.core.model.ViewerLayoutRules.MAX_COLUMNS, d.outputColumns());
+        var flow = v.enumValue("flow", false, List.of("horizontal", "vertical"))
+                .map(f -> f.equals("vertical") ? dev.affonso.foundryapparatus.core.model.ViewerLayoutRules.Flow.VERTICAL
+                        : dev.affonso.foundryapparatus.core.model.ViewerLayoutRules.Flow.HORIZONTAL)
+                .orElse(d.flow());
+        var arrow = d.arrow();
+        Optional<JsonValue> rawArrow = v.raw("arrow");
+        if (rawArrow.isPresent() && rawArrow.get() instanceof JsonValue.JsonString s) {
+            if (s.value().equals("none")) {
+                arrow = dev.affonso.foundryapparatus.core.model.ViewerLayoutRules.Arrow.NONE;
+            } else {
+                Optional<Identifier> sprite = v.parseIdentifier(s.value(), v.spanOf("arrow"));
+                if (sprite.isPresent()) {
+                    arrow = new dev.affonso.foundryapparatus.core.model.ViewerLayoutRules.Arrow(true, sprite.get(), 24, 16);
+                }
+            }
+        } else if (rawArrow.isPresent()) {
+            Optional<JsonObject> arrowObject = v.object("arrow", false);
+            if (arrowObject.isPresent()) {
+                ObjectReader a = v.child(arrowObject.get()).allow("sprite", "width", "height");
+                Identifier sprite = a.identifier("sprite", true).orElse(d.arrow().sprite());
+                arrow = new dev.affonso.foundryapparatus.core.model.ViewerLayoutRules.Arrow(true, sprite, a.integer("width", 1, 64, 24),
+                        a.integer("height", 1, 64, 16));
+                a.finish();
+            }
+        }
+        Optional<dev.affonso.foundryapparatus.core.model.ViewerLayoutRules.Background> background = v.object("background", false).flatMap(o -> {
+            ObjectReader b = v.child(o).allow("texture", "width", "height");
+            Optional<Identifier> texture = b.identifier("texture", true);
+            OptionalLong width = b.integer("width", true, 1, max);
+            OptionalLong height = b.integer("height", true, 1, max);
+            b.finish();
+            return texture.isPresent() && width.isPresent() && height.isPresent()
+                    ? Optional.of(new dev.affonso.foundryapparatus.core.model.ViewerLayoutRules.Background(texture.get(), (int) width.getAsLong(),
+                            (int) height.getAsLong()))
+                    : Optional.empty();
+        });
+        List<Identifier> asText = v.identifiers("as_text", false);
+        for (Identifier type : asText) {
+            if (!type.equals(dev.affonso.foundryapparatus.core.api.ResourceTypeDescriptor.ITEM)
+                    && !type.equals(dev.affonso.foundryapparatus.core.api.ResourceTypeDescriptor.FLUID)) {
+                v.domain("as_text", "'" + type + "'", "only items (foundry_apparatus:item) and fluids (foundry_apparatus:fluid) are ever "
+                        + "drawn as slots; every other type is already a text line, so listing it has no effect");
+            }
+        }
+        if (asText.size() > dev.affonso.foundryapparatus.core.model.ViewerLayoutRules.MAX_AS_TEXT) {
+            v.domain("as_text", asText.size() + " types", "at most " + dev.affonso.foundryapparatus.core.model.ViewerLayoutRules.MAX_AS_TEXT);
+        }
+        if (!arrow.shown() && v.has("arrow_at")) {
+            v.domain("arrow_at", "'arrow_at'", "the arrow is hidden ('arrow': \"none\"), so 'arrow_at' has no effect");
+        }
+        var rules = new dev.affonso.foundryapparatus.core.model.ViewerLayoutRules(inputColumns, outputColumns, flow, arrow, background,
+                point(v, "inputs_at"), point(v, "outputs_at"), point(v, "arrow_at"), point(v, "text_at"),
+                java.util.Set.copyOf(asText.subList(0, Math.min(asText.size(), dev.affonso.foundryapparatus.core.model.ViewerLayoutRules.MAX_AS_TEXT))),
+                v.integer("min_width", 0, max, d.minWidth()));
+        v.finish();
+        return rules;
+    }
+
+    private static Optional<dev.affonso.foundryapparatus.core.model.ViewerLayoutRules.Point> point(ObjectReader v, String field) {
+        return v.object(field, false).flatMap(o -> {
+            int max = dev.affonso.foundryapparatus.core.model.ViewerLayoutRules.MAX_POSITION;
+            ObjectReader p = v.child(o).allow("x", "y");
+            OptionalLong x = p.integer("x", true, 0, max);
+            OptionalLong y = p.integer("y", true, 0, max);
+            p.finish();
+            return x.isPresent() && y.isPresent()
+                    ? Optional.of(new dev.affonso.foundryapparatus.core.model.ViewerLayoutRules.Point((int) x.getAsLong(), (int) y.getAsLong()))
+                    : Optional.empty();
+        });
+    }
+
+    /** {@code true} (or absent): the default; {@code false}: none; a list: those ids, in order, each one checked. */
+    private static Optional<List<String>> selection(ObjectReader in, String field, java.util.Set<String> known, String what) {
+        Optional<JsonValue> value = in.raw(field);
+        if (value.isEmpty() || value.get() instanceof JsonValue.JsonBoolean b && b.value()) {
+            return Optional.empty();
+        }
+        if (value.get() instanceof JsonValue.JsonBoolean) {
+            return Optional.of(List.of());
+        }
+        List<String> kept = new ArrayList<>();
+        List<String> listed = in.strings(field, false);
+        if (listed.size() > 8) {
+            in.domain(field, listed.size() + " " + what + "s", "Jade shows at most 8 " + what + "s");
+        }
+        for (String id : listed) {
+            if (!known.contains(id)) {
+                in.domain(field, "'" + id + "'", "not a " + what + " of this machine");
+            } else if (!kept.contains(id)) {
+                kept.add(id);
+            }
+        }
+        return Optional.of(kept);
     }
 
     /**

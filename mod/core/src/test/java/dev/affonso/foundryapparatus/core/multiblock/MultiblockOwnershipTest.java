@@ -333,6 +333,42 @@ class MultiblockOwnershipTest {
         assertTrue(fresh.isActive(anchor));
     }
 
+    /**
+     * Clients learn a structure's blocks from the exposure listener: restoring after a restart, forming once the last chunk
+     * loads and unloading the host all reach it, and the chunk's formed blocks follow.
+     */
+    @Test
+    void restoringFormingLateAndUnloadingAllTellTheExposureListener() {
+        FakeWorld w = new FakeWorld();
+        buildFurnace(w, 15, 64, 0, 0, false);
+        long anchor = BlockPosKey.pack(15, 64, 0);
+        MultiblockCarrier carrier = furnace(EnumSet.of(RotationMode.HORIZONTAL), true, Optional.empty());
+        PatternTransform stored = manager(w, carrier).tryForm(anchor, FURNACE, false).assembly().orElseThrow().transform();
+
+        MultiblockManager restored = manager(w, carrier);
+        List<long[]> told = new java.util.ArrayList<>();
+        restored.onExposureChanged(told::add);
+        assertInstanceOf(MultiblockEvent.Formed.class, restored.restore(anchor, FURNACE, stored).orElseThrow());
+        assertEquals(1, told.size(), "a restore tells the listener");
+        assertTrue(java.util.Arrays.stream(restored.formedPositionsIn(BlockPosKey.chunkOf(anchor))).anyMatch(p -> p == anchor));
+
+        MultiblockManager late = manager(w, carrier);
+        List<long[]> lateTold = new java.util.ArrayList<>();
+        late.onExposureChanged(lateTold::add);
+        long chunk1 = BlockPosKey.chunk(1, 0);
+        w.unloadedChunks.add(chunk1);
+        late.restore(anchor, FURNACE, stored);
+        assertTrue(lateTold.isEmpty(), "nothing formed yet");
+        assertEquals(0, late.formedPositionsIn(BlockPosKey.chunkOf(anchor)).length);
+        w.unloadedChunks.remove(chunk1);
+        late.onChunkLoaded(chunk1);
+        assertEquals(1, lateTold.size(), "forming once the last chunk loads tells the listener");
+
+        late.unload(anchor);
+        assertEquals(2, lateTold.size(), "unloading the host tells it too");
+        assertEquals(0, late.formedPositionsIn(BlockPosKey.chunkOf(anchor)).length);
+    }
+
     @Test
     void aPatternChangedByAReloadUnformsAndARemovedRotationToo() {
         FakeWorld w = new FakeWorld();

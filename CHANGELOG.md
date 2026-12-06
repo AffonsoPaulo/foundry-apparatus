@@ -6,7 +6,27 @@ before 1.0.0, any release may change the pack format without a migration.
 ## [Unreleased]
 
 ### Added
+- Recipe viewer layout per machine (`recipe_viewer`): input and output columns, a vertical flow, the arrow (hidden, another sprite, its size), a background texture, exact spots for each part, resources shown as text, and the minimum width. JEI and EMI both follow it; without it, recipes look as before. Text lines now name items, fluids and addon types (through a presentation binding) instead of printing their ids.
 
+- **Jade on every block of a multiblock.** Casings, hatches and every other block of a formed multiblock now show
+  their machine in Jade, and a block that several wall-sharing multiblocks own lists them (`Shared by: ...`, up to 4;
+  `inspection.shared_walls` turns it off). Jade only gets a machine's details for a block the player can see.
+- **Choose what Jade shows per machine.** A machine's `inspection` takes a ready profile (`full`, the default,
+  `compact`, `minimal`, `hidden`) or an object that turns the state, reason and progress lines on or off, picks the
+  storages and variables to list (in place of Jade's own item, fluid and energy lines) and adds up to 4 lines of your
+  own, filled with variable values. Unknown storages or variables are reported (`FA-SCH-004`).
+- **Foundry Apparatus as the creator mod of pack items.** Pack blocks, items and item machines report
+  `foundry_apparatus` as their creator mod, so JEI shows **Foundry Apparatus** as their mod instead of the pack's
+  namespace (unless the pack is named with attribution turned off). EMI has no such hook and still shows the namespace.
+- **API jars for addon developers.** The public API v1 ships as `foundry-apparatus-api-v1` (declarative, no Minecraft
+  classes) and `foundry-apparatus-api-v1-mc` (one per Minecraft version), each with sources and Javadoc, versioned with
+  the mod and attached to each release. The repository to publish them to is a property (`foundry.api.repoUrl`).
+  Every pull request compares both jars with the latest release's (report-only before 1.0.0) and compiles the test addon
+  against them alone.
+- **Portal cookbook and gaps.** New Cookbook section: add, replace and remove a machine recipe, a recipe with a Mekanism
+  chemical, one with Ars Nouveau Source (each in JSON, KubeJS and CraftTweaker), crafting recipes for machines, and a
+  tour of the official example pack. The machines page now gives the overclock formula with a worked example, and the
+  installation page says plainly that shader packs have not been tested yet.
 - **Load findings in the report.** A machine whose saved state had storages kept aside (`FA-RT-003`), contents over a
   smaller capacity (`FA-RT-004`), a newer or unreadable save (`FA-RT-002`, `FA-RT-014`) now writes the code to the server
   log and to `/foundry report`, at the machine's file. Redstone storages and entries on item machines are reported at
