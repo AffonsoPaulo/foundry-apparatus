@@ -104,8 +104,8 @@ jobs:
       - name: Run GameTests with Mekanism (1.21.1-neoforge)
         run: ./gradlew ":1.21.1-neoforge:runGameTestServer" -Pfoundry.gametest.mods=mekanism --console=plain
 
-      - name: Run GameTests with Ars Nouveau (1.21.1-neoforge)
-        run: ./gradlew ":1.21.1-neoforge:runGameTestServer" -Pfoundry.gametest.mods=ars_nouveau --console=plain
+      - name: Run GameTests with Ars Nouveau and FTB Chunks (1.21.1-neoforge)
+        run: ./gradlew ":1.21.1-neoforge:runGameTestServer" -Pfoundry.gametest.mods=ars_nouveau,ftbchunks --console=plain
 
       # Both script mods in one run: each one's tests, plus the two editing the same machine.
       - name: Run GameTests with KubeJS and CraftTweaker (1.21.1-neoforge)

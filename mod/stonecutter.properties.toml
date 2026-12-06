@@ -25,3 +25,8 @@ deps.jade = "15.10.6"
 deps.kubejs = "2101.7.2-build.381"
 deps.rhino = "2101.2.7-build.85"
 deps.crafttweaker = "21.0.38"
+# FTB Chunks, FTB Library, FTB Teams (maven.ftb.dev) and Architectury (Modrinth), GameTest only (spec 003 T040, 2026-12-06).
+deps.ftbchunks = "2101.1.24"
+deps.ftblibrary = "2101.1.40"
+deps.ftbteams = "2101.1.12"
+deps.architectury = "13.0.12+neoforge"

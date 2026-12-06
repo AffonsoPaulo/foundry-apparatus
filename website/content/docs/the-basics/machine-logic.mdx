@@ -241,6 +241,9 @@ placed the last block of a structure that forms by itself.
 
 - Protection mods and spawn protection decide, exactly as if the owner did it by hand. Each entity hurt is checked
   where it stands.
+- Claim mods see the owner too. With FTB Chunks, a machine whose owner isn't in the claim's team can't place, break or
+  replace blocks there, and its explosions don't break blocks of the claim. Open Parties and Claims uses the same game
+  events, so it should behave the same way, but it hasn't been tested.
 - On a server with PvP off, players are never hurt by a machine, and never get harmful effects. Helpful effects still
   apply.
 - Containers, unbreakable blocks and the machine's own blocks are never broken or replaced.

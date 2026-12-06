@@ -6,6 +6,7 @@ before 1.0.0, any release may change the pack format without a migration.
 ## [Unreleased]
 
 ### Added
+- Tested with FTB Chunks: a machine whose owner isn't in a claim's team can't change blocks there, and its explosions spare the claim.
 - Chargers and fluid-filling machines from other mods can charge and fill item machines (their exposed energy and fluid storages).
 - JEI and EMI draw a grid recipe's grid, and the "+" button checks that you carry its items.
 - The recipe viewers' "+" button now fills grid recipes (one item per pattern cell) and item machines.

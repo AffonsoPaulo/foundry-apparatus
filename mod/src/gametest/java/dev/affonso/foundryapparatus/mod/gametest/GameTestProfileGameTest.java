@@ -33,7 +33,7 @@ public final class GameTestProfileGameTest {
     }
 
     /** The optional mods a profile may load. */
-    static final List<String> OPTIONAL_MODS = List.of("mekanism", "ars_nouveau", "curios", "geckolib", "jei", "emi", "jade", "kubejs", "crafttweaker");
+    static final List<String> OPTIONAL_MODS = List.of("mekanism", "ars_nouveau", "curios", "geckolib", "jei", "emi", "jade", "kubejs", "crafttweaker", "ftbchunks", "ftbteams", "ftblibrary", "architectury");
 
     @GameTest(template = "empty_3x3x3")
     public static void theDefaultProfileHasNoOptionalMod(GameTestHelper helper) {
@@ -59,6 +59,9 @@ public final class GameTestProfileGameTest {
             List<String> allowed = new java.util.ArrayList<>(profileMods());
             if (allowed.contains("ars_nouveau")) {
                 allowed.addAll(List.of("curios", "geckolib"));
+            }
+            if (allowed.contains("ftbchunks")) { // FTB Chunks brings its libraries
+                allowed.addAll(List.of("ftbteams", "ftblibrary", "architectury"));
             }
             List<String> extra = OPTIONAL_MODS.stream().filter(m -> ModList.get().isLoaded(m) && !allowed.contains(m)).toList();
             helper.assertTrue(extra.isEmpty(), "mods loaded that the profile doesn't name: " + extra);
