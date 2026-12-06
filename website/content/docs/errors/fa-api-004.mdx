@@ -6,8 +6,57 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-API-004" />
 
+## Why this happened
+
+Foundry runs every addon's extension [once, while the game starts](/docs/digging-deeper/extending-foundry#when-and-how-foundry-runs-it), and then closes registration. From then on the list of resource types, conditions and actions never changes, so client and server always agree.
+
+This addon tried to register something after that point, usually by keeping the `registrar` it was given and calling it later, from its own events or a timer. The same goes for a presentation or connector binding made after `FoundryMcExtension.register` returned; there, the id in the message reads like `connector binding for mymod:mana`. Foundry refused it; the refused id doesn't exist in this game.
+
+This comes from another mod's Java code, not from your pack: you can't fix it in a pack file.
+
+## Wrong
+
+An extension that keeps the registrar and uses it later:
+
+```java title="src/main/java/com/example/mymod/MyFoundryExtension.java"
+public final class MyFoundryExtension implements FoundryExtension {
+
+    static ExtensionRegistrar saved;
+
+    @Override
+    public ApiVersion requiredApiVersion() {
+        return FoundryApiV1.API_VERSION;
+    }
+
+    @Override
+    public void register(ExtensionRegistrar registrar) {
+        saved = registrar;
+    }
+
+    static void onServerStarting() {
+        saved.registerResourceType(new ManaType()); // too late
+    }
+}
+```
+
+The message, in [`/foundry report`](/docs/digging-deeper/commands#foundry-report):
+
+```text
+Registration of 'mymod:mana' after the registry freeze.
+```
+
+## Fixed
+
+Register everything inside `register`, while Foundry is calling it:
+
+```java
+@Override
+public void register(ExtensionRegistrar registrar) {
+    registrar.registerResourceType(new ManaType());
+}
+```
+
 ## How to fix
 
-Register during the registration phase.
-
-This comes from an addon's code, not from your pack files: report it to the addon's author.
+1. Report it to the addon author, with the full line from `/foundry report`.
+2. Meanwhile, the refused id doesn't exist: pack files that use it get an error for an unknown id. Leave that part out of your pack until the addon is fixed.

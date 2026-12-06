@@ -6,8 +6,28 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-COMPAT-033" />
 
+## Why this happened
+
+When a world moves to a newer Minecraft version, the game converts the items and blocks saved in it to the new format. Machines keep items, and sometimes block states, inside their own saved data, and those need converting too.
+
+This message means one of those saved items or block states could not be converted. Foundry didn't throw it away: it kept the original data untouched inside the machine, so a later version (or a fix) can still read it.
+
+This version doesn't raise this code yet: it only runs on Minecraft 1.21.1, so there is nothing to convert. The page explains what the message will mean.
+
+## Wrong
+
+A world opened in a newer Minecraft version, with a machine that holds an item whose saved form changed:
+
+```text
+Nested item stack or block state could not be converted; the data was preserved.
+```
+
+## Fixed
+
+Nothing was lost. Open the machine and check its contents; an item that couldn't be converted may be missing from its slot until it can be read again.
+
 ## How to fix
 
-Check the affected machine contents after updating.
-
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+1. Always keep a backup of the world before updating Minecraft or your pack.
+2. After the update, open the [storages](/docs/the-basics/storages) of the machines named in the log and check what they hold.
+3. If something is missing, report it to Foundry Apparatus with the world backup.

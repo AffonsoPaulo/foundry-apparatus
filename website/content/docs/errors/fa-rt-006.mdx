@@ -6,8 +6,32 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-RT-006" />
 
+## Why this happened
+
+A machine was in the middle of a recipe when you ran `/reload`, and that recipe was removed or changed by the reload. The machine can't finish a recipe that no longer exists as it started, so it stops it.
+
+Nothing is lost: inputs the recipe had not used yet stay in the storages, and the machine simply picks a recipe again on its next check, from the new list. Only the progress of the cancelled recipe is gone.
+
+The machine is listed in [`/foundry report`](/docs/digging-deeper/commands#foundry-report) with the code, and the server log names it with its position.
+
+## Wrong
+
+A press was running `mypack:press_iron` when its recipe file was deleted (or its inputs changed) and `/reload` ran:
+
+```text
+[FA-RT-006] Active recipe 'mypack:press_iron' was cancelled after reload; storages were kept.
+```
+
+The server log adds:
+
+```text
+Foundry Apparatus cancelled the active recipe mypack:press_iron of mypack:press at minecraft:overworld 12, 64, -30 (removed or changed by the reload); storages were kept
+```
+
+## Fixed
+
+Nothing to repair. The machine starts the next recipe that matches its contents. If you deleted the recipe by mistake, put the file back and run `/reload` again.
+
 ## How to fix
 
-No action needed; the machine will pick a new recipe.
-
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+No action is needed. If you edit [recipes](/docs/the-basics/recipes) on a live server, expect running machines to restart the recipes you changed. To check what a machine does now, look at it and run [`/foundry recipe why <recipe>`](/docs/digging-deeper/commands#look-things-up-while-you-write).

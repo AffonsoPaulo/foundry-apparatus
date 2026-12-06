@@ -6,8 +6,25 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-TOOL-005" />
 
+## Why this happened
+
+Every file in a zip has a name, and normally that name is a path inside the zip, like `machines/press.json`. This entry's name points somewhere else: it starts at the root of a disk (`/` or `C:\`), names a network share (`\\server\...`), or hides its real path with `%`-codes. Unpacking it could write outside the pack, so the whole zip was refused. Normal zip tools never write names like this; a hand-made or malicious archive does.
+
+This version of Foundry Apparatus does not raise this code yet: it is reserved for the pack tools outside the game, and this page explains what it will mean.
+
+## Wrong
+
+A zip made by a script that stored full paths:
+
+```text
+Zip entry name 'C:/Users/me/foundry_apparatus/machines/press.json' is absolute, a drive/UNC path or percent-encoded.
+```
+
+## Fixed
+
+Re-create the zip so its entries start inside the pack, like `machines/press.json` or `foundry_apparatus/machines/press.json`.
+
 ## How to fix
 
-Use relative entry names only.
-
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+1. Zip the [pack folder](/docs/getting-started/the-pack-folder) with a normal zip tool, which stores relative names.
+2. If someone sent you the zip, don't unpack it by hand either: ask them for a fresh one.

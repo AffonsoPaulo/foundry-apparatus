@@ -6,8 +6,54 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-COMPAT-003" />
 
+## Why this happened
+
+Some content is read only once, when the game starts: machines, blocks, items, creative tabs, `pack.json` and the assets in `assets/`. Minecraft registers blocks and items at startup and can't change them while a world is running.
+
+You changed one of those files and ran `/reload`. The reload still applied everything it can (recipes, screens, logic), but it kept the old version of this content and tells you a restart is needed. The part in brackets says what changed: `startup fields changed`, `added`, `removed`, `asset added`, `asset changed`, `asset removed`, `pack identity changed` or `creative tabs changed`.
+
+Nothing is wrong with the file itself.
+
+## Wrong
+
+The input storage of a machine went from 1 slot to 2, then `/reload`:
+
+```json title="foundry_apparatus/machines/press.json"
+{
+  "schema_version": 1,
+  "id": "case:press",
+  "display_name": "Press",
+  "carrier": {
+    "type": "single_block"
+  },
+  "storages": [
+    {
+      "id": "input",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 2,
+      "direction": "in"
+    },
+    {
+      "id": "output",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "out"
+    }
+  ]
+}
+```
+
+```text
+machines/press.json /id [FA-COMPAT-003] Startup-scoped content of 'case:press' changed during reload (startup fields changed); the change was not applied.
+```
+
+## Fixed
+
+Keep the file as it is and restart the game (or the server). The new slot is there after the restart, and the message goes away.
+
 ## How to fix
 
-Restart the game or server to apply this change.
+1. Restart the game or the server to apply the change. See [Restart or `/reload`?](/docs/getting-started/the-pack-folder#restart-or-reload) for what needs which.
+2. If you didn't mean to change that file, undo the change: the next `/reload` no longer reports it.
 
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+To check a machine change without restarting, run [`/foundry validate`](/docs/digging-deeper/commands#foundry-validate): it checks the whole folder without applying anything.

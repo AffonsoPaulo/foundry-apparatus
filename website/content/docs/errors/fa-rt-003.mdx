@@ -6,8 +6,78 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-RT-003" />
 
+## Why this happened
+
+A machine in the world was saved with contents in a storage it can't use any more. That happens when:
+
+- you removed the storage (or changed its `id`) in the machine's file;
+- the storage's resource type comes from a mod that is not installed now, such as a `foundry_apparatus:chemical` storage without [Mekanism](/docs/integrations/mekanism#when-mekanism-is-not-installed);
+- the storage belongs to an addon that can't read the saved data.
+
+Foundry never throws those contents away. It keeps them aside in the machine's save, untouched. When a storage with the same `id` and a compatible type comes back, and is empty when the machine loads, the kept contents go back into it.
+
+Kept contents share a size budget. If they grow too big, items are dropped next to the machine instead ([`FA-RT-005`](/docs/errors/fa-rt-005)).
+
+In this version the code is not written to the log or to `/foundry report`; this page explains what happens to the contents.
+
+## Wrong
+
+The machine had a `catalyst` storage, and a pack update removed it while machines in the world still had items there:
+
+```json title="foundry_apparatus/machines/infuser.json"
+{
+  "schema_version": 1,
+  "id": "mypack:infuser",
+  "display_name": "Infuser",
+  "carrier": {
+    "type": "single_block"
+  },
+  "storages": [
+    {
+      "id": "input",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "in"
+    }
+  ]
+}
+```
+
+The catalyst items disappear from the screen, but they are still saved with each machine.
+
+## Fixed
+
+Declare the storage again with the same `id` and type:
+
+```json title="foundry_apparatus/machines/infuser.json"
+{
+  "schema_version": 1,
+  "id": "mypack:infuser",
+  "display_name": "Infuser",
+  "carrier": {
+    "type": "single_block"
+  },
+  "storages": [
+    {
+      "id": "input",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "in"
+    },
+    {
+      "id": "catalyst",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "in"
+    }
+  ]
+}
+```
+
+Restart the game: the next time each machine loads, its catalyst comes back.
+
 ## How to fix
 
-Redeclare the storage or install the providing mod to recover the contents.
-
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+1. If you removed or renamed the [storage](/docs/the-basics/storages) by mistake, declare it again with the old `id`, then restart.
+2. If its mod is missing, install the mod again (for example [Mekanism](/docs/integrations/mekanism) for chemicals); see also [`FA-COMPAT-001`](/docs/errors/fa-compat-001).
+3. If you removed it on purpose, nothing is needed: the contents stay kept until the budget is reached, and then the items drop next to the machine.

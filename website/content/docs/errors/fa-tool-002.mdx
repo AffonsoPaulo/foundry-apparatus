@@ -6,8 +6,25 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-TOOL-002" />
 
+## Why this happened
+
+To stay fast and safe, Foundry's tools only open zip files with a limited number of files inside. This zip holds more than that, so it was refused before anything was read. Usually the zip contains far more than the pack: a whole `.minecraft` folder, a world, or a cache.
+
+This version of Foundry Apparatus does not raise this code yet: it is reserved for the pack tools outside the game, and this page explains what it will mean.
+
+## Wrong
+
+A zip of the whole instance folder instead of the pack (the numbers are only an example; the message gives the real ones):
+
+```text
+Zip has 48213 entries, above the limit of 10000.
+```
+
+## Fixed
+
+Zip only the `foundry_apparatus` folder, without exports, backups or other folders you don't need.
+
 ## How to fix
 
-Remove unneeded files from the archive.
-
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+1. Remove unneeded files from the archive. Only the folders described in [what goes where](/docs/getting-started/the-pack-folder#what-goes-where) belong to the pack.
+2. Leave out `exports/`: catalogs and reports are written there and are not part of the pack.

@@ -6,8 +6,25 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-EDIT-005" />
 
+## Why this happened
+
+The pack editor sends files between your game and the server. One transfer didn't finish, for example because the connection dropped or part of the file never arrived. Nothing from the broken transfer was saved. The message says what went wrong.
+
+This version of Foundry Apparatus does not raise this code yet: it is reserved for the in-game editor, and this page explains what it will mean.
+
+## Wrong
+
+The connection drops while a file is being sent:
+
+```text
+Transfer failed: the connection closed before the file was complete.
+```
+
+## Fixed
+
+Run the same operation again once the connection is back.
+
 ## How to fix
 
-Retry the operation.
-
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+1. Retry the operation.
+2. If it keeps failing for one big file, split it into smaller files (see [what goes where](/docs/getting-started/the-pack-folder#what-goes-where)).

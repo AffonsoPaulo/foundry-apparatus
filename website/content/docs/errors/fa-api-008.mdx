@@ -6,8 +6,45 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-API-008" />
 
+## Why this happened
+
+When a part of Foundry's addon API is going to be replaced, it is first marked deprecated: it keeps working, but an addon that still uses it gets this warning, once per addon, naming what to use instead. That gives addon authors time to move before the old part is removed.
+
+Nothing in API version 1 is deprecated yet, so this version of Foundry never shows this message. The page is here for future versions.
+
+The element in the message is followed by the mod that uses it, like `registerOldThing (used by mymod)`. The registration still works.
+
+This comes from another mod's Java code, not from your pack: you can't fix it in a pack file.
+
+## Wrong
+
+An addon that calls a deprecated method (the method names here are only an illustration):
+
+```java title="src/main/java/com/example/mymod/MyFoundryExtension.java"
+@Override
+public void register(ExtensionRegistrar registrar) {
+    registrar.registerOldThing(new ManaThing());
+}
+```
+
+The game log, when it starts:
+
+```text
+Foundry Apparatus extension: FA-API-008 Use of deprecated API element 'registerOldThing (used by mymod)'.
+```
+
+## Fixed
+
+The addon uses the replacement the message suggests:
+
+```java
+@Override
+public void register(ExtensionRegistrar registrar) {
+    registrar.registerThing(new ManaThing());
+}
+```
+
 ## How to fix
 
-Migrate to '…'.
-
-This comes from an addon's code, not from your pack files: report it to the addon's author.
+1. Nothing breaks now: this is a warning, and what the addon registered works.
+2. Let the addon author know, with the full line from the log or from [`/foundry report`](/docs/digging-deeper/commands#foundry-report), so the addon keeps working when the old element is removed.

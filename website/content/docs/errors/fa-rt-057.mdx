@@ -6,8 +6,61 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-RT-057" />
 
+## Why this happened
+
+An [item machine](/docs/the-basics/item-machines) has no block of its own: actions that happen at a place in the world (particles, sounds, animations, placing or breaking blocks, spawning or hurting entities) happen where the player carrying it stands.
+
+When such an action runs at a moment when no player has carried the item this tick (it was just dropped, put in a chest, or the player left), there is no place to do it. The action is skipped; variables, storages and the rest of the rule still work.
+
+This is information. The server log names the machine, at most once every 10 seconds.
+
+## Wrong
+
+An item machine whose rule plays a sound after a delay. If the player drops the item before the delay ends, the sound has nowhere to play:
+
+```json title="foundry_apparatus/machines/pocket_timer.json"
+{
+  "schema_version": 1,
+  "id": "mypack:pocket_timer",
+  "display_name": "Pocket Timer",
+  "carrier": {
+    "type": "item",
+    "operation_modes": [
+      "in_inventory"
+    ],
+    "max_stack_size": 1
+  },
+  "logic": {
+    "rules": [
+      {
+        "id": "ring",
+        "trigger": {
+          "type": "foundry_apparatus:item_used"
+        },
+        "actions": [
+          {
+            "id": "ring_late",
+            "delay": 100,
+            "type": "foundry_apparatus:play_sound",
+            "params": {
+              "sound": "minecraft:block.bell.use"
+            }
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+```text
+[FA-RT-057] mypack:pocket_timer: foundry_apparatus:play_sound skipped: the item machine's holder is not valid now
+```
+
+## Fixed
+
+Nothing has to change: the sound plays the next time the rule runs while someone carries the item. If the action matters, keep it short or without a delay, so it runs while the player still holds the item.
+
 ## How to fix
 
-No action needed.
-
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+No action is needed. For item machines, prefer actions that don't depend on a place (variables, storages), and avoid long delays before world actions. See [Item Machines](/docs/the-basics/item-machines#when-it-works) for when an item machine runs.

@@ -6,8 +6,24 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-EDIT-012" />
 
+## Why this happened
+
+The pack editor writes pack files, and every pack file is a `.json` file. To keep it from creating scripts, textures or anything else on the server, it refuses any other file name. You asked it to write a file whose name doesn't end in `.json`.
+
+This version of Foundry Apparatus does not raise this code yet: it is reserved for the in-game editor, and this page explains what it will mean.
+
+## Wrong
+
+Saving a new machine as `machines/press.txt`:
+
+```text
+The editor only writes .json files ('machines/press.txt').
+```
+
+## Fixed
+
+Save it as `machines/press.json`.
+
 ## How to fix
 
-Choose a .json file name.
-
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+Choose a name that ends in `.json`, in the right folder (see [what goes where](/docs/getting-started/the-pack-folder#what-goes-where)). Add textures, models and sounds to `foundry_apparatus/assets/` by hand instead.

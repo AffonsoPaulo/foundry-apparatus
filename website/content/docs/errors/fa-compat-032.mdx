@@ -6,8 +6,27 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-COMPAT-032" />
 
+## Why this happened
+
+Asset formats change between Minecraft versions: a model, blockstate or animation that worked in one version may use fields or a layout the running version doesn't understand. This message means one of your pack's assets was made for another version, so Foundry used a safe stand-in for it instead of letting the game draw it wrong.
+
+This version doesn't raise this code yet: it only runs on Minecraft 1.21.1. Today, an asset that is missing or can't be read is reported with [`FA-COMPAT-002`](/docs/errors/fa-compat-002) or [`FA-COMPAT-007`](/docs/errors/fa-compat-007). The page explains what the message will mean.
+
+## Wrong
+
+A model copied from a pack made for another Minecraft version:
+
+```text
+Incompatible asset 'assets/mypack/models/block/press.json'; a fallback was applied.
+```
+
+## Fixed
+
+Re-export the model from your modelling tool for the Minecraft version your pack runs on, and keep the same file name. The machine shows it again after a restart.
+
 ## How to fix
 
-Provide an asset compatible with this Minecraft version.
+1. Make or export the asset again for the Minecraft version your pack runs on.
+2. Check that the [machine visual](/docs/the-basics/machines#how-it-looks-while-it-works) still points at the right file.
 
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+Assets are read when the game starts, so restart the game after replacing them.

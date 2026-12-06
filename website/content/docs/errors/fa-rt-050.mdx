@@ -6,8 +6,96 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-RT-050" />
 
+## Why this happened
+
+An action with a `delay` doesn't run right away: it waits in a queue. So that delayed actions can't pile up forever, the queue has two limits, set by the server owner: 64 waiting actions per machine and 4096 for the whole server, by default.
+
+The queue was full, so the new delayed action was dropped. It never runs; the rest of the rule still does. The same happens when a machine loads and its saved delayed actions don't fit any more (or can't be read).
+
+The server log names the machine, at most once every 10 seconds (with a count of the ones held back). Its wording is more specific than the catalog's: it says whether the machine's or the server's queue was full.
+
+## Wrong
+
+A rule that schedules a delayed action every second, with a very long delay, so new ones arrive faster than old ones finish. The machine `mypack:generator` uses it through `logic_refs` and declares the `sparks` variable:
+
+```json title="foundry_apparatus/logic/sparks.json"
+{
+  "schema_version": 1,
+  "id": "mypack:sparks",
+  "rules": [
+    {
+      "id": "spark",
+      "trigger": {
+        "type": "foundry_apparatus:interval",
+        "params": {
+          "period_ticks": 20
+        }
+      },
+      "actions": [
+        {
+          "id": "late_spark",
+          "delay": 2000,
+          "type": "foundry_apparatus:add_variable",
+          "params": {
+            "variable": "sparks",
+            "amount": 1
+          }
+        }
+      ]
+    }
+  ]
+}
+```
+
+About 100 actions wait at the same time, more than the 64 one machine may have:
+
+```text
+[FA-RT-050] mypack:generator: the machine's queue of delayed steps is full; a delayed step was dropped
+```
+
+When a machine loads with too many saved delayed actions:
+
+```text
+[FA-RT-050] mypack:generator: 12 saved delayed step(s) could not be read or did not fit and were dropped
+```
+
+## Fixed
+
+Keep fewer actions waiting at once: a shorter delay (or a slower trigger). Here about 10 wait at a time:
+
+```json title="foundry_apparatus/logic/sparks.json"
+{
+  "schema_version": 1,
+  "id": "mypack:sparks",
+  "rules": [
+    {
+      "id": "spark",
+      "trigger": {
+        "type": "foundry_apparatus:interval",
+        "params": {
+          "period_ticks": 20
+        }
+      },
+      "actions": [
+        {
+          "id": "late_spark",
+          "delay": 200,
+          "type": "foundry_apparatus:add_variable",
+          "params": {
+            "variable": "sparks",
+            "amount": 1
+          }
+        }
+      ]
+    }
+  ]
+}
+```
+
 ## How to fix
 
-Reduce delayed actions or raise the limit in the server config.
+1. Count how many delayed actions a machine can have waiting: roughly how often the rule runs times how long the delay is. Keep it well under 64.
+2. Use [`/foundry trace`](/docs/digging-deeper/commands#watch-a-machines-logic): dropped delays show as blocked `[FA-RT-050]`.
+3. If the pack really needs more, the server owner can raise `logic.max_pending_scheduled_actions_per_machine` or `logic.max_pending_scheduled_actions_global` in the [server configuration](/docs/digging-deeper/configuration#machine-logic-limits).
 
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+Then save the file and run `/reload` in game.

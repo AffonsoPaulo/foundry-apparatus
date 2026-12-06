@@ -6,8 +6,55 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-TOOL-013" />
 
+## Why this happened
+
+On its own, a tool only knows the blocks, items, fluids and tags of vanilla Minecraft. Without a [catalog](/docs/digging-deeper/commands#why-export-a-catalog) of your modpack, it can't tell whether an id from another mod, like `mekanism:ingot_osmium`, really exists. It doesn't call that an error: it lets the id through and tells you it wasn't checked.
+
+This version of Foundry Apparatus does not raise this code yet: it is reserved for the pack tools outside the game, and this page explains what it will mean. Today the offline validator says the same thing once, at the end of its report: `not checked: ids and assets outside minecraft (…; export your modpack's catalog with /foundry export to cover them)`.
+
+## Wrong
+
+A recipe that uses a Mekanism item, checked without a catalog:
+
+```json title="foundry_apparatus/recipes/crush_osmium.json"
+{
+  "schema_version": 1,
+  "id": "mypack:crush_osmium",
+  "type": "foundry_apparatus:machine_recipe",
+  "machines": [
+    "mypack:crusher"
+  ],
+  "duration": 100,
+  "inputs": [
+    {
+      "type": "item",
+      "id": "mekanism:ingot_osmium",
+      "amount": 1
+    }
+  ],
+  "outputs": [
+    {
+      "type": "item",
+      "id": "mekanism:dust_osmium",
+      "amount": 2
+    }
+  ]
+}
+```
+
+```text
+Id 'mekanism:ingot_osmium' was not verified because no catalog is loaded.
+```
+
+## Fixed
+
+Export your modpack's catalog in game and load it into the tool:
+
+```text
+/foundry export
+```
+
 ## How to fix
 
-Import a catalog to enable external id checks.
-
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+1. Run [`/foundry export`](/docs/digging-deeper/commands#export-the-full-catalog) in a game with every mod of your pack.
+2. Load the file it writes, `exports/pack-catalog-<version>.json`. The offline validator takes it with `--catalog`.

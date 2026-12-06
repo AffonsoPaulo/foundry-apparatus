@@ -6,8 +6,151 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-RT-060" />
 
+## Why this happened
+
+Besides the budget of each machine ([`FA-RT-052`](/docs/errors/fa-rt-052)), the whole server may run only so many [logic](/docs/the-basics/machine-logic) steps per tick: 1024 by default. Many machines with busy rules can reach that together.
+
+When the budget is used up, the rules that still wanted to run that tick wait for the next one instead. Nothing is lost; they just run a tick later. Under heavy load, each rule of each machine keeps at most one waiting run.
+
+There is a second, rarer case: more than 4096 world events (redstone changes, neighbour updates, clicks…) queued for machines' rules in a single tick. Then the extra events are dropped for that tick.
+
+This is information. The server log notes it, at most once every 10 seconds per machine.
+
+## Wrong
+
+Hundreds of machines whose rules all fire in the same tick, each with several actions, for example a large farm of machines like this:
+
+```json title="foundry_apparatus/machines/sensor.json"
+{
+  "schema_version": 1,
+  "id": "mypack:sensor",
+  "display_name": "Sensor",
+  "carrier": {
+    "type": "single_block"
+  },
+  "variables": [
+    {
+      "name": "ticks",
+      "type": "number",
+      "min": 0,
+      "max": 1000000,
+      "default": 0
+    },
+    {
+      "name": "pulses",
+      "type": "number",
+      "min": 0,
+      "max": 1000000,
+      "default": 0
+    }
+  ],
+  "logic": {
+    "rules": [
+      {
+        "id": "count",
+        "trigger": {
+          "type": "foundry_apparatus:interval",
+          "params": {
+            "period_ticks": 20
+          }
+        },
+        "actions": [
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "ticks",
+              "amount": 1
+            }
+          },
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "pulses",
+              "amount": 1
+            }
+          },
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "pulses",
+              "amount": 1
+            }
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+```text
+[FA-RT-060] mypack:sensor: the server's logic budget for this tick is used up; firings wait for the next tick
+```
+
+The rarer case reads `too many world events this tick: redstone_changed was dropped`.
+
+## Fixed
+
+Merge repeated actions, and run the rule less often (here every 5 seconds, adding 5 times as much):
+
+```json title="foundry_apparatus/machines/sensor.json"
+{
+  "schema_version": 1,
+  "id": "mypack:sensor",
+  "display_name": "Sensor",
+  "carrier": {
+    "type": "single_block"
+  },
+  "variables": [
+    {
+      "name": "ticks",
+      "type": "number",
+      "min": 0,
+      "max": 1000000,
+      "default": 0
+    },
+    {
+      "name": "pulses",
+      "type": "number",
+      "min": 0,
+      "max": 1000000,
+      "default": 0
+    }
+  ],
+  "logic": {
+    "rules": [
+      {
+        "id": "count",
+        "trigger": {
+          "type": "foundry_apparatus:interval",
+          "params": {
+            "period_ticks": 100
+          }
+        },
+        "actions": [
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "ticks",
+              "amount": 5
+            }
+          },
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "pulses",
+              "amount": 10
+            }
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
 ## How to fix
 
-No action needed; consider simplifying heavy rules.
-
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+1. No action is required if it happens only now and then.
+2. If it happens all the time, give `interval` rules a longer `period_ticks`, and merge repeated actions.
+3. The server owner can raise `logic.max_global_steps_per_tick` in the [server configuration](/docs/digging-deeper/configuration#machine-logic-limits), at the cost of longer ticks.

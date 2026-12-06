@@ -6,8 +6,24 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-TOOL-012" />
 
+## Why this happened
+
+Tools keep one [catalog](/docs/digging-deeper/commands#why-export-a-catalog) per target, that is per Minecraft version and loader your pack runs on. You loaded a catalog for a target that already had one, so the new catalog took the old one's place. This is only a note, so you know ids are now checked against the new file.
+
+This version of Foundry Apparatus does not raise this code yet: it is reserved for the pack tools outside the game, and this page explains what it will mean.
+
+## Wrong
+
+Nothing is wrong. You loaded a fresh export for the same target:
+
+```text
+Catalog for target 'neoforge-1.21.1' was replaced.
+```
+
+## Fixed
+
+Keep working: ids are checked against the newest catalog.
+
 ## How to fix
 
-No action needed.
-
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+Nothing to do. If you replaced it by mistake, load the older file again. See [Export the full catalog](/docs/digging-deeper/commands#export-the-full-catalog).

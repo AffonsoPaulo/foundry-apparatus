@@ -6,8 +6,39 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-COMPAT-013" />
 
+## Why this happened
+
+A [KubeJS](/docs/integrations/kubejs#overriding-and-removing-recipes) or [CraftTweaker](/docs/integrations/crafttweaker#removing-recipes) script asked to remove or replace a machine recipe, but no machine recipe matched what it asked for. Usually the id has a typo, the recipe was renamed, or it was already removed by another script.
+
+Nothing breaks: the script simply had no effect.
+
+This version doesn't raise this code yet: KubeJS and CraftTweaker handle removals themselves and don't tell Foundry when one finds nothing. The page explains what the message will mean.
+
+## Wrong
+
+A removal with a typo in the recipe id:
+
+```js title="kubejs/server_scripts/machine_recipes.js"
+ServerEvents.recipes(event => {
+  event.remove({ id: 'mypack:smelt_irn' })
+})
+```
+
+```text
+Script removal or replacement 'mypack:smelt_irn' matched no recipe.
+```
+
+## Fixed
+
+```js title="kubejs/server_scripts/machine_recipes.js"
+ServerEvents.recipes(event => {
+  event.remove({ id: 'mypack:smelt_iron' })
+})
+```
+
 ## How to fix
 
-Check the recipe id or filter used by the script.
+1. Run [`/foundry recipes <machine>`](/docs/digging-deeper/commands#look-things-up-while-you-write) to see the exact id of every recipe of the machine, and where it comes from.
+2. Copy that id into the script. Remove machine recipes by id: removing by `output` doesn't find them yet.
 
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+Then run `/reload` in game.

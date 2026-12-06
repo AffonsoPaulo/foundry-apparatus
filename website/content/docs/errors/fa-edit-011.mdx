@@ -6,8 +6,25 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-EDIT-011" />
 
+## Why this happened
+
+You opened the pack editor without the right to change files, so the session lets you read the pack but not save. Saving was refused. This is expected for players who may look at the pack but not edit it, or on a dedicated server that doesn't allow writes.
+
+This version of Foundry Apparatus does not raise this code yet: it is reserved for the in-game editor, and this page explains what it will mean.
+
+## Wrong
+
+You try to save a change in a read-only session:
+
+```text
+This editor session is read-only.
+```
+
+## Fixed
+
+Get write permission, open the editor again, and save.
+
 ## How to fix
 
-Ask for write permission to save changes.
-
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+1. Ask a server operator for the permission level that editing needs ([`FA-EDIT-001`](/docs/errors/fa-edit-001)).
+2. On a dedicated server, the owner must also allow writes ([`FA-EDIT-002`](/docs/errors/fa-edit-002)).

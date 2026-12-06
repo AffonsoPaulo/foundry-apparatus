@@ -6,8 +6,66 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-RT-004" />
 
+## Why this happened
+
+A pack update made a storage smaller: fewer `slots`, or a lower `capacity`. A machine in the world was saved with more than the new size holds.
+
+Foundry fills the storage up to its new size and keeps the rest aside in the machine's save instead of deleting it. Kept contents share a size budget with those of removed storages ([`FA-RT-003`](/docs/errors/fa-rt-003)); over that budget, items drop next to the machine ([`FA-RT-005`](/docs/errors/fa-rt-005)).
+
+The kept part only goes back into the storage when the storage is big enough again **and** empty when the machine loads.
+
+In this version the code is not written to the log or to `/foundry report`; this page explains what happens to the contents.
+
+## Wrong
+
+The tank used to hold 16000 mB, and a pack update lowered it while tanks in the world were full:
+
+```json title="foundry_apparatus/machines/boiler.json"
+{
+  "schema_version": 1,
+  "id": "mypack:boiler",
+  "display_name": "Boiler",
+  "carrier": {
+    "type": "single_block"
+  },
+  "storages": [
+    {
+      "id": "water",
+      "resource_type": "foundry_apparatus:fluid",
+      "capacity": 4000,
+      "direction": "in"
+    }
+  ]
+}
+```
+
+Each full boiler keeps 4000 mB in its tank and 12000 mB aside.
+
+## Fixed
+
+Give the storage its old size back:
+
+```json title="foundry_apparatus/machines/boiler.json"
+{
+  "schema_version": 1,
+  "id": "mypack:boiler",
+  "display_name": "Boiler",
+  "carrier": {
+    "type": "single_block"
+  },
+  "storages": [
+    {
+      "id": "water",
+      "resource_type": "foundry_apparatus:fluid",
+      "capacity": 16000,
+      "direction": "in"
+    }
+  ]
+}
+```
+
 ## How to fix
 
-Increase the capacity of '…' to recover the excess.
-
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+1. If the smaller size was a mistake, raise `capacity` or `slots` of the [storage](/docs/the-basics/storages) again and restart.
+2. The kept excess doesn't come back while the storage still holds something: it returns on a later load of the machine, once that storage is empty.
+3. If you meant to shrink it, nothing is needed. To avoid the situation, change sizes before players fill the machines, or keep the old size for existing worlds.

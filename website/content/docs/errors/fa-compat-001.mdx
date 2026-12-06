@@ -6,8 +6,88 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-COMPAT-001" />
 
+## Why this happened
+
+Some ids in your pack only make sense when another mod is there: a `foundry_apparatus:chemical` storage needs Mekanism, a `create:spin_up` action needs Create, a skeletal visual needs GeckoLib. When that mod is not installed, Foundry doesn't fail the whole pack. It switches off just the part that needs the mod (the storage, the recipe entry, the action or the visual) and tells you which mod was missing.
+
+The same happens when the mod is installed but its content could not be registered, for example because its Foundry addon failed to start. In that case an [`FA-API`](/docs/errors/fa-api-006) error in the same report explains why.
+
+This is a warning: everything else in the file still loads. Contents already inside machines are never lost; they are [kept aside](/docs/errors/fa-rt-003) until the mod comes back.
+
+## Wrong
+
+A machine with a chemical storage, in a pack started without Mekanism:
+
+```json title="foundry_apparatus/machines/chemical_infuser.json"
+{
+  "schema_version": 1,
+  "id": "mypack:chemical_infuser",
+  "display_name": "Chemical Infuser",
+  "carrier": {
+    "type": "single_block"
+  },
+  "storages": [
+    {
+      "id": "oxygen",
+      "resource_type": "foundry_apparatus:chemical",
+      "capacity": 4000,
+      "direction": "in"
+    },
+    {
+      "id": "output",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "out"
+    }
+  ]
+}
+```
+
+```text
+machines/chemical_infuser.json:9:5 /storages/0/resource_type [FA-COMPAT-001] 'foundry_apparatus:chemical' belongs to optional mod 'mekanism', which is not installed or could not register its content; the dependent element was disabled.
+```
+
+## Fixed
+
+Install the mod, or load the machine only when the mod is there:
+
+```json title="foundry_apparatus/machines/chemical_infuser.json"
+{
+  "schema_version": 1,
+  "id": "mypack:chemical_infuser",
+  "display_name": "Chemical Infuser",
+  "load_conditions": [
+    {
+      "type": "mod_loaded",
+      "mod": "mekanism"
+    }
+  ],
+  "carrier": {
+    "type": "single_block"
+  },
+  "storages": [
+    {
+      "id": "oxygen",
+      "resource_type": "foundry_apparatus:chemical",
+      "capacity": 4000,
+      "direction": "in"
+    },
+    {
+      "id": "output",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "out"
+    }
+  ]
+}
+```
+
+Give the recipes of that machine the same `load_conditions`, so they disappear with it.
+
 ## How to fix
 
-Install '…' (if it is installed, fix the FA-API error reported for it), or guard the element with a mod_loaded load condition.
+1. If the pack always ships the mod, install it. The [Mekanism](/docs/integrations/mekanism#when-mekanism-is-not-installed) and [Ars Nouveau](/docs/integrations/ars-nouveau#when-ars-nouveau-is-not-installed) pages show what changes without them.
+2. If the mod is installed but the message still appears, look in the same [`/foundry report`](/docs/digging-deeper/commands#foundry-report) for an `FA-API` or [`FA-COMPAT-011`](/docs/errors/fa-compat-011) error: the mod's integration did not start.
+3. If the pack should work with and without the mod, add a `mod_loaded` load condition to every machine, recipe or rule that needs it.
 
 Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).

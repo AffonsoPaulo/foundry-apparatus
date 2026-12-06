@@ -6,8 +6,24 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-TOOL-022" />
 
+## Why this happened
+
+You opened a file from your [pack folder](/docs/getting-started/the-pack-folder) in the pack editor, and then something else changed that file on disk: another editor, a sync tool, a [capture](/docs/the-basics/multiblocks#capturing-a-structure-you-built) that rewrote a machine's pattern. Saving now would overwrite that change, so the editor warns you first.
+
+This version of Foundry Apparatus does not raise this code yet: it is reserved for the pack tools outside the game, and this page explains what it will mean.
+
+## Wrong
+
+You edit `machines/press.json`, and meanwhile `/foundry capture export mypack:press overwrite` rewrites its pattern:
+
+```text
+'machines/press.json' changed on disk.
+```
+
+## Fixed
+
+Reload the file in the editor, apply your change to the new version, and save.
+
 ## How to fix
 
-Reload the file before saving.
-
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+Reload the file before saving. If you need both versions, copy your edits aside first, reload, then paste them back where they belong.

@@ -6,8 +6,83 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-TOOL-014" />
 
+## Why this happened
+
+When a pack runs on more than one target, for example two Minecraft versions, a tool can hold one [catalog](/docs/digging-deeper/commands#why-export-a-catalog) for each. An id in your pack exists in some of those catalogs but not in the others, so on those targets the element that uses it would not load.
+
+This version of Foundry Apparatus does not raise this code yet: it is reserved for the pack tools outside the game, and this page explains what it will mean.
+
+## Wrong
+
+A recipe that uses an item only one of the targets has, with no load condition:
+
+```json title="foundry_apparatus/recipes/press_copper.json"
+{
+  "schema_version": 1,
+  "id": "mypack:press_copper",
+  "type": "foundry_apparatus:machine_recipe",
+  "machines": [
+    "mypack:press"
+  ],
+  "duration": 100,
+  "inputs": [
+    {
+      "type": "item",
+      "id": "minecraft:copper_grate",
+      "amount": 1
+    }
+  ],
+  "outputs": [
+    {
+      "type": "item",
+      "id": "minecraft:copper_ingot",
+      "amount": 1
+    }
+  ]
+}
+```
+
+```text
+Id 'minecraft:copper_grate' is missing in some loaded targets (neoforge-1.20.1).
+```
+
+## Fixed
+
+Load the recipe only on the targets that have the item:
+
+```json title="foundry_apparatus/recipes/press_copper.json"
+{
+  "schema_version": 1,
+  "id": "mypack:press_copper",
+  "type": "foundry_apparatus:machine_recipe",
+  "load_conditions": [
+    {
+      "type": "mc_version",
+      "range": ">=1.21"
+    }
+  ],
+  "machines": [
+    "mypack:press"
+  ],
+  "duration": 100,
+  "inputs": [
+    {
+      "type": "item",
+      "id": "minecraft:copper_grate",
+      "amount": 1
+    }
+  ],
+  "outputs": [
+    {
+      "type": "item",
+      "id": "minecraft:copper_ingot",
+      "amount": 1
+    }
+  ]
+}
+```
+
 ## How to fix
 
-Guard the element with load_conditions for the missing targets.
-
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+1. Guard the element with `load_conditions` for the targets that lack the id: `mc_version` for another Minecraft version, `mod_loaded` for a mod that isn't in every installation.
+2. Or use an id every target has.

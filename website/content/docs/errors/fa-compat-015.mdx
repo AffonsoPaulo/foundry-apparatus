@@ -6,8 +6,25 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-COMPAT-015" />
 
+## Why this happened
+
+This code is reserved for KubeJS hooks: places where a machine would hand a decision to a KubeJS script. The message means the script behind a hook threw an error, or took longer than it is allowed to, so its result was ignored to keep the server running smoothly.
+
+This version doesn't have KubeJS hooks yet, so the code is never raised. Today KubeJS can [add, override and remove machine recipes](/docs/integrations/kubejs); everything else a machine does is written in its [logic](/docs/the-basics/machine-logic).
+
+## Wrong
+
+A hook whose script throws:
+
+```text
+KubeJS hook 'mypack:on_overheat' failed or exceeded its budget: TypeError: Cannot read property "heat" of undefined.
+```
+
+## Fixed
+
+Fix the script error the message shows, or make the script do less work each time it runs.
+
 ## How to fix
 
-Simplify the hook behavior or fix the script error.
-
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+1. Nothing to do in this version.
+2. Machine [logic](/docs/the-basics/machine-logic) has its own limits, which the server owner sets in the [server configuration](/docs/digging-deeper/configuration#machine-logic-limits).

@@ -6,8 +6,24 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-EDIT-006" />
 
+## Why this happened
+
+After saving, the pack editor can reload the pack so you see the change in game. A reload makes the whole server read the pack again, so the editor runs at most one every 10 seconds. Your file was saved, but this reload was skipped because another one ran less than 10 seconds before.
+
+This version of Foundry Apparatus does not raise this code yet: it is reserved for the in-game editor, and this page explains what it will mean.
+
+## Wrong
+
+Two saves with reload, a few seconds apart:
+
+```text
+Reload skipped (limit 1 per 10 s); the file was saved.
+```
+
+## Fixed
+
+Wait a few seconds, then reload again, from the editor or with [`/foundry reload`](/docs/digging-deeper/commands#foundry-reload).
+
 ## How to fix
 
-Run the reload again in a few seconds.
-
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+Nothing is lost: the file is saved. Run the reload again in a few seconds to see the change in game.

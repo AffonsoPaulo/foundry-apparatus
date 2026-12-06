@@ -6,8 +6,48 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-COMPAT-009" />
 
+## Why this happened
+
+The validator checks the models and textures in your own `foundry_apparatus/assets/` folder, and those of Minecraft. It can't see inside other mods. So a model that uses a texture from another mod, with a typo in its id, passes the checks.
+
+Once the game has loaded every model, Foundry looks at each block and item of your pack one more time, as the game will draw it. This message means one of them came out wrong: its model could not be loaded at all, or it uses a texture that doesn't exist. Players see the black and purple missing texture on it.
+
+This check runs on the client, after models load, and goes to the game log. Nothing is replaced at this point: the block or item just looks wrong.
+
+## Wrong
+
+An item whose model takes a texture from another mod, with a typo:
+
+```json title="foundry_apparatus/assets/mypack/models/item/wrench.json"
+{
+  "parent": "minecraft:item/handheld",
+  "textures": {
+    "layer0": "create:item/wrenhc"
+  }
+}
+```
+
+The game log, after the models load:
+
+```text
+items/wrench.json:1:1 /visual [FA-COMPAT-009] 'mypack:wrench' renders with missing assets: a texture used by the item model mypack:wrench#inventory does not exist.
+```
+
+## Fixed
+
+```json title="foundry_apparatus/assets/mypack/models/item/wrench.json"
+{
+  "parent": "minecraft:item/handheld",
+  "textures": {
+    "layer0": "create:item/wrench"
+  }
+}
+```
+
 ## How to fix
 
-Fix the reference named by the game log line 'Missing textures in model' or 'Unable to load model'.
+1. Search the game log, just above this message, for Minecraft's own line `Missing textures in model` or `Unable to load model`: it names the exact texture or model that failed.
+2. Fix that id in your model, or in the [machine's visual](/docs/the-basics/machines#how-it-looks-while-it-works). Check the other mod's own assets for the right name.
+3. To catch these before starting the game, validate with an [exported catalog](/docs/digging-deeper/commands#export-the-full-catalog) from singleplayer: it lists every model and texture of the installed mods.
 
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+Pack assets are read when the game starts, so restart the game after the fix.

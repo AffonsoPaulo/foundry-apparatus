@@ -6,8 +6,68 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-RT-051" />
 
+## Why this happened
+
+Logic actions that touch the world (placing or breaking blocks, dropping items, spawning mobs, hurting entities, explosions) act **as the machine's owner**: the player who placed it, or who formed the structure. See [Changing the world](/docs/the-basics/machine-logic#changing-the-world).
+
+This action was refused for one of two reasons:
+
+- **the machine has no owner.** It was placed by a command, or a structure was completed by a piston, for example. A machine without an owner still changes its own variables, storages, redstone and light, but never the world around it.
+- **the block is protected.** A protection mod, a claim or spawn protection says the owner may not do that there, exactly as if the owner tried by hand.
+
+Only that action is skipped; the rest of the rule runs. The server log names the machine, at most once every 10 seconds.
+
+## Wrong
+
+A machine placed with `/setblock`, whose rule places a block above it:
+
+```json title="foundry_apparatus/machines/scaffolder.json"
+{
+  "schema_version": 1,
+  "id": "mypack:scaffolder",
+  "display_name": "Scaffolder",
+  "carrier": {
+    "type": "single_block"
+  },
+  "logic": {
+    "rules": [
+      {
+        "id": "build_up",
+        "trigger": {
+          "type": "foundry_apparatus:interval",
+          "params": {
+            "period_ticks": 40
+          }
+        },
+        "actions": [
+          {
+            "type": "foundry_apparatus:place_block",
+            "params": {
+              "offset": [0, 1, 0],
+              "block": {
+                "block": "minecraft:scaffolding"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+```text
+[FA-RT-051] mypack:scaffolder: foundry_apparatus:place_block denied: the machine has no owner
+```
+
+Inside a protected claim the end reads `denied: the block is protected` instead.
+
+## Fixed
+
+Nothing changes in the file. Break the machine and place it again by hand, so it has an owner. In a protected area, place it where its owner is allowed to build, or ask for permission in the claim.
+
 ## How to fix
 
-Place the machine again so it has an owner, or check protection claims.
-
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+1. Place machines that change the world by hand, not with commands, so they get an owner.
+2. Check the protection mod or claim at the target block: the owner needs permission there.
+3. Use [`/foundry trace on`](/docs/digging-deeper/commands#watch-a-machines-logic) to see which action is blocked.

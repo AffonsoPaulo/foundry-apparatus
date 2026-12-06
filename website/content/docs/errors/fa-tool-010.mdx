@@ -6,8 +6,29 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-TOOL-010" />
 
+## Why this happened
+
+A [catalog](/docs/digging-deeper/commands#why-export-a-catalog) lists every block, item, fluid and tag of your modpack, so tools can check ids from other mods without starting the game. The file you gave isn't one they can read: it was edited by hand and broken, it is one of the partial lists that `/foundry export items` and similar write, or it was exported by a version whose catalog format (`catalog_version`) this one doesn't know.
+
+This version of Foundry Apparatus does not raise this code yet: it is reserved for the pack tools outside the game, and this page explains what it will mean. Today the offline validator refuses such a file with a plain line instead, for example `validatePack: items-mekanism-1.21.1.json is a partial list (items of mekanism) for reference; validation needs the full catalog exported with /foundry export`, or `… is not a pack catalog v1 (catalog_version 1 expected)`.
+
+## Wrong
+
+Loading a partial list instead of the full catalog:
+
+```text
+Catalog does not match the official schema or has an unsupported version.
+```
+
+## Fixed
+
+Export the full catalog again in game, with the same Foundry version as the tool, and load the new `exports/pack-catalog-<version>.json`:
+
+```text
+/foundry export
+```
+
 ## How to fix
 
-Export the catalog again with /foundry export catalog.
-
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+1. Run [`/foundry export`](/docs/digging-deeper/commands#export-the-full-catalog) (add `overwrite` to replace an older file). The message's suggestion says `/foundry export catalog`; the command is just `/foundry export`.
+2. Never edit the catalog by hand. Its format is described in the [catalog reference](/docs/reference/catalog-schema).

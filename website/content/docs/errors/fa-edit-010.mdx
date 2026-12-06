@@ -6,8 +6,25 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-EDIT-010" />
 
+## Why this happened
+
+You were editing a file in the pack editor without saving yet (a draft), and meanwhile the file changed under you: another operator saved it, or a `/reload` read a new version from disk. Your draft was not thrown away, and it was not saved over their change either. It is kept so you can compare and merge.
+
+This version of Foundry Apparatus does not raise this code yet: it is reserved for the in-game editor, and this page explains what it will mean.
+
+## Wrong
+
+You edit `machines/press.json` while another operator saves the same file:
+
+```text
+'machines/press.json' was changed by another operator or by reload; your draft was kept.
+```
+
+## Fixed
+
+Open the new version, copy your changes from the draft into it, and save.
+
 ## How to fix
 
-Review the new version and merge your draft.
-
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+1. Look at the new version of the file.
+2. Merge your draft into it and save. If you save without merging, you get a [conflict](/docs/errors/fa-edit-003).

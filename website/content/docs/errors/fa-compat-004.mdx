@@ -6,8 +6,104 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-COMPAT-004" />
 
+## Why this happened
+
+A pack can hold two versions of the same file, one for each Minecraft version, each with an `mc_version` load condition. The game then loads the one whose range matches the version it runs.
+
+That only works if the ranges never cover the same version. Here two files with the same id have ranges that share some versions but not all: on a version inside both, both files load and clash as duplicates. On the other versions, everything looks fine, which is why this is easy to miss.
+
+This is a warning. On the current version only one file may be active, but the pack will break on the versions both ranges cover.
+
+## Wrong
+
+Two screens with the id `case:main`. `>=1.20 <1.21.1` and `>=1.21 <26.1` both contain `1.21`:
+
+```json title="foundry_apparatus/guis/main.json"
+{
+  "schema_version": 1,
+  "id": "case:main",
+  "width": 176,
+  "height": 166,
+  "widgets": [
+    {
+      "id": "inventory",
+      "type": "foundry_apparatus:player_inventory",
+      "x": 7,
+      "y": 83,
+      "width": 162,
+      "height": 76
+    }
+  ],
+  "load_conditions": [
+    {
+      "type": "mc_version",
+      "range": ">=1.20 <1.21.1"
+    }
+  ]
+}
+```
+
+```json title="foundry_apparatus/guis/next/main.json"
+{
+  "schema_version": 1,
+  "id": "case:main",
+  "width": 176,
+  "height": 166,
+  "widgets": [
+    {
+      "id": "inventory",
+      "type": "foundry_apparatus:player_inventory",
+      "x": 7,
+      "y": 83,
+      "width": 162,
+      "height": 76
+    }
+  ],
+  "load_conditions": [
+    {
+      "type": "mc_version",
+      "range": ">=1.21 <26.1"
+    }
+  ]
+}
+```
+
+```text
+guis/next/main.json /load_conditions/0/range [FA-COMPAT-004] Definitions of 'case:main' declare partially overlapping mc_version ranges ('>=1.20 <1.21.1' and '>=1.21 <26.1').
+```
+
+## Fixed
+
+Make the second range start exactly where the first one ends:
+
+```json title="foundry_apparatus/guis/next/main.json"
+{
+  "schema_version": 1,
+  "id": "case:main",
+  "width": 176,
+  "height": 166,
+  "widgets": [
+    {
+      "id": "inventory",
+      "type": "foundry_apparatus:player_inventory",
+      "x": 7,
+      "y": 83,
+      "width": 162,
+      "height": 76
+    }
+  ],
+  "load_conditions": [
+    {
+      "type": "mc_version",
+      "range": ">=1.21.1 <26.1"
+    }
+  ]
+}
+```
+
 ## How to fix
 
-Make the mc_version ranges disjoint.
+1. Find every file with the id from the message (the report names the second one; [`/foundry find`](/docs/digging-deeper/commands#look-things-up-while-you-write) lists them all).
+2. Change the ranges so each Minecraft version falls in exactly one of them: when one range ends with `<X`, start the next one with `>=X`.
 
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+Then save the files and run `/reload` in game (or restart the game if they are machines, blocks or items).

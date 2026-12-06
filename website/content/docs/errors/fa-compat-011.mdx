@@ -6,8 +6,28 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-COMPAT-011" />
 
+## Why this happened
+
+Foundry's built-in support for a mod (such as [Mekanism](/docs/integrations/mekanism) or [Ars Nouveau](/docs/integrations/ars-nouveau)) found the mod installed, but crashed while starting. Most of the time the installed version of that mod changed something the module uses: a class or method was renamed or removed.
+
+Only this module is switched off. Foundry, your other machines and the other integrations keep running. Whatever the module adds (for Mekanism, the `foundry_apparatus:chemical` type) is not available, so files that use it get [`FA-COMPAT-001`](/docs/errors/fa-compat-001). Contents already in machines are [kept aside](/docs/errors/fa-rt-003), not lost.
+
+The message ends with the error that stopped the module. If the mod's version is outside the range Foundry was tested with, [`FA-COMPAT-012`](/docs/errors/fa-compat-012) appears next to it.
+
+## Wrong
+
+A Mekanism build that no longer has something the module needs:
+
+```text
+<extensions> [FA-COMPAT-011] Integration module 'mekanism' failed to initialize: NoClassDefFoundError: mekanism/api/chemical/ChemicalStack.
+```
+
+## Fixed
+
+Use a version of the mod that Foundry supports (see [`FA-COMPAT-012`](/docs/errors/fa-compat-012) for the tested range), or update Foundry Apparatus to a release that supports the newer mod. After a restart, the line goes away.
+
 ## How to fix
 
-Report this error; the rest of the mod keeps running.
-
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+1. Look for [`FA-COMPAT-012`](/docs/errors/fa-compat-012) in the same [`/foundry report`](/docs/digging-deeper/commands#foundry-report): it names the versions the module was tested with.
+2. Install a version in that range, or update Foundry Apparatus.
+3. If the versions match and the module still fails, report it to Foundry Apparatus with the full line and the game log.

@@ -6,8 +6,44 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-API-005" />
 
+## Why this happened
+
+Foundry finds addon extensions through their service file, then works out which mod each one belongs to: the mod in the jar that holds the class. Everything an extension registers must use that mod's namespace, so without an owner Foundry can't check anything, and it never runs the extension.
+
+The owner can't be told when:
+
+- the jar holds no mod, or several mods;
+- the service file names a class that doesn't exist or can't be loaded (a typo, or a class that needs a mod that isn't installed). The message then reads `a service entry that could not be loaded (…)` or `a provider whose class could not be loaded (…)` instead of a class name.
+
+Nothing from that extension is registered. Pack files that use its ids get an error for an unknown id.
+
+This comes from another mod's Java code or packaging, not from your pack: you can't fix it in a pack file.
+
+## Wrong
+
+A service file that names a class the jar doesn't contain:
+
+```text title="src/main/resources/META-INF/services/dev.affonso.foundryapparatus.api.v1.FoundryExtension"
+com.example.mymod.MyFoundryExtenson
+```
+
+Or an extension class shipped in a jar that holds two mods. Either way, the game log shows:
+
+```text
+Foundry Apparatus extension: FA-API-005 The owning mod of extension 'com.example.mymod.MyFoundryExtension' could not be determined; the extension was rejected.
+```
+
+## Fixed
+
+The service file names the real class, and the jar holds exactly one mod:
+
+```text title="src/main/resources/META-INF/services/dev.affonso.foundryapparatus.api.v1.FoundryExtension"
+com.example.mymod.MyFoundryExtension
+```
+
 ## How to fix
 
-Register through the API entrypoint of your mod.
+1. Check that the addon jar was downloaded whole and is the build for your loader and Minecraft version.
+2. Report it to the addon author, with the full line from the log or from [`/foundry report`](/docs/digging-deeper/commands#foundry-report).
 
-This comes from an addon's code, not from your pack files: report it to the addon's author.
+For addon authors: put one mod per jar and list your class's full name in the service file, as [Extending Foundry](/docs/digging-deeper/extending-foundry#writing-the-extension) shows.

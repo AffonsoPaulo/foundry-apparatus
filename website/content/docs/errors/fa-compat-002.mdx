@@ -6,8 +6,74 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-COMPAT-002" />
 
+## Why this happened
+
+A file in your pack points at a model, texture, sprite, animation or sound that your pack folder doesn't have. Ids of assets map to files under `foundry_apparatus/assets/`: the model `mypack:block/press` is `assets/mypack/models/block/press.json`, and the texture `mypack:block/press` is `assets/mypack/textures/block/press.png`.
+
+The message shows both the id and the file it looked for, and what happens instead:
+
+- **the safe fallback is used:** a machine's model, a moving part or an animation is replaced by a plain stand-in, so the machine still works.
+- **the game shows the missing model or texture where it is used:** a model's texture is missing, so the familiar black and purple squares show up.
+
+When the id belongs to another mod and you validate against an [exported catalog](/docs/digging-deeper/commands#why-export-a-catalog), the file is looked up in that catalog instead, and the message adds `not in the catalog`.
+
+This is a warning: nothing else is switched off.
+
+## Wrong
+
+A machine whose model file was never added:
+
+```json title="foundry_apparatus/machines/press.json"
+{
+  "schema_version": 1,
+  "id": "case:press",
+  "display_name": "Press",
+  "carrier": {
+    "type": "single_block"
+  },
+  "storages": [
+    {
+      "id": "input",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "in"
+    },
+    {
+      "id": "output",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "out"
+    }
+  ],
+  "visual": {
+    "model": "case:block/press"
+  }
+}
+```
+
+```text
+machines/press.json:23:14 /visual/model [FA-COMPAT-002] Asset 'case:block/press (assets/case/models/block/press.json)' is missing; the safe fallback is used.
+```
+
+## Fixed
+
+Add the file the message names. Here, a model that uses one texture on every face:
+
+```json title="foundry_apparatus/assets/case/models/block/press.json"
+{
+  "parent": "minecraft:block/cube_all",
+  "textures": {
+    "all": "case:block/press"
+  }
+}
+```
+
+And its texture, `foundry_apparatus/assets/case/textures/block/press.png`. Without it, the next check reports the texture as missing in the same way.
+
 ## How to fix
 
-Add the asset under foundry_apparatus/assets/ or fix the reference.
+1. Read the path in brackets: it is exactly where the file should be, inside your `foundry_apparatus` folder. See [What goes where](/docs/getting-started/the-pack-folder#what-goes-where).
+2. Either add the file there, or fix the id in your [machine's visual](/docs/the-basics/machines#how-it-looks-while-it-works), screen [sprite](/docs/digging-deeper/styles-and-themes#your-own-sprites) or model so it points at a file you have.
+3. Check the spelling of folders: `models/block/`, `textures/block/`, `textures/gui/sprites/`.
 
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+Assets are read when the game starts, so restart the game after adding or moving them.

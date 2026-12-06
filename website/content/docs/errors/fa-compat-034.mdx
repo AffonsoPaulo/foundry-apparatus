@@ -6,8 +6,28 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-COMPAT-034" />
 
+## Why this happened
+
+Every machine saves the Minecraft data version it was saved with. This message means the world was last played on a newer Minecraft version than the one you are running now, and the machine's data comes from that newer version.
+
+An older game can't safely read newer data. Rather than guess and damage it, Foundry protects the machine: it stays in the world with all its contents, but it is read-only. It doesn't run, and it saves its data back exactly as it found it, so opening the world again in the newer version gets everything back.
+
+This version doesn't raise this code yet: it only runs on Minecraft 1.21.1. A world saved by a newer Foundry Apparatus is handled the same way today with [`FA-RT-002`](/docs/errors/fa-rt-002). The page explains what the message will mean.
+
+## Wrong
+
+A world played on a newer Minecraft version, then opened on an older one:
+
+```text
+Saved data_version 4189 is newer than the running game (3955); the machine is read-only protected.
+```
+
+## Fixed
+
+Open the world with the Minecraft version it was last played on (or a newer one). The machines run again with their contents.
+
 ## How to fix
 
-Open the world with the newer game version.
-
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+1. Use the same Minecraft version, and the same pack version, the world was last played with.
+2. Don't break or replace protected machines in the meantime: they still hold their contents.
+3. Keep a backup of the world before switching versions.
