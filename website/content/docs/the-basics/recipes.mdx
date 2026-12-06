@@ -73,7 +73,31 @@ The object is the same as the JSON file, without `type` and `id`; the id goes in
 </Tab>
 <Tab value="CraftTweaker">
 
-CraftTweaker support arrives in a later release. Until then, write the recipe in JSON: it does exactly the same thing.
+```zenscript title="scripts/smelt_iron.zs"
+<recipetype:foundry_apparatus:machine_recipe>.addJsonRecipe("smelt_iron", {
+    schema_version: 1,
+    machines: [
+        "mypack:iron_smelter"
+    ],
+    duration: 100,
+    inputs: [
+        {
+            type: "item",
+            id: "minecraft:raw_iron",
+            amount: 1
+        }
+    ],
+    outputs: [
+        {
+            type: "item",
+            id: "minecraft:iron_ingot",
+            amount: 1
+        }
+    ]
+});
+```
+
+The map is the same as the JSON file, without `type` and `id`. CraftTweaker names the recipe `crafttweaker:smelt_iron`. See [CraftTweaker](/docs/integrations/crafttweaker).
 
 </Tab>
 </Tabs>

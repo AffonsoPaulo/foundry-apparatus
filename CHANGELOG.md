@@ -7,6 +7,9 @@ before 1.0.0, any release may change the pack format without a migration.
 
 ### Added
 
+- **CraftTweaker machine recipes.** Scripts add machine recipes with
+  `<recipetype:foundry_apparatus:machine_recipe>.addJsonRecipe(name, {...})` and remove any machine recipe with
+  `removeByName`, the pack folder's included. Script recipes are checked like recipe files and attributed to CraftTweaker.
 - **KubeJS machine recipes.** Scripts add machine recipes with `event.recipes.foundry_apparatus.machine_recipe({...})`
   or `event.custom({...})`, and remove any machine recipe by id, the pack folder's included. Script recipes are checked
   like recipe files; their problems show in `/foundry report` and `/foundry recipes` attributes them to KubeJS.

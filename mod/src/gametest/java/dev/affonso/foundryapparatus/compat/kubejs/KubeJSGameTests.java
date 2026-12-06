@@ -80,4 +80,31 @@ public final class KubeJSGameTests {
         helper.assertTrue(found.stream().anyMatch(d -> d.isError()), "a Foundry error attributed to KubeJS: " + found);
         helper.succeed();
     }
+
+    /** A script recipe with the id of a pack-folder recipe replaces it. */
+    @GameTest(template = "empty_3x3x3")
+    public static void aScriptRecipeOverridesOneWithTheSameId(GameTestHelper helper) {
+        if (!GameTestProfileGameTest.profileHas("kubejs")) {
+            helper.succeed();
+            return;
+        }
+        Optional<SourcedMachineRecipe> r = index().find(Identifier.of("fatest", "transfer_other"));
+        helper.assertTrue(r.isPresent() && r.get().recipe().durationTicks() == 77, "the script's version: " + r.map(x -> x.recipe().durationTicks()));
+        helper.assertTrue(r.get().origin() == dev.affonso.foundryapparatus.core.api.RecipeSourceOrigin.KUBEJS, "from KubeJS: " + r.get().origin());
+        helper.succeed();
+    }
+
+    /** With KubeJS installed, recipes no script touched keep their own origin. */
+    @GameTest(template = "empty_3x3x3")
+    public static void untouchedRecipesKeepTheirOrigin(GameTestHelper helper) {
+        if (!GameTestProfileGameTest.profileHas("kubejs")) {
+            helper.succeed();
+            return;
+        }
+        helper.assertTrue(index().find(Identifier.of("example", "smelt_iron")).map(SourcedMachineRecipe::origin).orElse(null)
+                == dev.affonso.foundryapparatus.core.api.RecipeSourceOrigin.PACK_FOLDER, "a pack-folder recipe");
+        helper.assertTrue(index().find(Identifier.of("foundry_apparatus_test", "smelt_gold")).map(SourcedMachineRecipe::origin).orElse(null)
+                == dev.affonso.foundryapparatus.core.api.RecipeSourceOrigin.DATAPACK, "a datapack recipe");
+        helper.succeed();
+    }
 }

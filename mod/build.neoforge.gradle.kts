@@ -126,6 +126,9 @@ dependencies {
     }
     "gametestCompileOnly"("dev.latvian.mods:kubejs-neoforge:${sc.properties["deps.kubejs"]}") { isTransitive = false }
     "gametestCompileOnly"("dev.latvian.mods:rhino:${sc.properties["deps.rhino"]}") { isTransitive = false }
+    if ("crafttweaker" in gametestMods) { // its scripts come from src/gametest/crafttweaker
+        "gametestRuntimeOnly"("com.blamejared.crafttweaker:CraftTweaker-neoforge-${sc.current.version}:${sc.properties["deps.crafttweaker"]}") { isTransitive = false }
+    }
 }
 
 neoForge {
@@ -221,9 +224,15 @@ val syncGameTestKubeJS = tasks.register<Sync>("syncGameTestKubeJS") {
     into(file("${gametestDir}kubejs"))
     preserve { include("config/**", "probe/**", "exported/**", "README.txt") }
 }
+// Script fixtures for the CraftTweaker profile (spec 004 T024), into <game dir>/scripts.
+val syncGameTestCraftTweaker = tasks.register<Sync>("syncGameTestCraftTweaker") {
+    from(rootProject.file("src/gametest/crafttweaker"))
+    into(file("${gametestDir}scripts"))
+}
 tasks.matching { it.name == "runGameTestServer" }.configureEach {
     dependsOn(syncGameTestPack, syncGameTestDatapack)
     if ("kubejs" in gametestMods) dependsOn(syncGameTestKubeJS)
+    if ("crafttweaker" in gametestMods) dependsOn(syncGameTestCraftTweaker)
 }
 
 java {

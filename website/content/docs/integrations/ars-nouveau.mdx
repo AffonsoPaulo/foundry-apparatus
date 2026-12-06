@@ -152,7 +152,37 @@ The object is the same as the JSON file, without `type` and `id`; the id goes in
 </Tab>
 <Tab value="CraftTweaker">
 
-The CraftTweaker integration arrives in a later release. Until then, write this recipe as JSON.
+```zenscript title="scripts/source_pressing.zs"
+<recipetype:foundry_apparatus:machine_recipe>.addJsonRecipe("source_pressing", {
+    schema_version: 1,
+    machines: [
+        "mypack:source_press"
+    ],
+    duration: 40,
+    inputs: [
+        {
+            type: "foundry_apparatus:item",
+            id: "minecraft:cobblestone",
+            amount: 1
+        },
+        {
+            type: "foundry_apparatus:source",
+            id: "foundry_apparatus:source",
+            amount: 100,
+            storage: "source"
+        }
+    ],
+    outputs: [
+        {
+            type: "foundry_apparatus:item",
+            id: "minecraft:stone",
+            amount: 1
+        }
+    ]
+});
+```
+
+The map is the same as the JSON file, without `type` and `id`. CraftTweaker names the recipe `crafttweaker:source_pressing`. See [CraftTweaker](/docs/integrations/crafttweaker).
 
 </Tab>
 </Tabs>
