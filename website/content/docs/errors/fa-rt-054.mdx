@@ -6,8 +6,98 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-RT-054" />
 
+## Why this happened
+
+Logic may only reach a limited distance from its machine: every `offset`, area `center` and area `radius` of an action, check or area trigger must stay within the server's action radius, 8 blocks in any direction by default. That keeps machines from changing blocks far away, in chunks nobody watches.
+
+The validator already warns about distances beyond 8 ([`FA-PF-013`](/docs/errors/fa-pf-013)). This runtime message appears when the server uses a **smaller** radius than your pack expects, or when the world itself refuses an action as too far. The action (or check, or area trigger) is skipped; the rest of the rule runs.
+
+The server log names the machine and the limit, at most once every 10 seconds. Its wording differs from the catalog's: it names the action instead of the value.
+
+## Wrong
+
+A rule that spawns a mob 6 blocks above the machine, on a server where `logic.max_action_radius` is `4`:
+
+```json title="foundry_apparatus/machines/mob_lure.json"
+{
+  "schema_version": 1,
+  "id": "mypack:mob_lure",
+  "display_name": "Mob Lure",
+  "carrier": {
+    "type": "single_block"
+  },
+  "logic": {
+    "rules": [
+      {
+        "id": "lure",
+        "trigger": {
+          "type": "foundry_apparatus:interval",
+          "params": {
+            "period_ticks": 200
+          }
+        },
+        "actions": [
+          {
+            "type": "foundry_apparatus:spawn_entity",
+            "params": {
+              "entity": "minecraft:chicken",
+              "offset": [0, 6, 0]
+            }
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+```text
+[FA-RT-054] mypack:mob_lure: foundry_apparatus:spawn_entity reaches beyond the server's limit 4
+```
+
+Checks and area triggers say which part is too far, for example `block_at reaches beyond the server's limit 4` or `entity_in_area area reaches beyond the server's limit 4`.
+
+## Fixed
+
+Keep the action within the server's radius:
+
+```json title="foundry_apparatus/machines/mob_lure.json"
+{
+  "schema_version": 1,
+  "id": "mypack:mob_lure",
+  "display_name": "Mob Lure",
+  "carrier": {
+    "type": "single_block"
+  },
+  "logic": {
+    "rules": [
+      {
+        "id": "lure",
+        "trigger": {
+          "type": "foundry_apparatus:interval",
+          "params": {
+            "period_ticks": 200
+          }
+        },
+        "actions": [
+          {
+            "type": "foundry_apparatus:spawn_entity",
+            "params": {
+              "entity": "minecraft:chicken",
+              "offset": [0, 2, 0]
+            }
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
 ## How to fix
 
-Use a smaller radius or ask the server operator to raise the limit.
+1. Use [`/foundry trace`](/docs/digging-deeper/commands#watch-a-machines-logic): the blocked action shows `[FA-RT-054]`.
+2. Bring every `offset`, `center` and `radius` within the radius the server allows.
+3. Or ask the server owner to raise `logic.max_action_radius` (up to 32) in the [server configuration](/docs/digging-deeper/configuration#machine-logic-limits).
 
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+Then save the file and run `/reload` in game.

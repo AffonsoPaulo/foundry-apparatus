@@ -6,8 +6,26 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-COMPAT-012" />
 
+## Why this happened
+
+Each built-in integration was tested with a range of versions of its mod: Mekanism `10.7.x` and Ars Nouveau `5.x`. The version you have installed is outside that range.
+
+That doesn't mean it is broken. Foundry still starts the integration and, if it works, everything behaves normally. The warning is there so that, if something odd happens with that mod's resources, you know where to look first. If the integration really can't start, [`FA-COMPAT-011`](/docs/errors/fa-compat-011) appears as well.
+
+## Wrong
+
+An older Mekanism than the one Foundry was tested with:
+
+```text
+<extensions> [FA-COMPAT-012] Mod 'mekanism' version 10.6.9 is outside the tested range 10.7.x.
+```
+
+## Fixed
+
+Install a Mekanism `10.7` release and restart the game. The warning goes away.
+
 ## How to fix
 
-Use a version of '…' within ….
-
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+1. Use a version of the mod inside the range the message names.
+2. If you must keep your version, test the machines that use that mod ([chemical storages](/docs/integrations/mekanism#a-chemical-storage), [Source storages](/docs/integrations/ars-nouveau#a-source-storage)) before shipping your pack.
+3. If you also see [`FA-COMPAT-011`](/docs/errors/fa-compat-011), the integration is off: change the mod's version.

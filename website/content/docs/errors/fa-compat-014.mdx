@@ -6,8 +6,25 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-COMPAT-014" />
 
+## Why this happened
+
+This code is reserved for KubeJS hooks: places where a machine would hand a decision to a KubeJS script. The message means a hook was declared, but no script gave it a behaviour, so the machine had nothing to call.
+
+This version doesn't have KubeJS hooks yet, so the code is never raised. Today KubeJS can [add, override and remove machine recipes](/docs/integrations/kubejs); everything else a machine does is written in its [logic](/docs/the-basics/machine-logic).
+
+## Wrong
+
+A hook that a pack declares, with no KubeJS script binding a behaviour to it:
+
+```text
+KubeJS hook 'mypack:on_overheat' is declared without a bound behavior.
+```
+
+## Fixed
+
+Write the behaviour in a KubeJS script for that hook, or remove the hook from the pack.
+
 ## How to fix
 
-Bind a behavior to '…' in your KubeJS script or remove the hook.
-
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+1. Nothing to do in this version.
+2. To react to events in a machine today, use [machine logic](/docs/the-basics/machine-logic) rules: triggers, conditions and actions in the machine's file.

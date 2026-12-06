@@ -6,8 +6,47 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-TOOL-023" />
 
+## Why this happened
+
+Pack files may contain [comments](/docs/getting-started/the-pack-folder#comments-are-allowed) (`//` and `/* */`). The pack editor works on the data of the file, not on its text, so when it writes the file back out, comments you typed by hand are not kept. This note tells you before you export, so you can save them elsewhere.
+
+This version of Foundry Apparatus does not raise this code yet: it is reserved for the pack tools outside the game, and this page explains what it will mean. The same happens today when [`/foundry capture export … overwrite`](/docs/the-basics/multiblocks#capturing-a-structure-you-built) rewrites a machine: its chat message says that comments in the file were not kept.
+
+## Wrong
+
+A machine file with hand-written notes, opened in the editor:
+
+```json title="foundry_apparatus/machines/press.json"
+{
+  // TODO: balance the energy cost
+  "schema_version": 1,
+  "id": "mypack:press",
+  "display_name": "Press",
+  "carrier": {
+    "type": "single_block"
+  }
+}
+```
+
+```text
+Manual comments in 'machines/press.json' will be lost on export.
+```
+
+## Fixed
+
+Move the note to a separate file (or your issue tracker) and export:
+
+```json title="foundry_apparatus/machines/press.json"
+{
+  "schema_version": 1,
+  "id": "mypack:press",
+  "display_name": "Press",
+  "carrier": {
+    "type": "single_block"
+  }
+}
+```
+
 ## How to fix
 
-Keep notes in a separate file if you need them.
-
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+Keep notes in a separate file if you need them, for example a `NOTES.md` next to your pack folder. The note is only information: exporting still works.

@@ -6,8 +6,74 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-RT-059" />
 
+## Why this happened
+
+Machines save their [variables](/docs/the-basics/machines#variables). When a pack update changes a variable, saved machines adjust as they load:
+
+- a number outside the new `min` and `max` is pulled into the range, silently;
+- a value of the wrong type (the variable changed from `number` to `string`, for example), or a string that is no longer in `allowed_values`, can't be kept, so it goes back to the variable's `default`.
+
+This message is about the second case. It is written to the server log once per machine, and the reset is saved right away, so you don't see it again for that machine.
+
+A variable you remove from the file is not reset: it keeps its saved value and gets it back if you add the variable again.
+
+## Wrong
+
+The `mode` variable used to allow `"eco"`, and a pack update removed that value while some machines were set to it:
+
+```json title="foundry_apparatus/machines/crusher.json"
+{
+  "schema_version": 1,
+  "id": "mypack:crusher",
+  "display_name": "Crusher",
+  "carrier": {
+    "type": "single_block"
+  },
+  "variables": [
+    {
+      "name": "mode",
+      "type": "string",
+      "default": "normal",
+      "allowed_values": [
+        "normal",
+        "turbo"
+      ]
+    }
+  ]
+}
+```
+
+```text
+[FA-RT-059] Saved variable 'mode' of mypack:crusher at minecraft:overworld 120, 70, -48 was reset to its default after a definition change
+```
+
+## Fixed
+
+If the old value should still be valid, keep it allowed:
+
+```json title="foundry_apparatus/machines/crusher.json"
+{
+  "schema_version": 1,
+  "id": "mypack:crusher",
+  "display_name": "Crusher",
+  "carrier": {
+    "type": "single_block"
+  },
+  "variables": [
+    {
+      "name": "mode",
+      "type": "string",
+      "default": "normal",
+      "allowed_values": [
+        "normal",
+        "turbo",
+        "eco"
+      ]
+    }
+  ]
+}
+```
+
 ## How to fix
 
-No action needed.
-
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+Usually nothing: the reset was expected after you changed the variable. If it wasn't, put the old type or allowed value back and restart. Machines already reset keep their default; players can set the value again.

@@ -6,8 +6,35 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-EDIT-002" />
 
+## Why this happened
+
+A dedicated server doesn't let players write files in its `foundry_apparatus` folder unless its owner allows it. That keeps an operator from changing the pack of a server they don't run. Writing was refused because the setting that allows it is off, which is the default.
+
+Today that setting is `commands.server_write_enabled`, and it guards the `/foundry` commands that write files, such as [`/foundry export`](/docs/digging-deeper/commands#export-the-full-catalog); those commands answer with their own message, without this code. This version of Foundry Apparatus does not raise this code yet: it is reserved for the in-game editor, and this page explains what it will mean.
+
+## Wrong
+
+An operator tries to save a file on a dedicated server that keeps the default:
+
+```toml title="serverconfig/foundry_apparatus-server.toml"
+[commands]
+	server_write_enabled = false
+```
+
+```text
+Writes are disabled on this dedicated server.
+```
+
+## Fixed
+
+The server owner allows writing in the world's server configuration:
+
+```toml title="serverconfig/foundry_apparatus-server.toml"
+[commands]
+	server_write_enabled = true
+```
+
 ## How to fix
 
-Set editor.server_write_enabled = true in the server config.
-
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+1. Run the operation from the server console instead: the console can always write.
+2. Or set `server_write_enabled = true` under `[commands]` in the [server configuration](/docs/digging-deeper/configuration) and restart the server. The message's suggestion calls it `editor.server_write_enabled`; the real key is `commands.server_write_enabled`.

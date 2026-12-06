@@ -6,8 +6,79 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-COMPAT-030" />
 
+## Why this happened
+
+Minecraft sometimes renames its own blocks and items. The old name stops working in the newer version, but it still shows up in tutorials and in files copied from older packs. This message means your file uses a vanilla id under its old name, and tells you the new one.
+
+This version doesn't raise this code yet. Today an old vanilla id is simply unknown: the validator reports it as an id that [does not exist](/docs/errors/fa-ref-004), usually with a [probable typo](/docs/errors/fa-pf-010) warning next to it. The page explains what the message will mean.
+
+## Wrong
+
+`minecraft:grass` became `minecraft:short_grass` in Minecraft 1.20.3:
+
+```json title="foundry_apparatus/recipes/grass_seeds.json"
+{
+  "schema_version": 1,
+  "id": "mypack:grass_seeds",
+  "type": "foundry_apparatus:machine_recipe",
+  "machines": [
+    "mypack:grinder"
+  ],
+  "duration": 40,
+  "inputs": [
+    {
+      "type": "item",
+      "id": "minecraft:grass",
+      "amount": 1
+    }
+  ],
+  "outputs": [
+    {
+      "type": "item",
+      "id": "minecraft:wheat_seeds",
+      "amount": 1
+    }
+  ]
+}
+```
+
+```text
+Vanilla id 'minecraft:grass' was renamed in Minecraft 1.20.3.
+```
+
+## Fixed
+
+Use the new name:
+
+```json title="foundry_apparatus/recipes/grass_seeds.json"
+{
+  "schema_version": 1,
+  "id": "mypack:grass_seeds",
+  "type": "foundry_apparatus:machine_recipe",
+  "machines": [
+    "mypack:grinder"
+  ],
+  "duration": 40,
+  "inputs": [
+    {
+      "type": "item",
+      "id": "minecraft:short_grass",
+      "amount": 1
+    }
+  ],
+  "outputs": [
+    {
+      "type": "item",
+      "id": "minecraft:wheat_seeds",
+      "amount": 1
+    }
+  ]
+}
+```
+
 ## How to fix
 
-Did you mean '…'?
+1. Replace the old id with the one the suggestion gives.
+2. To check an id in game, hold the item and run [`/foundry hand`](/docs/digging-deeper/commands#commands-every-player-can-use): it prints the id the game uses today.
 
 Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).

@@ -6,8 +6,85 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-RT-008" />
 
+## Why this happened
+
+An [item machine](/docs/the-basics/item-machines) keeps everything it holds inside the item itself. Items travel a lot (to other players, through the network, into chests), so their data has a size limit: 64 KiB by default.
+
+Something tried to put more than that into the item. When a player does it by hand, the move is simply refused and the player is told why. When a recipe or the machine's logic does it, the change is undone, the item keeps what it had before, and the server log names the machine (once per item).
+
+Big item machines hit this most often when they have many slots filled with items that carry lots of data, such as enchanted or named items or written books.
+
+## Wrong
+
+A pocket machine with a huge storage and the default limit:
+
+```json title="foundry_apparatus/machines/pocket_vault.json"
+{
+  "schema_version": 1,
+  "id": "mypack:pocket_vault",
+  "display_name": "Pocket Vault",
+  "carrier": {
+    "type": "item",
+    "operation_modes": [
+      "in_inventory"
+    ],
+    "max_stack_size": 1
+  },
+  "storages": [
+    {
+      "id": "vault",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 108,
+      "direction": "both"
+    }
+  ]
+}
+```
+
+The player sees:
+
+```text
+That would not fit: an item machine holds at most 64 KiB of data
+```
+
+When a recipe causes it, the server log shows:
+
+```text
+Foundry Apparatus refused a change of item machine mypack:pocket_vault: its state would take 70412 bytes, over the 65536 byte limit (FA-RT-008)
+```
+
+## Fixed
+
+Raise the limit for this machine with `max_state_bytes` (from `4096` to `1048576`), or give it fewer slots:
+
+```json title="foundry_apparatus/machines/pocket_vault.json"
+{
+  "schema_version": 1,
+  "id": "mypack:pocket_vault",
+  "display_name": "Pocket Vault",
+  "carrier": {
+    "type": "item",
+    "operation_modes": [
+      "in_inventory"
+    ],
+    "max_stack_size": 1,
+    "max_state_bytes": 262144
+  },
+  "storages": [
+    {
+      "id": "vault",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 108,
+      "direction": "both"
+    }
+  ]
+}
+```
+
 ## How to fix
 
-Reduce the contents stored in the item.
+1. Take some contents out of the item: that always works.
+2. As the pack author, give the machine a bigger `max_state_bytes` in its `carrier`, or change `item_state.max_bytes` for every item machine in [`foundry_apparatus-startup.toml`](/docs/digging-deeper/configuration). Bigger items cost more to save and to send to players, so raise it only as far as needed.
+3. Or make the machine smaller: fewer slots, smaller tanks.
 
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+The machine's file and the startup configuration are read at startup, so restart the game after changing them.

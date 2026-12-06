@@ -6,8 +6,25 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-EDIT-009" />
 
+## Why this happened
+
+Capturing turns blocks in the world into a structure pattern. The capture was refused because it can't be read safely: the area is larger than a multiblock may be, or part of it is in chunks that aren't loaded, so the blocks there are unknown. The message says which.
+
+This version of Foundry Apparatus does not raise this code yet: it is reserved for the in-game editor, and this page explains what it will mean. Today's [`/foundry capture export`](/docs/the-basics/multiblocks#capturing-a-structure-you-built) refuses a selection that is too big with a plain chat message instead, such as "The selection is 40x12x12; a multiblock may be at most 32 blocks along each side".
+
+## Wrong
+
+A capture whose far corner is in an unloaded chunk:
+
+```text
+Capture refused: part of the area is in chunks that are not loaded.
+```
+
+## Fixed
+
+Stand close enough for the whole structure to be loaded, select a smaller area if it was too big, and capture again.
+
 ## How to fix
 
-Reduce the capture area or load the chunks.
-
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+1. Make the selection smaller, around the structure only.
+2. Move near the structure so every chunk it touches is loaded, then capture again.

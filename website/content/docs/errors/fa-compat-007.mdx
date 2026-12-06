@@ -6,8 +6,32 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-COMPAT-007" />
 
+## Why this happened
+
+The file is where it should be, but its contents can't be read as what its name says. Foundry opens every image and sound in `foundry_apparatus/assets/` to check it before the game tries to:
+
+- a `.png` texture that isn't really a PNG (a JPEG renamed to `.png`, a cut-off download, a file saved by a tool that writes something else);
+- an animated texture whose image size isn't a whole number of frames of the size its `.png.mcmeta` declares;
+- an `.ogg` sound that isn't Ogg Vorbis.
+
+The message says what is wrong and what the game does instead: it shows the missing texture (and machines using it fall back to a plain model), it can't play the sound, or, for small PNG defects, it may still show the image with damaged pixels.
+
+## Wrong
+
+A texture that was saved as another format and renamed:
+
+```text
+assets/case/textures/block/press.png [FA-COMPAT-007] Asset 'assets/case/textures/block/press.png' is not a valid PNG image: the file does not start with the PNG signature; the game shows the missing texture, and machines using it fall back to the safe model.
+```
+
+## Fixed
+
+Open the image in an image editor and export it again as PNG, with the same name, into `foundry_apparatus/assets/case/textures/block/press.png`. Renaming the file is not enough: the contents must be a real PNG.
+
 ## How to fix
 
-Fix or re-export the file as a valid ….
+1. Re-export the file in the format the message names: **PNG** for textures and sprites, **Ogg Vorbis** for sounds.
+2. For an animated texture, make the image height (or width) an exact multiple of the frame size: a 16 by 16 texture with 4 frames is 16 by 64.
+3. Keep the path: models, [machine visuals](/docs/the-basics/machines#how-it-looks-while-it-works) and [sprites](/docs/digging-deeper/styles-and-themes#your-own-sprites) that use it pick it up again.
 
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+Assets are read when the game starts, so restart the game after replacing them.

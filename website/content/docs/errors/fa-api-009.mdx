@@ -6,8 +6,74 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-API-009" />
 
+## Why this happened
+
+Your pack uses something an addon added, such as a condition, an action or a resource type, and the addon's code crashed while the game was running it. Foundry catches the crash and skips only that one step:
+
+- a **condition** counts as "can't tell right now", so the rule or recipe that checks it doesn't go ahead;
+- an **action** counts as not done; the rule's other actions still run;
+- a **storage** of the addon's type reads as empty, and moves nothing;
+- a **presentation** (name, gauge) falls back to Foundry's generic look.
+
+The machine, the rest of its rules and the server keep running. The server log says which addon and which step failed, at most once every 10 seconds for the same problem (with a count of the ones held back). While you [trace](/docs/digging-deeper/commands#watch-a-machines-logic) the machine, the line also shows in your chat.
+
+The line in the log is shorter than the catalog's message: inside machine logic it starts with the machine's id, outside it (recipe conditions) with `Extension`. Both mean the same thing.
+
+This comes from another mod's Java code, not from your pack: your pack file is fine.
+
+## Wrong
+
+A rule that uses an addon's condition, here `mymod:full_moon`:
+
+```json title="foundry_apparatus/machines/moon_altar.json"
+{
+  "schema_version": 1,
+  "id": "mypack:moon_altar",
+  "display_name": "Moon Altar",
+  "carrier": {
+    "type": "single_block"
+  },
+  "logic": {
+    "rules": [
+      {
+        "id": "glow_at_full_moon",
+        "trigger": {
+          "type": "foundry_apparatus:interval",
+          "params": {
+            "period_ticks": 100
+          }
+        },
+        "conditions": [
+          {
+            "type": "mymod:full_moon"
+          }
+        ],
+        "actions": [
+          {
+            "type": "foundry_apparatus:set_light_level",
+            "params": {
+              "level": 15
+            }
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+The addon's condition throws every time it is checked. The server log:
+
+```text
+[FA-API-009] mypack:moon_altar: extension 'mymod' failed in mymod:full_moon: IllegalStateException: moon phase table missing; only that step was skipped
+```
+
+## Fixed
+
+Nothing changes in the pack. Once the addon's condition stops throwing (a fixed version of the addon), the same rule works.
+
 ## How to fix
 
-Report this error to the addon author.
-
-This comes from an addon's code, not from your pack files: report it to the addon's author.
+1. Update the addon, and check that it is made for your Minecraft and Foundry versions.
+2. Report it to the addon author, with the full line from the server log.
+3. If you can't wait for a fix, stop using the failing condition or action in your pack for now; the rest of the addon keeps working.

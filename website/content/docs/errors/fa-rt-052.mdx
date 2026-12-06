@@ -6,8 +6,123 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-RT-052" />
 
+## Why this happened
+
+[Machine logic](/docs/the-basics/machine-logic) runs in small steps: each action and each check a rule makes is one step. So that one busy machine can't slow the whole server down, each machine may only run a limited number of steps per tick, 64 by default.
+
+This machine used them all in one tick. Whatever was left of its rules that tick was stopped, and the next tick starts with a fresh budget. Nothing is undone: actions that already ran stay done.
+
+The server log names the machine and the limit, at most once every 10 seconds for the same machine (with a count of the ones held back). The message's wording is shorter than the catalog's, but it is the same problem.
+
+## Wrong
+
+A rule that does a lot at once, here with dozens of actions that each add one to a variable:
+
+```json title="foundry_apparatus/machines/counter.json"
+{
+  "schema_version": 1,
+  "id": "mypack:counter",
+  "display_name": "Counter",
+  "carrier": {
+    "type": "single_block"
+  },
+  "variables": [
+    {
+      "name": "count",
+      "type": "number",
+      "min": 0,
+      "max": 1000000,
+      "default": 0
+    }
+  ],
+  "logic": {
+    "rules": [
+      {
+        "id": "count_up",
+        "trigger": {
+          "type": "foundry_apparatus:interval",
+          "params": {
+            "period_ticks": 20
+          }
+        },
+        "actions": [
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "count",
+              "amount": 1
+            }
+          },
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "count",
+              "amount": 1
+            }
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+With 70 of those actions instead of two, the server log shows:
+
+```text
+[FA-RT-052] mypack:counter: the machine used its 64 logic steps for this tick; the rest was stopped
+```
+
+## Fixed
+
+Do the same work in fewer steps: one action with a bigger `amount`.
+
+```json title="foundry_apparatus/machines/counter.json"
+{
+  "schema_version": 1,
+  "id": "mypack:counter",
+  "display_name": "Counter",
+  "carrier": {
+    "type": "single_block"
+  },
+  "variables": [
+    {
+      "name": "count",
+      "type": "number",
+      "min": 0,
+      "max": 1000000,
+      "default": 0
+    }
+  ],
+  "logic": {
+    "rules": [
+      {
+        "id": "count_up",
+        "trigger": {
+          "type": "foundry_apparatus:interval",
+          "params": {
+            "period_ticks": 20
+          }
+        },
+        "actions": [
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "count",
+              "amount": 70
+            }
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
 ## How to fix
 
-Simplify the rules of '…'.
+1. Run [`/foundry trace on`](/docs/digging-deeper/commands#watch-a-machines-logic) while looking at the machine, then `/foundry trace`, to see which rules run in the same tick.
+2. Merge repeated actions, drop checks that are always true, and spread work that doesn't need to happen at once over several rules with different `period_ticks`.
+3. If the machine really needs more, the server owner can raise `logic.max_steps_per_tick_per_machine` in the [server configuration](/docs/digging-deeper/configuration#machine-logic-limits).
 
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+Then save the file and run `/reload` in game.

@@ -6,8 +6,33 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-COMPAT-040" />
 
+## Why this happened
+
+A setting in Foundry's configuration has a value it can't use, such as a word where a number goes, or a number outside the allowed range. Instead of failing, the setting falls back to its default value, and the message names it.
+
+The catalog ties this code to a Fabric config file. This release of Foundry Apparatus runs on NeoForge only and never raises it. The page explains what the message means.
+
+## Wrong
+
+A logic limit above its allowed range (`1` to `32`):
+
+```toml
+[logic]
+	max_action_radius = 64
+```
+
+```text
+Invalid config value for 'logic.max_action_radius': 64 is not between 1 and 32; the default was applied.
+```
+
+## Fixed
+
+```toml
+[logic]
+	max_action_radius = 32
+```
+
 ## How to fix
 
-Fix '…' in the Fabric config file.
-
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+1. Find the setting on the [configuration page](/docs/digging-deeper/configuration): each one lists its default and its allowed range.
+2. Put a value inside that range and save the file. Server settings are read when the world loads, so reopen the world or restart the server.

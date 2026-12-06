@@ -6,8 +6,37 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-COMPAT-008" />
 
+## Why this happened
+
+Minecraft is strict about where asset files live and how they are named. A file that breaks those rules isn't an error to the game: it is silently skipped, and whatever points at it then looks missing. Foundry spots these files in `foundry_apparatus/assets/` so you don't have to guess.
+
+The message says which rule the file breaks:
+
+- **uppercase letters, spaces and other characters:** paths may only use `a-z`, `0-9`, `_`, `-`, `.` and `/`. `Press.png` and `my press.png` are never read.
+- **the namespace folder** (the one right after `assets/`) uses characters that aren't allowed.
+- **a folder Minecraft doesn't read**, when its name is close to a real one, like `texture/` for `textures/`.
+- **the wrong kind of file for the folder:** `models/`, `blockstates/`, `lang/`, `atlases/` and `particles/` only hold `.json`, `textures/` only `.png` (and `.png.mcmeta`), `sounds/` only `.ogg`.
+- **a loose file** directly in the namespace folder, where only `sounds.json` and a few game files belong.
+
+The second line of the report says exactly how to fix it.
+
+## Wrong
+
+A texture named with a capital letter. The model asks for `case:block/press`, which can never find `Press.png`, so the texture is reported missing too:
+
+```text
+assets/case/models/block/press.json:4:12 /textures/all [FA-COMPAT-002] Asset 'case:block/press (assets/case/textures/block/press.png)' is missing; the game shows the missing model or texture where it is used.
+assets/case/textures/block/Press.png [FA-COMPAT-008] 'assets/case/textures/block/Press.png' is not read by Minecraft: uppercase letters, spaces and characters other than a-z, 0-9, '_', '-', '.' and '/' are not allowed.
+```
+
+## Fixed
+
+Rename the file to `foundry_apparatus/assets/case/textures/block/press.png`. Both messages go away, because the model now finds its texture.
+
 ## How to fix
 
-…
+1. Follow the suggestion under the message: rename the file or folder, convert it to the right format, or move it to the right folder.
+2. Use only lowercase letters, digits, `_`, `-` and `.` in every asset file and folder name. Then update the ids that point at it, in models and in your [machine visuals](/docs/the-basics/machines#how-it-looks-while-it-works).
+3. See [What goes where](/docs/getting-started/the-pack-folder#what-goes-where) for the folders of the pack.
 
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+Assets are read when the game starts, so restart the game after renaming them.

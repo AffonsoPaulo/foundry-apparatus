@@ -6,8 +6,31 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-TOOL-011" />
 
+## Why this happened
+
+Tools read a [catalog](/docs/digging-deeper/commands#why-export-a-catalog) into memory, so they only accept one up to a set size: 16 MiB and 200,000 entries in the official limits. This catalog is bigger. Very large modpacks, or a catalog exported with every model, texture and sound of every mod, can get there. The message says which limit was passed.
+
+This version of Foundry Apparatus does not raise this code yet: it is reserved for the pack tools outside the game, and this page explains what it will mean.
+
+## Wrong
+
+A catalog of a huge modpack, exported in singleplayer with all client assets:
+
+```text
+Catalog exceeds the limits (231544 entries, at most 200000).
+```
+
+## Fixed
+
+Export a smaller catalog. A catalog exported from a dedicated server leaves out models, textures and sounds, which are most of its size:
+
+```text
+/foundry export
+```
+
+Run it from the server console of a dedicated server running the same mods.
+
 ## How to fix
 
-Export a smaller catalog.
-
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+1. Export the catalog from a dedicated server, as described in [Export the full catalog](/docs/digging-deeper/commands#export-the-full-catalog). Asset references then stay unchecked, but ids are still covered.
+2. To look ids up while writing, [export one list](/docs/digging-deeper/commands#export-one-list) instead; those lists are for reading, not for validating.

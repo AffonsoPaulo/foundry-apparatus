@@ -6,8 +6,58 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-COMPAT-005" />
 
+## Why this happened
+
+A datapack can change a few parts of your pack: it may replace screens and logic by putting files in `data/<namespace>/foundry_apparatus/guis/` and `data/<namespace>/foundry_apparatus/logic/`. Everything else in `data/<namespace>/foundry_apparatus/` is ignored.
+
+Machines, blocks and items can't come from a datapack, because Minecraft registers them when the game starts, before any datapack is read. Machine recipes can come from a datapack, but in Minecraft's own recipe folder, `data/<namespace>/recipe/`, not under `foundry_apparatus/`.
+
+The file named in the message was skipped. The rest of the datapack still loads.
+
+## Wrong
+
+A datapack that ships a machine and a recipe under `foundry_apparatus/`:
+
+```text
+datapack/data/case/foundry_apparatus/machines/press.json [FA-COMPAT-005] Datapack file 'data/case/foundry_apparatus/machines/press.json' is not an accepted override location and was ignored.
+datapack/data/case/foundry_apparatus/recipes/press_stone.json [FA-COMPAT-005] Datapack file 'data/case/foundry_apparatus/recipes/press_stone.json' is not an accepted override location and was ignored.
+```
+
+## Fixed
+
+Move the machine into the pack folder, `foundry_apparatus/machines/press.json`, and the recipe into the datapack's recipe folder:
+
+```json title="data/case/recipe/press_stone.json"
+{
+  "schema_version": 1,
+  "type": "foundry_apparatus:machine_recipe",
+  "machines": [
+    "case:press"
+  ],
+  "duration": 20,
+  "inputs": [
+    {
+      "type": "foundry_apparatus:item",
+      "id": "minecraft:cobblestone",
+      "amount": 1
+    }
+  ],
+  "outputs": [
+    {
+      "type": "foundry_apparatus:item",
+      "id": "minecraft:stone",
+      "amount": 1
+    }
+  ]
+}
+```
+
+The recipe's id comes from where the file is (`case:press_stone`), so you can leave `id` out.
+
 ## How to fix
 
-Only guis/ and logic/ can be overridden from data/&lt;namespace&gt;/foundry_apparatus/; machine recipes belong in data/&lt;namespace&gt;/recipe/ with "type": "foundry_apparatus:machine_recipe".
+1. Machines, blocks, items and creative tabs: move them into your [`foundry_apparatus` folder](/docs/getting-started/the-pack-folder#what-goes-where) and restart.
+2. Machine recipes: move them to `data/<namespace>/recipe/` with `"type": "foundry_apparatus:machine_recipe"`, as in [Recipes from datapacks](/docs/the-basics/recipes#recipes-from-datapacks).
+3. Screens and logic: keep them under `data/<namespace>/foundry_apparatus/guis/` or `logic/`; check the folder name for typos.
 
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+Then run `/reload` in game.

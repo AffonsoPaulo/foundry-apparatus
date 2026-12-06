@@ -6,8 +6,25 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-TOOL-030" />
 
+## Why this happened
+
+A command-line tool was pointed at a folder or file it can't read: the path is misspelled, it doesn't exist, or the user running the tool isn't allowed to read it.
+
+This version of Foundry Apparatus does not raise this code yet: it is reserved for the pack tools outside the game, and this page explains what it will mean. Today the offline validator reports the same problem with a plain line and stops, for example `validatePack: pack folder not found: C:\packs\mypack\foundry_apparatus` (or `catalog not found: …` for `--catalog`).
+
+## Wrong
+
+A path with a typo:
+
+```text
+CLI target 'C:/packs/mypak/foundry_apparatus' is unreadable.
+```
+
+## Fixed
+
+Point the tool at the real `foundry_apparatus` folder, using its full path.
+
 ## How to fix
 
-Check the path and its permissions.
-
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+1. Check the path: it must be the [pack folder](/docs/getting-started/the-pack-folder) itself, the one that holds `machines/`, `recipes/` and the others.
+2. Check that you may read the folder and every file in it.

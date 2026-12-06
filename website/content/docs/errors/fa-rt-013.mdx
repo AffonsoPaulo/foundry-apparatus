@@ -6,8 +6,40 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-RT-013" />
 
+## Why this happened
+
+You [renamed](/docs/digging-deeper/renaming-and-removing#renaming-a-machine) a machine, block or item and listed its old id in `previous_ids`. Blocks and items saved under the old id are loaded as the new one, with everything they held. That is exactly what `previous_ids` is for, so this is information, not a problem.
+
+In this version the remapping happens silently: no message is written for it. This page explains what it means if you see the code mentioned.
+
+## Wrong
+
+Nothing is wrong. A machine renamed from `mypack:electric_furnace` to `mypack:arc_furnace`:
+
+```json title="foundry_apparatus/machines/arc_furnace.json"
+{
+  "schema_version": 1,
+  "id": "mypack:arc_furnace",
+  "previous_ids": [
+    "mypack:electric_furnace"
+  ],
+  "display_name": "Arc Furnace",
+  "carrier": {
+    "type": "single_block"
+  }
+}
+```
+
+When reported, the message reads:
+
+```text
+[FA-RT-013] Saved data for 'mypack:electric_furnace' was remapped to 'mypack:arc_furnace' through previous_ids.
+```
+
+## Fixed
+
+Keep the file as it is. Every old electric furnace in the world is now an arc furnace.
+
 ## How to fix
 
-No action needed.
-
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+Nothing to do. Keep the old id in `previous_ids` for as long as worlds from before the rename may still be loaded. Two definitions can't claim the same former id ([`FA-SCH-010`](/docs/errors/fa-sch-010)).

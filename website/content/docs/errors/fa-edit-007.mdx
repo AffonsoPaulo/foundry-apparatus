@@ -6,8 +6,26 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-EDIT-007" />
 
+## Why this happened
+
+Before replacing a file, the pack editor keeps a backup of the old version, then writes the new one. One of those two steps failed on the server's disk: the disk is full, the folder is read-only, or another program holds the file open. Because the editor never half-writes a file, the original is still there, unchanged. The message names the file and what the system answered.
+
+This version of Foundry Apparatus does not raise this code yet: it is reserved for the in-game editor, and this page explains what it will mean.
+
+## Wrong
+
+Saving a file on a server whose disk is full:
+
+```text
+Backup or write failure for 'machines/press.json': No space left on device; the original was left intact.
+```
+
+## Fixed
+
+Free some disk space, or give the game write access to its `foundry_apparatus` folder, then save again.
+
 ## How to fix
 
-Check disk space and file permissions.
-
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+1. Check the free space on the server's disk.
+2. Check that the user running the game may write in the [`foundry_apparatus` folder](/docs/getting-started/the-pack-folder) and its subfolders.
+3. Close any program that keeps the file open (some editors and backup tools lock files on Windows), then save again.

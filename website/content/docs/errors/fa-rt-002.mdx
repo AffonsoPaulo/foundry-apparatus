@@ -6,8 +6,32 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-RT-002" />
 
+## Why this happened
+
+Each machine saves its contents in a small versioned package. This machine was saved by a newer version of Foundry Apparatus than the one running now, and this version can't be sure it understands that save.
+
+Rather than guess and risk losing contents, the machine becomes **read-only protected**: it stops working, nothing in it changes, and its saved data is written back exactly as it was read. Open the world again with the newer version and the machine works as before.
+
+In this version the code is not written to the log or to `/foundry report`. You notice it when a machine stands still after a downgrade, or when a command refuses to change it.
+
+## Wrong
+
+A world played with a newer Foundry Apparatus, then opened with an older one. Trying to change a variable of one of its machines:
+
+```text
+/foundry machine set-var heat 10
+```
+
+```text
+[FA-RT-002] This machine is read-only protected (saved by a newer version): its variables cannot change.
+```
+
+## Fixed
+
+Install the Foundry Apparatus version the world was last played with (or a newer one), then open the world again. The machines read their saves and run normally.
+
 ## How to fix
 
-Update Foundry Apparatus to a version that supports this world.
-
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+1. Update Foundry Apparatus to at least the version that last saved the world. Every player and the server need the same version (see [Installation](/docs/getting-started/installation#playing-on-a-server)).
+2. Don't try to "repair" the machine by breaking or replacing it in the older version: while it is protected, its data is kept as is, and the newer version reads it back.
+3. Keep a backup of the world before switching versions back and forth.

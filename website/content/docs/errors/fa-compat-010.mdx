@@ -6,8 +6,26 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-COMPAT-010" />
 
+## Why this happened
+
+Foundry ships built-in support for some mods, such as [Mekanism](/docs/integrations/mekanism) chemicals and [Ars Nouveau](/docs/integrations/ars-nouveau) Source. Each one is a small module that only starts when its mod is installed.
+
+The mod this module works with isn't in your game, so the module didn't start. That is perfectly normal: most packs don't use every supported mod. The message is only information, so you know why, for example, `foundry_apparatus:chemical` isn't available.
+
+## Wrong
+
+Nothing is wrong. In a game without Mekanism, [`/foundry report`](/docs/digging-deeper/commands#foundry-report) lists:
+
+```text
+<extensions> [FA-COMPAT-010] Integration module 'mekanism' skipped: target mod is absent or has no build for this target.
+```
+
+## Fixed
+
+If you want the integration, install the mod and restart the game: the line disappears, and the module's resource types (such as `foundry_apparatus:chemical`) become available. If you don't, leave it as it is.
+
 ## How to fix
 
-Install the target mod to enable this integration.
-
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+1. Nothing to do if you don't use that mod.
+2. If your pack's files use what the module adds, you also get [`FA-COMPAT-001`](/docs/errors/fa-compat-001) for each of them: install the mod, or give those files a `mod_loaded` load condition.
+3. Check the integration's page, for example [When Mekanism is not installed](/docs/integrations/mekanism#when-mekanism-is-not-installed), to see what changes without it.

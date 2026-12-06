@@ -6,8 +6,26 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-EDIT-003" />
 
+## Why this happened
+
+When you open a file in the pack editor, it remembers which version of the file you started from. When you save, the server checks that the file on disk is still that version. Here it wasn't: someone (another operator, a text editor, a pack update) changed it after you opened it, or your editor didn't say which version it started from. Saving would have thrown their change away, so the save was stopped.
+
+This version of Foundry Apparatus does not raise this code yet: it is reserved for the in-game editor, and this page explains what it will mean.
+
+## Wrong
+
+You open `machines/press.json`, someone else saves a change to it, then you save yours:
+
+```text
+Conflict: 'machines/press.json' changed on disk or the base version was not sent.
+```
+
+## Fixed
+
+Reload the file, apply your change again on top of the new version, and save.
+
 ## How to fix
 
-Reload the file and reapply your changes.
-
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+1. Reload the file so you see what changed.
+2. Reapply your changes and save again.
+3. If several people edit the pack, agree on who edits which file; small files in the [pack folder](/docs/getting-started/the-pack-folder) make that easier.

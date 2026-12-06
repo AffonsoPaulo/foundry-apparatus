@@ -6,8 +6,31 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-RT-010" />
 
+## Why this happened
+
+Foundry keeps a list of every machine, block and item it registered in `foundry_apparatus/.registry-manifest.json`. At each start it compares that list with your pack, so content that disappeared can stay in worlds as a [placeholder](/docs/errors/fa-rt-001) instead of vanishing.
+
+This time the file could not be read: it is not valid JSON, has an unknown `manifest_version`, misses its `entries`, or has a broken entry. It was probably edited by hand, cut short by a crash, or mangled by a merge.
+
+Foundry never overwrites a damaged list, because that would forget what was registered before. Instead it leaves the file alone and registers **no placeholders this startup**. Content whose definition is missing is not protected while this lasts, so fix it before you open important worlds.
+
+## Wrong
+
+A damaged `.registry-manifest.json`. At startup the log shows:
+
+```text
+Foundry Apparatus FA-RT-010: /srv/minecraft/foundry_apparatus/.registry-manifest.json is invalid (unsupported manifest_version); it is left untouched and no placeholders are registered this startup. Fix or delete the file.
+```
+
+The part in parentheses says what is wrong, for example `not a JSON object: …`, `missing entries`, `malformed entry at /entries/3` or `unreadable: …`.
+
+## Fixed
+
+Restore the file from a backup or from version control, then restart. If you have no good copy, delete it: Foundry writes a new list at the next start, from the content that exists now.
+
 ## How to fix
 
-Restore the manifest from a backup or remove it after reading the documentation.
-
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+1. Don't edit `.registry-manifest.json` by hand (see [How it remembers](/docs/digging-deeper/renaming-and-removing#how-it-remembers)).
+2. Restore a working copy if you have one. That keeps the protection for content removed earlier.
+3. Otherwise delete the file. Content that was already missing before won't get a placeholder any more, so check first that every machine your worlds use still has its file.
+4. Restart the game.

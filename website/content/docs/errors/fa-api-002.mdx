@@ -6,8 +6,45 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-API-002" />
 
+## Why this happened
+
+Every id an addon registers must start with the addon's own mod id: a mod with id `mymod` may register `mymod:mana`, but not `othermod:mana` or `foundry_apparatus:mana`. This keeps two mods from claiming the same name, and lets Foundry tell who owns what.
+
+This addon tried to register an id under another namespace. Foundry refused that one registration; everything else the addon registered is kept.
+
+This comes from another mod's Java code, not from your pack: you can't fix it in a pack file.
+
+## Wrong
+
+An extension in the mod `mymod` registering a condition under another namespace:
+
+```java title="src/main/java/com/example/mymod/MyFoundryExtension.java"
+@Override
+public void register(ExtensionRegistrar registrar) {
+    registrar.registerCondition(new FullMoonCondition()); // its descriptor's id is othermod:full_moon
+}
+```
+
+The game log, when it starts:
+
+```text
+Foundry Apparatus extension: FA-API-002 Id 'othermod:full_moon' uses a namespace different from its owning mod 'mymod'.
+```
+
+## Fixed
+
+The addon gives the condition an id in its own namespace, `mymod:full_moon`:
+
+```java
+@Override
+public void register(ExtensionRegistrar registrar) {
+    registrar.registerCondition(new FullMoonCondition()); // its descriptor's id is now mymod:full_moon
+}
+```
+
 ## How to fix
 
-Register ids under the '…' namespace.
+1. Report it to the addon author, with the full line from the log or from [`/foundry report`](/docs/digging-deeper/commands#foundry-report).
+2. Meanwhile, the refused id doesn't exist: pack files that use it get an error for an unknown id. Leave that part out of your pack until the addon is fixed.
 
-This comes from an addon's code, not from your pack files: report it to the addon's author.
+For addon authors: register everything under the id of the mod that holds the extension class (see [Extending Foundry](/docs/digging-deeper/extending-foundry#what-your-mod-can-add)).

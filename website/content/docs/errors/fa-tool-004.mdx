@@ -6,8 +6,24 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-TOOL-004" />
 
+## Why this happened
+
+Besides the limit for each file ([`FA-TOOL-003`](/docs/errors/fa-tool-003)), Foundry's tools also limit how big a zip may get once everything in it is unpacked. This zip goes over that total, so it was refused. A pack is mostly small text files, so this usually means the zip holds much more than the pack.
+
+This version of Foundry Apparatus does not raise this code yet: it is reserved for the pack tools outside the game, and this page explains what it will mean.
+
+## Wrong
+
+A zip that bundles the pack with every texture pack of the instance:
+
+```text
+Zip decompresses beyond the total limit.
+```
+
+## Fixed
+
+Zip only the `foundry_apparatus` folder and open the smaller file.
+
 ## How to fix
 
-Reduce the archive content.
-
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+Reduce the archive content: keep the folders listed in [what goes where](/docs/getting-started/the-pack-folder#what-goes-where) and leave out `exports/`, backups and anything that isn't part of the pack.
