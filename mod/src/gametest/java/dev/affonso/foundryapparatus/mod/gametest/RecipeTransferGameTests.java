@@ -177,4 +177,39 @@ public final class RecipeTransferGameTests {
         helper.assertTrue(inStorage(s, "ore") == 2, "only one craft moved: " + inStorage(s, "ore"));
         helper.succeed();
     }
+
+    /**
+     * Two players click "transfer" into the same machine in the same tick, with room for only one craft's worth: one moves,
+     * the other is refused as a whole, and no item is created or lost on either side.
+     */
+    @GameTest(template = "empty_3x3x3")
+    public static void concurrentTransfersNeverDuplicate(GameTestHelper helper) {
+        Setup a = open(helper);
+        ItemResourceStorage wood = (ItemResourceStorage) a.entity().instance().orElseThrow().storage("wood").orElseThrow();
+        wood.insert(dev.affonso.foundryapparatus.mod.persistence.MinecraftVariants.toVariant(new ItemStack(Items.OAK_PLANKS),
+                helper.getLevel().registryAccess()), 511, false); // room for one plank
+        ServerPlayer second = helper.makeMockServerPlayerInLevel();
+        BlockPos at = helper.absolutePos(POS.west());
+        second.setPos(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
+        second.getInventory().clearContent();
+        RuntimeMenu menu = RuntimeMenu.server(MENU, second.getInventory(), a.entity()).orElseThrow();
+        second.containerMenu = menu;
+        RecipeTransferHandler.forget(second.getUUID());
+        Setup b = new Setup(a.entity(), second, menu);
+        give(a, Items.IRON_INGOT, 10);
+        give(a, Items.OAK_PLANKS, 5);
+        give(b, Items.IRON_INGOT, 10);
+        give(b, Items.OAK_PLANKS, 5);
+        RecipeTransferPayload payload = new RecipeTransferPayload(MENU, ResourceLocation.parse("fatest:transfer_basic"), true);
+        Outcome first = RecipeTransferHandler.handle(a.player(), payload);
+        Outcome other = RecipeTransferHandler.handle(b.player(), payload);
+        helper.assertTrue(first == Outcome.MOVED && other == Outcome.NOT_POSSIBLE, "one moves, the other is refused: " + first + ", " + other);
+        helper.assertTrue(inStorage(a, "wood") == 512, "the slot is full and not past it: " + inStorage(a, "wood"));
+        helper.assertTrue(inStorage(a, "ore") == 2, "one craft's worth of iron: " + inStorage(a, "ore"));
+        helper.assertTrue(inStorage(a, "wood") + inInventory(a, Items.OAK_PLANKS) + inInventory(b, Items.OAK_PLANKS) == 511 + 10,
+                "no plank created or lost");
+        helper.assertTrue(inStorage(a, "ore") + inInventory(a, Items.IRON_INGOT) + inInventory(b, Items.IRON_INGOT) == 20, "no iron created or lost");
+        helper.assertTrue(inInventory(b, Items.IRON_INGOT) == 10 && inInventory(b, Items.OAK_PLANKS) == 5, "the refused player keeps everything");
+        helper.succeed();
+    }
 }
