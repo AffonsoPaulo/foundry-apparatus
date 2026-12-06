@@ -27,6 +27,9 @@
       "none"
     ]
   },
+  "upgrades": {
+    "slots": 1
+  },
   "visual": {
     "effect_presets": ["steam"],
     "particles": [

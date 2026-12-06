@@ -150,7 +150,7 @@ public final class ApparatusValidator {
             r.domain("visual", "'formed_properties'", "only a multiblock controller (and the pack blocks of a structure) can look "
                     + "formed: this machine never forms");
         }
-        if (visual.effects().usesStructureStates() && carrier.isPresent()
+        if (visual.effects().namesStructureStates() && carrier.isPresent()
                 && !(carrier.get() instanceof CarrierDefinition.MultiblockCarrier mbc && mbc.mode() == CarrierDefinition.FormationMode.CONTROLLER)) {
             r.domain("visual", "'formed'/'unformed'", "only a multiblock controller's structure forms: effects in these states never play here");
         }

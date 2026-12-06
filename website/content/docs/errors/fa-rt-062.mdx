@@ -8,12 +8,12 @@ since: "0.1.0"
 
 ## Why this happens
 
-A machine's [`visual.particles`](/docs/the-basics/machines#moving-parts-particles-and-sounds) names a particle that can't be shown there. The message says which particle and why:
+A machine's [`visual.particles`](/docs/the-basics/machines#moving-parts-particles-and-sounds) or one of its [`visual.transitions`](/docs/the-basics/machines#effects-when-the-state-changes) names a particle that can't be shown there. The message says which particle and why:
 
 - **is not a particle the game knows:** the id is misspelled, or it belongs to a mod that isn't installed.
 - **needs extra data:** some particles need more than an id to appear, such as the colour of `minecraft:dust` or the block of `minecraft:block`. Machine particles only take an id, so these can't be used.
 
-The machine still loads and works. Only that particle is skipped; the machine's other particles still play.
+The machine still loads and works. Only that particle is skipped; the machine's other particles still play, and a state change with a `sound` next to the skipped particle still plays its sound.
 
 ## Wrong
 

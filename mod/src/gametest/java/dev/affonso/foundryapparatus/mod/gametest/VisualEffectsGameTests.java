@@ -197,8 +197,21 @@ public final class VisualEffectsGameTests {
                 .orElseThrow().states();
         java.util.Set<String> angry = effects.particles().stream().filter(e -> e.particle().toString().equals("minecraft:angry_villager"))
                 .findFirst().orElseThrow().states();
+        try (var pack = dev.affonso.foundryapparatus.mod.pack.VirtualPacks.clientResources().orElseThrow().open()) {
+            String blockstate = new String(((dev.affonso.foundryapparatus.mod.pack.InMemoryPackResources) pack).files()
+                    .get("assets/fatest/blockstates/effect_structure.json"), java.nio.charset.StandardCharsets.UTF_8);
+            for (MachineStatus s : MachineStatus.values()) {
+                for (String f : List.of("false", "true")) {
+                    String key = "formed=" + f + ",status=" + s.getSerializedName() + "\"";
+                    helper.assertTrue(blockstate.contains(key), "players' games get a model for " + key + ": " + blockstate);
+                }
+            }
+        }
+        Recording placed = record(helper, POS);
         helper.setBlock(POS, controller);
         helper.runAfterDelay(5, () -> {
+            placed.stop();
+            helper.assertTrue(effects(placed.sent()).isEmpty(), "placing an unformed controller is not coming apart: " + effects(placed.sent()));
             var unformed = helper.getBlockState(POS);
             helper.assertFalse(formed(unformed), "no casing: not formed");
             helper.assertTrue(status(unformed).equals("errored"), "waiting for its blocks: " + status(unformed));
@@ -236,7 +249,7 @@ public final class VisualEffectsGameTests {
      * Spec 003 T046: how many effects one machine sends per tick is a server setting
      * ({@code effects.max_per_machine_per_tick}); it applies from the next tick and the rest of the tick's are dropped.
      */
-    @GameTest(template = "empty_3x3x3", timeoutTicks = 20)
+    @GameTest(template = "empty_3x3x3", timeoutTicks = 20, batch = "effect_cap_setting") // alone: the setting is server-wide
     public static void theEffectCapIsAServerSetting(GameTestHelper helper) {
         var setting = dev.affonso.foundryapparatus.platform.neoforge.config.FoundryConfig.serverLimit("effects.max_per_machine_per_tick");
         int before = setting.getAsInt();
@@ -258,6 +271,96 @@ public final class VisualEffectsGameTests {
             helper.assertTrue(sent.size() == 1 && sent.get(0).id().equals("minecraft:block.note_block.bell"), "only the first left: " + sent);
             helper.succeed();
         });
+    }
+
+    /**
+     * Spec 003 T046: a state-change effect waits {@code effects.one_shot_cooldown_ticks} before playing again for the same
+     * machine, and silencing upgrades quiet its sound (one muffler: half volume).
+     */
+    @GameTest(template = "empty_3x3x3", timeoutTicks = 100)
+    public static void stateChangeEffectsCoolDownAndFollowSilencing(GameTestHelper helper) {
+        helper.setBlock(POS.west(), net.minecraft.world.level.block.Blocks.COPPER_BLOCK);
+        helper.setBlock(POS, block("fatest:effect_structure"));
+        MultiblockHostBlockEntity host = (MultiblockHostBlockEntity) helper.getBlockEntity(POS);
+        ApparatusInstance[] machine = {null};
+        Recording[] recording = {null};
+        long[] start = {-1};
+        helper.onEachTick(() -> {
+            long now = helper.getTick();
+            if (start[0] < 0 && host.isFormed()) {
+                machine[0] = host.instance().orElseThrow();
+                machine[0].upgrades().orElseThrow().insert(MinecraftVariants.toVariant(new ItemStack(BuiltInRegistries.ITEM.get(
+                        ResourceLocation.parse("fatest:muffler"))), helper.getLevel().registryAccess()), 1, false);
+                start[0] = now + 10; // past the cooldown of the forming itself
+                return;
+            }
+            if (start[0] < 0) {
+                return;
+            }
+            long t = now - start[0];
+            if (t == 0) {
+                recording[0] = record(helper, POS);
+            }
+            if (t == 0 || t == 2 || t == 12) { // the structure forms again at 0, 2 (inside 4 ticks) and 12
+                machine[0].setFormed(false);
+                machine[0].setFormed(true);
+            }
+        });
+        helper.succeedWhen(() -> {
+            helper.assertTrue(start[0] >= 0 && helper.getTick() >= start[0] + 16, "waiting");
+            recording[0].stop();
+            List<ApparatusEffectPayload.Effect> activations = effects(recording[0].sent()).stream()
+                    .filter(e -> e.id().equals("minecraft:block.beacon.activate")).toList();
+            helper.assertTrue(activations.size() == 2, "at 0 and 12, not at 2: " + activations.size());
+            helper.assertTrue(activations.stream().allMatch(e -> e.volume() == 0.5f), "one muffler halves the sound: " + activations);
+        });
+    }
+
+    /**
+     * Spec 003 T046: loading a formed controller from its saved data (as when its chunk loads) is no structure change:
+     * neither the forming nor the coming-apart effect is sent again.
+     */
+    @GameTest(template = "empty_3x3x3", timeoutTicks = 80)
+    public static void loadingAFormedControllerReplaysNothing(GameTestHelper helper) {
+        helper.setBlock(POS.west(), net.minecraft.world.level.block.Blocks.COPPER_BLOCK);
+        helper.setBlock(POS, block("fatest:effect_structure"));
+        MultiblockHostBlockEntity host = (MultiblockHostBlockEntity) helper.getBlockEntity(POS);
+        Recording[] recording = {null};
+        long[] loadedAt = {-1};
+        helper.onEachTick(() -> {
+            if (loadedAt[0] < 0 && host.isFormed() && helper.getTick() > 10) {
+                var registries = helper.getLevel().registryAccess();
+                var tag = host.saveWithFullMetadata(registries);
+                BlockPos at = helper.absolutePos(POS);
+                var fresh = net.minecraft.world.level.block.entity.BlockEntity.loadStatic(at, helper.getBlockState(POS), tag, registries);
+                recording[0] = record(helper, POS);
+                helper.getLevel().setBlockEntity(fresh);
+                loadedAt[0] = helper.getTick();
+            }
+        });
+        helper.succeedWhen(() -> {
+            helper.assertTrue(loadedAt[0] >= 0 && helper.getTick() >= loadedAt[0] + 10, "waiting");
+            recording[0].stop();
+            MultiblockHostBlockEntity loaded = (MultiblockHostBlockEntity) helper.getBlockEntity(POS);
+            helper.assertTrue(loaded != host && loaded.isFormed() && loaded.instance().orElseThrow().isFormed(), "the loaded controller is formed");
+            List<ApparatusEffectPayload.Effect> sent = effects(recording[0].sent());
+            helper.assertTrue(sent.isEmpty(), "nothing replayed on load: " + sent);
+        });
+    }
+
+    /** Spec 003 T046: every ready-made effect names a simple particle and a sound the game has. */
+    @GameTest(template = "empty_3x3x3")
+    public static void everyPresetUsesParticlesAndSoundsTheGameHas(GameTestHelper helper) {
+        for (String name : dev.affonso.foundryapparatus.core.model.StateEffectPresets.names()) {
+            var preset = dev.affonso.foundryapparatus.core.model.StateEffectPresets.get(name).orElseThrow();
+            for (var e : preset.particles()) {
+                helper.assertTrue(BuiltInRegistries.PARTICLE_TYPE.get(ResourceLocation.parse(e.particle().toString()))
+                        instanceof net.minecraft.core.particles.SimpleParticleType, name + ": " + e.particle() + " is a simple particle");
+            }
+            preset.loop().ifPresent(l -> helper.assertTrue(BuiltInRegistries.SOUND_EVENT.containsKey(ResourceLocation.parse(l.sound().toString())),
+                    name + ": " + l.sound() + " is a sound"));
+        }
+        helper.succeed();
     }
 
     /** Lifecycle event sounds take the same path: the chime's recipe sounds arrive in the machine's payload. */

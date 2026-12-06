@@ -130,7 +130,10 @@ class StateEffectsContractTest {
         assertEquals(2.0, formed.offsetY(), 1e-9);
         assertEquals(StateEffects.DEFAULT_SPREAD, formed.spreadX(), 1e-9);
         assertTrue(effects.serverSide(), "the server listens to the machine's events");
-        assertTrue(effects.usesStructureStates());
+        assertTrue(effects.namesStructureStates());
+        assertTrue(!effects.usesStructureStates(), "the server decides transitions: players' games need no formed property");
+        assertEquals(VisualDefinition.FormedProperties.NONE, load(controller("""
+                {"transitions": [{"to": "formed", "sound": "minecraft:block.beacon.activate"}]}""")).orElseThrow().visual().formedProperties());
     }
 
     @Test

@@ -320,14 +320,29 @@ public final class ApparatusInstance {
 
     /** Multiblock formation changed (single blocks and items are always formed). */
     public void setFormed(boolean newFormed) {
-        if (formed != newFormed) {
-            formed = newFormed;
-            wake();
-            callbacks.onVisualStateChanged(state, formed);
-            syncTracker.markDirty("formed");
+        if (applyFormed(newFormed)) {
             // the logic or the effects listener (a machine without logic still sends its formed/disassembled effects)
             publish(dev.affonso.foundryapparatus.core.runtime.logic.ApparatusLifecycleEvents.Event.structure(newFormed));
         }
+    }
+
+    /**
+     * Puts back the formation a machine was saved or placed with (loading a chunk, placing a controller, rebuilding after
+     * a reload): the same as {@link #setFormed} but announced to no listener, since the structure did not change.
+     */
+    public void restoreFormed(boolean newFormed) {
+        applyFormed(newFormed);
+    }
+
+    private boolean applyFormed(boolean newFormed) {
+        if (formed == newFormed) {
+            return false;
+        }
+        formed = newFormed;
+        wake();
+        callbacks.onVisualStateChanged(state, formed);
+        syncTracker.markDirty("formed");
+        return true;
     }
 
     /** Upgrade items changed; recomputed by the host through {@code UpgradeModifierAggregator}. */

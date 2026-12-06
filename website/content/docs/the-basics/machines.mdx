@@ -312,7 +312,7 @@ The controller then gets a `formed` block property next to `status`, as with a [
 - **`sound`** plays once at the machine (`volume` from `0` to `4`, `pitch` from `0.5` to `2`, both default `1`). Silencing upgrades quiet it like the event sounds.
 - **`particle`** bursts `count` simple particles (default `8`) at `offset` (default `[0.5, 1, 0.5]`), spread `spread` blocks around it (default `0.25` each way) at `speed` (default `0.02`). The offset and spread turn with the machine's facing. A particle that can't be shown is reported when the game starts ([`FA-RT-062`](/docs/errors/fa-rt-062)) and left out.
 
-Up to 16 transitions; each needs a `sound` or a `particle`. Like the `errored` event sound, entering `errored` because a structure is still waiting for its blocks plays nothing.
+Up to 16 transitions; each needs a `sound` or a `particle`. Like the `errored` event sound, entering `errored` because a structure is still waiting for its blocks plays nothing, and placing an unformed controller or loading a formed one is not a structure change: neither plays `unformed` or `formed` again.
 
 ## Redstone, comparators and owner
 

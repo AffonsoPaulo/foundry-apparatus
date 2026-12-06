@@ -60,11 +60,18 @@ public record StateEffects(List<Emitter> particles, Optional<Loop> loop, Map<Str
             double spreadZ, double speed, dev.affonso.foundryapparatus.core.json.SourceSpan particleSpan) {
     }
 
-    /** Whether any particle, loop or transition names {@code formed} or {@code unformed} (the block then needs the property). */
+    /**
+     * Whether a particle emitter or the loop names {@code formed} or {@code unformed}: players' games then read the
+     * block's {@code formed} property. (State-change effects are decided by the server and need no property.)
+     */
     public boolean usesStructureStates() {
         return particles.stream().anyMatch(e -> e.states().stream().anyMatch(STRUCTURE_STATES::contains))
-                || loop.map(l -> l.states().stream().anyMatch(STRUCTURE_STATES::contains)).orElse(false)
-                || transitions.stream().anyMatch(t -> STRUCTURE_STATES.contains(t.to()));
+                || loop.map(l -> l.states().stream().anyMatch(STRUCTURE_STATES::contains)).orElse(false);
+    }
+
+    /** Whether anything, state-change effects included, names {@code formed} or {@code unformed}: only a controller forms. */
+    public boolean namesStructureStates() {
+        return usesStructureStates() || transitions.stream().anyMatch(t -> STRUCTURE_STATES.contains(t.to()));
     }
 
     /**
