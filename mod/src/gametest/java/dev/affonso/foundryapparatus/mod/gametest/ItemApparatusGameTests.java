@@ -284,4 +284,27 @@ public final class ItemApparatusGameTests {
         helper.assertTrue(big.getSlot(0).mayPlace(medium), "within the server default: accepted");
         helper.succeed();
     }
+
+    /**
+     * The viewers' "+" button is refused on an item machine (spec 004 T020): nothing is read from the player's slots, so
+     * the machine's own stack can never be used up as an ingredient, and nothing moves.
+     */
+    @GameTest(template = "empty_3x3x3")
+    public static void quickTransferIsRefusedOnAnItemMachine(GameTestHelper helper) {
+        ServerPlayer player = player(helper);
+        ItemStack stack = machine("pocket_press");
+        player.getInventory().setItem(0, stack);
+        player.getInventory().setItem(1, new ItemStack(Items.COBBLESTONE, 4));
+        RuntimeMenu menu = RuntimeMenu.server(77, player.getInventory(), new ItemHost(live(helper, stack), player, 0, stack), BlockPos.ZERO)
+                .orElseThrow();
+        player.containerMenu = menu;
+        dev.affonso.foundryapparatus.mod.network.RecipeTransferHandler.forget(player.getUUID());
+        var outcome = dev.affonso.foundryapparatus.mod.network.RecipeTransferHandler.handle(player,
+                new dev.affonso.foundryapparatus.mod.network.RecipeTransferPayload(77, ResourceLocation.parse("fatest:pocket_press"), true));
+        helper.assertTrue(outcome == dev.affonso.foundryapparatus.mod.network.RecipeTransferHandler.Outcome.NOT_POSSIBLE, "refused: " + outcome);
+        helper.assertTrue(player.getInventory().getItem(0) == stack, "the machine's stack stays in its slot");
+        helper.assertTrue(player.getInventory().getItem(1).getCount() == 4, "the cobblestone stays with the player");
+        helper.assertTrue(saved(stack, "input") == 0, "nothing reached the machine");
+        helper.succeed();
+    }
 }
