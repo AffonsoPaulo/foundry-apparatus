@@ -299,6 +299,29 @@ public final class PreFlightChecker {
      * A click rule that wants a held item while sneaking: a sneaking player holding anything uses the item instead of the
      * block, so the machine never sees that click ({@code FA-PF-018}).
      */
+    /** Built-in triggers that point at a block: the only ones an {@code anchor: "target"} step can measure from. */
+    static final java.util.Set<String> TARGETED_TRIGGERS = java.util.Set.of("neighbor_changed", "player_interact", "item_used",
+            "explosion_nearby", "lightning_struck", "falling_block_landed");
+
+    /**
+     * {@code FA-PF-019}: a step with {@code anchor: "target"} under a built-in trigger that never points at a block (a
+     * recipe, state, timer or variable trigger): the step is skipped on every firing. {@code custom_event} keeps the
+     * target of the rule that raised it, and addon triggers may give one, so neither is reported.
+     */
+    private void checkTargetAnchor(StructuredRule rule) {
+        Identifier trigger = rule.trigger().type();
+        if (!"foundry_apparatus".equals(trigger.namespace()) || TARGETED_TRIGGERS.contains(trigger.path())
+                || "custom_event".equals(trigger.path())) {
+            return;
+        }
+        java.util.stream.Stream.of(rule.conditions(), rule.actions(), rule.elseActions()).flatMap(List::stream).forEach(step -> {
+            if (step.params().get("anchor").orElse(null) instanceof dev.affonso.foundryapparatus.core.json.JsonValue.JsonString a
+                    && "target".equals(a.value())) {
+                ctx.out().report(DiagnosticCodes.FA_PF_019, a.span(), Map.of("trigger", trigger.toString()));
+            }
+        });
+    }
+
     private void checkSneakingClick(dev.affonso.foundryapparatus.core.model.TypedEntry trigger) {
         if (PLAYER_INTERACT.equals(trigger.type())
                 && trigger.params().get("sneaking").orElse(null) instanceof dev.affonso.foundryapparatus.core.json.JsonValue.JsonBoolean b && b.value()
@@ -315,6 +338,7 @@ public final class PreFlightChecker {
                     checkSpatial(rule.trigger());
                     checkNeighborOffset(rule.trigger());
                     checkSneakingClick(rule.trigger());
+                    checkTargetAnchor(rule);
                     rule.conditions().forEach(this::checkSpatial);
                     rule.actions().forEach(this::checkSpatial);
                     rule.elseActions().forEach(this::checkSpatial);
