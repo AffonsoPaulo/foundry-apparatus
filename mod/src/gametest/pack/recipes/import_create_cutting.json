@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "id": "fatest:import_create_cutting",
+  "type": "foundry_apparatus:recipe_import",
+  "source": "create:cutting",
+  "machines": [
+    "fatest:import_create_cutter"
+  ]
+}

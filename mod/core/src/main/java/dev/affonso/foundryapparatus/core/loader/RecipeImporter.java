@@ -58,11 +58,25 @@ public final class RecipeImporter {
      * @param resultHasComponents whether the result carries data components (a potion, an enchanted book…)
      * @param cookTicks the cooking time, for cooking recipe types
      * @param experience the experience the source gives, for cooking recipe types
+     * @param declined why an adapter that read the recipe can't import it (chance outputs, fluids…), reported as the reason
+     *        it is left out
      */
     public record SourceRecipe(Identifier id, List<List<Choice>> ingredients, boolean customIngredient, Optional<Identifier> result,
-            int resultCount, boolean resultHasComponents, OptionalInt cookTicks, OptionalDouble experience, int gridWidth) {
+            int resultCount, boolean resultHasComponents, OptionalInt cookTicks, OptionalDouble experience, int gridWidth,
+            Optional<String> declined) {
         public SourceRecipe {
             ingredients = ingredients.stream().map(List::copyOf).toList();
+        }
+
+        public SourceRecipe(Identifier id, List<List<Choice>> ingredients, boolean customIngredient, Optional<Identifier> result,
+                int resultCount, boolean resultHasComponents, OptionalInt cookTicks, OptionalDouble experience, int gridWidth) {
+            this(id, ingredients, customIngredient, result, resultCount, resultHasComponents, cookTicks, experience, gridWidth, Optional.empty());
+        }
+
+        /** An adapter read the recipe but can't import it, for this reason. */
+        public static SourceRecipe declined(Identifier id, String reason) {
+            return new SourceRecipe(id, List.of(), false, Optional.empty(), 0, false, OptionalInt.empty(), OptionalDouble.empty(), 0,
+                    Optional.of(reason));
         }
 
         /** A recipe whose ingredients have no position. */
@@ -363,6 +377,9 @@ public final class RecipeImporter {
     }
 
     private static Optional<String> problem(RecipeImport imp, SourceRecipe source, MachineShape shape, boolean shaped) {
+        if (source.declined().isPresent()) {
+            return source.declined();
+        }
         if (source.result().isEmpty() || source.resultCount() < 1) {
             return Optional.of("no standard result (this recipe type needs an adapter)");
         }

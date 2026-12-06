@@ -56,9 +56,12 @@ public final class ImmersiveRecipeImports implements FoundryMcExtension {
             return Optional.empty();
         }
         Identifier id = Identifier.of(holder.id().getNamespace(), holder.id().getPath());
+        if (!recipe.secondaryOutputs.isEmpty()) {
+            return Optional.of(RecipeImporter.SourceRecipe.declined(id, "Immersive Engineering crusher recipes with secondary outputs (chances)"));
+        }
         Optional<List<RecipeImporter.Choice>> choices = RecipeImports.choices(recipe.input);
         boolean custom = choices.isEmpty() || recipe.input.getItems().length == 0;
-        ItemStack result = recipe.secondaryOutputs.isEmpty() ? recipe.output.get() : ItemStack.EMPTY;
+        ItemStack result = recipe.output.get(); // a tag output: the item IE itself would give
         return Optional.of(new RecipeImporter.SourceRecipe(id, custom ? List.of() : List.of(choices.get()), custom,
                 result.isEmpty() ? Optional.empty() : Optional.of(Identifier.parse(BuiltInRegistries.ITEM.getKey(result.getItem()).toString())),
                 result.getCount(), !result.isEmpty() && !result.getComponentsPatch().isEmpty(),

@@ -45,7 +45,11 @@ public final class CreateGameTests {
         helper.assertTrue(active.index().find(Identifier.of("fatest", "import_create_milling/create/milling/wheat")).isEmpty(),
                 "chance outputs are left out");
         helper.assertTrue(active.snapshot().diagnostics().stream().anyMatch(d -> d.code().equals("FA-RT-061")
-                && d.message().contains("fatest:import_create_milling")), "and counted");
+                && d.message().contains("fatest:import_create_milling") && d.message().contains("chance outputs")), "and counted, saying why");
+        // without a 'duration', Create's own processing time is the recipe's: bamboo planks cut in 20 ticks
+        var mosaic = active.index().find(Identifier.of("fatest", "import_create_cutting/create/cutting/bamboo_planks"))
+                .orElseThrow(() -> new AssertionError("bamboo planks cutting not imported"));
+        helper.assertTrue(mosaic.recipe().durationTicks() == 20, "Create's 20 ticks: " + mosaic.recipe().durationTicks());
         helper.succeed();
     }
 }

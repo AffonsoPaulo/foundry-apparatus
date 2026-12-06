@@ -610,11 +610,14 @@ The input keeps its item or tag and its amount, and the result keeps its count.
 
 A Create recipe is imported only when its result is certain: exactly one item, at 100%. Pressing an iron ingot into a
 sheet comes in. Milling wheat doesn't, because it may also give extra flour or seeds. Recipes that use fluids or need
-a heated basin stay out too. An Immersive Engineering crusher recipe comes in when it has no secondary
+a heated basin stay out too. Every recipe left out is counted in [`FA-RT-061`](/docs/errors/fa-rt-061), with the reason,
+such as "Create recipes with several or chance outputs". An Immersive Engineering crusher recipe comes in when it has no secondary
 outputs, which are chances. A tag result becomes the item IE itself would give, and IE's energy cost isn't carried
-over, so give your machine its own. Every recipe left out is counted in [`FA-RT-061`](/docs/errors/fa-rt-061). A Create
-recipe that has a processing time keeps it as the recipe's time. The others, and every Mekanism type, have none, so
-give the import a `duration`:
+over, so give your machine its own.
+
+Without a `duration`, an imported recipe takes the time its own mod gives it. Create recipes usually have one: bamboo
+planks are cut in 20 ticks. Mekanism and Immersive Engineering recipes have none, so they are left out until you set
+one. A `duration` you set applies to every recipe of the import:
 
 ```json
 {

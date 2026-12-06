@@ -36,6 +36,14 @@ public final class ImmersiveEngineeringGameTests {
                 "6 bone meal out: " + out);
         helper.assertTrue(index.find(Identifier.of("fatest", "import_ie_crusher/immersiveengineering/crusher/ore_iron")).isEmpty(),
                 "secondary chances are left out");
+        // a tag result becomes the item IE gives for it: coal coke crushes into IE's coke dust
+        var coke = index.find(Identifier.of("fatest", "import_ie_crusher/immersiveengineering/crusher/coke"))
+                .orElseThrow(() -> new AssertionError("coke crushing not imported"));
+        var dust = coke.recipe().outputs().get(0);
+        helper.assertTrue(dust.resource().orElseThrow().id().equals(Identifier.of("immersiveengineering", "dust_coke")) && !dust.resource().get().tag(),
+                "IE's coke dust: " + dust);
+        helper.assertTrue(dev.affonso.foundryapparatus.mod.registry.RuntimeSnapshotHolder.active().orElseThrow().snapshot().diagnostics().stream()
+                .anyMatch(d -> d.code().equals("FA-RT-061") && d.message().contains("secondary outputs")), "the left-out ones say why");
         helper.succeed();
     }
 }

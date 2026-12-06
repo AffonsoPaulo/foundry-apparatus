@@ -62,8 +62,17 @@ public final class CreateRecipeImports implements FoundryMcExtension {
             return Optional.empty();
         }
         Identifier id = Identifier.of(holder.id().getNamespace(), holder.id().getPath());
-        boolean custom = !recipe.getFluidIngredients().isEmpty() || !recipe.getFluidResults().isEmpty()
-                || !"NONE".equals(recipe.getRequiredHeat().name());
+        if (!recipe.getFluidIngredients().isEmpty() || !recipe.getFluidResults().isEmpty()) {
+            return Optional.of(RecipeImporter.SourceRecipe.declined(id, "Create recipes with fluids"));
+        }
+        if (!"NONE".equals(recipe.getRequiredHeat().name())) {
+            return Optional.of(RecipeImporter.SourceRecipe.declined(id, "Create recipes that need a heated basin"));
+        }
+        List<ProcessingOutput> results = recipe.getRollableResults();
+        if (results.size() != 1 || results.get(0).getChance() < 1f) {
+            return Optional.of(RecipeImporter.SourceRecipe.declined(id, "Create recipes with several or chance outputs (a machine recipe has one certain result)"));
+        }
+        boolean custom = false;
         List<List<RecipeImporter.Choice>> ingredients = new ArrayList<>();
         for (Ingredient ingredient : recipe.getIngredients()) {
             Optional<List<RecipeImporter.Choice>> choices = RecipeImports.choices(ingredient);
@@ -76,8 +85,7 @@ public final class CreateRecipeImports implements FoundryMcExtension {
         if (custom) {
             ingredients.clear();
         }
-        List<ProcessingOutput> outputs = recipe.getRollableResults();
-        ItemStack result = outputs.size() == 1 && outputs.get(0).getChance() >= 1f ? outputs.get(0).getStack() : ItemStack.EMPTY;
+        ItemStack result = results.get(0).getStack();
         int ticks = recipe.getProcessingDuration();
         return Optional.of(new RecipeImporter.SourceRecipe(id, ingredients, custom,
                 result.isEmpty() ? Optional.empty() : Optional.of(Identifier.parse(BuiltInRegistries.ITEM.getKey(result.getItem()).toString())),
