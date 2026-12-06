@@ -7,19 +7,16 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * The machine's one-shot event sounds ({@code visual.sounds.events}, FR-029), played by the server at the machine's block
- * to the players who can hear it, quieter with silencing upgrades (and not at all once fully silenced). The same event sound plays at most once every {@link #COOLDOWN_TICKS} per machine, so a
- * machine finishing a recipe every tick does not send a sound every tick.
+ * The machine's one-shot event sounds ({@code visual.sounds.events}, FR-029), sent by the server at the machine's block
+ * to the players tracking its chunk in the tick's {@code apparatus_effect} payload ({@link ApparatusEffects}), quieter
+ * with silencing upgrades (and not at all once fully silenced). The same event sound plays at most once every
+ * {@link #COOLDOWN_TICKS} per machine, so a machine finishing a recipe every tick does not send a sound every tick.
  */
 public final class EventSounds {
 
@@ -53,7 +50,7 @@ public final class EventSounds {
     public static boolean play(Level level, BlockPos pos, ApparatusInstance machine, String event) {
         Identifier id = machine.definition().visual().effects().eventSounds().get(event);
         float volume = (float) machine.modifiers().volume(); // silencing upgrades
-        if (id == null || level.isClientSide() || volume <= 0) {
+        if (id == null || !(level instanceof ServerLevel server) || volume <= 0) {
             return false;
         }
         ResourceLocation key = ResourceLocation.tryParse(id.toString());
@@ -61,13 +58,11 @@ public final class EventSounds {
             return false;
         }
         // a registered sound, or one the pack's resources declare (sounds.json): players' games resolve it by name
-        net.minecraft.core.Holder<net.minecraft.sounds.SoundEvent> sound = BuiltInRegistries.SOUND_EVENT
-                .getHolder(ResourceKey.create(Registries.SOUND_EVENT, key))
-                .<net.minecraft.core.Holder<net.minecraft.sounds.SoundEvent>>map(h -> h)
-                .orElseGet(() -> net.minecraft.core.Holder.direct(net.minecraft.sounds.SoundEvent.createVariableRangeEvent(key)));
-        level.playSeededSound(null, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, sound, SoundSource.BLOCKS, volume, 1.0f,
-                level.getRandom().nextLong());
-        if (level instanceof ServerLevel && PLAYED != null) {
+        if (!ApparatusEffects.queue(server, pos, ApparatusEffectPayload.Effect.sound(key.toString(), 0.5f, 0.5f, 0.5f, volume, 1.0f,
+                level.getRandom().nextLong()))) {
+            return false; // the block already sends its most effects this tick
+        }
+        if (PLAYED != null) {
             PLAYED.accept(pos.immutable(), event);
         }
         return true;

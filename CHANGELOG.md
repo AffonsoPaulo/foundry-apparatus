@@ -14,6 +14,10 @@ before 1.0.0, any release may change the pack format without a migration.
   `compact`, `minimal`, `hidden`) or an object that turns the state, reason and progress lines on or off, picks the
   storages and variables to list (in place of Jade's own item, fluid and energy lines) and adds up to 4 lines of your
   own, filled with variable values. Unknown storages or variables are reported (`FA-SCH-004`).
+- **Machine effects in one message to the players who can see them.** Logic's `spawn_particles` and `play_sound` and
+  the machines' event sounds now travel as one `apparatus_effect` message per machine per tick, sent only to players
+  whose game has the machine's chunk; a repeat in the tick is sent once and a machine sends at most 64 effects a tick.
+  Particles follow each player's particle density setting, and `play_sound` accepts sounds a resource pack declares.
 - **Foundry Apparatus as the creator mod of pack items.** Pack blocks, items and item machines report
   `foundry_apparatus` as their creator mod, so JEI shows **Foundry Apparatus** as their mod instead of the pack's
   namespace (unless the pack is named with attribution turned off). EMI has no such hook and still shows the namespace.

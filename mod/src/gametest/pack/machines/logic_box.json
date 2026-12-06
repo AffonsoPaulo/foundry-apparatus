@@ -343,6 +343,34 @@
         ]
       },
       {
+        "id": "show",
+        "trigger": {
+          "type": "variable_changed",
+          "params": {
+            "variable": "charge",
+            "op": "eq",
+            "value": 30
+          }
+        },
+        "actions": [
+          {
+            "type": "play_sound",
+            "params": {
+              "sound": "minecraft:block.note_block.pling",
+              "volume": 0.5
+            }
+          },
+          {
+            "type": "spawn_particles",
+            "params": {
+              "particle": "minecraft:dust",
+              "count": 4,
+              "color": "#00FF00"
+            }
+          }
+        ]
+      },
+      {
         "id": "notice",
         "trigger": {
           "type": "neighbor_changed",

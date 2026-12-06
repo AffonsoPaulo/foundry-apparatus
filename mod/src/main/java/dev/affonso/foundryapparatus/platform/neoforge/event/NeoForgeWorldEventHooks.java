@@ -120,6 +120,10 @@ public final class NeoForgeWorldEventHooks {
         NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.tick.ServerTickEvent.Post.class,
                 e -> dev.affonso.foundryapparatus.mod.multiblock.AutoBuilder.tick(e.getServer()));
         NeoForge.EVENT_BUS.addListener(ServerStoppedEvent.class, e -> dev.affonso.foundryapparatus.mod.item.ItemMachines.clear());
+        // last of the tick: every particle and sound the tick produced leaves in one payload per machine
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, net.neoforged.neoforge.event.tick.ServerTickEvent.Post.class,
+                e -> dev.affonso.foundryapparatus.mod.visual.ApparatusEffects.flush(e.getServer()));
+        NeoForge.EVENT_BUS.addListener(ServerStoppedEvent.class, e -> dev.affonso.foundryapparatus.mod.visual.ApparatusEffects.clear());
         NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.tick.ServerTickEvent.Post.class,
                 e -> dev.affonso.foundryapparatus.mod.item.ItemMachines.sweep(e.getServer().overworld().getGameTime()));
     }

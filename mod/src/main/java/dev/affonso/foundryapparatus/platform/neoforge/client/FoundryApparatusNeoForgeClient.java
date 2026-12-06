@@ -50,6 +50,7 @@ public final class FoundryApparatusNeoForgeClient {
                 host.driveReceiver().accept(payload.snapshot(), level.getGameTime());
             }
         });
+        dev.affonso.foundryapparatus.mod.visual.ApparatusEffectPayload.install(dev.affonso.foundryapparatus.mod.client.visual.ClientApparatusEffects::receive);
         dev.affonso.foundryapparatus.mod.multiblock.AutoBuildPayloads.Request.installSender(net.neoforged.neoforge.network.PacketDistributor::sendToServer);
         dev.affonso.foundryapparatus.mod.multiblock.MultiblockHologramPayload.install(
                 dev.affonso.foundryapparatus.mod.client.multiblock.BuildHologram::receive);

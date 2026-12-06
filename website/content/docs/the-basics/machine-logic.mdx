@@ -247,8 +247,10 @@ placed the last block of a structure that forms by itself.
 - A machine without an owner (placed by a command, or a structure completed by a piston, for example) still changes its
   own variables, storages, redstone and light, but never the world around it.
 
-Particles, sounds and animations only show on nearby players' screens. If a rule sends the same effect twice in one
-tick, it shows once.
+Particles, sounds and animations only show on the screens of players whose game has the machine's chunk loaded.
+The particles and sounds of one machine in one tick, its
+[event sounds](/docs/the-basics/machines#moving-parts-particles-and-sounds) included, travel in one message. If a rule sends the same effect twice in one tick, it shows once, and each player's
+particle density setting applies to them.
 
 ## Server limits
 
