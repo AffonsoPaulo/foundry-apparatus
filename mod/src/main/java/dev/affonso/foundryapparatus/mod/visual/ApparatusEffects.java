@@ -35,7 +35,10 @@ public final class ApparatusEffects {
     private ApparatusEffects() {
     }
 
-    /** Queues an effect at {@code pos} for the end of the tick. Returns false when the anchor is over its cap this tick. */
+    /**
+     * Queues an effect at {@code pos} for the end of the tick. Returns false when the anchor is over its cap this tick.
+     * Queue sounds with seed 0: the flush gives each its seed, so the same sound twice in a tick merges.
+     */
     public static boolean queue(ServerLevel level, BlockPos pos, ApparatusEffectPayload.Effect effect) {
         return BATCH.add(new Anchor(level.dimension(), pos.asLong()), effect);
     }
@@ -55,7 +58,11 @@ public final class ApparatusEffects {
             if (level == null) {
                 continue;
             }
-            ApparatusEffectPayload payload = new ApparatusEffectPayload(batch.anchor().pos(), batch.effects());
+            // sounds are queued without a seed (so repeats merge); each one sent gets its own
+            List<ApparatusEffectPayload.Effect> effects = batch.effects().stream().map(e -> e.kind() == ApparatusEffectPayload.Kind.SOUND
+                    ? new ApparatusEffectPayload.Effect(e.kind(), e.id(), e.x(), e.y(), e.z(), 0, 0, 0, 0, 0, -1, 0, e.volume(), e.pitch(),
+                            level.getRandom().nextLong()) : e).toList();
+            ApparatusEffectPayload payload = new ApparatusEffectPayload(batch.anchor().pos(), effects);
             List<ServerPlayer> recipients = recipients(level, BlockPos.of(batch.anchor().pos()));
             if (!SENT.isEmpty()) {
                 Sent sent = new Sent(level, payload, List.copyOf(recipients));

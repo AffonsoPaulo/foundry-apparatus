@@ -330,8 +330,7 @@ final class MinecraftWorldActionPort implements WorldActionPort {
             // any sound id: registered ones and those a resource pack declares (players' games resolve it by name)
             case "play_sound" -> rl(str(p, "sound")).ifPresent(id -> dev.affonso.foundryapparatus.mod.visual.ApparatusEffects.queue(l, pos,
                     dev.affonso.foundryapparatus.mod.visual.ApparatusEffectPayload.Effect.sound(id.toString(), x, y, z,
-                            (float) Math.max(0, Math.min(4, number(p, "volume", 1))), (float) Math.max(0.5, Math.min(2, number(p, "pitch", 1))),
-                            l.getRandom().nextLong())));
+                            (float) Math.max(0, Math.min(4, number(p, "volume", 1))), (float) Math.max(0.5, Math.min(2, number(p, "pitch", 1))), 0)));
             default -> {
                 // play_animation: the machine's animated parts with an event drive of that name play it (spec 003 US5)
                 if (l.getBlockEntity(pos) instanceof dev.affonso.foundryapparatus.mod.block.ApparatusHostBlockEntity host) {

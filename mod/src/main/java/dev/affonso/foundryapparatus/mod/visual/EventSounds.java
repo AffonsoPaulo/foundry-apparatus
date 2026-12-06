@@ -58,8 +58,7 @@ public final class EventSounds {
             return false;
         }
         // a registered sound, or one the pack's resources declare (sounds.json): players' games resolve it by name
-        if (!ApparatusEffects.queue(server, pos, ApparatusEffectPayload.Effect.sound(key.toString(), 0.5f, 0.5f, 0.5f, volume, 1.0f,
-                level.getRandom().nextLong()))) {
+        if (!ApparatusEffects.queue(server, pos, ApparatusEffectPayload.Effect.sound(key.toString(), 0.5f, 0.5f, 0.5f, volume, 1.0f, 0))) {
             return false; // the block already sends its most effects this tick
         }
         if (PLAYED != null) {

@@ -103,6 +103,26 @@ public final class VisualEffectsGameTests {
         });
     }
 
+    /** The same sound queued twice at one block in a tick is sent once, each sound sent with a seed of its own. */
+    @GameTest(template = "empty_3x3x3", timeoutTicks = 20)
+    public static void repeatsInATickAreSentOnce(GameTestHelper helper) {
+        Recording recording = record(helper, POS);
+        var level = helper.getLevel();
+        BlockPos at = helper.absolutePos(POS);
+        var bell = ApparatusEffectPayload.Effect.sound("minecraft:block.note_block.bell", 0.5f, 0.5f, 0.5f, 1, 1, 0);
+        ApparatusEffects.queue(level, at, bell);
+        ApparatusEffects.queue(level, at, bell);
+        ApparatusEffects.queue(level, at, ApparatusEffectPayload.Effect.sound("minecraft:block.note_block.chime", 0.5f, 0.5f, 0.5f, 1, 1, 0));
+        helper.runAfterDelay(2, () -> {
+            recording.stop();
+            helper.assertTrue(recording.sent().size() == 1, "one payload: " + recording.sent().size());
+            List<ApparatusEffectPayload.Effect> effects = recording.sent().get(0).payload().effects();
+            helper.assertTrue(effects.size() == 2, "the bell once, the chime once: " + effects);
+            helper.assertTrue(effects.get(0).seed() != effects.get(1).seed(), "each sent sound has its own seed");
+            helper.succeed();
+        });
+    }
+
     /** Lifecycle event sounds take the same path: the chime's recipe sounds arrive in the machine's payload. */
     @GameTest(template = "empty_3x3x3", timeoutTicks = 60)
     public static void eventSoundsLeaveInTheMachinesPayload(GameTestHelper helper) {
