@@ -28,6 +28,11 @@ public final class MachineRecipeSerializer implements RecipeSerializer<FoundryMa
 
     /** NeoForge evaluates load conditions before decoding; the key itself is not part of the Foundry document. */
     private static final String LOADER_CONDITIONS = "neoforge:conditions";
+    /**
+     * KubeJS adds this field to every recipe a script creates or changes (spec 004 T021/T022): it is not part of the
+     * Foundry document, and it is how a recipe is attributed to KubeJS.
+     */
+    static final String KUBEJS_MARKER = "_kubejs_changed_marker";
     private static final int MAX_JSON_CHARS = 1 << 20;
 
     private static final MapCodec<FoundryMachineRecipe> CODEC = new MapCodec<>() {
@@ -39,13 +44,17 @@ public final class MachineRecipeSerializer implements RecipeSerializer<FoundryMa
         @Override
         public <T> DataResult<FoundryMachineRecipe> decode(DynamicOps<T> ops, MapLike<T> input) {
             JsonObject json = new JsonObject();
+            boolean[] fromKubeJS = {false};
             input.entries().forEach(entry -> {
                 String key = ops.getStringValue(entry.getFirst()).result().orElse(null);
-                if (key != null && !key.equals(LOADER_CONDITIONS)) {
+                if (KUBEJS_MARKER.equals(key)) {
+                    fromKubeJS[0] = true;
+                } else if (key != null && !key.equals(LOADER_CONDITIONS)) {
                     json.add(key, ops.convertTo(JsonOps.INSTANCE, entry.getSecond()));
                 }
             });
-            return RuntimeSnapshotHolder.decodeMachineRecipe(json.toString());
+            return fromKubeJS[0] ? RuntimeSnapshotHolder.decodeMachineRecipe(json.toString(), RecipeSourceOrigin.KUBEJS)
+                    : RuntimeSnapshotHolder.decodeMachineRecipe(json.toString());
         }
 
         @Override

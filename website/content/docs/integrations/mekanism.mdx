@@ -88,7 +88,34 @@ Use the same type in a recipe input. `id` is the chemical's Mekanism id and `amo
 </Tab>
 <Tab value="KubeJS">
 
-The KubeJS integration arrives in a later release. Until then, write this recipe as JSON.
+```js title="kubejs/server_scripts/infused_obsidian.js"
+ServerEvents.recipes(event => {
+  event.recipes.foundry_apparatus.machine_recipe({
+    schema_version: 1,
+    machines: [
+      'mypack:chemical_infuser'
+    ],
+    duration: 80,
+    inputs: [
+      {
+        type: 'foundry_apparatus:chemical',
+        id: 'mekanism:oxygen',
+        amount: 100,
+        storage: 'oxygen'
+      }
+    ],
+    outputs: [
+      {
+        type: 'foundry_apparatus:item',
+        id: 'minecraft:obsidian',
+        amount: 2
+      }
+    ]
+  }).id('mypack:infused_obsidian')
+})
+```
+
+The object is the same as the JSON file, without `type` and `id`; the id goes in `.id()`. See [KubeJS](/docs/integrations/kubejs).
 
 </Tab>
 <Tab value="CraftTweaker">

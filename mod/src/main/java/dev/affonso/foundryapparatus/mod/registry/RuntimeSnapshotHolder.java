@@ -206,15 +206,23 @@ public final class RuntimeSnapshotHolder {
      * with the same rules and tagged {@code DATAPACK}.
      */
     public static DataResult<FoundryMachineRecipe> decodeMachineRecipe(String json) {
-        return decode(json, true);
+        return decode(json, true, RecipeSourceOrigin.DATAPACK);
+    }
+
+    /**
+     * The same, for a recipe a script mod made or changed ({@code origin} is {@code KUBEJS} or {@code CRAFTTWEAKER}): its
+     * diagnostics and its index entry carry that origin.
+     */
+    public static DataResult<FoundryMachineRecipe> decodeMachineRecipe(String json, RecipeSourceOrigin origin) {
+        return decode(json, true, origin);
     }
 
     /** Client side of the recipe sync: same decoding, without collecting diagnostics (the server owns the report). */
     public static DataResult<FoundryMachineRecipe> decodeSyncedMachineRecipe(String json) {
-        return decode(json, false);
+        return decode(json, false, RecipeSourceOrigin.DATAPACK);
     }
 
-    private static DataResult<FoundryMachineRecipe> decode(String json, boolean report) {
+    private static DataResult<FoundryMachineRecipe> decode(String json, boolean report, RecipeSourceOrigin origin) {
         LoadSnapshot snapshot = reloadable != null ? reloadable : startup;
         if (snapshot == null) {
             return DataResult.error(() -> "Foundry Apparatus definitions are not loaded");
@@ -230,12 +238,12 @@ public final class RuntimeSnapshotHolder {
             return DataResult.success(new FoundryMachineRecipe(Optional.of(model), canonical, declared, RecipeSourceOrigin.PACK_FOLDER));
         }
         FoundryPackLoader.RecipeValidation validation = LOADER.validateRecipe(declared.map(Identifier::toString).orElse(UNNAMED_RECIPE),
-                json, RecipeSourceOrigin.DATAPACK, snapshot);
+                json, origin, snapshot);
         if (report) {
             RECIPE_DIAGNOSTICS.addAll(validation.diagnostics());
         }
         if (validation.recipe().orElse(null) instanceof MachineRecipe model) {
-            return DataResult.success(new FoundryMachineRecipe(Optional.of(model), canonical, declared, RecipeSourceOrigin.DATAPACK));
+            return DataResult.success(new FoundryMachineRecipe(Optional.of(model), canonical, declared, origin));
         }
         String errors = validation.diagnostics().stream().filter(ValidationDiagnostic::isError).limit(3)
                 .map(d -> d.code() + " " + d.location().fieldPath() + ": " + d.message()).collect(Collectors.joining("; "));

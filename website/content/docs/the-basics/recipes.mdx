@@ -42,7 +42,33 @@ This recipe turns one raw iron into one iron ingot in 5 seconds:
 </Tab>
 <Tab value="KubeJS">
 
-KubeJS support arrives in a later release. Until then, write the recipe in JSON: it does exactly the same thing.
+```js title="kubejs/server_scripts/smelt_iron.js"
+ServerEvents.recipes(event => {
+  event.recipes.foundry_apparatus.machine_recipe({
+    schema_version: 1,
+    machines: [
+      'mypack:iron_smelter'
+    ],
+    duration: 100,
+    inputs: [
+      {
+        type: 'item',
+        id: 'minecraft:raw_iron',
+        amount: 1
+      }
+    ],
+    outputs: [
+      {
+        type: 'item',
+        id: 'minecraft:iron_ingot',
+        amount: 1
+      }
+    ]
+  }).id('mypack:smelt_iron')
+})
+```
+
+The object is the same as the JSON file, without `type` and `id`; the id goes in `.id()`. See [KubeJS](/docs/integrations/kubejs).
 
 </Tab>
 <Tab value="CraftTweaker">
