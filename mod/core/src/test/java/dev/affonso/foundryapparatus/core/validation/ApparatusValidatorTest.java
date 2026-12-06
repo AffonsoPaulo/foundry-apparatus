@@ -231,6 +231,34 @@ class ApparatusValidatorTest {
         assertEquals(List.of("FA-SCH-007"), codes());
     }
 
+    /** FR-049: an overlay is a texture for every face, or an object with a texture and faces, or a model. */
+    @Test
+    void overlaysAreATextureOrAModel() {
+        String ok = """
+                {"schema_version": 1, "id": "mypack:x", "display_name": "X",
+                 "carrier": {"type": "multiblock", "mode": "controllerless", "pattern": {"layers": [["SAG"]]},
+                   "key": {"S": {"block": "minecraft:stone", "overlay": "mypack:block/rune"},
+                           "A": {"block": "minecraft:lodestone", "overlay": {"model": "mypack:block/halo", "emissive": false}},
+                           "G": {"block": "minecraft:glass", "overlay": {"texture": "mypack:block/rune", "faces": ["front", "up"]}}}}}
+                """;
+        MultiblockCarrier carrier = (MultiblockCarrier) validator.machine(json(ok), "machines/x.json").orElseThrow().definition().carrier();
+        assertTrue(codes().isEmpty(), codes().toString());
+        assertEquals(6, carrier.pattern().key().get('S').overlay().orElseThrow().faces().size(), "a plain texture covers every face");
+        assertFalse(carrier.pattern().key().get('A').overlay().orElseThrow().emissive());
+        assertEquals(java.util.Set.of("front", "up"), carrier.pattern().key().get('G').overlay().orElseThrow().faces());
+        for (String bad : List.of("{\"texture\": \"mypack:block/rune\", \"model\": \"mypack:block/halo\"}", "{\"emissive\": true}",
+                "{\"texture\": \"mypack:block/rune\", \"faces\": [\"north\"]}")) {
+            String m = """
+                    {"schema_version": 1, "id": "mypack:x", "display_name": "X",
+                     "carrier": {"type": "multiblock", "mode": "controllerless", "pattern": {"layers": [["SA"]]},
+                       "key": {"S": {"block": "minecraft:stone", "overlay": %s}, "A": {"block": "minecraft:lodestone"}}}}
+                    """.formatted(bad);
+            int before = codes().size();
+            validator.machine(json(m), "machines/x.json");
+            assertTrue(codes().size() > before, bad + " is refused: " + codes());
+        }
+    }
+
     @Test
     void aControllerlessStructureNeedsNoSpecialBlockAndMayMarkInteractCells() {
         String m = """

@@ -1184,6 +1184,41 @@
         "interact": {
           "description": "Controllerless mode only: using a block of this symbol opens the machine's screen. When no symbol sets it, every block of the structure does.",
           "type": "boolean"
+        },
+        "overlay": {
+          "description": "Something drawn over this symbol's blocks while the structure is formed, such as glowing runes on stone bricks. The blocks themselves never change, and only players' screens show it. A texture id (such as 'mypack:block/rune') covers every face; an object picks the faces, or draws a whole model instead.",
+          "oneOf": [
+            {
+              "$ref": "common.schema.json#/$defs/identifier"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "texture": {
+                  "description": "A block texture drawn on the faces, such as 'mypack:block/rune' (assets/mypack/textures/block/rune.png).",
+                  "$ref": "common.schema.json#/$defs/identifier"
+                },
+                "model": {
+                  "description": "A block model drawn over the block and turned with the structure, such as 'mypack:block/rune_frame'. Use 'texture' or 'model'.",
+                  "$ref": "common.schema.json#/$defs/identifier"
+                },
+                "faces": {
+                  "description": "The faces the texture covers, relative to the structure's front. All six when left out.",
+                  "type": "array",
+                  "items": {
+                    "enum": ["front", "back", "left", "right", "up", "down"]
+                  },
+                  "uniqueItems": true
+                },
+                "emissive": {
+                  "description": "Drawn at full brightness, glowing in the dark (true), or lit like the block under it (false).",
+                  "type": "boolean",
+                  "default": true
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
         }
       },
       "anyOf": [

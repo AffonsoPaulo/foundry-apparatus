@@ -76,6 +76,41 @@ public final class StructureMachineGameTests {
         return total;
     }
 
+    /**
+     * FR-049 (002 T062): a formed structure sends its overlays per chunk (a texture on the copper, a model on the
+     * lodestone), turned with the structure, and the chunk's overlays are empty again once it comes apart.
+     */
+    @GameTest(template = "empty_3x3x3")
+    public static void aFormedStructureSendsItsOverlaysAndTakesThemBack(GameTestHelper helper) {
+        BlockPos center = new BlockPos(1, 1, 1);
+        buildPress(helper, center, false);
+        helper.assertTrue(formedAt(helper, center).isPresent(), "formed");
+        long chunk = new net.minecraft.world.level.ChunkPos(helper.absolutePos(center)).toLong();
+        var manager = dev.affonso.foundryapparatus.mod.multiblock.MultiblockWorlds.of(helper.getLevel());
+        var payload = dev.affonso.foundryapparatus.mod.multiblock.StructureOverlayCells.payload(manager, chunk);
+        var mine = payload.cells().stream().filter(c -> Math.abs(BlockPos.of(c.pos()).getX() - helper.absolutePos(center).getX()) <= 1
+                && BlockPos.of(c.pos()).getZ() == helper.absolutePos(center).getZ() && BlockPos.of(c.pos()).getY() == helper.absolutePos(center).getY()).toList();
+        helper.assertTrue(mine.size() == 3, "both copper blocks and the lodestone: " + mine);
+        var lodestone = mine.stream().filter(c -> c.pos() == helper.absolutePos(center).asLong()).findFirst().orElseThrow();
+        helper.assertTrue(lodestone.look().model().equals("minecraft:block/glass") && !lodestone.look().emissive(), "a model, lit: " + lodestone);
+        var copper = mine.stream().filter(c -> c.pos() == helper.absolutePos(center.east()).asLong()).findFirst().orElseThrow();
+        helper.assertTrue(copper.look().texture().equals("minecraft:block/glowstone") && copper.look().covers("front") && copper.look().covers("up")
+                && !copper.look().covers("down") && copper.look().emissive(), "a texture on front and top, glowing: " + copper);
+        var back = roundTrip(payload);
+        helper.assertTrue(back.cells().equals(payload.cells()), "round-trips");
+        helper.setBlock(center.east(), Blocks.AIR);
+        var after = dev.affonso.foundryapparatus.mod.multiblock.StructureOverlayCells.payload(manager, chunk);
+        helper.assertTrue(after.cells().stream().noneMatch(c -> c.pos() == helper.absolutePos(center).asLong()), "gone once it comes apart: " + after);
+        helper.succeed();
+    }
+
+    private static dev.affonso.foundryapparatus.mod.multiblock.StructureOverlayCells.Payload roundTrip(
+            dev.affonso.foundryapparatus.mod.multiblock.StructureOverlayCells.Payload payload) {
+        var buf = new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
+        dev.affonso.foundryapparatus.mod.multiblock.StructureOverlayCells.Payload.CODEC.encode(buf, payload);
+        return dev.affonso.foundryapparatus.mod.multiblock.StructureOverlayCells.Payload.CODEC.decode(buf);
+    }
+
     /** The last block forms it; no block is replaced (the lodestone is still a lodestone); it runs its recipe. */
     @GameTest(template = "empty_3x3x3")
     public static void theStructureFormsKeepsItsBlocksAndRuns(GameTestHelper helper) {

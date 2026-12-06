@@ -40,7 +40,7 @@ class DeterminismAndReloadTest {
         LoadSnapshot s = startup(copyExamples(temp.resolve("pack"), false));
         assertTrue(notInfo(s).isEmpty(), () -> "unexpected: " + notInfo(s));
         assertEquals(20, s.startup().entries().size()); // 13 machines, 2 blocks, 5 items
-        assertEquals(5, s.startup().assets().size()); // 2 models, 1 GUI texture, 2 block textures
+        assertEquals(6, s.startup().assets().size()); // 2 models, 1 GUI texture, 3 block textures (one is the altar rune overlay)
         assertEquals(15, s.reloadable().recipes().size());
         assertEquals(15, s.reloadable().packFolderRecipeJson().size());
         assertTrue(s.reloadable().packFolderRecipeJson().get(Identifier.parse("example:smelt_iron")).startsWith("{\"schema_version\":1,"));
