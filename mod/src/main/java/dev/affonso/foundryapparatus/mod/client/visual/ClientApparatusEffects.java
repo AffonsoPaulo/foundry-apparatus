@@ -4,9 +4,7 @@ import dev.affonso.foundryapparatus.mod.visual.ApparatusEffectPayload;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleOptions;
-import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
@@ -14,7 +12,6 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
-import org.joml.Vector3f;
 
 /**
  * Plays what an {@code apparatus_effect} payload carries: particles scattered like the ones the server used to send
@@ -61,11 +58,6 @@ public final class ClientApparatusEffects {
 
     /** A simple particle, or {@code minecraft:dust} with the effect's colour and scale; anything else: null. */
     private static ParticleOptions particle(ResourceLocation id, ApparatusEffectPayload.Effect e) {
-        if (id.equals(ResourceLocation.withDefaultNamespace("dust"))) {
-            int rgb = e.color() < 0 ? 0xFF0000 : e.color();
-            return new DustParticleOptions(new Vector3f(((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f),
-                    Math.max(0.01f, e.scale()));
-        }
-        return BuiltInRegistries.PARTICLE_TYPE.get(id) instanceof SimpleParticleType simple ? simple : null;
+        return dev.affonso.foundryapparatus.mod.visual.ApparatusEffects.particle(id, e.color(), e.scale());
     }
 }

@@ -10,8 +10,6 @@ import net.minecraft.client.resources.sounds.AbstractTickableSoundInstance;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleOptions;
-import net.minecraft.core.particles.SimpleParticleType;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
@@ -87,10 +85,13 @@ public final class ClientStateEffects {
         return dev.affonso.foundryapparatus.mod.visual.ApparatusEffects.facing(state);
     }
 
-    /** Simple particle types only: types that need extra data (dust colour, block) are skipped. */
+    /**
+     * Simple particle types, and {@code minecraft:dust} with the emitter's colour (red by default) and size; other types
+     * that need extra data (a block, an item) are skipped.
+     */
     private static ParticleOptions particle(StateEffects.Emitter emitter) {
         ResourceLocation id = ResourceLocation.tryParse(emitter.particle().toString());
-        return id != null && BuiltInRegistries.PARTICLE_TYPE.get(id) instanceof SimpleParticleType simple ? simple : null;
+        return id == null ? null : dev.affonso.foundryapparatus.mod.visual.ApparatusEffects.particle(id, emitter.color(), emitter.scale());
     }
 
     private static void loop(Minecraft mc, ApparatusHostBlockEntity entity, BlockPos pos, StateEffects effects, StateEffects.Loop loop,

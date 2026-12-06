@@ -8,8 +8,9 @@
   "visual": {
     "particles": [
       { "particle": "minecraft:smoke" },
-      { "particle": "minecraft:dust" },
-      { "particle": "minecraft:no_such_particle" }
+      { "particle": "minecraft:block" },
+      { "particle": "minecraft:no_such_particle" },
+      { "particle": "minecraft:dust", "color": "#33CCFF" }
     ],
     "transitions": [
       { "to": "running", "particle": "minecraft:dust" }

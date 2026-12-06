@@ -47,6 +47,21 @@ public final class ApparatusEffects {
     }
 
     /** Yaw and pitch of a block's facing, as the part renderer and the client's state particles read them. */
+    /**
+     * The particle to draw for {@code id}: a simple particle, or {@code minecraft:dust} with {@code rgb} (0xRRGGBB, -1 for
+     * red) and {@code scale}; null for anything else (types that need a block or an item). Common code, so a dedicated
+     * server can check it too.
+     */
+    public static net.minecraft.core.particles.ParticleOptions particle(net.minecraft.resources.ResourceLocation id, int rgb, double scale) {
+        if (id.equals(net.minecraft.resources.ResourceLocation.withDefaultNamespace("dust"))) {
+            int c = rgb < 0 ? 0xFF0000 : rgb;
+            return new net.minecraft.core.particles.DustParticleOptions(new org.joml.Vector3f(((c >> 16) & 255) / 255f,
+                    ((c >> 8) & 255) / 255f, (c & 255) / 255f), (float) Math.max(0.01, scale));
+        }
+        return net.minecraft.core.registries.BuiltInRegistries.PARTICLE_TYPE.get(id) instanceof net.minecraft.core.particles.SimpleParticleType simple
+                ? simple : null;
+    }
+
     public static double[] facing(net.minecraft.world.level.block.state.BlockState state) {
         net.minecraft.core.Direction facing = state.hasProperty(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING)
                 ? state.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING)

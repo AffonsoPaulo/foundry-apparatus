@@ -78,12 +78,27 @@ public record StateEffects(List<Emitter> particles, Optional<Loop> loop, Map<Str
      * One particle emitter: every {@code intervalTicks}, {@code count} particles at {@code offset} (blocks from the
      * block's corner, turned with the block's facing), spread up to {@code spread} blocks around it.
      */
-    /** @param particleSpan where {@code particle} is written, for diagnostics only (no digest or fingerprint reads it) */
+    /**
+     * @param color        {@code minecraft:dust}'s colour as 0xRRGGBB, or -1 for the default red
+     * @param scale        {@code minecraft:dust}'s size (1 is vanilla redstone dust)
+     * @param particleSpan where {@code particle} is written, for diagnostics only (no digest or fingerprint reads it)
+     */
     public record Emitter(Identifier particle, Set<String> states, double offsetX, double offsetY, double offsetZ,
-            double spreadX, double spreadY, double spreadZ, double speed, int count, int intervalTicks,
+            double spreadX, double spreadY, double spreadZ, double speed, int count, int intervalTicks, int color, double scale,
             dev.affonso.foundryapparatus.core.json.SourceSpan particleSpan) {
         public Emitter {
             states = Set.copyOf(states);
+        }
+
+        public Emitter(Identifier particle, Set<String> states, double offsetX, double offsetY, double offsetZ,
+                double spreadX, double spreadY, double spreadZ, double speed, int count, int intervalTicks,
+                dev.affonso.foundryapparatus.core.json.SourceSpan particleSpan) {
+            this(particle, states, offsetX, offsetY, offsetZ, spreadX, spreadY, spreadZ, speed, count, intervalTicks, -1, 1, particleSpan);
+        }
+
+        /** The same emitter, written at {@code span}. */
+        public Emitter at(dev.affonso.foundryapparatus.core.json.SourceSpan span) {
+            return new Emitter(particle, states, offsetX, offsetY, offsetZ, spreadX, spreadY, spreadZ, speed, count, intervalTicks, color, scale, span);
         }
 
         public Emitter(Identifier particle, Set<String> states, double offsetX, double offsetY, double offsetZ,

@@ -284,4 +284,42 @@ class ScalingAndVisualFieldsTest {
                 """), "blocks/casing.json");
         assertEquals(List.of("FA-REF-001 /visual/animated_parts/0/animations/0/drive/variable"), errors());
     }
+
+    /** Spec 003 T023: state particles may be coloured dust; colour and size only mean something on minecraft:dust. */
+    @Test
+    void dustParticlesTakeAColourAndASize() {
+        var machine = startup.machine(json(machine("""
+                , "visual": {"particles": [{"particle": "minecraft:dust", "color": "#33CCFF", "scale": 1.5},
+                                           {"particle": "minecraft:dust"}]}""")), "machines/press.json").orElseThrow().definition();
+        assertEquals(List.of(), errors());
+        var emitters = machine.visual().effects().particles();
+        assertEquals(0x33CCFF, emitters.get(0).color());
+        assertEquals(1.5, emitters.get(0).scale());
+        assertEquals(-1, emitters.get(1).color(), "no colour: the client's default red");
+        assertEquals(1.0, emitters.get(1).scale());
+        reset();
+        startup.machine(json(machine("""
+                , "visual": {"particles": [{"particle": "minecraft:smoke", "color": "#33CCFF", "scale": 2},
+                                           {"particle": "minecraft:dust", "color": "blue"}]}""")), "machines/press.json");
+        assertEquals(List.of("FA-SCH-004 /visual/particles/0/color", "FA-SCH-004 /visual/particles/0/scale",
+                "FA-SCH-004 /visual/particles/1/color"), errors());
+    }
+
+    /** Spec 003 T022a: on an item machine, an idle look and a light level would do nothing. */
+    @Test
+    void itemMachinesRefuseLooksTheyCannotShow() {
+        startup.machine(json("""
+                {"schema_version": 1, "id": "mypack:pocket", "display_name": "Pocket", "carrier": {"type": "item", "operation_modes": ["in_inventory"]},
+                 "storages": [{"id": "in", "resource_type": "foundry_apparatus:item", "slots": 1}],
+                 "visual": {"texture": "mypack:item/pocket", "states": {"running": {"texture": "mypack:item/pocket_on"}}}}
+                """), "machines/pocket.json");
+        assertEquals(List.of(), errors(), "a running look is fine");
+        reset();
+        startup.machine(json("""
+                {"schema_version": 1, "id": "mypack:pocket", "display_name": "Pocket", "carrier": {"type": "item", "operation_modes": ["in_inventory"]},
+                 "storages": [{"id": "in", "resource_type": "foundry_apparatus:item", "slots": 1}],
+                 "visual": {"states": {"idle": {"texture": "mypack:item/pocket"}, "running": {"texture": "mypack:item/pocket_on", "light_level": 12}}}}
+                """), "machines/pocket.json");
+        assertEquals(List.of("FA-SCH-004 /visual", "FA-SCH-004 /visual"), errors());
+    }
 }
