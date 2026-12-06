@@ -13,6 +13,7 @@ import dev.affonso.foundryapparatus.core.api.RecipeSourceOrigin;
 import dev.affonso.foundryapparatus.mod.registry.RuntimeSnapshotHolder;
 import io.netty.buffer.ByteBuf;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Stream;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
@@ -33,6 +34,8 @@ public final class MachineRecipeSerializer implements RecipeSerializer<FoundryMa
      * Foundry document, and it is how a recipe is attributed to KubeJS.
      */
     static final String KUBEJS_MARKER = "_kubejs_changed_marker";
+    /** The script line a typed KubeJS recipe came from ({@code FoundryKubeRecipe}); read for the report, never kept. */
+    public static final String SCRIPT_KEY = "_foundry_script";
     private static final int MAX_JSON_CHARS = 1 << 20;
 
     private static final MapCodec<FoundryMachineRecipe> CODEC = new MapCodec<>() {
@@ -45,10 +48,13 @@ public final class MachineRecipeSerializer implements RecipeSerializer<FoundryMa
         public <T> DataResult<FoundryMachineRecipe> decode(DynamicOps<T> ops, MapLike<T> input) {
             JsonObject json = new JsonObject();
             boolean[] fromKubeJS = {false};
+            String[] script = {null};
             input.entries().forEach(entry -> {
                 String key = ops.getStringValue(entry.getFirst()).result().orElse(null);
                 if (KUBEJS_MARKER.equals(key)) {
                     fromKubeJS[0] = true;
+                } else if (SCRIPT_KEY.equals(key)) {
+                    script[0] = ops.getStringValue(entry.getSecond()).result().orElse(null);
                 } else if (key != null && !key.equals(LOADER_CONDITIONS)) {
                     json.add(key, ops.convertTo(JsonOps.INSTANCE, entry.getSecond()));
                 }
@@ -59,7 +65,7 @@ public final class MachineRecipeSerializer implements RecipeSerializer<FoundryMa
             RecipeSourceOrigin origin = fromKubeJS[0] ? RecipeSourceOrigin.KUBEJS
                     : calledByCraftTweaker() ? RecipeSourceOrigin.CRAFTTWEAKER : RecipeSourceOrigin.DATAPACK;
             return origin == RecipeSourceOrigin.DATAPACK ? RuntimeSnapshotHolder.decodeMachineRecipe(json.toString())
-                    : RuntimeSnapshotHolder.decodeMachineRecipe(json.toString(), origin);
+                    : RuntimeSnapshotHolder.decodeMachineRecipe(json.toString(), origin, Optional.ofNullable(script[0]));
         }
 
         @Override

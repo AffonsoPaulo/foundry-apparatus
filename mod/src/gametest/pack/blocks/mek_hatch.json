@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "id": "fatest:mek_hatch",
+  "load_conditions": [{ "type": "mod_loaded", "mod": "mekanism" }],
+  "display_name": "Test Chemical Hatch",
+  "kind": "hatch",
+  "hatch": {
+    "resource_type": "foundry_apparatus:chemical",
+    "direction": "both",
+    "max_transfer_per_tick": 100
+  }
+}

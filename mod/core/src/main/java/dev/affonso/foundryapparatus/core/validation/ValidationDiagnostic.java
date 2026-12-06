@@ -48,6 +48,16 @@ public record ValidationDiagnostic(
         return new ValidationDiagnostic(code, severity, location, message, suggestion, Optional.of(newOrigin));
     }
 
+    /**
+     * A copy whose location names the script line that made the recipe ({@code server_scripts:recipes.js#12 → mypack:x}),
+     * in place of {@code placeholder} (the name a recipe without a file gets) or in front of its own name.
+     */
+    public ValidationDiagnostic withScript(String script, String placeholder) {
+        String path = location.relativePath().equals(placeholder) ? script : script + " → " + location.relativePath();
+        SourceSpan at = new SourceSpan(path, location.line(), location.column(), location.fieldPath());
+        return new ValidationDiagnostic(code, severity, at, message, suggestion, origin);
+    }
+
     public boolean isError() {
         return severity == DiagnosticSeverity.ERROR;
     }

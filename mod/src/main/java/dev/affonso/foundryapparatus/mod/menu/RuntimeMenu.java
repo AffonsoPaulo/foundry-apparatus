@@ -544,15 +544,17 @@ public final class RuntimeMenu extends AbstractContainerMenu {
      * @return how many crafts' worth moved (0 when nothing could)
      */
     public int transferRecipe(ServerPlayer player, dev.affonso.foundryapparatus.core.model.RecipeDefinition.MachineRecipe recipe, boolean all) {
-        if (entity == null || player.containerMenu != this || !stillValid(player) || recipe.shape().isPresent()
-                || entity instanceof dev.affonso.foundryapparatus.mod.item.ItemHost) {
-            return 0; // item machines check their data limit item by item, not for a whole batch: not offered yet
+        if (entity == null || player.containerMenu != this || !stillValid(player)) {
+            return 0;
         }
+        // an item machine is fine too: each craft is committed on its own, and a write over its data limit undoes that craft
+        Optional<dev.affonso.foundryapparatus.core.model.RecipeShape> shape = recipe.shape();
         List<dev.affonso.foundryapparatus.core.model.RecipeDefinition.ResourceEntry> items = recipe.inputs().stream()
                 .filter(e -> e.type().equals(dev.affonso.foundryapparatus.core.api.ResourceTypeDescriptor.ITEM) && e.resource().isPresent()
                         && e.amount() > 0)
+                .filter(e -> shape.isEmpty() || !e.storage().map(shape.get().storage()::equals).orElse(false))
                 .toList();
-        if (items.isEmpty()) {
+        if (items.isEmpty() && shape.isEmpty()) {
             return 0;
         }
         var registries = entity.menuLevel().registryAccess();
@@ -561,7 +563,8 @@ public final class RuntimeMenu extends AbstractContainerMenu {
                 new dev.affonso.foundryapparatus.mod.world.MinecraftComponents(registries));
         int crafts = 0;
         int limit = all ? MAX_TRANSFER_CRAFTS : 1;
-        while (crafts < limit && transferOnce(items, factory, registries)) {
+        while (crafts < limit && transferOnce(() -> shape.map(s -> moveShape(s, factory, registries)).orElse(true)
+                && moveIngredients(items, factory, registries))) {
             crafts++;
         }
         if (crafts > 0) {
@@ -576,8 +579,7 @@ public final class RuntimeMenu extends AbstractContainerMenu {
      * ingredient falls short, or a storage refuses a write (an item machine over its data limit, for example), the machine
      * slots get their stored contents back and the player's slots their stacks: nothing is created or lost.
      */
-    private boolean transferOnce(List<dev.affonso.foundryapparatus.core.model.RecipeDefinition.ResourceEntry> items,
-            dev.affonso.foundryapparatus.core.runtime.storage.StorageFactory factory, net.minecraft.core.HolderLookup.Provider registries) {
+    private boolean transferOnce(java.util.function.BooleanSupplier mover) {
         List<StorageSlot> machine = new ArrayList<>();
         Map<StorageSlot, ItemStack> stored = new LinkedHashMap<>();
         for (Slot slot : slots.subList(0, machineSlotCount)) {
@@ -588,12 +590,14 @@ public final class RuntimeMenu extends AbstractContainerMenu {
         }
         Map<Slot, ItemStack> player = new LinkedHashMap<>();
         for (Slot slot : slots.subList(machineSlotCount, slots.size())) {
-            player.put(slot, slot.getItem().copy());
+            if (!(slot instanceof PanelSlot panel && panel.locked())) { // the open item machine's own stack is never touched
+                player.put(slot, slot.getItem().copy());
+            }
         }
         boolean moved;
         clicking = true;
         try {
-            moved = moveIngredients(items, factory, registries);
+            moved = mover.getAsBoolean();
         } finally {
             clicking = false;
         }
@@ -616,7 +620,11 @@ public final class RuntimeMenu extends AbstractContainerMenu {
                 }
             });
         }
-        player.forEach(Slot::set);
+        player.forEach((slot, stack) -> {
+            if (!ItemStack.matches(slot.getItem(), stack)) {
+                slot.set(stack); // only what the attempt changed: an untouched stack keeps its identity
+            }
+        });
         return false;
     }
 
@@ -645,6 +653,86 @@ public final class RuntimeMenu extends AbstractContainerMenu {
                 }
             }
             if (needed > 0) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * One craft of a grid recipe: each pattern cell (shaped, at the grid's top-left corner) or each ingredient (shapeless,
+     * one per slot from the first) gets one matching item from the player. The rest of the grid must be empty and each
+     * target slot empty or already holding a matching item (a second craft stacks on the first); otherwise nothing moves.
+     */
+    private boolean moveShape(dev.affonso.foundryapparatus.core.model.RecipeShape shape,
+            dev.affonso.foundryapparatus.core.runtime.storage.StorageFactory factory, net.minecraft.core.HolderLookup.Provider registries) {
+        int width = itemStorage(shape.storage()).map(ItemResourceStorage::gridWidth).orElse(0);
+        List<StorageSlot> grid = new ArrayList<>();
+        for (Slot slot : slots.subList(0, machineSlotCount)) {
+            if (slot instanceof StorageSlot s && s.storageId().equals(shape.storage())) {
+                grid.add(s);
+            }
+        }
+        grid.sort(java.util.Comparator.comparingInt(StorageSlot::index));
+        Map<Integer, dev.affonso.foundryapparatus.core.model.StorageSlotSpec.ResourceRef> cells = new java.util.TreeMap<>();
+        if (shape.shapeless()) {
+            for (int i = 0; i < shape.ingredients().size(); i++) {
+                cells.put(i, shape.ingredients().get(i));
+            }
+        } else {
+            if (width <= 0 || shape.width() > width || shape.height() > grid.size() / width) {
+                return false;
+            }
+            for (int row = 0; row < shape.height(); row++) {
+                for (int column = 0; column < shape.width(); column++) {
+                    char symbol = shape.at(column, row, false);
+                    if (symbol != ' ') {
+                        cells.put(row * width + column, shape.key().get(symbol));
+                    }
+                }
+            }
+        }
+        if (cells.keySet().stream().anyMatch(i -> i >= grid.size() || cells.get(i) == null)) {
+            return false;
+        }
+        for (int i = 0; i < grid.size(); i++) {
+            ItemStack current = grid.get(i).getItem();
+            var ref = cells.get(i);
+            if (!current.isEmpty() && (ref == null || !factory.matches(MinecraftVariants.toVariant(current, registries), ref))) {
+                return false; // something else is in the grid: never mixed into the pattern
+            }
+        }
+        for (var cell : cells.entrySet()) {
+            StorageSlot target = grid.get(cell.getKey());
+            ItemStack current = target.getItem();
+            boolean placed = false;
+            for (int i = machineSlotCount; i < slots.size() && !placed; i++) {
+                Slot from = slots.get(i);
+                if (from instanceof PanelSlot panel && panel.locked()) {
+                    continue; // the open item machine itself is never an ingredient
+                }
+                ItemStack stack = from.getItem();
+                if (stack.isEmpty() || !factory.matches(MinecraftVariants.toVariant(stack, registries), cell.getValue())
+                        || !current.isEmpty() && !ItemStack.isSameItemSameComponents(current, stack)
+                        || !target.mayPlace(stack.copyWithCount(1))
+                        || current.getCount() >= target.getMaxStackSize(stack)) {
+                    continue;
+                }
+                if (current.isEmpty()) {
+                    target.set(stack.copyWithCount(1));
+                } else {
+                    current.grow(1);
+                    target.setChanged();
+                }
+                stack.shrink(1);
+                if (stack.isEmpty()) {
+                    from.set(ItemStack.EMPTY);
+                } else {
+                    from.setChanged();
+                }
+                placed = true;
+            }
+            if (!placed) {
                 return false;
             }
         }

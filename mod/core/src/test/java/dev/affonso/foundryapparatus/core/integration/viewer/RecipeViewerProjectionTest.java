@@ -141,7 +141,7 @@ class RecipeViewerProjectionTest {
         Identifier furnace = Identifier.parse("example:electric_furnace");
         assertEquals(TransferEligibility.Result.OFFERED, TransferEligibility.check(smelt, furnace, false, true));
         assertEquals(TransferEligibility.Result.OTHER_MACHINE, TransferEligibility.check(smelt, Identifier.parse("example:fluid_mixer"), false, true));
-        assertEquals(TransferEligibility.Result.ITEM_MACHINE, TransferEligibility.check(smelt, furnace, true, true));
+        assertEquals(TransferEligibility.Result.OFFERED, TransferEligibility.check(smelt, furnace, true, true), "item machines too");
         assertEquals(TransferEligibility.Result.NO_INVENTORY, TransferEligibility.check(smelt, furnace, false, false));
         MachineRecipeView mix = recipe(category(set, "example:fluid_mixer"), "example:mix_obsidian");
         assertEquals(TransferEligibility.Result.NO_ITEM_INPUTS, TransferEligibility.check(mix, Identifier.parse("example:fluid_mixer"), false, true));
@@ -149,7 +149,7 @@ class RecipeViewerProjectionTest {
                 smelt.inputs(), smelt.outputs(), smelt.outputGroups(),
                 Optional.of(new RecipeViewerEntrySet.ShapeView("grid", 1, 1, List.of(Optional.empty()), false, List.of())),
                 smelt.conditions(), smelt.origin());
-        assertEquals(TransferEligibility.Result.SHAPED, TransferEligibility.check(shaped, furnace, false, true));
+        assertEquals(TransferEligibility.Result.OFFERED, TransferEligibility.check(shaped, furnace, false, true), "grid recipes too");
     }
 
     /** Informative (M7): 200 machines and 2,000 recipes project well within a frame budget's order of magnitude. */

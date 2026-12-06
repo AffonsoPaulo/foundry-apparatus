@@ -2,6 +2,7 @@
   "schema_version": 1,
   "id": "fatest:grid_crafter",
   "display_name": "Grid Crafting Test Machine",
+  "gui": "fatest:grid_crafter",
   "carrier": {
     "type": "single_block"
   },

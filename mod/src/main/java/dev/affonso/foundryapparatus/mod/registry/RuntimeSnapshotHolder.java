@@ -206,7 +206,7 @@ public final class RuntimeSnapshotHolder {
      * with the same rules and tagged {@code DATAPACK}.
      */
     public static DataResult<FoundryMachineRecipe> decodeMachineRecipe(String json) {
-        return decode(json, true, RecipeSourceOrigin.DATAPACK);
+        return decode(json, true, RecipeSourceOrigin.DATAPACK, Optional.empty());
     }
 
     /**
@@ -214,15 +214,20 @@ public final class RuntimeSnapshotHolder {
      * diagnostics and its index entry carry that origin.
      */
     public static DataResult<FoundryMachineRecipe> decodeMachineRecipe(String json, RecipeSourceOrigin origin) {
-        return decode(json, true, origin);
+        return decode(json, true, origin, Optional.empty());
+    }
+
+    /** The same, naming the script line that made the recipe ({@code script}) in front of each of its diagnostics. */
+    public static DataResult<FoundryMachineRecipe> decodeMachineRecipe(String json, RecipeSourceOrigin origin, Optional<String> script) {
+        return decode(json, true, origin, script);
     }
 
     /** Client side of the recipe sync: same decoding, without collecting diagnostics (the server owns the report). */
     public static DataResult<FoundryMachineRecipe> decodeSyncedMachineRecipe(String json) {
-        return decode(json, false, RecipeSourceOrigin.DATAPACK);
+        return decode(json, false, RecipeSourceOrigin.DATAPACK, Optional.empty());
     }
 
-    private static DataResult<FoundryMachineRecipe> decode(String json, boolean report, RecipeSourceOrigin origin) {
+    private static DataResult<FoundryMachineRecipe> decode(String json, boolean report, RecipeSourceOrigin origin, Optional<String> script) {
         LoadSnapshot snapshot = reloadable != null ? reloadable : startup;
         if (snapshot == null) {
             return DataResult.error(() -> "Foundry Apparatus definitions are not loaded");
@@ -239,13 +244,15 @@ public final class RuntimeSnapshotHolder {
         }
         FoundryPackLoader.RecipeValidation validation = LOADER.validateRecipe(declared.map(Identifier::toString).orElse(UNNAMED_RECIPE),
                 json, origin, snapshot);
+        List<ValidationDiagnostic> found = script.map(s -> validation.diagnostics().stream().map(d -> d.withScript(s, UNNAMED_RECIPE)).toList())
+                .orElse(validation.diagnostics());
         if (report) {
-            RECIPE_DIAGNOSTICS.addAll(validation.diagnostics());
+            RECIPE_DIAGNOSTICS.addAll(found);
         }
         if (validation.recipe().orElse(null) instanceof MachineRecipe model) {
             return DataResult.success(new FoundryMachineRecipe(Optional.of(model), canonical, declared, origin));
         }
-        String errors = validation.diagnostics().stream().filter(ValidationDiagnostic::isError).limit(3)
+        String errors = found.stream().filter(ValidationDiagnostic::isError).limit(3)
                 .map(d -> d.code() + " " + d.location().fieldPath() + ": " + d.message()).collect(Collectors.joining("; "));
         return DataResult.error(() -> "Invalid Foundry Apparatus machine recipe: " + errors);
     }

@@ -51,6 +51,24 @@ A chemical storage works like a fluid tank:
 - When the machine breaks, the chemical follows the same [on_break](/docs/the-basics/machines#what-happens-to-the-contents-when-it-breaks)
   rules as fluids: by default it stays in the machine's item.
 
+A [multiblock](/docs/the-basics/multiblocks#hatches-connecting-pipes) takes chemicals through a hatch, like any other resource:
+
+```json title="foundry_apparatus/blocks/chemical_hatch.json"
+{
+  "schema_version": 1,
+  "id": "mypack:chemical_hatch",
+  "display_name": "Chemical Hatch",
+  "kind": "hatch",
+  "hatch": {
+    "resource_type": "foundry_apparatus:chemical",
+    "direction": "in",
+    "max_transfer_per_tick": 1000
+  }
+}
+```
+
+Without Mekanism, give the hatch the same `load_conditions` as the machine, so neither loads.
+
 ## Chemicals in recipes
 
 Use the same type in a recipe input. `id` is the chemical's Mekanism id and `amount` is in millibuckets:

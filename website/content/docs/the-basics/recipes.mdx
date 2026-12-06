@@ -585,7 +585,7 @@ Nothing is ever approximated. An ingredient that accepts several items, like the
 
 - it uses an ingredient that is not a plain item or tag, or its result carries data components (a potion, an enchanted book);
 - it needs more different items than the machine has item input slots;
-- its type stores ingredients in its own way. Such types need an adapter from an integration;
+- its type stores ingredients in its own way and has no adapter (see [Recipes of other mods' machines](#recipes-of-other-mods-machines));
 - another imported recipe for the same machine takes exactly the same inputs. A machine always runs the first recipe that matches, so the second one could never run. The first by id is kept. This happens with stonecutting, where one stone can become slabs, stairs or bricks: use `include` or `exclude` to pick the one you want.
 
 Crafting table recipes can be imported too (`"source": "minecraft:crafting"`). What happens depends on the machine:
@@ -594,6 +594,36 @@ Crafting table recipes can be imported too (`"source": "minecraft:crafting"`). W
 - Otherwise the machine ignores where each ingredient sits: it only needs the right items. Recipes that only differ by the arrangement of the same items become identical, so only the first one of them is kept.
 
 Crafting has no cooking time, so give the import a `duration` in ticks.
+
+### Recipes of other mods' machines
+
+Some mods keep their recipes in a shape of their own: Mekanism's crushers, for example, take "4 cookies" as one
+input. Foundry reads these types through an adapter, which is only active when that mod is installed:
+
+| Mod | Recipe types |
+| --- | --- |
+| Mekanism | `mekanism:crushing`, `mekanism:enriching`, `mekanism:smelting` |
+
+The input keeps its item or tag and its amount, and the result keeps its count. These types have no cooking time, so
+give the import a `duration`:
+
+```json
+{
+    "schema_version": 1,
+    "id": "mypack:electric_crushing",
+    "type": "foundry_apparatus:recipe_import",
+    "source": "mekanism:crushing",
+    "machines": ["mypack:crusher"],
+    "duration": 100,
+    "inputs": [
+        {"type": "foundry_apparatus:energy", "amount": 40, "consumption": "per_tick"}
+    ]
+}
+```
+
+Without the mod, its recipe types don't exist: the import makes nothing and the report says so with
+[`FA-RT-061`](/docs/errors/fa-rt-061), so the same pack works with and without it. A recipe with several possible results
+(one per input item) is left out, also counted in `FA-RT-061`.
 
 ## What is next
 

@@ -166,4 +166,55 @@ public final class MekanismGameTests {
             helper.succeed();
         });
     }
+
+    /**
+     * Spec 004 T046: a {@code recipe_import} reads Mekanism's crushing and enriching recipes through the adapter: an item
+     * input keeps its item and amount (4 cookies), a tag input stays a tag, and the result keeps its count.
+     */
+    @GameTest(template = "empty_3x3x3")
+    public static void mekanismMachineRecipesCanBeImported(GameTestHelper helper) {
+        if (skip(helper)) {
+            return;
+        }
+        var index = dev.affonso.foundryapparatus.mod.registry.RuntimeSnapshotHolder.active().orElseThrow().index();
+        var cookie = index.find(Identifier.of("fatest", "import_mekanism_crushing/mekanism/crushing/biofuel/cookie"))
+                .orElseThrow(() -> new AssertionError("cookie crushing not imported"));
+        var in = cookie.recipe().inputs().get(0);
+        helper.assertTrue(in.resource().orElseThrow().id().equals(Identifier.of("minecraft", "cookie")) && in.amount() == 4,
+                "4 cookies in: " + in);
+        var out = cookie.recipe().outputs().get(0);
+        helper.assertTrue(out.resource().orElseThrow().id().equals(Identifier.of("mekanism", "bio_fuel")) && out.amount() == 3,
+                "3 bio fuel out: " + out);
+        var clay = index.find(Identifier.of("fatest", "import_mekanism_enriching/mekanism/enriching/clay_ball"))
+                .orElseThrow(() -> new AssertionError("clay enriching not imported"));
+        helper.assertTrue(clay.recipe().outputs().get(0).amount() == 4, "4 clay balls out");
+        var charcoal = index.find(Identifier.of("fatest", "import_mekanism_enriching/mekanism/enriching/charcoal"))
+                .orElseThrow(() -> new AssertionError("charcoal enriching not imported"));
+        helper.assertTrue(charcoal.recipe().inputs().get(0).resource().orElseThrow().tag(), "a tag input stays a tag");
+        helper.succeed();
+    }
+
+    /**
+     * Spec 004 T009: a chemical hatch of a formed multiblock answers Mekanism's handler for the machine's chemical
+     * storage, capped by its max_transfer_per_tick (100 of 250 go in), and the storage really receives it.
+     */
+    @GameTest(template = "empty_3x3x3", timeoutTicks = 100)
+    public static void aChemicalHatchReachesTheMultiblocksStorage(GameTestHelper helper) {
+        if (skip(helper)) {
+            return;
+        }
+        BlockPos controller = new BlockPos(1, 1, 1);
+        helper.setBlock(controller.west(), BuiltInRegistries.BLOCK.get(ResourceLocation.parse("fatest:mek_hatch")));
+        helper.setBlock(controller, BuiltInRegistries.BLOCK.get(ResourceLocation.parse("fatest:mek_hatch_tank")));
+        helper.runAfterDelay(2, () -> {
+            var host = (dev.affonso.foundryapparatus.mod.block.MultiblockHostBlockEntity) helper.getBlockEntity(controller);
+            helper.assertTrue(host.isFormed(), "formed");
+            String problem = MekanismProbe.pipeIn(helper, helper.absolutePos(controller.west()), Direction.UP, 250);
+            helper.assertTrue(problem.contains("left"), "the hatch caps what goes in: " + problem);
+            long seen = MekanismProbe.amountSeen(helper, helper.absolutePos(controller.west()), Direction.UP);
+            ExtensionResourceStorage gas = storage(host.instance().orElseThrow(), "gas");
+            helper.assertTrue(gas.amount() == 100 && seen == 100, "100 reached the machine: " + gas.amount() + ", Mekanism sees " + seen);
+            helper.succeed();
+        });
+    }
 }

@@ -299,5 +299,23 @@ A script recipe goes through the same checks as a recipe file. A wrong one (an u
 left out, KubeJS logs it with its script line, and [`/foundry report`](/docs/digging-deeper/commands#foundry-report)
 lists Foundry's error code for it, marked `(kubejs)`.
 
+A Foundry machine recipe made in a script, with `event.recipes.foundry_apparatus.machine_recipe(...)`,
+`machine(...)` or `event.custom({...})`, is reported at the line that made it, so you know where to look. A typo
+also gets a suggestion:
+
+```js title="kubejs/server_scripts/recipes.js"
+ServerEvents.recipes(event => {
+  event.recipes.foundry_apparatus.machine_recipe('mypack:crushr', 'minecraft:gravel')
+    .id('mypack:gravel')
+})
+```
+
+```text title="/foundry report"
+server_scripts:recipes.js#3 → mypack:gravel:1:1 /machines/0 [FA-REF-001] Unknown machine 'mypack:crushr'. (origin: KUBEJS)
+  Suggestion: Did you mean 'mypack:crusher'?
+```
+
+The line is the one where the recipe's statement ends (the `.id(...)` line here), as KubeJS counts it.
+
 `/foundry recipes <machine>` lists every recipe of a machine with where it comes from, so script recipes show as
 `KubeJS`.

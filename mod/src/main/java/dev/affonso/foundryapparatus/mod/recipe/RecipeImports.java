@@ -210,6 +210,15 @@ public final class RecipeImports {
                 !result.getComponentsPatch().isEmpty(), cook, xp, gridWidth));
     }
 
+    /**
+     * An ingredient as import choices (plain items and tags, also inside a list of ingredients), for adapters; empty for
+     * anything else, which is never approximated.
+     */
+    public static Optional<List<RecipeImporter.Choice>> choices(Ingredient ingredient) {
+        List<RecipeImporter.Choice> out = new ArrayList<>();
+        return collect(ingredient, out, 0) ? Optional.of(out.stream().distinct().toList()) : Optional.empty();
+    }
+
     /** Plain items and tags, also inside a list of ingredients; {@code false} for anything else (never approximated). */
     private static boolean collect(Ingredient ingredient, List<RecipeImporter.Choice> out, int depth) {
         if (ingredient.getCustomIngredient() != null) {

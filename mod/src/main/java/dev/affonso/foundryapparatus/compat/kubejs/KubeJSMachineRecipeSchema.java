@@ -59,6 +59,11 @@ public final class KubeJSMachineRecipeSchema {
     public static final RecipeKey<Boolean> ALLOW_OVERCLOCK = BooleanComponent.BOOLEAN.instance().otherKey("allow_overclock").defaultOptional();
     public static final RecipeKey<Boolean> ALLOW_PARALLEL = BooleanComponent.BOOLEAN.instance().otherKey("allow_parallel").defaultOptional();
 
+    /** Recipes that remember their script line (spec 004 T021). */
+    static final dev.latvian.mods.kubejs.recipe.schema.KubeRecipeFactory FACTORY = new dev.latvian.mods.kubejs.recipe.schema.KubeRecipeFactory(
+            net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("foundry_apparatus", "machine_recipe"), FoundryKubeRecipe.class,
+            FoundryKubeRecipe::new);
+
     private KubeJSMachineRecipeSchema() {
     }
 
@@ -72,7 +77,8 @@ public final class KubeJSMachineRecipeSchema {
                 .function(new RecipeFunctionInstance("input", new AddOne<>(INPUTS, MachineEntryComponent.ENTRY.instance())))
                 .function(new RecipeFunctionInstance("output", new AddOne<>(OUTPUTS, MachineEntryComponent.ENTRY.instance())))
                 .function(new RecipeFunctionInstance("condition", new AddOne<>(CONDITIONS, MachineEntryComponent.OBJECT.instance())))
-                .function(new RecipeFunctionInstance("machine", new AddOne<>(MACHINES, StringComponent.ID.instance())));
+                .function(new RecipeFunctionInstance("machine", new AddOne<>(MACHINES, StringComponent.ID.instance())))
+                .factory(FACTORY);
     }
 
     /**

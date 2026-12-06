@@ -238,9 +238,9 @@ public final class ItemApparatusGameTests {
         helper.succeed();
     }
 
-    /** A recipe viewer's "+" never fills an item machine: its data limit is checked item by item, not for a batch. */
+    /** Spec 004 T014: a recipe viewer's "+" fills an item machine too, written into its stack, never from its own slot. */
     @GameTest(template = "empty_3x3x3")
-    public static void recipeTransferNeverFillsAnItemMachine(GameTestHelper helper) {
+    public static void recipeTransferFillsAnItemMachine(GameTestHelper helper) {
         ServerPlayer player = player(helper);
         ItemStack stack = machine("pocket_press");
         player.getInventory().setItem(0, stack);
@@ -252,8 +252,10 @@ public final class ItemApparatusGameTests {
         var outcome = dev.affonso.foundryapparatus.mod.network.RecipeTransferHandler.handle(player,
                 new dev.affonso.foundryapparatus.mod.network.RecipeTransferPayload(76,
                         net.minecraft.resources.ResourceLocation.parse("fatest:pocket_press"), false));
-        helper.assertTrue(outcome == dev.affonso.foundryapparatus.mod.network.RecipeTransferHandler.Outcome.NOT_POSSIBLE, "refused: " + outcome);
-        helper.assertTrue(saved(stack, "input") == 0 && player.getInventory().getItem(1).getCount() == 4, "nothing moved");
+        helper.assertTrue(outcome == dev.affonso.foundryapparatus.mod.network.RecipeTransferHandler.Outcome.MOVED, "moved: " + outcome);
+        helper.assertTrue(saved(stack, "input") == 1 && player.getInventory().getItem(1).getCount() == 3, "one craft written into the stack: "
+                + saved(stack, "input"));
+        helper.assertTrue(player.getInventory().getItem(0) == stack, "the machine stays in its slot");
         helper.succeed();
     }
 
@@ -360,11 +362,11 @@ public final class ItemApparatusGameTests {
     }
 
     /**
-     * The viewers' "+" button is refused on an item machine (spec 004 T020): nothing is read from the player's slots, so
-     * the machine's own stack can never be used up as an ingredient, and nothing moves.
+     * "Transfer all" on an item machine (spec 004 T014/T020): the machine's own stack is never used up as an ingredient,
+     * it stays in its slot, and the cobblestone only moves between the player and the machine.
      */
     @GameTest(template = "empty_3x3x3")
-    public static void quickTransferIsRefusedOnAnItemMachine(GameTestHelper helper) {
+    public static void transferAllOnAnItemMachineNeverUsesItsOwnStack(GameTestHelper helper) {
         ServerPlayer player = player(helper);
         ItemStack stack = machine("pocket_press");
         player.getInventory().setItem(0, stack);
@@ -375,10 +377,10 @@ public final class ItemApparatusGameTests {
         dev.affonso.foundryapparatus.mod.network.RecipeTransferHandler.forget(player.getUUID());
         var outcome = dev.affonso.foundryapparatus.mod.network.RecipeTransferHandler.handle(player,
                 new dev.affonso.foundryapparatus.mod.network.RecipeTransferPayload(77, ResourceLocation.parse("fatest:pocket_press"), true));
-        helper.assertTrue(outcome == dev.affonso.foundryapparatus.mod.network.RecipeTransferHandler.Outcome.NOT_POSSIBLE, "refused: " + outcome);
+        helper.assertTrue(outcome == dev.affonso.foundryapparatus.mod.network.RecipeTransferHandler.Outcome.MOVED, "moved: " + outcome);
         helper.assertTrue(player.getInventory().getItem(0) == stack, "the machine's stack stays in its slot");
-        helper.assertTrue(player.getInventory().getItem(1).getCount() == 4, "the cobblestone stays with the player");
-        helper.assertTrue(saved(stack, "input") == 0, "nothing reached the machine");
+        long moved = saved(stack, "input");
+        helper.assertTrue(moved + player.getInventory().getItem(1).getCount() == 4 && moved > 0, "nothing created or lost: " + moved);
         helper.succeed();
     }
 }
