@@ -1,0 +1,8 @@
+{
+  "$schema": "../../expected-diagnostics.schema.json",
+  "description": "A recipe_completed rule places a block at \"target\", which that trigger never has; the same step under neighbor_changed is fine.",
+  "applicability": ["fs", "zip", "browser"],
+  "diagnostics": [
+    {"code": "FA-PF-019", "file": "logic/finish.json", "fieldPath": "/rules/0/actions/0/params/anchor", "suggestion": "Use \"anchor\": \"machine\" to act around the machine, or move the step under a trigger that points at a block (neighbor_changed, player_interact, item_used, explosion_nearby, lightning_struck, falling_block_landed)."}
+  ]
+}

@@ -486,6 +486,37 @@ public final class LogicRuntimeGameTests {
     }
 
     /**
+     * Loading a formed controller (as when its chunk loads) is no structure change: its {@code formed} and
+     * {@code disassembled} rules don't run again, so a rule that hands something out on forming can't be repeated by
+     * reloading the world.
+     */
+    @GameTest(template = "empty_3x3x3", timeoutTicks = 120)
+    public static void loadingAFormedControllerDoesNotRefireItsRules(GameTestHelper helper) {
+        BlockPos controller = new BlockPos(1, 1, 1);
+        helper.setBlock(controller.west(), Blocks.IRON_BLOCK);
+        helper.setBlock(controller.east(), Blocks.IRON_BLOCK);
+        helper.setBlock(controller, BuiltInRegistries.BLOCK.get(ResourceLocation.parse("fatest:logic_frame")));
+        helper.runAfterDelay(4, () -> {
+            var host = (dev.affonso.foundryapparatus.mod.block.MultiblockHostBlockEntity) helper.getBlockEntity(controller);
+            ApparatusInstance machine = host.instance().orElseThrow();
+            helper.assertTrue(host.isFormed() && number(machine, "formed") == 1, "formed fired once");
+            var registries = helper.getLevel().registryAccess();
+            var tag = host.saveWithFullMetadata(registries);
+            var fresh = net.minecraft.world.level.block.entity.BlockEntity.loadStatic(helper.absolutePos(controller),
+                    helper.getBlockState(controller), tag, registries);
+            helper.getLevel().setBlockEntity(fresh);
+            helper.runAfterDelay(10, () -> {
+                var loaded = (dev.affonso.foundryapparatus.mod.block.MultiblockHostBlockEntity) helper.getBlockEntity(controller);
+                ApparatusInstance again = loaded.instance().orElseThrow();
+                helper.assertTrue(loaded != host && loaded.isFormed(), "the loaded controller is formed");
+                helper.assertTrue(number(again, "formed") == 1, "formed did not fire again on load: " + number(again, "formed"));
+                helper.assertTrue(number(again, "apart") == 0, "disassembled did not fire on load: " + number(again, "apart"));
+                helper.succeed();
+            });
+        });
+    }
+
+    /**
      * Click filters as players meet them: an item tag matches any of its items, {@code sneaking} tells sneaking clicks from
      * normal ones, and an item machine's {@code item_used} rules see whether the player was sneaking.
      */

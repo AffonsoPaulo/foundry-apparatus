@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "id": "case:finish",
+  "rules": [
+    {
+      "id": "mark",
+      "trigger": {
+        "type": "foundry_apparatus:recipe_completed",
+        "params": {}
+      },
+      "actions": [
+        {
+          "type": "foundry_apparatus:place_block",
+          "params": {
+            "anchor": "target",
+            "offset": [0, 1, 0],
+            "block": {
+              "block": "minecraft:stone"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "fine",
+      "trigger": {
+        "type": "foundry_apparatus:neighbor_changed",
+        "params": {
+          "offset": [0, 1, 0]
+        }
+      },
+      "actions": [
+        {
+          "type": "foundry_apparatus:place_block",
+          "params": {
+            "anchor": "target",
+            "offset": [0, 1, 0],
+            "block": {
+              "block": "minecraft:stone"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -662,6 +662,16 @@
       "scope": "shared"
     },
     {
+      "code": "FA-PF-019",
+      "severity": "WARNING",
+      "category": "preflight",
+      "message": "A step uses \"anchor\": \"target\" under the {trigger} trigger, which never points at a block: the step is skipped every time it fires.",
+      "suggestion": "Use \"anchor\": \"machine\" to act around the machine, or move the step under a trigger that points at a block (neighbor_changed, player_interact, item_used, explosion_nearby, lightning_struck, falling_block_landed).",
+      "docs_slug": "fa-pf-019",
+      "since": "0.1.0",
+      "scope": "shared"
+    },
+    {
       "code": "FA-RT-001",
       "severity": "ERROR",
       "category": "runtime",

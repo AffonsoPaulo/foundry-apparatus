@@ -302,7 +302,8 @@ A few rules keep this safe:
   even after the world is saved and loaded again.
 - Other triggers (recipes, intervals, buttons, custom events fired by nothing else...) have no target. A step anchored
   at the target is then **skipped**, never done at the machine instead, and `/foundry trace` shows it as `no-target`. A
-  `block_at` condition with no target can't be checked, so its rule stops there.
+  `block_at` condition with no target can't be checked, so its rule stops there. The validator warns about a target step under a
+  trigger that never has one ([`FA-PF-019`](/docs/errors/fa-pf-019)).
 - The spot, plus the radius of an area, must stay within the server's action radius of the machine (8 blocks by
   default). A target farther away is refused with [`FA-RT-054`](/docs/errors/fa-rt-054).
 

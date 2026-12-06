@@ -1,0 +1,119 @@
+---
+title: "FA-PF-019"
+description: "A step uses \"anchor\": \"target\" under a trigger that never points at a block, so the step is skipped every time."
+since: "0.1.0"
+---
+
+<DiagnosticFacts code="FA-PF-019" />
+
+## Why this happened
+
+`"anchor": "target"` measures a step from the block the trigger points at: the neighbour that changed, the block a player clicked, the block an item machine's holder looks at, or where an explosion, lightning strike or falling block happened. Triggers such as `recipe_completed`, `state_changed`, `interval` or `variable_changed` don't point at any block. Under them, a `"target"` step has nothing to measure from, so it is skipped on every firing. `/foundry trace` shows it as `no-target`.
+
+## Wrong
+
+A `recipe_completed` rule that places stone at `"target"`. That trigger never points at a block, so the stone is never placed:
+
+```json
+{
+  "id": "mark",
+  "trigger": {
+    "type": "foundry_apparatus:recipe_completed",
+    "params": {}
+  },
+  "actions": [
+    {
+      "type": "foundry_apparatus:place_block",
+      "params": {
+        "anchor": "target",
+        "offset": [0, 1, 0],
+        "block": {
+          "block": "minecraft:stone"
+        }
+      }
+    }
+  ]
+}
+```
+
+## Fixed
+
+The same step measured from the machine places the stone above it every time a recipe finishes:
+
+```json
+{
+  "id": "mark",
+  "trigger": {
+    "type": "foundry_apparatus:recipe_completed",
+    "params": {}
+  },
+  "actions": [
+    {
+      "type": "foundry_apparatus:place_block",
+      "params": {
+        "anchor": "machine",
+        "offset": [0, 1, 0],
+        "block": {
+          "block": "minecraft:stone"
+        }
+      }
+    }
+  ]
+}
+```
+
+## How to fix
+
+1. **Act around the machine instead:** use `"anchor": "machine"` (or leave `anchor` out). This rule places stone above the machine whenever a recipe finishes:
+
+    ```json
+    {
+      "id": "mark",
+      "trigger": {
+        "type": "foundry_apparatus:recipe_completed",
+        "params": {}
+      },
+      "actions": [
+        {
+          "type": "foundry_apparatus:place_block",
+          "params": {
+            "anchor": "machine",
+            "offset": [0, 1, 0],
+            "block": {
+              "block": "minecraft:stone"
+            }
+          }
+        }
+      ]
+    }
+    ```
+
+2. **Or move the step under a trigger that points at a block:** `neighbor_changed`, `player_interact`, `item_used`, `explosion_nearby`, `lightning_struck` or `falling_block_landed`. This rule places stone above the neighbour that changed:
+
+    ```json
+    {
+      "id": "cap",
+      "trigger": {
+        "type": "foundry_apparatus:neighbor_changed",
+        "params": {
+          "offset": [0, 1, 0]
+        }
+      },
+      "actions": [
+        {
+          "type": "foundry_apparatus:place_block",
+          "params": {
+            "anchor": "target",
+            "offset": [0, 1, 0],
+            "block": {
+              "block": "minecraft:stone"
+            }
+          }
+        }
+      ]
+    }
+    ```
+
+A `custom_event` rule keeps the target of the rule that raised it, so `"target"` is fine there. See [Machine Logic](/docs/the-basics/machine-logic) for every trigger.
+
+Then save the file and run `/reload` in game.
