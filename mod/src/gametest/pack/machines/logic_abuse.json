@@ -1,0 +1,635 @@
+{
+  "schema_version": 1,
+  "id": "fatest:logic_abuse",
+  "display_name": "Logic Abuse Benchmark Machine",
+  "carrier": {
+    "type": "single_block"
+  },
+  "variables": [
+    {
+      "name": "n",
+      "type": "number",
+      "min": 0,
+      "max": 1000000000,
+      "default": 0
+    }
+  ],
+  "logic": {
+    "rules": [
+      {
+        "id": "seed",
+        "trigger": {
+          "type": "foundry_apparatus:interval",
+          "params": {
+            "period_ticks": 20
+          }
+        },
+        "actions": [
+          {
+            "type": "foundry_apparatus:emit_event",
+            "params": {
+              "event": "ping"
+            }
+          }
+        ]
+      },
+      {
+        "id": "echo",
+        "trigger": {
+          "type": "foundry_apparatus:custom_event",
+          "params": {
+            "event": "ping"
+          }
+        },
+        "actions": [
+          {
+            "type": "foundry_apparatus:emit_event",
+            "params": {
+              "event": "ping"
+            }
+          },
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "n",
+              "amount": 1
+            }
+          },
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "n",
+              "amount": 1
+            }
+          },
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "n",
+              "amount": 1
+            }
+          },
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "n",
+              "amount": 1
+            }
+          },
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "n",
+              "amount": 1
+            }
+          },
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "n",
+              "amount": 1
+            }
+          },
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "n",
+              "amount": 1
+            }
+          },
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "n",
+              "amount": 1
+            }
+          },
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "n",
+              "amount": 1
+            }
+          },
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "n",
+              "amount": 1
+            }
+          },
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "n",
+              "amount": 1
+            }
+          },
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "n",
+              "amount": 1
+            }
+          },
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "n",
+              "amount": 1
+            }
+          },
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "n",
+              "amount": 1
+            }
+          },
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "n",
+              "amount": 1
+            }
+          },
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "n",
+              "amount": 1
+            }
+          },
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "n",
+              "amount": 1
+            }
+          },
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "n",
+              "amount": 1
+            }
+          },
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "n",
+              "amount": 1
+            }
+          },
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "n",
+              "amount": 1
+            }
+          },
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "n",
+              "amount": 1
+            }
+          },
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "n",
+              "amount": 1
+            }
+          },
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "n",
+              "amount": 1
+            }
+          },
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "n",
+              "amount": 1
+            }
+          },
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "n",
+              "amount": 1
+            }
+          },
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "n",
+              "amount": 1
+            }
+          },
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "n",
+              "amount": 1
+            }
+          },
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "n",
+              "amount": 1
+            }
+          },
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "n",
+              "amount": 1
+            }
+          },
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "n",
+              "amount": 1
+            }
+          },
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "n",
+              "amount": 1
+            }
+          },
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "n",
+              "amount": 1
+            }
+          },
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "n",
+              "amount": 1
+            }
+          },
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "n",
+              "amount": 1
+            }
+          },
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "n",
+              "amount": 1
+            }
+          },
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "n",
+              "amount": 1
+            }
+          },
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "n",
+              "amount": 1
+            }
+          },
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "n",
+              "amount": 1
+            }
+          },
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "n",
+              "amount": 1
+            }
+          },
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "n",
+              "amount": 1
+            }
+          },
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "n",
+              "amount": 1
+            }
+          },
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "n",
+              "amount": 1
+            }
+          },
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "n",
+              "amount": 1
+            }
+          },
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "n",
+              "amount": 1
+            }
+          },
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "n",
+              "amount": 1
+            }
+          },
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "n",
+              "amount": 1
+            }
+          },
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "n",
+              "amount": 1
+            }
+          },
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "n",
+              "amount": 1
+            }
+          },
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "n",
+              "amount": 1
+            }
+          },
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "n",
+              "amount": 1
+            }
+          },
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "n",
+              "amount": 1
+            }
+          },
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "n",
+              "amount": 1
+            }
+          },
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "n",
+              "amount": 1
+            }
+          },
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "n",
+              "amount": 1
+            }
+          },
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "n",
+              "amount": 1
+            }
+          },
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "n",
+              "amount": 1
+            }
+          },
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "n",
+              "amount": 1
+            }
+          },
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "n",
+              "amount": 1
+            }
+          },
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "n",
+              "amount": 1
+            }
+          },
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "n",
+              "amount": 1
+            }
+          },
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "n",
+              "amount": 1
+            }
+          },
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "n",
+              "amount": 1
+            }
+          },
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "n",
+              "amount": 1
+            }
+          },
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "n",
+              "amount": 1
+            }
+          },
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "n",
+              "amount": 1
+            }
+          },
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "n",
+              "amount": 1
+            }
+          },
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "n",
+              "amount": 1
+            }
+          },
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "n",
+              "amount": 1
+            }
+          },
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "n",
+              "amount": 1
+            }
+          },
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "n",
+              "amount": 1
+            }
+          },
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "n",
+              "amount": 1
+            }
+          },
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "n",
+              "amount": 1
+            }
+          },
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "n",
+              "amount": 1
+            }
+          },
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "n",
+              "amount": 1
+            }
+          },
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "n",
+              "amount": 1
+            }
+          },
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "n",
+              "amount": 1
+            }
+          },
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "n",
+              "amount": 1
+            }
+          },
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "n",
+              "amount": 1
+            }
+          },
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "n",
+              "amount": 1
+            }
+          },
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "n",
+              "amount": 1
+            }
+          }
+        ]
+      },
+      {
+        "id": "feedback",
+        "trigger": {
+          "type": "foundry_apparatus:variable_changed",
+          "params": {
+            "variable": "n",
+            "op": "ge",
+            "value": 0
+          }
+        },
+        "actions": [
+          {
+            "type": "foundry_apparatus:add_variable",
+            "params": {
+              "variable": "n",
+              "amount": 1
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

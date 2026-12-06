@@ -118,6 +118,8 @@ public final class AutoBuildGameTests {
             long nanos = System.nanoTime() - start;
             org.slf4j.LoggerFactory.getLogger("Foundry Apparatus").info("auto-build: 74 blocks in {} ticks, {} us per block", ticks,
                     nanos / 74 / 1000);
+            Benchmarks.record(helper.getLevel().getServer(), "auto-build", String.format(java.util.Locale.ROOT,
+                    "{\"blocks\": 74, \"ticks\": %d, \"target_ticks\": 60, \"us_per_block\": %d}%n", ticks, nanos / 74 / 1000));
             helper.assertTrue(!AutoBuilder.running(player) && ticks == 5, "74 blocks at 16 per tick: 5 ticks, took " + ticks);
             helper.assertTrue(((MultiblockHostBlockEntity) helper.getBlockEntity(controller)).isFormed(), "it formed");
             helper.assertTrue(player.getInventory().isEmpty(), "nothing given or taken");
