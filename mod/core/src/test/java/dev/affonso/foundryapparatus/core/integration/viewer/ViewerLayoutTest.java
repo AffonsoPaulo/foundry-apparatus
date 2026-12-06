@@ -124,4 +124,29 @@ class ViewerLayoutTest {
         assertEquals(1, new ViewerLayoutRules(0, 99, ViewerLayoutRules.Flow.HORIZONTAL, ViewerLayoutRules.Arrow.DEFAULT, Optional.empty(),
                 Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Set.of(), 0).inputColumns(), "never zero columns");
     }
+
+    /**
+     * A grid recipe shows its grid: a shaped 2x2 "C " / " C" puts its two cells where the pattern has them, the other
+     * inputs go below the grid, and the arrow sits right of the wider of the two.
+     */
+    @Test
+    void aGridRecipeShowsItsCells() {
+        ResourceRef c = new ResourceRef(Identifier.parse("minecraft:cobblestone"), false, SourceSpan.file("r.json"));
+        var shape = new RecipeViewerEntrySet.ShapeView("grid", 2, 2, List.of(Optional.of(c), Optional.empty(), Optional.empty(), Optional.of(c)),
+                false, List.of());
+        MachineRecipeView base = recipe(1, 1, false);
+        MachineRecipeView shaped = new MachineRecipeView(base.recipeId(), base.machineId(), base.durationTicks(), base.priority(), base.inputs(),
+                base.outputs(), base.outputGroups(), Optional.of(shape), base.conditions(), base.origin());
+        ViewerLayout l = ViewerLayout.of(shaped, ViewerLayoutRules.DEFAULT);
+        assertEquals(3, l.inputs().size(), "two cells and the other input");
+        assertEquals(List.of(0, 0, 18, 18, 0, 36), List.of(l.inputs().get(0).x(), l.inputs().get(0).y(), l.inputs().get(1).x(),
+                l.inputs().get(1).y(), l.inputs().get(2).x(), l.inputs().get(2).y()), "cells where the pattern has them, the rest below");
+        assertEquals(1, l.inputs().get(0).entry().amount(), "one item a cell");
+        assertEquals(2 * 18 + 4, l.arrowX(), "right of the 2-wide grid");
+        var shapeless = new RecipeViewerEntrySet.ShapeView("grid", 0, 0, List.of(), false, List.of(c, c, c, c));
+        ViewerLayout s = ViewerLayout.of(new MachineRecipeView(base.recipeId(), base.machineId(), 100, 0, List.of(), base.outputs(), List.of(),
+                Optional.of(shapeless), List.of(), base.origin()), ViewerLayoutRules.DEFAULT);
+        assertEquals(4, s.inputs().size());
+        assertEquals(18, s.inputs().get(3).y(), "three to a row");
+    }
 }

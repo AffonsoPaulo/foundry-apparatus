@@ -188,9 +188,21 @@ Item machines can move around a lot, so a few rules keep their contents from bei
   ignored with `FA-RT-009`.
 - **One per stack.** An item machine that holds anything never stacks, so two machines never share their contents.
 
+## Charging and filling it from other mods
+
+Other mods see an item machine like any item that holds energy or fluid: a charger charges its energy
+[storages](/docs/the-basics/storages), and a machine that fills items fills its fluid tanks.
+
+- Only storages with `automation.exposed` (true by default) are offered, each in its own `direction`: an `in` storage
+  can be charged but not drained.
+- Every change is written into the item before the other mod's call returns, so moving the item right after loses
+  nothing.
+- A change that would take the machine past its [data limit](#safety-rules) is refused, and the other mod is told that
+  nothing moved.
+
+Items and resource types from integrations (such as Mekanism chemicals) can't be moved this way yet.
+
 ## What it does not do (yet)
 
-- Other mods cannot charge, fill or empty an item machine from their own slots yet (a charger charging it, a tank
-  filling it).
 - The colour of the bar is fixed per resource type (energy yellow, fluid blue, experience green, items grey).
 - `curio_trinket` (working from a Curios or Trinkets slot) arrives with those integrations.

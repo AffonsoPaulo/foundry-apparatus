@@ -6,6 +6,8 @@ before 1.0.0, any release may change the pack format without a migration.
 ## [Unreleased]
 
 ### Added
+- Chargers and fluid-filling machines from other mods can charge and fill item machines (their exposed energy and fluid storages).
+- JEI and EMI draw a grid recipe's grid, and the "+" button checks that you carry its items.
 - The recipe viewers' "+" button now fills grid recipes (one item per pattern cell) and item machines.
 - A problem in a typed KubeJS machine recipe is reported at the script line that made it.
 - Hatches can move resource types that integrations add, such as Mekanism chemicals, with the same `direction` and `max_transfer_per_tick` rules.

@@ -164,4 +164,58 @@ public final class ArsNouveauGameTests {
         helper.assertTrue(back == 700, "700 Source back: " + back);
         helper.succeed();
     }
+
+    /**
+     * Spec 004 T012: jars feed on the configured cadence exactly, each transfer on a tick where (game time + position) is a
+     * multiple of {@code source_transfer_interval_ticks}, so machines spread their lookups over the interval.
+     */
+    @GameTest(template = "empty_3x3x3", timeoutTicks = 200)
+    public static void jarsFeedOnTheConfiguredCadence(GameTestHelper helper) {
+        if (skip(helper)) {
+            return;
+        }
+        int interval = Math.max(1, ArsSourceBridge.setting("integrations.ars_nouveau.source_transfer_interval_ticks"));
+        ExtensionResourceStorage source = source(place(helper));
+        ArsProbe.placeJar(helper, POS.east(), 3000);
+        long anchor = helper.absolutePos(POS).asLong();
+        long[] last = {source.amount()};
+        java.util.List<Long> transfers = new java.util.ArrayList<>();
+        int window = interval * 2;
+        for (int t = 1; t <= window; t++) {
+            helper.runAfterDelay(t, () -> {
+                if (source.amount() != last[0]) {
+                    last[0] = source.amount();
+                    transfers.add(helper.getLevel().getGameTime());
+                }
+            });
+        }
+        helper.runAfterDelay(window + 1, () -> {
+            helper.assertTrue(transfers.size() == 2, interval + "-tick cadence: 2 transfers in " + window + " ticks, saw " + transfers);
+            for (long at : transfers) {
+                helper.assertTrue(Math.floorMod(at + anchor, interval) == 0 || Math.floorMod(at - 1 + anchor, interval) == 0,
+                        "each on its tick of the cycle: " + at);
+            }
+            helper.succeed();
+        });
+    }
+
+    /** Spec 004 T012: a multiblock's controller takes Source from a nearby jar, like a single block. */
+    @GameTest(template = "empty_3x3x3", timeoutTicks = 100)
+    public static void aMultiblockTakesSourceFromAJar(GameTestHelper helper) {
+        if (skip(helper)) {
+            return;
+        }
+        BlockPos controller = POS;
+        helper.setBlock(controller.west(), net.minecraft.world.level.block.Blocks.STONE_BRICKS);
+        helper.setBlock(controller, BuiltInRegistries.BLOCK.get(ResourceLocation.parse("fatest:ars_altar")));
+        ArsProbe.placeJar(helper, controller.east(), 2000);
+        helper.runAfterDelay(45, () -> {
+            var host = (dev.affonso.foundryapparatus.mod.block.MultiblockHostBlockEntity) helper.getBlockEntity(controller);
+            helper.assertTrue(host.isFormed(), "formed");
+            ExtensionResourceStorage s = source(host.instance().orElseThrow());
+            long inJar = ArsProbe.jarSource(helper, controller.east());
+            helper.assertTrue(s.amount() > 0 && s.amount() + inJar == 2000, "fed and conserved: machine " + s.amount() + ", jar " + inJar);
+            helper.succeed();
+        });
+    }
 }

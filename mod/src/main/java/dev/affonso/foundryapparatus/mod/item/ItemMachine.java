@@ -128,6 +128,17 @@ public final class ItemMachine implements MachineCore.Owner {
         lastWritten = envelope.get();
     }
 
+    /**
+     * Writes a change another mod made through a capability, now: true if it is in the stack, false if it was rolled
+     * back (over the data limit, or the stack moved on), in which case the caller must report that nothing moved.
+     */
+    public boolean commit() {
+        dirty = true;
+        CompoundTag before = lastWritten;
+        flush();
+        return !dirty && lastWritten != before && stack.get(ApparatusContentsHandler.STATE) == key;
+    }
+
     /** Encoded size of the state as the stack holds it. */
     int stateBytes() {
         return lastWritten == null ? 0 : lastWritten.sizeInBytes();
