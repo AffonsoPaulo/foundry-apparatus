@@ -40,6 +40,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.OptionalInt;
+import java.util.OptionalLong;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
@@ -102,8 +103,15 @@ public final class LogicRuntime {
          * default does not rotate.
          */
         default long offset(int dx, int dy, int dz) {
-            long a = anchorPos();
-            return WorldActionPort.pack(WorldActionPort.x(a) + dx, WorldActionPort.y(a) + dy, WorldActionPort.z(a) + dz);
+            return offsetFrom(anchorPos(), dx, dy, dz);
+        }
+
+        /**
+         * The block at an offset from {@code base} (a trigger's target, for {@code anchor: "target"}), turned like
+         * {@link #offset}; the default does not rotate.
+         */
+        default long offsetFrom(long base, int dx, int dy, int dz) {
+            return WorldActionPort.pack(WorldActionPort.x(base) + dx, WorldActionPort.y(base) + dy, WorldActionPort.z(base) + dz);
         }
 
         /** Whether the machine has a block of its own that can emit redstone and light (block machines and controllers). */
@@ -158,6 +166,11 @@ public final class LogicRuntime {
         /** Effects sent this tick ({@code cosmeticTick}), by type and parameters. */
         private long cosmeticTick = Long.MIN_VALUE;
         private final java.util.Set<String> cosmeticSent = new java.util.HashSet<>();
+        /**
+         * What the running firing aimed at ({@code anchor: "target"}): the trigger's position, or the target of the run that
+         * raised it ({@code emit_event}); empty when there is none.
+         */
+        private OptionalLong target = OptionalLong.empty();
         /** Running a released machine's last event (see {@code WorldEvent#lastWords}). */
         private boolean lastWordsRunning;
         private long stepsTick = Long.MIN_VALUE;
@@ -198,7 +211,8 @@ public final class LogicRuntime {
 
     /** A world trigger waiting for the end of the world update that raised it (FR-027); every one runs, in order. */
     /** @param lastWords still runs if the machine is released first (an empty structure is forgotten as it comes apart) */
-    private record WorldEvent(MachineLogic logic, Identifier trigger, Predicate<JsonObject> matches, boolean lastWords) {
+    /** @param target where the event happened or what it aimed at, for {@code anchor: "target"} (empty: nothing) */
+    private record WorldEvent(MachineLogic logic, Identifier trigger, Predicate<JsonObject> matches, boolean lastWords, OptionalLong target) {
     }
 
     /** The most world events kept between ticks; more are dropped (and reported once per tick). */
@@ -349,11 +363,11 @@ public final class LogicRuntime {
         for (int i = 0; i < count; i++) {
             WorldEvent w = worldEvents.pollFirst();
             if (!w.logic.detached) {
-                fire(w.logic, w.trigger, w.matches);
+                fire(w.logic, w.trigger, w.matches, w.target);
             } else if (w.lastWords) {
                 w.logic.lastWordsRunning = true;
                 try {
-                    fire(w.logic, w.trigger, w.matches); // its world actions still run as the owner; nothing waits behind it
+                    fire(w.logic, w.trigger, w.matches, w.target); // its world actions still run as the owner; nothing waits behind it
                 } finally {
                     w.logic.lastWordsRunning = false;
                     w.logic.queue.release();
@@ -460,7 +474,7 @@ public final class LogicRuntime {
      * rules whose range covers it check {@code extra} at the start of the next tick.
      */
     public void worldEvent(MachineLogic logic, String trigger, long pos, Predicate<JsonObject> extra) {
-        enqueue(logic, trigger, p -> {
+        enqueue(logic, trigger, OptionalLong.of(pos), p -> {
             if (p.get("area").orElse(null) instanceof JsonObject area) {
                 if (!areaWithin(area) || !withinBox(offsetPos(logic, area.get("center").orElse(null)), pos, intParam(area, "radius", 0))) {
                     return false;
@@ -469,7 +483,7 @@ public final class LogicRuntime {
                 return false;
             }
             return extra.test(p);
-        });
+        }, false);
     }
 
     /** A cube of {@code radius} blocks around {@code center} (the same shape as an {@code Area}). */
@@ -501,10 +515,10 @@ public final class LogicRuntime {
      * that raised it. Machines without rules for the trigger cost nothing.
      */
     public void enqueue(MachineLogic logic, String trigger, Predicate<JsonObject> matches) {
-        enqueue(logic, trigger, matches, false);
+        enqueue(logic, trigger, OptionalLong.empty(), matches, false);
     }
 
-    private void enqueue(MachineLogic logic, String trigger, Predicate<JsonObject> matches, boolean lastWords) {
+    private void enqueue(MachineLogic logic, String trigger, OptionalLong target, Predicate<JsonObject> matches, boolean lastWords) {
         if (logic.detached || !subscribes(logic, trigger)) {
             return;
         }
@@ -512,30 +526,40 @@ public final class LogicRuntime {
             report("FA-RT-060", logic, "too many world events this tick: " + trigger + " was dropped");
             return;
         }
-        worldEvents.addLast(new WorldEvent(logic, Identifier.of(NS, trigger), matches, lastWords));
+        worldEvents.addLast(new WorldEvent(logic, Identifier.of(NS, trigger), matches, lastWords, target));
     }
 
     /** A neighbouring block changed ({@code from}: its position): {@code neighbor_changed} rules check it next tick. */
     public void neighborChanged(MachineLogic logic, long from) {
-        enqueue(logic, "neighbor_changed", p -> {
+        enqueue(logic, "neighbor_changed", OptionalLong.of(from), p -> {
             JsonValue offset = p.get("offset").orElse(null);
             if (offset != null && offsetPos(logic, offset) != from) {
                 return false;
             }
             JsonValue block = p.get("block").orElse(null);
             return block == null || logic.host.blockMatches(from, block) == Tri.TRUE; // read now, not in the update
-        });
+        }, false);
     }
 
     /** A player used the machine (one hand, already allowed by its interaction rules). */
     public void playerInteract(MachineLogic logic, Predicate<JsonValue> itemMatches, boolean sneaking) {
-        enqueue(logic, "player_interact", p -> sneakingMatches(p, sneaking)
-                && p.get("item").map(itemMatches::test).orElse(true));
+        playerInteract(logic, itemMatches, sneaking, OptionalLong.empty());
+    }
+
+    /** As {@link #playerInteract(MachineLogic, Predicate, boolean)}; {@code clicked}: the block the player clicked (the target). */
+    public void playerInteract(MachineLogic logic, Predicate<JsonValue> itemMatches, boolean sneaking, OptionalLong clicked) {
+        enqueue(logic, "player_interact", clicked, p -> sneakingMatches(p, sneaking)
+                && p.get("item").map(itemMatches::test).orElse(true), false);
     }
 
     /** The player started using the held item machine. */
     public void itemUsed(MachineLogic logic, boolean sneaking) {
-        enqueue(logic, "item_used", p -> sneakingMatches(p, sneaking));
+        itemUsed(logic, sneaking, OptionalLong.empty());
+    }
+
+    /** As {@link #itemUsed(MachineLogic, boolean)}; {@code aimedAt}: the block the player was looking at, if any (the target). */
+    public void itemUsed(MachineLogic logic, boolean sneaking, OptionalLong aimedAt) {
+        enqueue(logic, "item_used", aimedAt, p -> sneakingMatches(p, sneaking), false);
     }
 
     private static boolean sneakingMatches(JsonObject p, boolean sneaking) {
@@ -581,11 +605,14 @@ public final class LogicRuntime {
 
     private void resume(MachineLogic logic, DelayStep step, ScheduledAction due) {
         int saved = logic.depth;
+        OptionalLong savedTarget = logic.target;
         logic.depth = due.depth();
+        logic.target = due.target(); // a delayed step acts where its trigger aimed
         try {
             run(logic, step.then(), null);
         } finally {
             logic.depth = saved;
+            logic.target = savedTarget;
         }
     }
 
@@ -596,9 +623,18 @@ public final class LogicRuntime {
      * triggers: interaction, redstone, areas, explosions...).
      */
     public void fire(MachineLogic logic, Identifier type, Predicate<JsonObject> matches) {
+        fire(logic, type, matches, OptionalLong.empty());
+    }
+
+    /**
+     * As {@link #fire(MachineLogic, Identifier, Predicate)}, with the position the trigger aimed at ({@code anchor:
+     * "target"}). Empty: the firing keeps the target of the run that raised it, if any ({@code emit_event}).
+     */
+    public void fire(MachineLogic logic, Identifier type, Predicate<JsonObject> matches, OptionalLong target) {
+        OptionalLong aimed = target.isPresent() ? target : logic.target;
         for (CompiledTrigger t : logic.plan.stepsByTrigger().getOrDefault(type, List.of())) {
             if (matches.test(t.trigger().params())) {
-                fireOne(logic, t, logic.depth);
+                fireOne(logic, t, logic.depth, aimed);
             }
         }
     }
@@ -619,7 +655,7 @@ public final class LogicRuntime {
             case STRUCTURE_DISASSEMBLED -> {
                 logic.queue.cancelAll(); // nothing delayed runs at a structure that came apart
                 logic.machine.markPersistDirty();
-                enqueue(logic, "disassembled", p -> true, true);
+                enqueue(logic, "disassembled", OptionalLong.empty(), p -> true, true);
             }
             case VARIABLE_CHANGED -> fire(logic, Identifier.of(NS, "variable_changed"), p -> variableMatches(logic, p, e.variable()));
             case REDSTONE_CHANGED -> {
@@ -652,6 +688,10 @@ public final class LogicRuntime {
     }
 
     private void fireOne(MachineLogic logic, CompiledTrigger t, int depth) {
+        fireOne(logic, t, depth, logic.target);
+    }
+
+    private void fireOne(MachineLogic logic, CompiledTrigger t, int depth, OptionalLong target) {
         int cooldown = Math.max(t.cooldownTicks() < 0 ? 0 : t.cooldownTicks(), limits.minTriggerCooldownTicks());
         Long allowed = logic.nextAllowed.get(t.stepId());
         if (allowed != null && currentTick < allowed) {
@@ -668,11 +708,14 @@ public final class LogicRuntime {
         logic.nextAllowed.put(t.stepId(), currentTick + cooldown);
         runOrDefer(logic, t.stepId(), () -> {
             int saved = logic.depth;
+            OptionalLong savedTarget = logic.target;
             logic.depth = depth + 1;
+            logic.target = target;
             try {
                 run(logic, t.body(), t);
             } finally {
                 logic.depth = saved;
+                logic.target = savedTarget;
             }
         });
     }
@@ -753,7 +796,7 @@ public final class LogicRuntime {
                 case DelayStep d -> {
                     int ticks = Math.min(Math.max(1, d.ticks()), limits.maxDelayTicks());
                     ScheduleResult r = logic.queue.schedule(new ScheduledAction(d.stepId(), ticks, d.game(), logic.depth,
-                            logic.host.holderAnchor()), limits.maxPendingPerMachine(), limits.maxPendingGlobal());
+                            logic.host.holderAnchor(), logic.target), limits.maxPendingPerMachine(), limits.maxPendingGlobal());
                     if (r == ScheduleResult.SCHEDULED && d.game()) {
                         logic.machine.markPersistDirty();
                     }
@@ -831,7 +874,11 @@ public final class LogicRuntime {
                     report("FA-RT-054", logic, "block_at reaches beyond the server's limit " + limits.maxActionRadius());
                     return Tri.UNKNOWN;
                 }
-                return logic.host.blockMatches(offsetPos(logic, offset), params.get("block").orElseThrow());
+                Where at = where(logic, params, offset, 0, "block_at");
+                if (!at.blocked().isEmpty()) {
+                    return Tri.UNKNOWN; // no target to look from, or it is out of reach: the rule is skipped
+                }
+                return logic.host.blockMatches(at.pos(), params.get("block").orElseThrow());
             }
 
             @Override
@@ -961,7 +1008,11 @@ public final class LogicRuntime {
                     : dev.affonso.foundryapparatus.core.json.StrictJsonWriter.write(offset)) + " is beyond the server's limit " + limits.maxActionRadius());
             return "FA-RT-054";
         }
-        WorldActionOutcome r = logic.host.world().mutateBlock(offsetPos(logic, offset), new WorldActionPort.BlockMutationSpec(type, p),
+        Where at = where(logic, p, offset, 0, type.toString());
+        if (!at.blocked().isEmpty()) {
+            return at.blocked();
+        }
+        WorldActionOutcome r = logic.host.world().mutateBlock(at.pos(), new WorldActionPort.BlockMutationSpec(type, p),
                 logic.machine.ownerUuid());
         return outcome(logic, type, r);
     }
@@ -987,11 +1038,40 @@ public final class LogicRuntime {
                 return "FA-RT-055";
             }
         }
-        // where the action happens: its offset, or its area's center, turned with the machine
-        long at = offset != null ? offsetPos(logic, offset) : area != null ? offsetPos(logic, area.get("center").orElse(null)) : logic.host.anchorPos();
-        WorldActionOutcome r = logic.host.world().applyEntityAction(at, radius,
+        // where the action happens: its offset, or its area's center, turned with the machine (from the target if anchored there)
+        Where at = where(logic, p, offset != null ? offset : area != null ? area.get("center").orElse(null) : null, radius, type.toString());
+        if (!at.blocked().isEmpty()) {
+            return at.blocked();
+        }
+        WorldActionOutcome r = logic.host.world().applyEntityAction(at.pos(), radius,
                 new WorldActionPort.EntityActionSpec(type, p), logic.machine.ownerUuid());
         return outcome(logic, type, r);
+    }
+
+    /** Where a spatial step acts, or why it cannot ({@code blocked} not empty: the trace's reason). */
+    private record Where(long pos, String blocked) {
+    }
+
+    /**
+     * Where a step with an {@code anchor} acts: its offset (or area center) from the machine ({@code machine} and
+     * {@code holder}: the block, the controller, or an item machine's holder), or from the trigger's target
+     * ({@code target}). With {@code target}, a firing without one skips the step ({@code no-target}), and the spot, area
+     * included, must stay within the server's action radius of the machine ({@code FA-RT-054}).
+     */
+    private Where where(MachineLogic logic, JsonObject p, JsonValue offset, int radius, String what) {
+        if (!"target".equals(str(p, "anchor"))) {
+            return new Where(offsetPos(logic, offset), "");
+        }
+        if (logic.target.isEmpty()) {
+            return new Where(0, "no-target");
+        }
+        int[] d = offsetOf(offset);
+        long at = logic.host.offsetFrom(logic.target.getAsLong(), d[0], d[1], d[2]);
+        if (!withinBox(logic.host.anchorPos(), at, limits.maxActionRadius() - radius)) {
+            report("FA-RT-054", logic, what + " aims at a target beyond the server's limit " + limits.maxActionRadius() + " from the machine");
+            return new Where(0, "FA-RT-054");
+        }
+        return new Where(at, "");
     }
 
     private String outcome(MachineLogic logic, Identifier type, WorldActionOutcome r) {
@@ -1042,11 +1122,19 @@ public final class LogicRuntime {
         if (!(offset instanceof JsonArray a) || a.elements().size() != 3) {
             return logic.host.anchorPos();
         }
-        int[] d = new int[3];
-        for (int i = 0; i < 3; i++) {
-            d[i] = a.elements().get(i) instanceof JsonNumber n ? (int) n.doubleValue() : 0;
-        }
+        int[] d = offsetOf(offset);
         return logic.host.offset(d[0], d[1], d[2]);
+    }
+
+    /** A {@code RelPos} as {dx, dy, dz}; anything else is {0, 0, 0}. */
+    private static int[] offsetOf(JsonValue offset) {
+        int[] d = new int[3];
+        if (offset instanceof JsonArray a && a.elements().size() == 3) {
+            for (int i = 0; i < 3; i++) {
+                d[i] = a.elements().get(i) instanceof JsonNumber n ? (int) n.doubleValue() : 0;
+            }
+        }
+        return d;
     }
 
     /** {@code insert_resource} / {@code extract_resource}: one {@code ResourceAmount}, all or nothing. */

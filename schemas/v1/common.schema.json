@@ -5,7 +5,7 @@
   "description": "Shared building blocks referenced by every Foundry Apparatus v1 schema. Units: fluids in integer mB, energy in integer FE, durations in integer ticks.",
   "$defs": {
     "anchor": {
-      "description": "What positions are relative to: machine (block or multiblock controller, the default), holder (the player carrying an item machine) or target (what the triggering interaction aimed at).",
+      "description": "What positions are relative to: machine (the default) and holder both mean the machine itself (its block, the multiblock controller or anchor, or the player carrying an item machine); target is the position the trigger points at: the changed block (neighbor_changed), the clicked block (player_interact), the block the holder looks at (item_used) or where the event happened (explosion_nearby, lightning_struck, falling_block_landed). Triggers raised by a running rule (emit_event, a variable it changes) and its delayed steps keep its target. A firing without a target skips the step, and a target step must stay within the server's max_action_radius of the machine.",
       "enum": [
         "machine",
         "holder",

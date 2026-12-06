@@ -485,7 +485,7 @@ public final class StructureMachines extends SavedData {
         }
         if (!player.isSpectator()) {
             machine.instance().ifPresent(m -> dev.affonso.foundryapparatus.mod.logic.LogicServer.playerInteract(m,
-                    player.getMainHandItem(), player.isSecondaryUseActive()));
+                    player.getMainHandItem(), player.isSecondaryUseActive(), pos));
         }
         RuntimeMenu.open(player, machine, pos);
     }

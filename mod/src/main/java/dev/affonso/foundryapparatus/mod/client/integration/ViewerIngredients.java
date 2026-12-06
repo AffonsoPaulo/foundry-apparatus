@@ -2,6 +2,7 @@ package dev.affonso.foundryapparatus.mod.client.integration;
 
 import dev.affonso.foundryapparatus.core.api.ResourceTypeDescriptor;
 import dev.affonso.foundryapparatus.core.integration.viewer.RecipeViewerEntrySet.ResourceDisplayEntry;
+import dev.affonso.foundryapparatus.core.integration.viewer.ViewerLayout;
 import dev.affonso.foundryapparatus.core.model.StorageSlotSpec.ResourceRef;
 import java.util.ArrayList;
 import java.util.List;
@@ -79,14 +80,46 @@ public final class ViewerIngredients {
     public static Component line(ViewerLayout.Line line) {
         ResourceDisplayEntry e = line.entry();
         String unit = e.unit().isEmpty() ? "" : " " + e.unit();
-        String what = e.resource().map(r -> " " + (r.tag() ? "#" : "") + r.id()).orElse("");
+        Component name = name(e);
+        Component total = Component.literal(e.exactAmount() + unit).append(name);
         Component amount = e.consumption() == dev.affonso.foundryapparatus.core.model.RecipeDefinition.ConsumptionTiming.PER_TICK
-                ? Component.translatable("foundry_apparatus.viewer.rate_and_total", e.amount() + unit, e.exactAmount() + unit + what)
-                : Component.literal(e.exactAmount() + unit + what);
+                ? Component.translatable("foundry_apparatus.viewer.rate_and_total", e.amount() + unit, total)
+                : total;
         if (e.chance().isPresent()) {
             amount = Component.translatable("foundry_apparatus.viewer.amount_with_chance", amount, percent(e.chance().getAsDouble()));
         }
         return Component.translatable(line.output() ? "foundry_apparatus.viewer.produces" : "foundry_apparatus.viewer.uses", amount);
+    }
+
+    /**
+     * What a text line names after the amount, with a leading space, or nothing: an item's or fluid's own name (a tag as
+     * {@code #id}), the name an addon gives its type through a presentation binding, or the raw id of what is stored.
+     */
+    static Component name(ResourceDisplayEntry e) {
+        var ref = e.resource();
+        if (ref.isPresent() && !ref.get().tag()) {
+            ResourceLocation rl = ResourceLocation.fromNamespaceAndPath(ref.get().id().namespace(), ref.get().id().path());
+            if (e.type().equals(ResourceTypeDescriptor.ITEM) && BuiltInRegistries.ITEM.containsKey(rl)) {
+                return Component.literal(" ").append(BuiltInRegistries.ITEM.get(rl).getDescription());
+            }
+            if (e.type().equals(ResourceTypeDescriptor.FLUID) && BuiltInRegistries.FLUID.containsKey(rl)) {
+                return Component.literal(" ").append(BuiltInRegistries.FLUID.get(rl).getFluidType().getDescription());
+            }
+        }
+        var presentation = dev.affonso.foundryapparatus.platform.neoforge.event.NeoForgeLifecycleHooks.bindings() == null ? java.util.Optional
+                .<dev.affonso.foundryapparatus.api.v1.mc.ResourcePresentationAdapter>empty()
+                : dev.affonso.foundryapparatus.platform.neoforge.event.NeoForgeLifecycleHooks.bindings().presentation(e.type());
+        if (presentation.isPresent()) {
+            try {
+                Component named = presentation.get().name(ref.filter(r -> !r.tag()).map(r -> r.id()));
+                if (named != null) {
+                    return Component.literal(" ").append(named);
+                }
+            } catch (RuntimeException ignored) {
+                // an addon's adapter that throws falls back to the id, like a missing binding
+            }
+        }
+        return Component.literal(ref.map(r -> " " + (r.tag() ? "#" : "") + r.id()).orElse(""));
     }
 
     /** Tooltip lines for any entry: per-tick rate, chance, kept or damaged instead of consumed. */
@@ -117,7 +150,7 @@ public final class ViewerIngredients {
             }
         }
         List<Integer> out = new ArrayList<>();
-        List<ViewerLayout.Placed> slots = ViewerLayout.of(recipe).inputs();
+        List<ViewerLayout.Placed> slots = ViewerLayout.of(recipe, ClientRecipeViewerSource.rules(recipe.machineId())).inputs();
         for (int i = 0; i < slots.size(); i++) {
             ResourceDisplayEntry e = slots.get(i).entry();
             if (!isItem(e) || e.amount() <= 0) {
