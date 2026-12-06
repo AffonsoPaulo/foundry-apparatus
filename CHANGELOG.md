@@ -6,6 +6,7 @@ before 1.0.0, any release may change the pack format without a migration.
 ## [Unreleased]
 
 ### Added
+- `recipe_import` reads Create's processing recipes (crushing, milling, pressing, cutting, washing, haunting, polishing, compacting, mixing) when their result is certain, and Immersive Engineering's crusher when it has no secondary outputs.
 - JEI and EMI show every multiblock's structure (layers, blocks needed, assembly tool) and the world interactions of machine logic.
 - Tested with FTB Chunks: a machine whose owner isn't in a claim's team can't change blocks there, and its explosions spare the claim.
 - Chargers and fluid-filling machines from other mods can charge and fill item machines (their exposed energy and fluid storages).

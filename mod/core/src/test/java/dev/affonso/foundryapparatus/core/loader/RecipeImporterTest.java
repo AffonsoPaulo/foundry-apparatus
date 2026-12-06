@@ -128,6 +128,15 @@ class RecipeImporterTest {
         assertTrue(o.leftOut().keySet().stream().anyMatch(k -> k.contains("combinations")));
     }
 
+    /** An adapter that read a recipe but can't import it gives its own reason, not "needs an adapter". */
+    @Test
+    void anAdaptersDeclinedRecipeIsLeftOutWithItsReason() throws IOException {
+        RecipeImport imp = imp("\"source\": \"create:milling\", \"machines\": [\"mypack:oven\"], \"duration\": 20");
+        Outcome o = convert(imp, SourceRecipe.declined(Identifier.parse("create:milling/wheat"), "Create recipes with several or chance outputs"));
+        assertEquals(List.of(), o.recipes());
+        assertEquals(java.util.Map.of("Create recipes with several or chance outputs", 1), o.leftOut());
+    }
+
     @Test
     void includeExcludeLimitAndFixedDuration() throws IOException {
         RecipeImport imp = imp("""

@@ -67,6 +67,14 @@ public final class OptionalIntegrationBootstrap {
             new Module("ars_nouveau", "ars_nouveau", ActivationPhase.EXTENSION_WINDOW, "5.x", v -> v.startsWith("5."),
                     () -> new dev.affonso.foundryapparatus.compat.arsnouveau.ArsSourceType(),
                     () -> new dev.affonso.foundryapparatus.compat.arsnouveau.ArsSourceBridge()),
+            // Create (spec 004 T046): recipe_import reads its processing recipes; no content of its own
+            new Module("create", "create", ActivationPhase.EXTENSION_WINDOW, "6.0.x", v -> v.startsWith("6.0."),
+                    () -> dev.affonso.foundryapparatus.compat.create.CreateRecipeImports.extension(),
+                    () -> new dev.affonso.foundryapparatus.compat.create.CreateRecipeImports()),
+            // Immersive Engineering (spec 004 T046): recipe_import reads its crusher; no content of its own
+            new Module("immersiveengineering", "immersiveengineering", ActivationPhase.EXTENSION_WINDOW, "12.x", v -> v.startsWith("12."),
+                    () -> dev.affonso.foundryapparatus.compat.immersiveengineering.ImmersiveRecipeImports.extension(),
+                    () -> new dev.affonso.foundryapparatus.compat.immersiveengineering.ImmersiveRecipeImports()),
             // KubeJS hooks (spec 004 T022a): the startup scripts declare them; KubeJS ran them in its constructor already
             new Module("kubejs", "kubejs", ActivationPhase.EXTENSION_WINDOW, "2101.x", v -> v.startsWith("2101."),
                     () -> dev.affonso.foundryapparatus.compat.kubejs.KubeJSLogicHooks.extension()));

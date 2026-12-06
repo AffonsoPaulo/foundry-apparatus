@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "id": "fatest:import_create_milling",
+  "type": "foundry_apparatus:recipe_import",
+  "source": "create:milling",
+  "machines": [
+    "fatest:import_create_press"
+  ],
+  "duration": 40
+}

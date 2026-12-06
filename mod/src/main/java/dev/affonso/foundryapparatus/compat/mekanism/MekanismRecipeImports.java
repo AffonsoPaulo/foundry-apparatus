@@ -43,6 +43,9 @@ public final class MekanismRecipeImports {
         SizedIngredient input = recipe.getInput().ingredient();
         Optional<List<RecipeImporter.Choice>> choices = RecipeImports.choices(input.ingredient());
         List<ItemStack> outputs = recipe.getOutputDefinition();
+        if (outputs.size() != 1) {
+            return Optional.of(RecipeImporter.SourceRecipe.declined(id, "Mekanism recipes with one result per matching input"));
+        }
         boolean custom = choices.isEmpty() || input.count() < 1 || input.ingredient().getItems().length == 0;
         List<List<RecipeImporter.Choice>> ingredients = new ArrayList<>();
         if (!custom) {

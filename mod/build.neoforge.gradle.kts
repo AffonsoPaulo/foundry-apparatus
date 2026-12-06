@@ -135,6 +135,18 @@ dependencies {
     "gametestCompileOnly"("dev.ftb.mods:ftb-chunks-neoforge:${sc.properties["deps.ftbchunks"]}") { isTransitive = false }
     "gametestCompileOnly"("dev.ftb.mods:ftb-library-neoforge:${sc.properties["deps.ftblibrary"]}") { isTransitive = false }
     "gametestCompileOnly"("dev.ftb.mods:ftb-teams-neoforge:${sc.properties["deps.ftbteams"]}") { isTransitive = false }
+    // spec 004 T046: Create's processing recipes read by recipe_import (Create bundles its libraries in its own jar)
+    if ("create" in gametestMods) {
+        "gametestRuntimeOnly"("maven.modrinth:create:${sc.properties["deps.create"]}") { isTransitive = false }
+    }
+    "compileOnly"("maven.modrinth:create:${sc.properties["deps.create"]}") { isTransitive = false }
+    // Immersive Engineering, same reason (crusher and sawmill imports)
+    if ("immersiveengineering" in gametestMods) {
+        "gametestRuntimeOnly"("maven.modrinth:immersiveengineering:${sc.properties["deps.immersiveengineering"]}") { isTransitive = false }
+    }
+    "compileOnly"("maven.modrinth:immersiveengineering:${sc.properties["deps.immersiveengineering"]}") { isTransitive = false }
+    "gametestCompileOnly"("maven.modrinth:immersiveengineering:${sc.properties["deps.immersiveengineering"]}") { isTransitive = false }
+    "gametestCompileOnly"("maven.modrinth:create:${sc.properties["deps.create"]}") { isTransitive = false }
     if ("kubejs" in gametestMods) { // KubeJS needs Rhino at runtime; its scripts come from src/gametest/kubejs
         "gametestRuntimeOnly"("dev.latvian.mods:kubejs-neoforge:${sc.properties["deps.kubejs"]}") { isTransitive = false }
         "gametestRuntimeOnly"("dev.latvian.mods:rhino:${sc.properties["deps.rhino"]}") { isTransitive = false }

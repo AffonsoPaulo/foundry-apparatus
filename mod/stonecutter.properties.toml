@@ -25,6 +25,10 @@ deps.jade = "15.10.6"
 deps.kubejs = "2101.7.2-build.381"
 deps.rhino = "2101.2.7-build.85"
 deps.crafttweaker = "21.0.38"
+# Create, compile-only (recipe_import adapter, spec 004 T046) and in the "create" GameTest profile; the version installed in the reference instance (Modrinth, 2026-12-06).
+deps.create = "6.0.10+mc1.21.1"
+# Immersive Engineering, compile-only (recipe_import adapter, spec 004 T046) and in a GameTest profile (Modrinth, 2026-12-06).
+deps.immersiveengineering = "12.4.2-194"
 # FTB Chunks, FTB Library, FTB Teams (maven.ftb.dev) and Architectury (Modrinth), GameTest only (spec 003 T040, 2026-12-06).
 deps.ftbchunks = "2101.1.24"
 deps.ftblibrary = "2101.1.40"
