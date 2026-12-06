@@ -534,6 +534,31 @@
             }
           }
         ]
+      },
+      {
+        "id": "aim",
+        "trigger": {
+          "type": "neighbor_changed",
+          "params": {
+            "block": "minecraft:diamond_block"
+          }
+        },
+        "actions": [
+          {
+            "type": "place_block",
+            "params": {
+              "offset": [
+                0,
+                1,
+                0
+              ],
+              "block": {
+                "block": "minecraft:emerald_block"
+              },
+              "anchor": "target"
+            }
+          }
+        ]
       }
     ]
   }

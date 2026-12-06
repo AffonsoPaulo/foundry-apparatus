@@ -169,8 +169,8 @@ Foundry's own [Mekanism integration](/docs/integrations/mekanism) works this way
 
 <Callout type="warn">
   Connectors work on single-block machines and controller multiblocks; hatches and item machines don't offer them yet.
-  Presentation bindings are accepted and checked, but screens, recipe viewers and Jade start reading them in later
-  versions.
+  Recipe viewers read a presentation binding's `name` for the text lines of a recipe; screens and Jade start reading
+  bindings in later versions.
 </Callout>
 
 It runs right after the extensions above. You may bind only types your own mod registered, once each

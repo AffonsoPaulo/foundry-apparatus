@@ -57,7 +57,7 @@ public final class RecipeViewerProjectionBuilder {
         byMachine.forEach((machine, views) -> {
             views.sort(Comparator.comparingInt(MachineRecipeView::priority).reversed().thenComparing(v -> v.recipeId().toString()));
             ApparatusDefinition definition = machines.get(machine);
-            categories.add(new MachineCategoryView(machine, definition.displayName(), catalyst(definition), views));
+            categories.add(new MachineCategoryView(machine, definition.displayName(), catalyst(definition), views, definition.viewerLayout()));
         });
         return new RecipeViewerEntrySet(syncGeneration, categories);
     }

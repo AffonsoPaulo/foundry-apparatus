@@ -1207,4 +1207,167 @@ class LogicRuntimeTest {
         event(rt, logic, "go");
         assertEquals(4, host.world.calls.size(), "a new tick starts a new count");
     }
+
+    // ------------------------------------------------------------------------------------------ anchor: "target"
+
+    private static long at(int x, int y, int z) {
+        return WorldActionPort.pack(x, y, z);
+    }
+
+    @Test
+    void targetAnchoredStepsActWhereTheTriggerPointed() {
+        LogicRuntime rt = runtime(Map.of("logic.min_trigger_cooldown_ticks", 0));
+        ApparatusInstance m = press();
+        FakeHost host = new FakeHost(); // the machine is at 10, 64, -5
+        MachineLogic logic = rt.attach(m, plan("""
+                [{"id": "a", "trigger": {"type": "neighbor_changed"}, "cooldown_ticks": 0,
+                  "actions": [{"type": "place_block", "params": {"offset": [0, 1, 0], "block": {"block": "minecraft:stone"}, "anchor": "target"}},
+                              {"type": "place_block", "params": {"offset": [0, 1, 0], "block": {"block": "minecraft:stone"}}},
+                              {"type": "apply_effect", "params": {"area": {"center": [0, 0, 0], "radius": 1}, "effect": "minecraft:speed",
+                                "duration_ticks": 20, "anchor": "target"}}]}]
+                """), host).orElseThrow();
+        rt.beginTick(1);
+        rt.neighborChanged(logic, at(11, 64, -5));
+        rt.beginTick(2); // world triggers run at the start of the next tick
+        assertEquals(List.of("place_block@11,65,-5 owner=false", "place_block@10,65,-5 owner=false", "apply_effect"), host.world.calls,
+                "anchored at the target: above the changed neighbour; without an anchor: above the machine");
+        assertEquals(at(11, 64, -5), host.world.entityPositions.get(0), "the area is centred on the target");
+        assertTrue(reports.isEmpty(), reports::toString);
+    }
+
+    @Test
+    void worldEventsAndClicksGiveTheirPositionAsTheTarget() {
+        LogicRuntime rt = runtime(Map.of("logic.min_trigger_cooldown_ticks", 0));
+        ApparatusInstance m = press();
+        FakeHost host = new FakeHost();
+        MachineLogic logic = rt.attach(m, plan("""
+                [{"id": "a", "trigger": {"type": "lightning_struck", "params": {"radius": 8}}, "cooldown_ticks": 0,
+                  "actions": [{"type": "break_block", "params": {"offset": [0, 0, 0], "anchor": "target"}}]},
+                 {"id": "b", "trigger": {"type": "player_interact"}, "cooldown_ticks": 0,
+                  "actions": [{"type": "break_block", "params": {"offset": [0, -1, 0], "anchor": "target"}}]},
+                 {"id": "c", "trigger": {"type": "item_used"}, "cooldown_ticks": 0,
+                  "actions": [{"type": "break_block", "params": {"offset": [0, 0, 0], "anchor": "target"}}]}]
+                """), host).orElseThrow();
+        rt.beginTick(1);
+        rt.worldEvent(logic, "lightning_struck", at(13, 66, -5), p -> true);
+        rt.playerInteract(logic, item -> true, false, java.util.OptionalLong.of(at(10, 64, -6)));
+        rt.itemUsed(logic, false, java.util.OptionalLong.of(at(9, 63, -5)));
+        rt.itemUsed(logic, false); // looking at nothing: no target
+        rt.beginTick(2);
+        assertEquals(List.of("break_block@13,66,-5 owner=false", "break_block@10,63,-6 owner=false", "break_block@9,63,-5 owner=false"),
+                host.world.calls, "each firing acts at its own target; the one without a target does nothing");
+    }
+
+    @Test
+    void withoutATargetTheStepIsSkippedNeverRunAtTheMachine() {
+        LogicRuntime rt = runtime(Map.of());
+        ApparatusInstance m = press();
+        FakeHost host = new FakeHost() {
+            @Override
+            public dev.affonso.foundryapparatus.core.runtime.variables.ConditionEvaluator.Tri blockMatches(long pos, JsonValue matcher) {
+                return dev.affonso.foundryapparatus.core.runtime.variables.ConditionEvaluator.Tri.TRUE;
+            }
+        };
+        MachineLogic logic = rt.attach(m, plan("""
+                [{"id": "a", "trigger": {"type": "custom_event", "params": {"event": "go"}},
+                  "actions": [{"type": "controlled_explosion", "params": {"offset": [0, 0, 0], "power": 1, "anchor": "target"}},
+                              {"type": "add_variable", "params": {"variable": "heat", "amount": 1}}]},
+                 {"id": "b", "trigger": {"type": "custom_event", "params": {"event": "look"}},
+                  "conditions": [{"type": "block_at", "params": {"offset": [0, 0, 0], "block": "minecraft:stone", "anchor": "target"}}],
+                  "actions": [{"type": "add_variable", "params": {"variable": "heat", "amount": 10}}],
+                  "else_actions": [{"type": "add_variable", "params": {"variable": "heat", "amount": 100}}]}]
+                """), host).orElseThrow();
+        rt.beginTick(1);
+        logic.trace().enable(8, 0);
+        event(rt, logic, "go");
+        assertTrue(host.world.calls.isEmpty(), "a custom event has no target: the explosion did not go off at the machine");
+        assertEquals(1, heat(m), "the rest of the rule still ran");
+        var traced = logic.trace().last(8).get(0);
+        assertEquals(new ExecutionTraceRingBuffer.ActionOutcome("foundry_apparatus:controlled_explosion", false, "no-target"),
+                traced.actionOutcomes().get(0));
+        event(rt, logic, "look");
+        assertEquals(1, heat(m), "block_at from no target cannot be checked: neither branch runs");
+        assertTrue(reports.isEmpty(), reports::toString);
+    }
+
+    @Test
+    void aTargetConditionLooksFromTheTarget() {
+        LogicRuntime rt = runtime(Map.of("logic.min_trigger_cooldown_ticks", 0));
+        ApparatusInstance m = press();
+        List<Long> looked = new ArrayList<>();
+        FakeHost host = new FakeHost() {
+            @Override
+            public dev.affonso.foundryapparatus.core.runtime.variables.ConditionEvaluator.Tri blockMatches(long pos, JsonValue matcher) {
+                looked.add(pos);
+                return dev.affonso.foundryapparatus.core.runtime.variables.ConditionEvaluator.Tri.TRUE;
+            }
+        };
+        MachineLogic logic = rt.attach(m, plan("""
+                [{"id": "a", "trigger": {"type": "neighbor_changed"}, "cooldown_ticks": 0,
+                  "conditions": [{"type": "block_at", "params": {"offset": [0, 1, 0], "block": "minecraft:stone", "anchor": "target"}}],
+                  "actions": [{"type": "add_variable", "params": {"variable": "heat", "amount": 1}}]}]
+                """), host).orElseThrow();
+        rt.beginTick(1);
+        rt.neighborChanged(logic, at(10, 64, -4));
+        rt.beginTick(2);
+        assertEquals(List.of(at(10, 65, -4)), looked);
+        assertEquals(1, heat(m));
+    }
+
+    @Test
+    void aTargetBeyondTheActionRadiusIsRefused() {
+        LogicRuntime rt = runtime(Map.of("logic.max_action_radius", 4, "logic.min_trigger_cooldown_ticks", 0));
+        ApparatusInstance m = press();
+        FakeHost host = new FakeHost();
+        MachineLogic logic = rt.attach(m, plan("""
+                [{"id": "a", "trigger": {"type": "explosion_nearby", "params": {"radius": 32}}, "cooldown_ticks": 0,
+                  "actions": [{"type": "place_block", "params": {"offset": [0, 1, 0], "block": {"block": "minecraft:stone"}, "anchor": "target"}},
+                              {"type": "damage_entities", "params": {"area": {"radius": 2}, "amount": 1, "anchor": "target"}}]}]
+                """), host).orElseThrow();
+        rt.beginTick(1);
+        rt.worldEvent(logic, "explosion_nearby", at(10, 67, -5), p -> true); // 3 below the limit, but the block lands 4 up: allowed
+        rt.beginTick(2);
+        assertEquals(List.of("place_block@10,68,-5 owner=false"), host.world.calls,
+                "the block is within 4 of the machine; the area (3 + radius 2) reaches beyond it and is refused");
+        assertEquals(List.of("FA-RT-054"), codes());
+        rt.worldEvent(logic, "explosion_nearby", at(30, 64, -5), p -> true); // 20 blocks away
+        rt.beginTick(3);
+        assertEquals(1, host.world.calls.size(), "a target 20 blocks away is out of reach");
+        assertEquals(List.of("FA-RT-054", "FA-RT-054", "FA-RT-054"), codes());
+    }
+
+    @Test
+    void customEventsAndDelayedStepsKeepTheTarget() {
+        String rules = """
+                [{"id": "a", "trigger": {"type": "neighbor_changed"}, "cooldown_ticks": 0,
+                  "actions": [{"type": "emit_event", "params": {"event": "next"}},
+                              {"id": "late", "delay": 3, "type": "break_block", "params": {"offset": [0, 0, 0], "anchor": "target"}}]},
+                 {"id": "b", "trigger": {"type": "custom_event", "params": {"event": "next"}}, "cooldown_ticks": 0,
+                  "actions": [{"type": "place_block", "params": {"offset": [0, 0, 0], "block": {"block": "minecraft:stone"}, "anchor": "target"}}]}]
+                """;
+        LogicRuntime rt = runtime(Map.of("logic.min_trigger_cooldown_ticks", 0));
+        ApparatusInstance m = press();
+        FakeHost host = new FakeHost();
+        MachineLogic logic = rt.attach(m, plan(rules), host).orElseThrow();
+        rt.beginTick(1);
+        rt.neighborChanged(logic, at(9, 64, -5));
+        rt.beginTick(2);
+        assertEquals(List.of("place_block@9,64,-5 owner=false"), host.world.calls, "the custom event it raised acts at the same target");
+        rt.tick(logic);
+        Map<String, Object> saved = m.saveTree(1);
+        rt.detach(logic);
+        @SuppressWarnings("unchecked")
+        List<Object> steps = (List<Object>) saved.get("scheduled_actions");
+        assertEquals(at(9, 64, -5), ((Map<?, ?>) steps.get(0)).get("target"), "the delayed step saves its target: " + steps);
+
+        ApparatusInstance loaded = press();
+        loaded.loadTree(saved);
+        LogicRuntime after = runtime(Map.of());
+        FakeHost again = new FakeHost();
+        MachineLogic reattached = after.attach(loaded, plan(rules), again).orElseThrow();
+        after.beginTick(50);
+        after.tick(reattached);
+        after.tick(reattached);
+        assertEquals(List.of("break_block@9,64,-5 owner=false"), again.world.calls, "after loading, the delayed step breaks the target");
+    }
 }

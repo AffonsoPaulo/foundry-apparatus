@@ -33,7 +33,18 @@ public record ApparatusDefinition(
         ItemPresentation presentation,
         InteractionRules interaction,
         InspectionRules inspection,
+        ViewerLayoutRules viewerLayout,
         String startupFieldsDigest) {
+
+    /** Without recipe viewer layout rules: the default layout. */
+    public ApparatusDefinition(DefinitionHeader header, List<Identifier> previousIds, String displayName, CarrierDefinition carrier,
+            List<StorageSlotSpec> storages, BreakRules onBreak, List<VariableDefinition> variables, Optional<Identifier> guiRef,
+            Optional<GuiLayoutDefinition> inlineGui, Optional<LogicDefinition> logic, List<Identifier> logicRefs, VisualDefinition visual,
+            UpgradeConfig upgrades, ProcessingRules processing, ItemPresentation presentation, InteractionRules interaction,
+            InspectionRules inspection, String startupFieldsDigest) {
+        this(header, previousIds, displayName, carrier, storages, onBreak, variables, guiRef, inlineGui, logic, logicRefs, visual,
+                upgrades, processing, presentation, interaction, inspection, ViewerLayoutRules.DEFAULT, startupFieldsDigest);
+    }
 
     /** Without inspection rules: everything shows (the {@code full} profile). */
     public ApparatusDefinition(DefinitionHeader header, List<Identifier> previousIds, String displayName, CarrierDefinition carrier,

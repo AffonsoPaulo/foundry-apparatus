@@ -193,6 +193,45 @@ class StorageAutomationTest {
         assertEquals(List.of("/processing/decay_per_tick"), pointers("FA-SCH-004"));
     }
 
+    /** The recipe viewer layout (spec 004 T047): every field read, the default without it, bounds reported. */
+    @Test
+    void recipeViewerLayoutIsReadAndChecked() {
+        String base = "{\"schema_version\":1,\"id\":\"mypack:v\",\"display_name\":\"V\",\"carrier\":{\"type\":\"single_block\"},"
+                + "\"storages\":[{\"id\":\"in\",\"resource_type\":\"foundry_apparatus:item\",\"slots\":1,\"direction\":\"in\"}]%s}";
+        var none = validator.machine(json(base.formatted("")), "machines/v.json").orElseThrow().definition().viewerLayout();
+        assertEquals(dev.affonso.foundryapparatus.core.model.ViewerLayoutRules.DEFAULT, none);
+        var rules = validator.machine(json(base.formatted(",\"recipe_viewer\":{\"input_columns\":1,\"output_columns\":4,\"flow\":\"vertical\","
+                + "\"arrow\":{\"sprite\":\"mypack:viewer/arrow\",\"width\":22,\"height\":15},"
+                + "\"background\":{\"texture\":\"mypack:gui/viewer/press\",\"width\":150,\"height\":60},"
+                + "\"inputs_at\":{\"x\":4,\"y\":6},\"outputs_at\":{\"x\":90,\"y\":6},\"arrow_at\":{\"x\":50,\"y\":10},"
+                + "\"text_at\":{\"x\":4,\"y\":44},\"as_text\":[\"foundry_apparatus:fluid\"],\"min_width\":0}")), "machines/v.json")
+                .orElseThrow(() -> new AssertionError(codes().toString())).definition().viewerLayout();
+        assertTrue(codes().isEmpty(), codes().toString());
+        assertEquals(1, rules.inputColumns());
+        assertEquals(4, rules.outputColumns());
+        assertEquals(dev.affonso.foundryapparatus.core.model.ViewerLayoutRules.Flow.VERTICAL, rules.flow());
+        assertEquals(new dev.affonso.foundryapparatus.core.model.ViewerLayoutRules.Arrow(true,
+                dev.affonso.foundryapparatus.core.api.Identifier.parse("mypack:viewer/arrow"), 22, 15), rules.arrow());
+        assertEquals(150, rules.background().orElseThrow().width());
+        assertEquals(java.util.Optional.of(new dev.affonso.foundryapparatus.core.model.ViewerLayoutRules.Point(90, 6)), rules.outputsAt());
+        assertEquals(java.util.Optional.of(new dev.affonso.foundryapparatus.core.model.ViewerLayoutRules.Point(4, 44)), rules.textAt());
+        assertEquals(java.util.Set.of(dev.affonso.foundryapparatus.core.api.ResourceTypeDescriptor.FLUID), rules.asText());
+        assertEquals(0, rules.minWidth());
+        var hidden = validator.machine(json(base.formatted(",\"recipe_viewer\":{\"arrow\":\"none\"}")), "machines/v.json").orElseThrow()
+                .definition().viewerLayout();
+        assertFalse(hidden.arrow().shown());
+        validator.machine(json(base.formatted(",\"recipe_viewer\":{\"input_columns\":0,\"flow\":\"diagonal\",\"inputs_at\":{\"x\":-1,\"y\":0},"
+                + "\"background\":{\"texture\":\"mypack:x\"},\"spin\":true,\"as_text\":[\"foundry_apparatus:energy\"],"
+                + "\"arrow\":\"none\",\"arrow_at\":{\"x\":1,\"y\":1}}")), "machines/v.json");
+        List<String> all = new java.util.ArrayList<>();
+        ctx.out().diagnostics().forEach(d -> all.add(d.code() + " " + d.location().fieldPath()));
+        for (String expected : List.of("/recipe_viewer/input_columns", "/recipe_viewer/flow", "/recipe_viewer/inputs_at/x",
+                "/recipe_viewer/background/width", "/recipe_viewer/background/height", "/recipe_viewer/spin", "/recipe_viewer/as_text",
+                "/recipe_viewer/arrow_at")) {
+            assertTrue(all.stream().anyMatch(s -> s.endsWith(" " + expected)), "reported: " + expected + " in " + all);
+        }
+    }
+
     @Test
     void inspectionProfilesAndPartsAreReadAndChecked() {
         String base = "{\"schema_version\":1,\"id\":\"mypack:i\",\"display_name\":\"I\",\"carrier\":{\"type\":\"single_block\"},"

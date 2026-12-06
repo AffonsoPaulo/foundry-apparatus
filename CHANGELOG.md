@@ -6,6 +6,7 @@ before 1.0.0, any release may change the pack format without a migration.
 ## [Unreleased]
 
 ### Added
+- Recipe viewer layout per machine (`recipe_viewer`): input and output columns, a vertical flow, the arrow (hidden, another sprite, its size), a background texture, exact spots for each part, resources shown as text, and the minimum width. JEI and EMI both follow it; without it, recipes look as before. Text lines now name items, fluids and addon types (through a presentation binding) instead of printing their ids.
 
 - **Jade on every block of a multiblock.** Casings, hatches and every other block of a formed multiblock now show
   their machine in Jade, and a block that several wall-sharing multiblocks own lists them (`Shared by: ...`, up to 4;
@@ -159,6 +160,11 @@ before 1.0.0, any release may change the pack format without a migration.
 
 ### Fixed
 
+- **`anchor: "target"` works.** `block_at` and the world actions with `"anchor": "target"` now count their offset from
+  the block the trigger points at (the changed neighbour, the clicked block, the block an item machine's holder looks
+  at, or where an explosion, lightning bolt or falling block happened) instead of from the machine. Delayed steps and
+  events raised by the rule keep the target; a firing without one skips the step (`no-target` in `/foundry trace`), and
+  a target beyond the action radius is refused with `FA-RT-054`.
 - **Multiblock outlines:** they no longer crash the client (the outlines are drawn after particles, where the game passes a pose stack), they disappear as soon as the structure forms, and they no longer replace the action bar line that names the first wrong block.
 - Variables raised by upgrades no longer reset when the machine loads: the bonus already applied is saved with the machine, so a value machine logic set while the upgrades were installed survives saving and loading.
 

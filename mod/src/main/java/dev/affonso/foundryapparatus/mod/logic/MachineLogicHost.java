@@ -190,9 +190,15 @@ public final class MachineLogicHost implements LogicRuntime.Host {
 
     @Override
     public long offset(int dx, int dy, int dz) {
-        int[] d = rotation.get().apply(dx, dy, dz);
         BlockPos pos = anchor.get();
-        return pos == null ? 0 : pos.offset(d[0], d[1], d[2]).asLong();
+        return pos == null ? 0 : offsetFrom(pos.asLong(), dx, dy, dz);
+    }
+
+    /** From a trigger's target, offsets turn with the machine, as they do from the machine itself. */
+    @Override
+    public long offsetFrom(long base, int dx, int dy, int dz) {
+        int[] d = rotation.get().apply(dx, dy, dz);
+        return BlockPos.of(base).offset(d[0], d[1], d[2]).asLong();
     }
 
     @Override
