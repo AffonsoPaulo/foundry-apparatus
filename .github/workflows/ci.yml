@@ -60,8 +60,9 @@ jobs:
       - name: Run GameTests with Ars Nouveau (1.21.1-neoforge)
         run: ./gradlew ":1.21.1-neoforge:runGameTestServer" -Pfoundry.gametest.mods=ars_nouveau --console=plain
 
-      - name: Run GameTests with KubeJS (1.21.1-neoforge)
-        run: ./gradlew ":1.21.1-neoforge:runGameTestServer" -Pfoundry.gametest.mods=kubejs --console=plain
+      # Both script mods in one run: each one's tests, plus the two editing the same machine.
+      - name: Run GameTests with KubeJS and CraftTweaker (1.21.1-neoforge)
+        run: ./gradlew ":1.21.1-neoforge:runGameTestServer" -Pfoundry.gametest.mods=kubejs,crafttweaker --console=plain
 
       # The tick budget scene's numbers, kept so a release can compare against the previous one (FA_TICK_BASELINE_MS).
       - name: Keep the tick budget result

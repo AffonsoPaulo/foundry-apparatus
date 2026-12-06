@@ -120,7 +120,32 @@ The object is the same as the JSON file, without `type` and `id`; the id goes in
 </Tab>
 <Tab value="CraftTweaker">
 
-The CraftTweaker integration arrives in a later release. Until then, write this recipe as JSON.
+```zenscript title="scripts/infused_obsidian.zs"
+<recipetype:foundry_apparatus:machine_recipe>.addJsonRecipe("infused_obsidian", {
+    schema_version: 1,
+    machines: [
+        "mypack:chemical_infuser"
+    ],
+    duration: 80,
+    inputs: [
+        {
+            type: "foundry_apparatus:chemical",
+            id: "mekanism:oxygen",
+            amount: 100,
+            storage: "oxygen"
+        }
+    ],
+    outputs: [
+        {
+            type: "foundry_apparatus:item",
+            id: "minecraft:obsidian",
+            amount: 2
+        }
+    ]
+});
+```
+
+The map is the same as the JSON file, without `type` and `id`. CraftTweaker names the recipe `crafttweaker:infused_obsidian`. See [CraftTweaker](/docs/integrations/crafttweaker).
 
 </Tab>
 </Tabs>

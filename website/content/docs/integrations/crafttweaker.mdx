@@ -1,0 +1,58 @@
+---
+title: CraftTweaker
+description: Add and remove machine recipes from CraftTweaker scripts.
+since: 0.1.0
+---
+
+If your pack already uses [CraftTweaker](https://www.curseforge.com/minecraft/mc-mods/crafttweaker), you can write
+[machine recipes](/docs/the-basics/recipes) in its scripts instead of JSON files. Nothing extra needs installing.
+
+## Adding a recipe
+
+Put this in `scripts/`:
+
+```zenscript title="scripts/machine_recipes.zs"
+<recipetype:foundry_apparatus:machine_recipe>.addJsonRecipe("smelt_iron", {
+    schema_version: 1,
+    machines: [
+        "mypack:iron_smelter"
+    ],
+    duration: 100,
+    inputs: [
+        {
+            type: "item",
+            id: "minecraft:raw_iron",
+            amount: 1
+        }
+    ],
+    outputs: [
+        {
+            type: "item",
+            id: "minecraft:iron_ingot",
+            amount: 1
+        }
+    ]
+});
+```
+
+The map takes exactly the fields of a recipe file, without `type` and `id`. The first argument names the recipe:
+CraftTweaker gives it the `crafttweaker` namespace, so this one is `crafttweaker:smelt_iron`.
+
+Run `/reload` after editing a script.
+
+## Removing recipes
+
+Remove a recipe by its id, whether it comes from your pack folder, a datapack or a script:
+
+```zenscript title="scripts/machine_recipes.zs"
+<recipetype:foundry_apparatus:machine_recipe>.removeByName("mypack:smelt_iron");
+```
+
+## When a script recipe is wrong
+
+A script recipe goes through the same checks as a recipe file. A wrong one is left out and
+[`/foundry report`](/docs/digging-deeper/commands#foundry-report) lists Foundry's error code for it, marked
+`(crafttweaker)`. `/foundry recipes <machine>` shows script recipes as `CraftTweaker`.
+
+CraftTweaker stops at the error: the lines after a wrong recipe in the same script don't run. Its log
+(`logs/crafttweaker.log`) says where it stopped.

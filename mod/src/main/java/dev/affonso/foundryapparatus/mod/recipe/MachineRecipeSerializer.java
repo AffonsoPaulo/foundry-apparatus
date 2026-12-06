@@ -53,8 +53,13 @@ public final class MachineRecipeSerializer implements RecipeSerializer<FoundryMa
                     json.add(key, ops.convertTo(JsonOps.INSTANCE, entry.getSecond()));
                 }
             });
-            return fromKubeJS[0] ? RuntimeSnapshotHolder.decodeMachineRecipe(json.toString(), RecipeSourceOrigin.KUBEJS)
-                    : RuntimeSnapshotHolder.decodeMachineRecipe(json.toString());
+            if (!json.has("type")) { // CraftTweaker's JSON recipes reach this codec without the dispatch key
+                json.addProperty("type", "foundry_apparatus:machine_recipe");
+            }
+            RecipeSourceOrigin origin = fromKubeJS[0] ? RecipeSourceOrigin.KUBEJS
+                    : calledByCraftTweaker() ? RecipeSourceOrigin.CRAFTTWEAKER : RecipeSourceOrigin.DATAPACK;
+            return origin == RecipeSourceOrigin.DATAPACK ? RuntimeSnapshotHolder.decodeMachineRecipe(json.toString())
+                    : RuntimeSnapshotHolder.decodeMachineRecipe(json.toString(), origin);
         }
 
         @Override
@@ -67,6 +72,15 @@ public final class MachineRecipeSerializer implements RecipeSerializer<FoundryMa
             return prefix;
         }
     };
+
+    /** Whether a CraftTweaker script is decoding this recipe (its JSON recipes carry no marker of their own). */
+    static boolean calledByCraftTweaker() {
+        return CRAFTTWEAKER_LOADED.get() && StackWalker.getInstance().walk(frames -> frames
+                .anyMatch(f -> f.getClassName().startsWith("com.blamejared.crafttweaker.")));
+    }
+
+    private static final java.util.function.Supplier<Boolean> CRAFTTWEAKER_LOADED = com.google.common.base.Suppliers.memoize(
+            () -> net.neoforged.fml.ModList.get() != null && net.neoforged.fml.ModList.get().isLoaded("crafttweaker"));
 
     private static final StreamCodec<ByteBuf, String> JSON = ByteBufCodecs.stringUtf8(MAX_JSON_CHARS);
 

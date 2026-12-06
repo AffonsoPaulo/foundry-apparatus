@@ -33,3 +33,14 @@ ServerEvents.recipes(event => {
     outputs: [{ type: 'foundry_apparatus:item', id: 'minecraft:stone', amount: 1 }]
   }).id('fatest:kubejs_broken')
 })
+
+// Overriding a pack-folder recipe: a script recipe with the same id.
+ServerEvents.recipes(event => {
+  event.recipes.foundry_apparatus.machine_recipe({
+    schema_version: 1,
+    machines: ['fatest:mini_press'],
+    duration: 77,
+    inputs: [{ type: 'item', id: 'minecraft:cobblestone', amount: 1 }],
+    outputs: [{ type: 'item', id: 'minecraft:gravel', amount: 1 }]
+  }).id('fatest:transfer_other')
+})
