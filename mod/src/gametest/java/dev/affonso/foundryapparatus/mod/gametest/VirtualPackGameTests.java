@@ -287,7 +287,7 @@ public final class VirtualPackGameTests {
         var overrides = model.getAsJsonArray("overrides");
         helper.assertTrue(overrides != null && overrides.size() == 3, "one override per state: " + model);
         String running = overrides.get(0).getAsJsonObject().get("model").getAsString();
-        helper.assertTrue(overrides.get(0).getAsJsonObject().getAsJsonObject("predicate").get("foundry_apparatus:status").getAsInt() == 1
+        helper.assertTrue(overrides.get(0).getAsJsonObject().getAsJsonObject("predicate").get("foundry_apparatus:status").getAsDouble() == 0.25
                 && text(files, "assets/foundry_apparatus/models/" + running.substring("foundry_apparatus:".length()) + ".json")
                         .contains("minecraft:item/gold_ingot"), "running draws its texture: " + running);
         helper.assertTrue(overrides.get(1).getAsJsonObject().get("model").getAsString().equals(base), "paused falls back to the base");

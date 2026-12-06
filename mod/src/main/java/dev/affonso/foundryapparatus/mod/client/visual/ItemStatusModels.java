@@ -18,6 +18,9 @@ public final class ItemStatusModels {
     /** The item property the generated item models' overrides test. */
     public static final ResourceLocation PROPERTY = ResourceLocation.fromNamespaceAndPath("foundry_apparatus", "status");
 
+    /** Item properties are clamped to 0..1, so the states read 0.25 running, 0.5 paused and 0.75 errored. */
+    public static final float STEP = 0.25f;
+
     private ItemStatusModels() {
     }
 
@@ -29,7 +32,10 @@ public final class ItemStatusModels {
             }
             Item item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(machine.id().toString()));
             if (item != Items.AIR) {
-                ItemProperties.register(item, PROPERTY, (stack, level, entity, seed) -> stack.getOrDefault(ApparatusContentsHandler.VISUAL_STATUS, 0));
+                ItemProperties.register(item, PROPERTY, (stack, level, entity, seed) -> {
+                    var world = level != null ? level : net.minecraft.client.Minecraft.getInstance().level;
+                    return world == null ? 0 : ApparatusContentsHandler.visibleStatus(stack, world.getGameTime()) * STEP;
+                });
             }
         }
     }

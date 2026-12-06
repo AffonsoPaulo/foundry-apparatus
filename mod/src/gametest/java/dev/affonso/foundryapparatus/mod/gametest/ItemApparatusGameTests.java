@@ -111,11 +111,32 @@ public final class ItemApparatusGameTests {
         helper.assertTrue(!stack.has(ApparatusContentsHandler.VISUAL_STATUS), "a new machine has no status");
         feed(helper, stack, 1);
         tickInventory(helper, player, 3, () -> {
-            helper.assertTrue(Integer.valueOf(1).equals(stack.get(ApparatusContentsHandler.VISUAL_STATUS)),
-                    "running while it works: " + stack.get(ApparatusContentsHandler.VISUAL_STATUS));
+            int shown = ApparatusContentsHandler.visibleStatus(stack, helper.getLevel().getGameTime());
+            helper.assertTrue(shown == 1, "running while it works: " + shown);
             tickInventory(helper, player, 15, () -> {
                 helper.assertTrue(saved(stack, "output") == 1, "finished");
                 helper.assertTrue(!stack.has(ApparatusContentsHandler.VISUAL_STATUS), "idle again: no status");
+                helper.succeed();
+            });
+        });
+    }
+
+    /**
+     * A stack that stops being ticked mid-recipe (put in a chest, dropped, out of the hand) is never re-told it stopped:
+     * its status expires by itself, so it falls back to the base look.
+     */
+    @GameTest(template = "empty_3x3x3", timeoutTicks = 200)
+    public static void aStackNoLongerTickedFallsBackToItsBaseLook(GameTestHelper helper) {
+        ServerPlayer player = player(helper);
+        ItemStack stack = machine("pocket_press");
+        player.getInventory().setItem(20, stack);
+        feed(helper, stack, 1);
+        tickInventory(helper, player, 3, () -> {
+            helper.assertTrue(ApparatusContentsHandler.visibleStatus(stack, helper.getLevel().getGameTime()) == 1, "running");
+            // nothing ticks it any more
+            helper.runAfterDelay(ApparatusContentsHandler.VISUAL_STATUS_TICKS + 5, () -> {
+                helper.assertTrue(ApparatusContentsHandler.visibleStatus(stack, helper.getLevel().getGameTime()) == 0,
+                        "the status expired: " + stack.get(ApparatusContentsHandler.VISUAL_STATUS));
                 helper.succeed();
             });
         });

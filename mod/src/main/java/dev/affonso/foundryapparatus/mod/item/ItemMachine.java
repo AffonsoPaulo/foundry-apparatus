@@ -91,6 +91,7 @@ public final class ItemMachine implements MachineCore.Owner {
                 core.logicTick();
                 MachineCore.tick(machine, level, pos);
             }
+            showStatus(machine.state()); // renews the look's status while it works
         });
         flush();
     }
@@ -206,21 +207,28 @@ public final class ItemMachine implements MachineCore.Owner {
                 .orElse(fallback);
     }
 
-    /** Puts the operational state on the stack for the client's per-state item model; nothing for machines without one. */
+    /**
+     * Puts the operational state on the stack for the client's per-state item model, valid for a short while and renewed
+     * while the machine works; nothing for machines without a running, paused or errored look.
+     */
     void showStatus(ApparatusOperationalState state) {
-        boolean looks = core.instance().map(i -> i.definition().visual().hasOperationalStates()).orElse(false);
-        Integer wanted = !looks || state == ApparatusOperationalState.IDLE ? null : switch (state) {
+        boolean looks = core.instance().map(i -> i.definition().visual().states().keySet().stream()
+                .anyMatch(s -> s.equals("running") || s.equals("paused") || s.equals("errored"))).orElse(false);
+        int wanted = !looks ? 0 : switch (state) {
             case RUNNING -> 1;
             case PAUSED -> 2;
             case ERRORED -> 3;
-            default -> null;
+            default -> 0;
         };
-        if (!java.util.Objects.equals(stack.get(ApparatusContentsHandler.VISUAL_STATUS), wanted)) {
-            if (wanted == null) {
+        long now = level.getGameTime();
+        Long current = stack.get(ApparatusContentsHandler.VISUAL_STATUS);
+        if (wanted == 0) {
+            if (current != null) {
                 stack.remove(ApparatusContentsHandler.VISUAL_STATUS);
-            } else {
-                stack.set(ApparatusContentsHandler.VISUAL_STATUS, wanted);
             }
+        } else if (current == null || (current & 3) != wanted
+                || (current >>> 2) - now < ApparatusContentsHandler.VISUAL_STATUS_RENEW_TICKS) {
+            stack.set(ApparatusContentsHandler.VISUAL_STATUS, ((now + ApparatusContentsHandler.VISUAL_STATUS_TICKS) << 2) | wanted);
         }
     }
 }

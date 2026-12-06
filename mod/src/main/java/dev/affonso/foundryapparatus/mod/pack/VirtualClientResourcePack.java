@@ -177,7 +177,7 @@ public final class VirtualClientResourcePack {
         // an override applies from its value up, so every state gets one: a state without a look of its own shows the base
         StringBuilder all = new StringBuilder();
         for (int i = 0; i < states.length; i++) {
-            all.append(i == 0 ? "" : ",").append("{\"predicate\":{\"foundry_apparatus:status\":").append(i + 1)
+            all.append(i == 0 ? "" : ",").append("{\"predicate\":{\"foundry_apparatus:status\":").append((i + 1) * 0.25)
                     .append("},\"model\":\"").append(looks.get(i) == null ? base : looks.get(i)).append("\"}");
         }
         return "{\"parent\":\"" + base + "\",\"overrides\":[" + all + "]}";

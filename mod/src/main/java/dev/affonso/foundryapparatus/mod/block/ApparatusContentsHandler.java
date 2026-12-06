@@ -46,13 +46,24 @@ public final class ApparatusContentsHandler {
             .persistent(CustomData.CODEC).networkSynchronized(CustomData.STREAM_CODEC).build();
 
     /**
-     * An item machine's operational state (0 idle, 1 running, 2 paused, 3 errored), kept on the stack only while it is
-     * not idle and only for machines with per-state looks, so the client can pick the state's item model (spec 003
-     * T022a). Idle removes it, so an idle machine's stack stays as it was.
+     * An item machine's operational state for the client's item model (spec 003 T022a): the state (1 running, 2 paused,
+     * 3 errored) in the low two bits and, above them, the game time it is valid until. The server renews it while the
+     * machine works, so a stack that stops being ticked (in a chest, on the ground, out of the hand, after a reload) falls
+     * back to its base look by itself. Only on machines with per-state looks; idle removes it.
      */
-    public static final DataComponentType<Integer> VISUAL_STATUS = DataComponentType.<Integer>builder()
-            .persistent(com.mojang.serialization.Codec.intRange(0, 3))
-            .networkSynchronized(net.minecraft.network.codec.ByteBufCodecs.VAR_INT).build();
+    public static final DataComponentType<Long> VISUAL_STATUS = DataComponentType.<Long>builder()
+            .persistent(com.mojang.serialization.Codec.LONG)
+            .networkSynchronized(net.minecraft.network.codec.ByteBufCodecs.VAR_LONG).build();
+
+    /** How long a status stays valid without being renewed, and how early it is renewed, in ticks. */
+    public static final int VISUAL_STATUS_TICKS = 40;
+    public static final int VISUAL_STATUS_RENEW_TICKS = 20;
+
+    /** The state the stack shows at {@code gameTime}: 1 running, 2 paused, 3 errored, or 0 (base look). */
+    public static int visibleStatus(net.minecraft.world.item.ItemStack stack, long gameTime) {
+        Long packed = stack.get(VISUAL_STATUS);
+        return packed == null || (packed >>> 2) < gameTime ? 0 : (int) (packed & 3);
+    }
 
     private ApparatusContentsHandler() {
     }
