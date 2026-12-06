@@ -71,8 +71,19 @@ public final class ApparatusItemPartRenderer extends BlockEntityWithoutLevelRend
         return out;
     }
 
+    /**
+     * Items the renderer was registered for. Only these get a {@link PartsModel}: if the extension was never registered,
+     * the item keeps its plain model (no parts) instead of becoming a custom-rendered item nothing draws.
+     */
+    private static final Set<Item> REGISTERED = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    public static Set<Item> registered() {
+        return java.util.Collections.unmodifiableSet(REGISTERED);
+    }
+
     /** The client extension handing those items to this renderer. */
     public static IClientItemExtensions extensions(Map<Item, List<AnimatedPartSpec>> parts) {
+        REGISTERED.addAll(parts.keySet());
         ApparatusItemPartRenderer renderer = new ApparatusItemPartRenderer(parts);
         return new IClientItemExtensions() {
             @Override

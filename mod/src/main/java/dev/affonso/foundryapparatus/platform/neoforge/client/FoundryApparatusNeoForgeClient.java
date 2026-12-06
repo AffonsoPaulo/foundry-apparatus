@@ -41,17 +41,16 @@ public final class FoundryApparatusNeoForgeClient {
                                 parts.keySet().toArray(net.minecraft.world.item.Item[]::new));
                     }
                 }));
-        modEventBus.addListener(ModelEvent.ModifyBakingResult.class, event ->
-                dev.affonso.foundryapparatus.mod.registry.RuntimeSnapshotHolder.startup().ifPresent(snapshot -> {
-                    for (var item : dev.affonso.foundryapparatus.platform.neoforge.client.visual.ApparatusItemPartRenderer.itemsWithParts(
-                            snapshot.startupModels().machines().values()).keySet()) {
+        modEventBus.addListener(ModelEvent.ModifyBakingResult.class, event -> {
+                    // only items whose renderer was registered: a timing miss leaves the plain model, never an invisible item
+                    for (var item : dev.affonso.foundryapparatus.platform.neoforge.client.visual.ApparatusItemPartRenderer.registered()) {
                         var key = dev.affonso.foundryapparatus.platform.neoforge.client.visual.ApparatusItemPartRenderer.inventoryModel(item);
                         var model = event.getModels().get(key);
                         if (model != null) {
                             event.getModels().put(key, new dev.affonso.foundryapparatus.platform.neoforge.client.visual.ApparatusItemPartRenderer.PartsModel(model));
                         }
                     }
-                }));
+                });
         // item machines' per-state looks (spec 003 T022a)
         modEventBus.addListener(net.neoforged.fml.event.lifecycle.FMLClientSetupEvent.class, event -> event.enqueueWork(() ->
                 dev.affonso.foundryapparatus.mod.registry.RuntimeSnapshotHolder.startup().ifPresent(snapshot ->
