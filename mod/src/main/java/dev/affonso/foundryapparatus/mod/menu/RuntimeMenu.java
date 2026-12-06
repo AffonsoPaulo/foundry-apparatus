@@ -316,6 +316,16 @@ public final class RuntimeMenu extends AbstractContainerMenu {
         return machineSlotCount;
     }
 
+    /** Whether this screen belongs to an item machine (it locks the machine's own inventory slot). */
+    public boolean itemMachine() {
+        return lockedSlot >= 0;
+    }
+
+    /** Whether this screen shows the player's inventory, which a recipe viewer's transfer takes items from. */
+    public boolean showsInventory() {
+        return slots.size() > machineSlotCount;
+    }
+
     boolean isServer() {
         return entity != null;
     }
@@ -628,7 +638,11 @@ public final class RuntimeMenu extends AbstractContainerMenu {
                 insertIntoMachine(moving, entry.storage());
                 needed -= offered - moving.getCount();
                 stack.grow(moving.getCount()); // what didn't fit goes back
-                from.setChanged();
+                if (stack.isEmpty()) {
+                    from.set(ItemStack.EMPTY); // as a Shift-click leaves an emptied slot
+                } else {
+                    from.setChanged();
+                }
             }
             if (needed > 0) {
                 return false;

@@ -83,7 +83,10 @@ public final class RecipeViewerProjectionBuilder {
     }
 
     static ResourceDisplayEntry entry(ResourceEntry e, int duration, Function<Identifier, Optional<String>> units) {
-        long total = e.consumption() == ConsumptionTiming.PER_TICK ? Math.multiplyExact(e.amount(), Math.max(1, duration)) : e.amount();
+        long ticks = Math.max(1, duration);
+        // saturates: one extreme per-tick recipe must never take every category down with an overflow
+        long total = e.consumption() != ConsumptionTiming.PER_TICK ? e.amount()
+                : e.amount() > Long.MAX_VALUE / ticks ? Long.MAX_VALUE : e.amount() * ticks;
         String unit = e.type().equals(ResourceTypeDescriptor.ITEM) ? "" : units.apply(e.type()).orElse("");
         return new ResourceDisplayEntry(e.type(), e.resource(), e.amount(), e.thousandths(), total, GuiPresentation.format(total, "compact"),
                 GuiPresentation.format(total, "full"), unit, e.chance(), e.consumption(), e.consumesItems(), e.damage(), e.remainder(),

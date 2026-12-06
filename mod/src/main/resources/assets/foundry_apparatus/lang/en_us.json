@@ -296,5 +296,18 @@
   "command.foundry_apparatus.trace.off": "Trace off for %s.",
   "command.foundry_apparatus.trace.title": "Trace of %s",
   "command.foundry_apparatus.trace.is_off": "Trace is off: turn it on with /foundry trace on.",
-  "command.foundry_apparatus.trace.empty": "Nothing recorded yet."
+  "command.foundry_apparatus.trace.empty": "Nothing recorded yet.",
+  "foundry_apparatus.viewer.amount_with_chance": "%s (%s chance)",
+  "foundry_apparatus.viewer.per_tick": "%s per tick, for %s ticks",
+  "foundry_apparatus.viewer.chance": "%s chance",
+  "foundry_apparatus.viewer.damaged": "Not consumed: loses %s durability",
+  "foundry_apparatus.viewer.not_consumed": "Not consumed",
+  "foundry_apparatus.viewer.exact_amount": "Amount: %s",
+  "foundry_apparatus.viewer.one_of_group": "One result of group %s",
+  "foundry_apparatus.viewer.duration": "%s s",
+  "foundry_apparatus.viewer.transfer.missing": "Missing items",
+  "foundry_apparatus.viewer.transfer.shaped": "Recipes with a grid can't be filled automatically yet",
+  "foundry_apparatus.viewer.transfer.item_machine": "Item machines can't be filled automatically",
+  "foundry_apparatus.viewer.transfer.no_inventory": "This screen doesn't show your inventory",
+  "foundry_apparatus.viewer.transfer.no_item_inputs": "This recipe has no items to move"
 }

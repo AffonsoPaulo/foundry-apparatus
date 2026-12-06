@@ -1,0 +1,56 @@
+---
+title: JEI
+description: Your machines' recipes show up in Just Enough Items, with the machine as catalyst and a "+" button that fills the machine for you.
+since: 0.1.0
+---
+
+With [Just Enough Items](https://www.curseforge.com/minecraft/mc-mods/jei) installed, every machine of your pack gets
+its own recipe category. Nothing needs to be written: the [recipes](/docs/the-basics/recipes) you already have are
+the ones JEI shows.
+
+## What players see
+
+- **One category per machine**, named after the machine. Its recipes are sorted by `priority` (highest first), then
+  by id.
+- **The machine's item as catalyst.** Looking up the uses of the machine shows everything it makes. Multiblocks
+  without a controller have no item, so their category has no catalyst.
+- **Items and fluids as ingredients.** Inputs sit on the left, outputs on the right. A tag shows every item or fluid
+  in it, one after the other.
+- **Everything else as text** under the slots: energy, experience and any type an addon adds (Mekanism chemicals, Ars
+  Nouveau Source). A per-tick input shows its total for the whole recipe.
+- **Tooltips** tell what the slot alone can't: the exact amount when it is larger than a stack, the chance of an
+  output, a per-tick rate, an input that is kept or only loses durability, and which outputs come from the same
+  group.
+- **The duration**, in seconds, on the last line.
+
+Disabled recipes (`"enabled": false`) never show up, and neither do recipes of machines that failed to load.
+
+## The "+" button
+
+With a machine's screen open, the "+" button of one of its recipes moves the recipe's items from your inventory into
+the machine. Shift-click moves as many crafts as you have items and room for, up to 64 at a time.
+
+The server checks the move with the same rules as clicking the items in yourself:
+
+- items go only into input slots that accept them (the storage's `direction`, `filter`, `accept` and
+  [`automation.manual`](/docs/the-basics/sides-and-automation)); upgrade slots are never filled;
+- each craft is all or nothing: if one ingredient is missing, none of that craft's items move;
+- fluids, energy and other resources aren't moved: fill those as usual.
+
+The button is greyed out, with the reason in its tooltip, when the move can't happen:
+
+| Situation | Why |
+|---|---|
+| You don't carry enough of an ingredient | the missing ingredients are highlighted |
+| The recipe has a [grid shape](/docs/the-basics/recipes) | grid recipes can't be filled automatically yet |
+| The screen is an [item machine](/docs/the-basics/item-machines)'s | item machines can't be filled automatically |
+| The screen doesn't show your inventory | there is nowhere to take the items from |
+| The recipe has no item inputs | there is nothing to move |
+
+On a busy server, each player can use the button once every
+[`integrations.recipe_transfer.min_interval_ticks`](/docs/digging-deeper/configuration) ticks.
+
+## Where the recipes come from
+
+JEI reads the recipes the server sends when you join, and again after every `/reload`. A client never reads your
+pack's recipe files, so players always see the server's recipes, even when their own copy of the pack differs.
