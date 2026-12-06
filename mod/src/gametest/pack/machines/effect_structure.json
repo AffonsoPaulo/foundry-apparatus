@@ -41,8 +41,7 @@
     },
     "transitions": [
       { "to": "formed", "sound": "minecraft:block.beacon.activate", "particle": "minecraft:poof", "count": 12 },
-      { "to": "unformed", "sound": "minecraft:block.beacon.deactivate", "volume": 0.5 },
-      { "from": "idle", "to": "running", "sound": "minecraft:block.piston.extend" }
+      { "to": "unformed", "sound": "minecraft:block.beacon.deactivate", "volume": 0.5 }
     ]
   }
 }

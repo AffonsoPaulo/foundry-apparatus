@@ -166,6 +166,8 @@ before 1.0.0, any release may change the pack format without a migration.
 
 ### Fixed
 
+- Loading a formed multiblock controller no longer announces its structure as newly formed, so logic rules
+  on the `formed` trigger and the `formed` sound and effects don't run again each time its chunk loads.
 - The `formed` and `disassembled` event sounds now play on multiblocks without machine logic: the structure change was
   only announced when the machine had logic.
 - **Multiblock outlines:** they no longer crash the client (the outlines are drawn after particles, where the game passes a pose stack), they disappear as soon as the structure forms, and they no longer replace the action bar line that names the first wrong block.

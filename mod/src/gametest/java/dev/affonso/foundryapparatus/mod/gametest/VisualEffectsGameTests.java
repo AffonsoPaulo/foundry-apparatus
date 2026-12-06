@@ -382,6 +382,8 @@ public final class VisualEffectsGameTests {
             }
             helper.assertTrue(sounds.contains("minecraft:block.note_block.chime") && sounds.contains("minecraft:block.note_block.bell"),
                     "recipe_started and recipe_completed went out as apparatus_effect: " + sounds);
+            helper.assertTrue(sounds.contains("minecraft:block.piston.extend") && sounds.contains("minecraft:poof"),
+                    "the idle-to-running transition's sound and burst went out too (T046): " + sounds);
             helper.succeed();
         });
     }
