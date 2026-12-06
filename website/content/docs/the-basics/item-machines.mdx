@@ -111,6 +111,31 @@ right-click runs it), and every other machine opens it with a plain right-click.
 
 The tooltip of an item machine with contents lists what it holds ("Energy: 10,000 FE", "Input: 4 items").
 
+## Changing its look while it works
+
+Like a [placed machine](/docs/the-basics/machines#how-it-looks-while-it-works), an item machine can show another
+look while it is `running`, `paused` or `errored`. Give `visual` a `texture` (drawn flat, like any item) or a `model`,
+and the same for each state you want:
+
+```json
+"visual": {
+  "texture": "mypack:item/pocket_furnace",
+  "states": {
+    "running": {
+      "texture": "mypack:item/pocket_furnace_lit"
+    },
+    "errored": {
+      "model": "mypack:item/pocket_furnace_broken"
+    }
+  }
+}
+```
+
+A state you leave out shows the base look, and so does an idle machine. The look follows the machine wherever it is: in
+the inventory, in a hand, or dropped on the ground. `light_level` has no effect on an item. Your own item model in
+`assets/<namespace>/models/item/` still wins over the generated one; it can pick the state with the item property
+`foundry_apparatus:status` (`1` running, `2` paused, `3` errored).
+
 ## Safety rules
 
 Item machines can move around a lot, so a few rules keep their contents from being lost or copied:

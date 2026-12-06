@@ -31,6 +31,10 @@ public final class FoundryApparatusNeoForgeClient {
         modEventBus.addListener(net.neoforged.fml.event.lifecycle.FMLClientSetupEvent.class, event -> event.enqueueWork(() ->
                 dev.affonso.foundryapparatus.platform.neoforge.event.NeoForgeLifecycleHooks.bindings()
                         .runClientTasks(dev.affonso.foundryapparatus.mod.registry.ExtensionFaultLog::log)));
+        // item machines' per-state looks (spec 003 T022a)
+        modEventBus.addListener(net.neoforged.fml.event.lifecycle.FMLClientSetupEvent.class, event -> event.enqueueWork(() ->
+                dev.affonso.foundryapparatus.mod.registry.RuntimeSnapshotHolder.startup().ifPresent(snapshot ->
+                        dev.affonso.foundryapparatus.mod.client.visual.ItemStatusModels.register(snapshot.startupModels().machines().values()))));
         modEventBus.addListener(RegisterMenuScreensEvent.class, event -> event.register(RuntimeMenu.type(), RuntimeScreen::new));
         // Animated parts (spec 003 US5): extra models for every part, and the renderer on the machine block entity types.
         modEventBus.addListener(ModelEvent.RegisterAdditional.class, event -> dev.affonso.foundryapparatus.mod.registry.RuntimeSnapshotHolder.startup()

@@ -165,6 +165,7 @@ public final class ItemMachine implements MachineCore.Owner {
         return new CarrierHostCallbacks() {
             @Override
             public void onVisualStateChanged(ApparatusOperationalState state, boolean formed) {
+                showStatus(state);
             }
 
             @Override
@@ -203,5 +204,23 @@ public final class ItemMachine implements MachineCore.Owner {
                 .filter(d -> d != null && d.carrier() instanceof dev.affonso.foundryapparatus.core.model.CarrierDefinition.ItemCarrier)
                 .map(d -> ((dev.affonso.foundryapparatus.core.model.CarrierDefinition.ItemCarrier) d.carrier()).maxStateBytes().orElse(fallback))
                 .orElse(fallback);
+    }
+
+    /** Puts the operational state on the stack for the client's per-state item model; nothing for machines without one. */
+    void showStatus(ApparatusOperationalState state) {
+        boolean looks = core.instance().map(i -> i.definition().visual().hasOperationalStates()).orElse(false);
+        Integer wanted = !looks || state == ApparatusOperationalState.IDLE ? null : switch (state) {
+            case RUNNING -> 1;
+            case PAUSED -> 2;
+            case ERRORED -> 3;
+            default -> null;
+        };
+        if (!java.util.Objects.equals(stack.get(ApparatusContentsHandler.VISUAL_STATUS), wanted)) {
+            if (wanted == null) {
+                stack.remove(ApparatusContentsHandler.VISUAL_STATUS);
+            } else {
+                stack.set(ApparatusContentsHandler.VISUAL_STATUS, wanted);
+            }
+        }
     }
 }

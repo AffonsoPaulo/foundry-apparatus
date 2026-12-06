@@ -45,6 +45,15 @@ public final class ApparatusContentsHandler {
     public static final DataComponentType<CustomData> STATE = DataComponentType.<CustomData>builder()
             .persistent(CustomData.CODEC).networkSynchronized(CustomData.STREAM_CODEC).build();
 
+    /**
+     * An item machine's operational state (0 idle, 1 running, 2 paused, 3 errored), kept on the stack only while it is
+     * not idle and only for machines with per-state looks, so the client can pick the state's item model (spec 003
+     * T022a). Idle removes it, so an idle machine's stack stays as it was.
+     */
+    public static final DataComponentType<Integer> VISUAL_STATUS = DataComponentType.<Integer>builder()
+            .persistent(com.mojang.serialization.Codec.intRange(0, 3))
+            .networkSynchronized(net.minecraft.network.codec.ByteBufCodecs.VAR_INT).build();
+
     private ApparatusContentsHandler() {
     }
 

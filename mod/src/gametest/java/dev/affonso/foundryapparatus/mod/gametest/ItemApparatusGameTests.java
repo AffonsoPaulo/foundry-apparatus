@@ -99,6 +99,28 @@ public final class ItemApparatusGameTests {
         });
     }
 
+    /**
+     * Spec 003 T022a: an item machine with per-state looks carries its operational state on the stack while it works,
+     * for the client's item model, and drops it again once idle, so an idle stack is left as it was.
+     */
+    @GameTest(template = "empty_3x3x3")
+    public static void anItemMachineShowsItsStateOnTheStack(GameTestHelper helper) {
+        ServerPlayer player = player(helper);
+        ItemStack stack = machine("pocket_press");
+        player.getInventory().setItem(20, stack);
+        helper.assertTrue(!stack.has(ApparatusContentsHandler.VISUAL_STATUS), "a new machine has no status");
+        feed(helper, stack, 1);
+        tickInventory(helper, player, 3, () -> {
+            helper.assertTrue(Integer.valueOf(1).equals(stack.get(ApparatusContentsHandler.VISUAL_STATUS)),
+                    "running while it works: " + stack.get(ApparatusContentsHandler.VISUAL_STATUS));
+            tickInventory(helper, player, 15, () -> {
+                helper.assertTrue(saved(stack, "output") == 1, "finished");
+                helper.assertTrue(!stack.has(ApparatusContentsHandler.VISUAL_STATUS), "idle again: no status");
+                helper.succeed();
+            });
+        });
+    }
+
     /** {@code in_hand}: pauses (keeping its state) while away from the hands and runs once in a hand. */
     @GameTest(template = "empty_3x3x3")
     public static void anInHandMachineRunsOnlyInAHand(GameTestHelper helper) {
