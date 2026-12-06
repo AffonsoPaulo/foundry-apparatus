@@ -68,6 +68,9 @@ public final class NeoForgeNetworkRegistrar {
                         dev.affonso.foundryapparatus.mod.multiblock.AutoBuilder.request(player, payload.origin(), payload.variant());
                     }
                 });
+        registrar.playToClient(dev.affonso.foundryapparatus.mod.integration.ViewerSyncPayload.TYPE,
+                dev.affonso.foundryapparatus.mod.integration.ViewerSyncPayload.CODEC,
+                (payload, context) -> dev.affonso.foundryapparatus.mod.integration.ViewerSyncPayload.receive(payload));
         registrar.playToClient(dev.affonso.foundryapparatus.mod.machine.StructureCells.Payload.TYPE,
                 dev.affonso.foundryapparatus.mod.machine.StructureCells.Payload.CODEC,
                 (payload, context) -> dev.affonso.foundryapparatus.mod.machine.StructureCells.accept(payload));

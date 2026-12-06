@@ -29,6 +29,26 @@ the ones JEI shows.
 
 Disabled recipes (`"enabled": false`) never show up, and neither do recipes of machines that failed to load.
 
+## Structures and world interactions
+
+Two more categories show what isn't a recipe:
+
+- **Multiblock Structures:** one page per [multiblock](/docs/the-basics/multiblocks).
+  - The page shows its size and block count, then its layers from the bottom up, one at a time. The layer changes every 2 seconds.
+  - Below the layers, every block it takes appears as a slot with the count needed. A tag cycles through its blocks, and the controller shows as the machine's item.
+  - The [assembly tool](/docs/the-basics/multiblocks), if there is one, sits on a row of its own.
+  - Looking up the uses of a block lists the structures that need it.
+- **World Interactions:** one page per rule of [machine logic](/docs/the-basics/machine-logic) that a player sets off
+  in the world.
+  - That means right-clicking the machine, throwing an item in, dropping a falling block on it, an explosion or a
+    lightning strike nearby.
+  - Each page reads as "When / If / Then": the trigger, the conditions checked and the actions taken. The item the
+    trigger needs, if it names one, appears as a slot.
+
+Built-in triggers, conditions and actions have English names. An addon names its own under
+`<namespace>.logic.trigger.<id>`, `<namespace>.logic.condition.<id>` and `<namespace>.logic.action.<id>` in its
+language file. A missing name shows the raw id.
+
 ## Changing the layout
 
 The layout above is only the default. Add `recipe_viewer` to a [machine](/docs/the-basics/machines) to arrange its
@@ -104,5 +124,7 @@ On a busy server, each player can use the button once every
 
 JEI reads the recipes the server sends when you join, and again after every `/reload`. A client never reads your
 pack's recipe files, so players always see the server's recipes, even when their own copy of the pack differs.
+Structures and world interactions arrive the same way, in one message of at most 1 MiB. If a huge pack goes over that
+limit, the entries past it are left out, and the rest still shows.
 
 Using [EMI](/docs/integrations/emi) instead? It shows the same categories, with the same rules.

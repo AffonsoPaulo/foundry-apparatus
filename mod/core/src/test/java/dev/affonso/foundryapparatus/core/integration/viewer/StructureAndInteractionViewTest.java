@@ -1,0 +1,113 @@
+package dev.affonso.foundryapparatus.core.integration.viewer;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import dev.affonso.foundryapparatus.core.api.BuiltinVocabulary;
+import dev.affonso.foundryapparatus.core.api.Identifier;
+import dev.affonso.foundryapparatus.core.api.VocabularyDescriptors.ActionDescriptor;
+import dev.affonso.foundryapparatus.core.api.VocabularyDescriptors.ConditionDescriptor;
+import dev.affonso.foundryapparatus.core.api.VocabularyDescriptors.TriggerDescriptor;
+import dev.affonso.foundryapparatus.core.integration.viewer.StructureViewProjector.MultiblockStructureView;
+import dev.affonso.foundryapparatus.core.integration.viewer.ViewerSyncCodec.ViewerSync;
+import dev.affonso.foundryapparatus.core.loader.FoundryPackLoader;
+import dev.affonso.foundryapparatus.core.loader.LoadEnvironment;
+import dev.affonso.foundryapparatus.core.model.LoadSnapshot;
+import dev.affonso.foundryapparatus.core.runtime.logic.WorldInteractionExporter;
+import dev.affonso.foundryapparatus.core.runtime.logic.WorldInteractionExporter.WorldInteractionDescriptor;
+import dev.affonso.foundryapparatus.core.loader.DefensiveLimits;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.stream.Collectors;
+import org.junit.jupiter.api.Test;
+
+/** Spec 004 T013/T013a: structures and world interactions for recipe viewers, and the sync that carries them. */
+class StructureAndInteractionViewTest {
+
+    private static final Path REPO = Path.of(System.getProperty("foundry.repoRoot", "../.."));
+    private static final LoadSnapshot EXAMPLES = new FoundryPackLoader().loadStartup(REPO.resolve("schemas/v1/examples/foundry_apparatus"),
+            LoadEnvironment.defaults(), DefensiveLimits.defaults());
+
+    private static List<WorldInteractionDescriptor> interactions() {
+        return WorldInteractionExporter.extractInteractions(() -> EXAMPLES.reloadable().logicPlans());
+    }
+
+    @Test
+    void aControllerMultiblockShowsItsLayersAndMaterials() {
+        MultiblockStructureView furnace = StructureViewProjector.project(EXAMPLES.startupModels().machines().get(Identifier.parse("example:blast_furnace")))
+                .orElseThrow();
+        assertTrue(furnace.controller());
+        assertEquals(List.of(3, 3, 3), List.of(furnace.sizeX(), furnace.sizeY(), furnace.sizeZ()));
+        assertEquals(List.of("C", "C", "C"), List.of(furnace.layers().get(0).rows().get(0).substring(0, 1),
+                furnace.layers().get(1).rows().get(0).substring(0, 1), furnace.layers().get(2).rows().get(0).substring(0, 1)));
+        assertEquals(1, furnace.material('K').orElseThrow().count());
+        assertTrue(furnace.material('K').orElseThrow().controller(), "K is the controller");
+        assertEquals(1, furnace.material('I').orElseThrow().count());
+        assertEquals(26, furnace.totalBlocks(), "every cell but the hollow middle"); // 27 cells, one space
+        assertEquals(furnace.totalBlocks(), furnace.materials().stream().mapToInt(StructureViewProjector.MaterialCountView::count).sum());
+    }
+
+    @Test
+    void aControllerlessStructureHasNoController() {
+        MultiblockStructureView altar = StructureViewProjector.project(EXAMPLES.startupModels().machines().get(Identifier.parse("example:ritual_altar")))
+                .orElseThrow();
+        assertFalse(altar.controller());
+        assertEquals(8, altar.material('S').orElseThrow().count());
+        assertEquals("minecraft:lodestone", altar.material('A').orElseThrow().block().orElseThrow().toString());
+    }
+
+    @Test
+    void onlyMultiblocksAreProjected() {
+        List<MultiblockStructureView> all = StructureViewProjector.project(EXAMPLES.startupModels().machines().values());
+        assertTrue(all.stream().anyMatch(v -> v.machineId().toString().equals("example:blast_furnace")));
+        assertFalse(all.stream().anyMatch(v -> v.machineId().toString().equals("example:electric_furnace")));
+    }
+
+    @Test
+    void theSyncCarriesStructuresAndInteractionsUnchanged() {
+        List<MultiblockStructureView> structures = StructureViewProjector.project(EXAMPLES.startupModels().machines().values());
+        List<WorldInteractionDescriptor> interactions = interactions();
+        assertFalse(interactions.isEmpty(), "the example pack has physical interactions");
+        ViewerSync back = ViewerSyncCodec.decode(ViewerSyncCodec.encode(structures, interactions));
+        assertEquals(structures, back.structures());
+        assertEquals(interactions.size(), back.interactions().size());
+        for (int i = 0; i < interactions.size(); i++) {
+            WorldInteractionDescriptor a = interactions.get(i);
+            WorldInteractionDescriptor b = back.interactions().get(i);
+            assertEquals(List.of(a.machine(), a.trigger(), a.sourceId(), a.conditions()), List.of(b.machine(), b.trigger(), b.sourceId(), b.conditions()));
+            assertEquals(a.actions().stream().map(x -> x.type()).toList(), b.actions().stream().map(x -> x.type()).toList());
+        }
+        assertFalse(back.truncated());
+    }
+
+    @Test
+    void aSyncOverTheLimitLeavesEntriesOutAndSaysSo() {
+        List<MultiblockStructureView> structures = StructureViewProjector.project(EXAMPLES.startupModels().machines().values());
+        String text = ViewerSyncCodec.encode(structures, interactions(), 700);
+        assertTrue(text.length() <= 700, "within the limit: " + text.length());
+        ViewerSync back = ViewerSyncCodec.decode(text);
+        assertTrue(back.truncated());
+        assertTrue(back.structures().size() < structures.size() || back.interactions().size() < interactions().size());
+    }
+
+    @Test
+    void aMalformedSyncShowsNothing() {
+        assertEquals(ViewerSync.EMPTY, ViewerSyncCodec.decode("{\"structures\":[{\"machine\":1}]}"));
+        assertEquals(ViewerSync.EMPTY, ViewerSyncCodec.decode("not json"));
+        assertEquals(ViewerSync.EMPTY, ViewerSyncCodec.decode(null));
+    }
+
+    @Test
+    void everyBuiltInLogicIdHasAnEnglishName() throws Exception {
+        String lang = Files.readString(REPO.resolve("mod/src/main/resources/assets/foundry_apparatus/lang/en_us.json"));
+        List<String> missing = BuiltinVocabulary.descriptors().stream().map(d -> switch (d) {
+            case TriggerDescriptor t -> LogicLabels.key(LogicLabels.Kind.TRIGGER, t.id());
+            case ConditionDescriptor c -> LogicLabels.key(LogicLabels.Kind.CONDITION, c.id());
+            case ActionDescriptor a -> LogicLabels.key(LogicLabels.Kind.ACTION, a.id());
+            default -> null;
+        }).filter(k -> k != null && !lang.contains("\"" + k + "\"")).collect(Collectors.toList());
+        assertTrue(missing.isEmpty(), "logic ids without an en_us name: " + missing);
+    }
+}

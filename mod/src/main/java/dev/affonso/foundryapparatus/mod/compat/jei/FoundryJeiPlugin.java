@@ -65,12 +65,30 @@ public final class FoundryJeiPlugin implements IModPlugin {
             out.add(new Registered(view, type));
         }
         registered = List.copyOf(out);
+        var extras = dev.affonso.foundryapparatus.mod.integration.ViewerSyncPayload.current();
+        structures = extras.structures();
+        interactions = extras.interactions();
+        if (!structures.isEmpty()) {
+            registration.addRecipeCategories(new StructureCategory(registration.getJeiHelpers().getGuiHelper(), structures));
+        }
+        if (!interactions.isEmpty()) {
+            registration.addRecipeCategories(new InteractionCategory(registration.getJeiHelpers().getGuiHelper(), interactions));
+        }
     }
+
+    private List<dev.affonso.foundryapparatus.core.integration.viewer.StructureViewProjector.MultiblockStructureView> structures = List.of();
+    private List<dev.affonso.foundryapparatus.core.runtime.logic.WorldInteractionExporter.WorldInteractionDescriptor> interactions = List.of();
 
     @Override
     public void registerRecipes(IRecipeRegistration registration) {
         for (Registered r : registered) {
             registration.addRecipes(r.type(), r.view().recipes());
+        }
+        if (!structures.isEmpty()) {
+            registration.addRecipes(StructureCategory.TYPE, structures);
+        }
+        if (!interactions.isEmpty()) {
+            registration.addRecipes(InteractionCategory.TYPE, interactions);
         }
     }
 
