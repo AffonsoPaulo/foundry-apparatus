@@ -15,9 +15,11 @@
   "unevaluatedProperties": false,
   "$defs": {
     "body": {
+      "description": "The logic itself: either a list of rules or one node graph, never both.",
       "type": "object",
       "properties": {
         "rules": {
+          "description": "The rules of this logic. Each rule has one trigger, optional conditions and at least one action.",
           "type": "array",
           "items": {
             "$ref": "#/$defs/rule"
@@ -61,6 +63,7 @@
       "unevaluatedProperties": false
     },
     "rule": {
+      "description": "One rule: when its trigger fires, it checks its conditions, then runs its actions (or its else_actions when a check fails).",
       "type": "object",
       "required": [
         "id",
@@ -69,18 +72,22 @@
       ],
       "properties": {
         "id": {
+          "description": "A name for the rule, shown in `/foundry trace`. Waiting delayed actions find their rule by this name, so renaming it drops them.",
           "$ref": "common.schema.json#/$defs/local_name"
         },
         "trigger": {
+          "description": "What starts the rule, such as a finished recipe, a click or a redstone change.",
           "$ref": "#/$defs/trigger_entry"
         },
         "conditions": {
+          "description": "Checks made before acting. All must pass for `actions` to run; if one fails, `else_actions` run instead. A check that can't be made (an unloaded chunk, for example) runs neither.",
           "type": "array",
           "items": {
             "$ref": "#/$defs/condition_entry"
           }
         },
         "actions": {
+          "description": "What the rule does when every condition passes, in order.",
           "type": "array",
           "minItems": 1,
           "items": {
@@ -88,6 +95,7 @@
           }
         },
         "else_actions": {
+          "description": "What the rule does when a condition fails. Leave it out to do nothing.",
           "type": "array",
           "items": {
             "$ref": "#/$defs/action_entry"
@@ -98,6 +106,7 @@
           "$ref": "common.schema.json#/$defs/ticks"
         },
         "chance": {
+          "description": "Percent chance that the rule runs when its trigger fires. Leave it out to always run. A failed roll still starts the cooldown.",
           "$ref": "common.schema.json#/$defs/chance"
         },
         "cooldown_ticks": {
@@ -110,6 +119,7 @@
       "additionalProperties": false
     },
     "node_graph": {
+      "description": "The same logic as rules, drawn as boxes (nodes) joined by arrows (edges), as a visual editor would show it.",
       "type": "object",
       "required": [
         "nodes",
@@ -164,6 +174,7 @@
           "$ref": "common.schema.json#/$defs/local_name"
         },
         "kind": {
+          "description": "What the node is: a `trigger` starts a run, a `condition` sends it on through its `true` or `false` exit, an `action` does something.",
           "enum": [
             "trigger",
             "condition",
@@ -171,6 +182,7 @@
           ]
         },
         "type": {
+          "description": "Which trigger, condition or action the node is, e.g. `foundry_apparatus:add_variable`. The `foundry_apparatus:` prefix is optional.",
           "$ref": "common.schema.json#/$defs/vocabulary_type"
         },
         "params": {
@@ -1442,6 +1454,7 @@
       ]
     },
     "edge": {
+      "description": "An arrow from one node to the next: when the first node finishes (or a condition answers), the next one runs.",
       "type": "object",
       "required": [
         "from",
@@ -1452,6 +1465,7 @@
           "$ref": "common.schema.json#/$defs/local_name"
         },
         "from_port": {
+          "description": "Which exit of that node the arrow leaves from: `out` for triggers and actions, `true` or `false` for conditions.",
           "enum": [
             "out",
             "true",
@@ -1460,9 +1474,11 @@
           "default": "out"
         },
         "to": {
+          "description": "The id of the node that runs next. It can't be a trigger node.",
           "$ref": "common.schema.json#/$defs/local_name"
         },
         "to_port": {
+          "description": "The entrance of the next node. Always `in`, so you can leave it out.",
           "const": "in",
           "default": "in"
         }
@@ -1486,6 +1502,7 @@
           "type": "object",
           "properties": {
             "recipe": {
+              "description": "Only fire for this recipe id. Leave it out to fire for every recipe.",
               "$ref": "common.schema.json#/$defs/identifier"
             }
           },
@@ -1510,6 +1527,7 @@
           "type": "object",
           "properties": {
             "recipe": {
+              "description": "Only fire for this recipe id. Leave it out to fire for every recipe.",
               "$ref": "common.schema.json#/$defs/identifier"
             }
           },
@@ -1534,9 +1552,11 @@
           "type": "object",
           "properties": {
             "from": {
+              "description": "Only fire when the machine leaves this state. Leave it out for any state.",
               "$ref": "common.schema.json#/$defs/machine_state"
             },
             "to": {
+              "description": "Only fire when the machine enters this state. Leave it out for any state.",
               "$ref": "common.schema.json#/$defs/machine_state"
             }
           },
@@ -1605,9 +1625,11 @@
               "$ref": "common.schema.json#/$defs/local_name"
             },
             "op": {
+              "description": "Only fire when the new value compares this way with `value`. Leave it out to fire on every change.",
               "$ref": "common.schema.json#/$defs/comparison"
             },
             "value": {
+              "description": "What the new value is compared with when `op` is set. Can be a fixed value or `{\"var\": \"name\"}`.",
               "$ref": "common.schema.json#/$defs/scalar_or_var"
             }
           },
@@ -1636,6 +1658,7 @@
           "type": "object",
           "properties": {
             "event": {
+              "description": "The event name to listen for, sent by an `emit_event` action (or an addon) on the same machine.",
               "type": "string",
               "pattern": "^[a-z0-9_]{1,32}$"
             }
@@ -1665,6 +1688,7 @@
           "type": "object",
           "properties": {
             "period_ticks": {
+              "description": "How often the rule fires while the machine is loaded. 20 ticks = 1 second.",
               "type": "integer",
               "minimum": 20,
               "maximum": 72000
@@ -1694,9 +1718,11 @@
           "type": "object",
           "properties": {
             "item": {
+              "description": "Only fire when the player holds this item in the main hand: an item id or a `#tag`. Leave it out for any item or an empty hand.",
               "type": "string"
             },
             "sneaking": {
+              "description": "`true`: only sneaking clicks; `false`: only normal clicks. Leave it out for both.",
               "type": "boolean"
             }
           },
@@ -1721,6 +1747,7 @@
           "type": "object",
           "properties": {
             "sneaking": {
+              "description": "`true`: only while sneaking; `false`: only while not sneaking. Leave it out for both.",
               "type": "boolean"
             }
           },
@@ -1746,6 +1773,7 @@
           "type": "object",
           "properties": {
             "widget": {
+              "description": "The id of the button in the machine's screen; the button must use the `fire_trigger` operation.",
               "type": "string"
             }
           },
@@ -1773,16 +1801,19 @@
           "type": "object",
           "properties": {
             "min": {
+              "description": "Lowest signal strength that counts. Defaults to 1.",
               "type": "integer",
               "minimum": 0,
               "maximum": 15
             },
             "max": {
+              "description": "Highest signal strength that counts. Defaults to 15.",
               "type": "integer",
               "minimum": 0,
               "maximum": 15
             },
             "rising_edge": {
+              "description": "`true`: only fire when the signal enters the min-max range from outside it. Otherwise every change that ends inside the range fires.",
               "type": "boolean"
             }
           },
@@ -1807,9 +1838,11 @@
           "type": "object",
           "properties": {
             "offset": {
+              "description": "Only fire when the block at this position changes. Leave it out for any neighbouring block.",
               "$ref": "common.schema.json#/$defs/rel_pos"
             },
             "block": {
+              "description": "Only fire when the changed block is now this block: a block id or a `#tag`.",
               "type": "string"
             }
           },
@@ -1867,6 +1900,7 @@
           "type": "object",
           "properties": {
             "time_of_day": {
+              "description": "The time of day to fire at, in ticks: 0 is sunrise, 6000 noon, 12000 sunset, 18000 midnight. Skipping time (sleeping, `/time`) still fires once.",
               "type": "integer",
               "minimum": 0,
               "maximum": 23999
@@ -1900,13 +1934,16 @@
               "$ref": "common.schema.json#/$defs/area"
             },
             "entity": {
+              "description": "Only count this entity: an entity id or a `#tag`. Leave it out to count any entity, including players and dropped items.",
               "type": "string"
             },
             "min_count": {
+              "description": "How many entities must be in the area. The rule fires when the count reaches this number, not while it stays there. Defaults to 1.",
               "type": "integer",
               "minimum": 1
             },
             "check_interval_ticks": {
+              "description": "How often the area is checked. Defaults to 20 ticks (1 second); the server can set a higher floor.",
               "type": "integer",
               "minimum": 5,
               "maximum": 72000
@@ -1940,12 +1977,15 @@
               "$ref": "common.schema.json#/$defs/area"
             },
             "item": {
+              "description": "Only react to this dropped item: an item id or a `#tag`. Leave it out for any item.",
               "type": "string"
             },
             "fluid": {
+              "description": "Only react to items lying in this fluid: a fluid id or a `#tag` (flowing water counts as water).",
               "type": "string"
             },
             "check_interval_ticks": {
+              "description": "How often the area is checked for new items. Defaults to 10 ticks; the server can set a higher floor.",
               "type": "integer",
               "minimum": 5,
               "maximum": 72000
@@ -1976,9 +2016,11 @@
           "type": "object",
           "properties": {
             "area": {
+              "description": "The cube where the falling block must land.",
               "$ref": "common.schema.json#/$defs/area"
             },
             "block": {
+              "description": "Only react to this block (sand, gravel, an anvil...): a block id or a `#tag`. Leave it out for any falling block.",
               "type": "string"
             }
           },
@@ -2007,11 +2049,13 @@
           "type": "object",
           "properties": {
             "radius": {
+              "description": "How far from the machine the explosion may be, in blocks on each axis (a cube).",
               "type": "integer",
               "minimum": 1,
               "maximum": 32
             },
             "min_power": {
+              "description": "Ignore explosions weaker than this. For scale, a creeper is 3 and TNT is 4.",
               "type": "number",
               "minimum": 0
             }
@@ -2041,6 +2085,7 @@
           "type": "object",
           "properties": {
             "radius": {
+              "description": "How far from the machine the lightning may strike, in blocks on each axis (a cube).",
               "type": "integer",
               "minimum": 1,
               "maximum": 32
@@ -2074,9 +2119,11 @@
               "$ref": "common.schema.json#/$defs/local_name"
             },
             "op": {
+              "description": "How to compare the variable with `value`. Only `eq` and `ne` work on boolean and string variables.",
               "$ref": "common.schema.json#/$defs/comparison"
             },
             "value": {
+              "description": "What the variable is compared with: a fixed value or `{\"var\": \"name\"}`.",
               "$ref": "common.schema.json#/$defs/scalar_or_var"
             }
           },
@@ -2113,6 +2160,7 @@
               "$ref": "common.schema.json#/$defs/comparison"
             },
             "value": {
+              "description": "The amount to compare with, in the storage's unit (items, mB, FE...).",
               "type": "number"
             }
           },
@@ -2143,6 +2191,7 @@
           "type": "object",
           "properties": {
             "op": {
+              "description": "How to compare the redstone signal the machine receives with `value`.",
               "$ref": "common.schema.json#/$defs/comparison"
             },
             "value": {
@@ -2205,6 +2254,7 @@
           "type": "object",
           "properties": {
             "is": {
+              "description": "`true` passes when the structure is formed; `false` when it isn't.",
               "type": "boolean"
             }
           },
@@ -2265,11 +2315,13 @@
           "type": "object",
           "properties": {
             "min": {
+              "description": "Start of the time window, in ticks (0 is sunrise, 6000 noon, 12000 sunset, 18000 midnight).",
               "type": "integer",
               "minimum": 0,
               "maximum": 23999
             },
             "max": {
+              "description": "End of the time window, in ticks. A `max` lower than `min` wraps past midnight, e.g. 13000 to 1000 for night.",
               "type": "integer",
               "minimum": 0,
               "maximum": 23999
@@ -2360,9 +2412,11 @@
               "$ref": "common.schema.json#/$defs/rel_pos"
             },
             "block": {
+              "description": "The block it must be: a block id or a `#tag`. In an unloaded chunk the check can't be made and the rule stops.",
               "type": "string"
             },
             "anchor": {
+              "description": "What `offset` is counted from: the machine (default), the player holding an item machine, or what the interaction aimed at.",
               "$ref": "common.schema.json#/$defs/anchor"
             }
           },
@@ -2395,6 +2449,7 @@
               "$ref": "common.schema.json#/$defs/area"
             },
             "entity": {
+              "description": "Only count this entity: an entity id or a `#tag`. Leave it out to count any entity.",
               "type": "string"
             },
             "op": {
@@ -2432,6 +2487,7 @@
           "type": "object",
           "properties": {
             "conditions": {
+              "description": "Passes when every one of these conditions passes.",
               "type": "array",
               "minItems": 1,
               "maxItems": 16,
@@ -2465,6 +2521,7 @@
           "type": "object",
           "properties": {
             "conditions": {
+              "description": "Passes when at least one of these conditions passes.",
               "type": "array",
               "minItems": 1,
               "maxItems": 16,
@@ -2498,6 +2555,7 @@
           "type": "object",
           "properties": {
             "condition": {
+              "description": "The condition to flip: passes when it fails, fails when it passes.",
               "$ref": "#/$defs/condition_entry"
             }
           },
@@ -2529,6 +2587,7 @@
               "$ref": "common.schema.json#/$defs/local_name"
             },
             "value": {
+              "description": "The new value: a fixed value or `{\"var\": \"name\"}` to copy another variable.",
               "$ref": "common.schema.json#/$defs/scalar_or_var"
             }
           },
@@ -2558,9 +2617,11 @@
           "type": "object",
           "properties": {
             "variable": {
+              "description": "The number variable to increase. It never goes past its `max`.",
               "$ref": "common.schema.json#/$defs/local_name"
             },
             "amount": {
+              "description": "How much to add: a number or `{\"var\": \"name\"}`.",
               "$ref": "common.schema.json#/$defs/number_or_var"
             }
           },
@@ -2590,9 +2651,11 @@
           "type": "object",
           "properties": {
             "variable": {
+              "description": "The number variable to decrease. It never goes below its `min`.",
               "$ref": "common.schema.json#/$defs/local_name"
             },
             "amount": {
+              "description": "How much to subtract: a number or `{\"var\": \"name\"}`.",
               "$ref": "common.schema.json#/$defs/number_or_var"
             }
           },
@@ -2622,6 +2685,7 @@
           "type": "object",
           "properties": {
             "variable": {
+              "description": "The boolean variable to flip between `true` and `false`.",
               "$ref": "common.schema.json#/$defs/local_name"
             }
           },
@@ -2650,6 +2714,7 @@
           "type": "object",
           "properties": {
             "variable": {
+              "description": "The string variable with a list of allowed values to move to the next value, going back to the first after the last.",
               "$ref": "common.schema.json#/$defs/local_name"
             },
             "reverse": {
@@ -2684,9 +2749,11 @@
               "$ref": "common.schema.json#/$defs/local_name"
             },
             "min": {
+              "description": "The lowest value to allow: a number or `{\"var\": \"name\"}`.",
               "$ref": "common.schema.json#/$defs/number_or_var"
             },
             "max": {
+              "description": "The highest value to allow: a number or `{\"var\": \"name\"}`.",
               "$ref": "common.schema.json#/$defs/number_or_var"
             }
           },
@@ -2720,6 +2787,7 @@
               "type": "string"
             },
             "resource": {
+              "description": "What to put in and how much. Nothing is added unless all of it fits.",
               "$ref": "common.schema.json#/$defs/resource_amount"
             }
           },
@@ -2752,6 +2820,7 @@
               "type": "string"
             },
             "resource": {
+              "description": "What to take out and how much. Nothing is taken unless all of it is there.",
               "$ref": "common.schema.json#/$defs/resource_amount"
             }
           },
@@ -2781,11 +2850,13 @@
           "type": "object",
           "properties": {
             "level": {
+              "description": "The redstone signal strength the machine's block sends out.",
               "type": "integer",
               "minimum": 0,
               "maximum": 15
             },
             "duration_ticks": {
+              "description": "How long the signal lasts before the machine goes back to its normal output. Leave it out to keep it until changed.",
               "type": "integer",
               "minimum": 1
             }
@@ -2815,6 +2886,7 @@
           "type": "object",
           "properties": {
             "level": {
+              "description": "How much light the machine's block gives off. 0 turns it off.",
               "type": "integer",
               "minimum": 0,
               "maximum": 15
@@ -2845,6 +2917,7 @@
           "type": "object",
           "properties": {
             "event": {
+              "description": "The event name to send. It fires this machine's `custom_event` triggers with the same name.",
               "type": "string",
               "pattern": "^[a-z0-9_]{1,32}$"
             }
@@ -2874,6 +2947,7 @@
           "type": "object",
           "properties": {
             "ticks": {
+              "description": "How long to wait before the following actions (or the next nodes) run. 20 ticks = 1 second; the server caps waits (6000 ticks by default).",
               "type": "integer",
               "minimum": 1,
               "maximum": 72000
@@ -2907,15 +2981,18 @@
               "$ref": "common.schema.json#/$defs/rel_pos"
             },
             "block": {
+              "description": "The block to place: `{\"block\": \"minecraft:stone\"}`, with optional `properties` for its block state.",
               "type": "object"
             },
             "replace": {
+              "description": "What may be replaced: `air_only` (the default) or `replaceable` (also grass, snow, water...). Containers and other block entities are never replaced.",
               "enum": [
                 "air_only",
                 "replaceable"
               ]
             },
             "anchor": {
+              "description": "What `offset` is counted from: the machine (default), the player holding an item machine, or what the interaction aimed at.",
               "$ref": "common.schema.json#/$defs/anchor"
             }
           },
@@ -2945,12 +3022,15 @@
           "type": "object",
           "properties": {
             "offset": {
+              "description": "Where the block to break is. Unbreakable blocks, containers and the machine's own blocks are never broken.",
               "$ref": "common.schema.json#/$defs/rel_pos"
             },
             "drop": {
+              "description": "Whether the broken block drops as an item. Defaults to `true`.",
               "type": "boolean"
             },
             "anchor": {
+              "description": "What `offset` is counted from: the machine (default), the player holding an item machine, or what the interaction aimed at.",
               "$ref": "common.schema.json#/$defs/anchor"
             }
           },
@@ -2982,12 +3062,15 @@
               "$ref": "common.schema.json#/$defs/rel_pos"
             },
             "from": {
+              "description": "Only change the block if it is this: a block id or a `#tag`. Any other block is left alone.",
               "type": "string"
             },
             "to": {
+              "description": "The block it becomes: `{\"block\": \"minecraft:exposed_copper\"}`, with optional `properties` for its block state.",
               "type": "object"
             },
             "anchor": {
+              "description": "What `offset` is counted from: the machine (default), the player holding an item machine, or what the interaction aimed at.",
               "$ref": "common.schema.json#/$defs/anchor"
             }
           },
@@ -3021,9 +3104,11 @@
               "$ref": "common.schema.json#/$defs/rel_pos"
             },
             "item": {
+              "description": "The item to drop: `{\"item\": \"minecraft:diamond\", \"count\": 1}`. `count` defaults to 1, up to 64.",
               "type": "object"
             },
             "anchor": {
+              "description": "What `offset` is counted from: the machine (default), the player holding an item machine, or what the interaction aimed at.",
               "$ref": "common.schema.json#/$defs/anchor"
             }
           },
@@ -3053,17 +3138,20 @@
           "type": "object",
           "properties": {
             "entity": {
+              "description": "The entity to spawn, e.g. `minecraft:zombie`. Players can't be spawned.",
               "$ref": "common.schema.json#/$defs/identifier"
             },
             "offset": {
               "$ref": "common.schema.json#/$defs/rel_pos"
             },
             "count": {
+              "description": "How many to spawn. Defaults to 1. The server refuses when too many entities are already around the machine.",
               "type": "integer",
               "minimum": 1,
               "maximum": 16
             },
             "anchor": {
+              "description": "What `offset` is counted from: the machine (default), the player holding an item machine, or what the interaction aimed at.",
               "$ref": "common.schema.json#/$defs/anchor"
             }
           },
@@ -3096,13 +3184,16 @@
               "$ref": "common.schema.json#/$defs/area"
             },
             "amount": {
+              "description": "Damage to deal in health points: 2 is one heart.",
               "type": "number",
               "minimum": 0
             },
             "entity": {
+              "description": "Only hurt this entity: an entity id or a `#tag`. Leave it out for every living entity. Creative and Spectator players are never hurt.",
               "type": "string"
             },
             "anchor": {
+              "description": "What the area's center is counted from: the machine (default), the player holding an item machine, or what the interaction aimed at.",
               "$ref": "common.schema.json#/$defs/anchor"
             }
           },
@@ -3138,19 +3229,23 @@
               "$ref": "common.schema.json#/$defs/identifier"
             },
             "duration_ticks": {
+              "description": "How long the effect lasts. 20 ticks = 1 second.",
               "type": "integer",
               "minimum": 1,
               "maximum": 72000
             },
             "amplifier": {
+              "description": "Effect strength: 0 is level I, 1 is level II, and so on. Defaults to 0.",
               "type": "integer",
               "minimum": 0,
               "maximum": 9
             },
             "entity": {
+              "description": "Only affect this entity: an entity id or a `#tag`. Leave it out for every living entity.",
               "type": "string"
             },
             "anchor": {
+              "description": "What the area's center is counted from: the machine (default), the player holding an item machine, or what the interaction aimed at.",
               "$ref": "common.schema.json#/$defs/anchor"
             }
           },
@@ -3184,14 +3279,17 @@
               "$ref": "common.schema.json#/$defs/rel_pos"
             },
             "power": {
+              "description": "How strong the explosion is. For scale, TNT is 4.",
               "type": "number",
               "minimum": 0.5,
               "maximum": 4.0
             },
             "breaks_blocks": {
+              "description": "Whether the explosion breaks blocks. Defaults to `false`. It never breaks containers, unbreakable blocks or the machine itself.",
               "type": "boolean"
             },
             "anchor": {
+              "description": "What `offset` is counted from: the machine (default), the player holding an item machine, or what the interaction aimed at.",
               "$ref": "common.schema.json#/$defs/anchor"
             }
           },
@@ -3221,15 +3319,19 @@
           "type": "object",
           "properties": {
             "particle": {
+              "description": "The particle to show, e.g. `minecraft:smoke`. Use `minecraft:dust` to pick a `color` and `scale`.",
               "$ref": "common.schema.json#/$defs/identifier"
             },
             "offset": {
+              "description": "Where the particles appear, as `[x, y, z]` in blocks from the machine block's corner, turned with the machine. Defaults to `[0.5, 1, 0.5]`, the top center.",
               "type": "array"
             },
             "spread": {
+              "description": "How far the particles scatter on each axis, as `[x, y, z]` in blocks. Defaults to `[0.25, 0.25, 0.25]`.",
               "type": "array"
             },
             "speed": {
+              "description": "How fast the particles move. Defaults to 0.02.",
               "type": "number",
               "minimum": 0
             },
@@ -3239,9 +3341,11 @@
               "maximum": 64
             },
             "color": {
+              "description": "Color of `minecraft:dust` particles, as `#RRGGBB`. Defaults to red. Ignored by other particles.",
               "type": "string"
             },
             "scale": {
+              "description": "Size of `minecraft:dust` particles. Defaults to 1. Ignored by other particles.",
               "type": "number",
               "minimum": 0
             }
@@ -3275,16 +3379,19 @@
               "$ref": "common.schema.json#/$defs/identifier"
             },
             "volume": {
+              "description": "How loud the sound is. Defaults to 1.",
               "type": "number",
               "minimum": 0,
               "maximum": 4
             },
             "pitch": {
+              "description": "How high the sound is: below 1 is deeper, above 1 is higher. Defaults to 1.",
               "type": "number",
               "minimum": 0.5,
               "maximum": 2
             },
             "offset": {
+              "description": "Where the sound plays, as `[x, y, z]` in blocks from the machine block's corner, turned with the machine. Defaults to `[0.5, 1, 0.5]`, the top center.",
               "type": "array"
             }
           },
@@ -3313,6 +3420,7 @@
           "type": "object",
           "properties": {
             "event": {
+              "description": "The animation event to play: the machine's animated parts with an `event` drive of this name play it.",
               "type": "string"
             }
           },

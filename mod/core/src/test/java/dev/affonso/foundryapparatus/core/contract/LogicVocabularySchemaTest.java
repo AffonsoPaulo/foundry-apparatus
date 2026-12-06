@@ -51,7 +51,8 @@ class LogicVocabularySchemaTest {
             expected.add(key);
             JsonObject def = (JsonObject) defs.get(key).orElseThrow(() -> new AssertionError("logic.schema.json has no $defs/" + key));
             JsonObject params = (JsonObject) ((JsonObject) def.get("properties").orElseThrow()).get("params").orElseThrow();
-            Map<String, Object> schemaProps = new TreeMap<>(asMap((JsonObject) params.get("properties").orElseThrow()));
+            Map<String, Object> schemaProps = new TreeMap<>();
+            asMap((JsonObject) params.get("properties").orElseThrow()).forEach((name, schema) -> schemaProps.put(name, withoutDescription(schema)));
             Map<String, Object> wantedProps = new TreeMap<>();
             Set<String> required = new TreeSet<>();
             for (ParameterDescriptor p : d.parameterSchema()) {
@@ -78,7 +79,7 @@ class LogicVocabularySchemaTest {
     void rulesAndNodesUseTheTypedDefinitions() throws IOException {
         JsonObject defs = (JsonObject) logicSchema().get("$defs").orElseThrow();
         Map<String, Object> rule = asMap((JsonObject) ((JsonObject) defs.get("rule").orElseThrow()).get("properties").orElseThrow());
-        assertEquals(Map.of("$ref", "#/$defs/trigger_entry"), rule.get("trigger"));
+        assertEquals(Map.of("$ref", "#/$defs/trigger_entry"), withoutDescription(rule.get("trigger")));
         assertEquals(Map.of("$ref", "#/$defs/condition_entry"), ((Map<?, ?>) rule.get("conditions")).get("items"));
         assertEquals(Map.of("$ref", "#/$defs/action_entry"), ((Map<?, ?>) rule.get("actions")).get("items"));
         assertEquals(Map.of("$ref", "#/$defs/action_entry"), ((Map<?, ?>) rule.get("else_actions")).get("items"));
@@ -204,6 +205,20 @@ class LogicVocabularySchemaTest {
         p.min().ifPresent(v -> s.put("minimum", v));
         p.max().ifPresent(v -> s.put("maximum", v));
         return s;
+    }
+
+    /** A field's schema without its documentation text: descriptions are free to change, the rest must match. */
+    private static Object withoutDescription(Object schema) {
+        if (!(schema instanceof Map<?, ?> m)) {
+            return schema;
+        }
+        Map<String, Object> copy = new LinkedHashMap<>();
+        m.forEach((k, v) -> {
+            if (!"description".equals(k)) {
+                copy.put((String) k, v);
+            }
+        });
+        return copy;
     }
 
     private static Map<String, Object> ref(String name) {
