@@ -77,8 +77,7 @@ public final class VirtualClientResourcePack {
         for (ApparatusDefinition machine : snapshot.startupModels().machines().values()) {
             Identifier id = machine.id();
             if (machine.carrier() instanceof dev.affonso.foundryapparatus.core.model.CarrierDefinition.ItemCarrier && registeredItem.test(id)) {
-                String model = model(snapshot, machine.visual(), FALLBACK_ITEM_MODEL);
-                putIfAbsent(files, "assets/" + id.namespace() + "/models/item/" + id.path() + ".json", "{\"parent\":\"" + model + "\"}");
+                putIfAbsent(files, "assets/" + id.namespace() + "/models/item/" + id.path() + ".json", itemMachineModel(files, snapshot, machine));
                 names.computeIfAbsent(id.namespace(), k -> new TreeMap<>()).put("item." + id.namespace() + "." + id.path(), machine.displayName());
             }
         }
@@ -157,6 +156,54 @@ public final class VirtualClientResourcePack {
     }
 
     /** The declared model, or the fallback when none is declared or the loader reported it missing (FA-COMPAT-002). */
+    /**
+     * An item machine's model: its model, or its texture drawn flat like any item; with per-state looks, one override per
+     * operational state on the {@code foundry_apparatus:status} property (spec 003 T022a). A state's texture becomes a
+     * flat item model of its own.
+     */
+    static String itemMachineModel(SortedMap<String, byte[]> files, LoadSnapshot snapshot, ApparatusDefinition machine) {
+        Identifier id = machine.id();
+        VisualDefinition visual = machine.visual();
+        String base = visual.model().isPresent() || visual.texture().isEmpty() ? model(snapshot, visual, FALLBACK_ITEM_MODEL)
+                : flatItemModel(files, id, "", visual.texture().get());
+        String[] states = {"running", "paused", "errored"};
+        java.util.List<String> looks = new java.util.ArrayList<>();
+        for (String name : states) {
+            looks.add(itemStateLook(files, snapshot, id, visual, name).orElse(null));
+        }
+        if (looks.stream().allMatch(java.util.Objects::isNull)) {
+            return "{\"parent\":\"" + base + "\"}";
+        }
+        // an override applies from its value up, so every state gets one: a state without a look of its own shows the base
+        StringBuilder all = new StringBuilder();
+        for (int i = 0; i < states.length; i++) {
+            all.append(i == 0 ? "" : ",").append("{\"predicate\":{\"foundry_apparatus:status\":").append((i + 1) * 0.25)
+                    .append("},\"model\":\"").append(looks.get(i) == null ? base : looks.get(i)).append("\"}");
+        }
+        return "{\"parent\":\"" + base + "\",\"overrides\":[" + all + "]}";
+    }
+
+    private static java.util.Optional<String> itemStateLook(SortedMap<String, byte[]> files, LoadSnapshot snapshot, Identifier id,
+            VisualDefinition visual, String name) {
+        VisualDefinition.StateVisual state = visual.states().get(name);
+        if (state == null) {
+            return java.util.Optional.empty();
+        }
+        if (state.model().isPresent()) {
+            return snapshot.disabledElements().contains("asset:model:" + state.model().get()) ? java.util.Optional.empty()
+                    : java.util.Optional.of(state.model().get().toString());
+        }
+        return state.texture().map(t -> flatItemModel(files, id, "_" + name, t));
+    }
+
+    /** A generated flat item model drawing one texture, kept apart from the author's own models. */
+    static String flatItemModel(SortedMap<String, byte[]> files, Identifier id, String suffix, Identifier texture) {
+        String path = "item/generated/" + id.namespace() + "/" + id.path() + suffix;
+        putIfAbsent(files, "assets/foundry_apparatus/models/" + path + ".json",
+                "{\"parent\":\"minecraft:item/generated\",\"textures\":{\"layer0\":\"" + texture + "\"}}");
+        return "foundry_apparatus:" + path;
+    }
+
     private static String model(LoadSnapshot snapshot, VisualDefinition visual, String fallback) {
         return visual.model().filter(m -> !snapshot.disabledElements().contains("asset:model:" + m))
                 .map(Identifier::toString).orElse(fallback);
