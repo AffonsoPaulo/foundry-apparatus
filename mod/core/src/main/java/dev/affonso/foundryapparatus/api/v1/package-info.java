@@ -17,6 +17,7 @@
  * <p><b>Deprecation policy:</b> deprecated elements carry {@code @Deprecated(since = "<mod version>")} and a {@code @deprecated}
  * Javadoc tag naming the replacement; they keep working for the whole API major version (removal only in {@code v2}, the next
  * mod major). An addon that still calls one gets one {@code FA-API-008} warning in the startup report. Every pull request
- * checks this jar's binary compatibility against the one attached to the latest release. Before mod 1.0.0 the API may still change.
+ * compares this jar with the one attached to the latest release; before mod 1.0.0 the API may still change, so the
+ * comparison only reports, and from 1.0.0 a binary-incompatible change fails it.
  */
 package dev.affonso.foundryapparatus.api.v1;

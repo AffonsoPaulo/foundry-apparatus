@@ -1,6 +1,7 @@
 plugins {
     alias(libs.plugins.moddevgradle)
     `maven-publish`
+    id("me.champeau.gradle.japicmp") version "0.4.6"
 }
 
 // :core (pure Java, zero dependencies) is part of the mod: its classes are packaged in the mod jar and its source
@@ -277,7 +278,10 @@ tasks {
 // Public API v1, Minecraft-facing part (spec 004 T026a): one jar per target, versioned with the mod.
 // It needs the declarative jar (:core apiJar) at compile time; the mod jar carries both at runtime.
 // ----------------------------------------------------------------------------------------------
-val apiMcPackages = listOf("dev/affonso/foundryapparatus/api/v1/mc/**")
+val apiMcPackages = listOf(
+    "dev/affonso/foundryapparatus/api/v1/mc/**",
+    "dev/affonso/foundryapparatus/platform/neoforge/api/v1/**", // the loader's connector bindings
+)
 val apiMcBaseName = "foundry-apparatus-api-v1-mc"
 val apiMcVersion = "${sc.properties["mod.version"]}+mc${sc.current.version}"
 
@@ -347,4 +351,38 @@ publishing {
             if (url != null) credentials(PasswordCredentials::class)
         }
     }
+}
+
+// The API jars are enough to build an addon (spec 004 T026a): the test addon compiles against them and the game alone,
+// without the mod's own classes.
+val apiAddonCompileCheck = tasks.register<JavaCompile>("apiAddonCompileCheck") {
+    group = "api"
+    description = "Compiles the test addon against the two public API jars and Minecraft only."
+    source = testaddon.java
+    val coreClasses: File = coreMain.output.classesDirs.singleFile // a plain File: configuration-cache safe
+    classpath = files(sourceSets.main.get().compileClasspath.filter { it != coreClasses }) +
+        files(project(":core").tasks.named("apiJar"), apiMcJar)
+    destinationDirectory = layout.buildDirectory.dir("tmp/apiAddonCompileCheck")
+    options.release = 21
+    options.encoding = "UTF-8"
+    options.compilerArgs.add("-proc:none")
+}
+
+// Binary compatibility of the -mc jar against the last release's (-Pfoundry.api.mcBaseline=<jar>), like :core:apiCompat;
+// report-only with -Pfoundry.api.reportOnly=true (before 1.0.0). Skipped without a baseline.
+val apiMcBaseline = providers.gradleProperty("foundry.api.mcBaseline")
+tasks.register<me.champeau.gradle.japicmp.JapicmpTask>("apiMcCompat") {
+    group = "api"
+    description = "Fails if the Minecraft-facing API v1 breaks binary compatibility with the baseline jar."
+    val baseline: Provider<File> = apiMcBaseline.map<File> { File(it) }
+    onlyIf("a baseline jar is given with -Pfoundry.api.mcBaseline") { baseline.isPresent }
+    // only the -mc jars are compared; the declarative jar and the game are on both classpaths as dependencies
+    val deps = files(project(":core").tasks.named("apiJar")) + sourceSets.main.get().compileClasspath
+    oldArchives.from(baseline.map<List<File>> { listOf(it) }.orElse(emptyList()))
+    oldClasspath.from(baseline.map<List<File>> { listOf(it) }.orElse(emptyList()), deps)
+    newArchives.from(apiMcJar)
+    newClasspath.from(apiMcJar, deps)
+    onlyBinaryIncompatibleModified = true
+    failOnModification = !providers.gradleProperty("foundry.api.reportOnly").map { it.toBoolean() }.getOrElse(false)
+    txtOutputFile = layout.buildDirectory.file("reports/api-mc-compat.txt")
 }

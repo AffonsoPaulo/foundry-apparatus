@@ -57,7 +57,13 @@ jobs:
             --dir "$RUNNER_TEMP/api-baseline" 2>/dev/null; then
             baseline="$(ls "$RUNNER_TEMP"/api-baseline/foundry-apparatus-api-v1-[0-9]*.jar | grep -v -- '-sources\|-javadoc' | head -n 1)"
             echo "Comparing against $baseline"
-            ./gradlew :core:apiCompat "-Pfoundry.api.baseline=$baseline" --console=plain
+            # Before 1.0.0 the API may still change: report the differences without failing.
+            case "$(basename "$baseline")" in
+              foundry-apparatus-api-v1-0.*) report_only=true ;;
+              *) report_only=false ;;
+            esac
+            ./gradlew :core:apiCompat "-Pfoundry.api.baseline=$baseline" "-Pfoundry.api.reportOnly=$report_only" --console=plain
+            cat core/build/reports/api-compat.txt
           else
             echo "No published API jar yet: nothing to compare against"
           fi
@@ -66,7 +72,29 @@ jobs:
         run: ./gradlew :core:validatePack --pack ../schemas/v1/examples/foundry_apparatus --format text --console=plain
 
       - name: Build anchor target (1.21.1-neoforge)
-        run: ./gradlew ":1.21.1-neoforge:build" ":1.21.1-neoforge:apiMcJar" ":1.21.1-neoforge:apiMcJavadocJar" --console=plain
+        run: |
+          ./gradlew ":1.21.1-neoforge:build" ":1.21.1-neoforge:apiMcJar" ":1.21.1-neoforge:apiMcJavadocJar" \
+            ":1.21.1-neoforge:apiAddonCompileCheck" --console=plain
+
+      # The -mc API jar against the latest release's, like the declarative one above.
+      - name: Check Minecraft API binary compatibility against the last release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/api-mc-baseline"
+          if gh release download --repo "$GITHUB_REPOSITORY" --pattern 'foundry-apparatus-api-v1-mc-*.jar' \
+            --dir "$RUNNER_TEMP/api-mc-baseline" 2>/dev/null; then
+            baseline="$(ls "$RUNNER_TEMP"/api-mc-baseline/foundry-apparatus-api-v1-mc-*.jar | grep -v -- '-sources\|-javadoc' | head -n 1)"
+            case "$(basename "$baseline")" in
+              foundry-apparatus-api-v1-mc-0.*) report_only=true ;;
+              *) report_only=false ;;
+            esac
+            ./gradlew ":1.21.1-neoforge:apiMcCompat" "-Pfoundry.api.mcBaseline=$baseline" \
+              "-Pfoundry.api.reportOnly=$report_only" --console=plain
+            cat versions/1.21.1-neoforge/build/reports/api-mc-compat.txt
+          else
+            echo "No published Minecraft API jar yet: nothing to compare against"
+          fi
 
       # Headless game test server: runs every GameTest and exits non-zero on failure.
       - name: Run GameTests (1.21.1-neoforge)

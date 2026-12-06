@@ -244,6 +244,8 @@ tasks.register<me.champeau.gradle.japicmp.JapicmpTask>("apiCompat") {
     oldClasspath.from(baseline.map<List<File>> { listOf(it) }.orElse(emptyList()))
     newClasspath.from(apiJar)
     onlyBinaryIncompatibleModified = true
-    failOnModification = true
+    // Before 1.0.0 the API may still change (no backward compatibility yet): -Pfoundry.api.reportOnly=true writes the
+    // report without failing. CI passes it while the baseline is a 0.x release.
+    failOnModification = !providers.gradleProperty("foundry.api.reportOnly").map { it.toBoolean() }.getOrElse(false)
     txtOutputFile = layout.buildDirectory.file("reports/api-compat.txt")
 }
