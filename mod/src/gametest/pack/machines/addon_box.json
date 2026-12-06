@@ -1,0 +1,89 @@
+{
+  "schema_version": 1,
+  "id": "fatest:addon_box",
+  "display_name": "Addon Box Test Machine",
+  "gui": "fatest:mini_press",
+  "carrier": {
+    "type": "single_block"
+  },
+  "storages": [
+    {
+      "id": "input",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "in"
+    },
+    {
+      "id": "output",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "out"
+    }
+  ],
+  "variables": [
+    {
+      "name": "go",
+      "type": "number",
+      "min": 0,
+      "max": 1000,
+      "default": 0
+    },
+    {
+      "name": "bumps",
+      "type": "number",
+      "min": 0,
+      "max": 1000,
+      "default": 0
+    },
+    {
+      "name": "after",
+      "type": "number",
+      "min": 0,
+      "max": 1000,
+      "default": 0
+    }
+  ],
+  "logic": {
+    "rules": [
+      {
+        "id": "bump",
+        "trigger": {
+          "type": "variable_changed",
+          "params": {
+            "variable": "go",
+            "op": "eq",
+            "value": 1
+          }
+        },
+        "actions": [
+          {
+            "type": "fa_test_addon:bump"
+          }
+        ]
+      },
+      {
+        "id": "crash",
+        "trigger": {
+          "type": "variable_changed",
+          "params": {
+            "variable": "go",
+            "op": "eq",
+            "value": 2
+          }
+        },
+        "actions": [
+          {
+            "type": "fa_test_addon:crash"
+          },
+          {
+            "type": "add_variable",
+            "params": {
+              "variable": "after",
+              "amount": 1
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

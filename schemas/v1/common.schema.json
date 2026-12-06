@@ -20,9 +20,11 @@
       ],
       "properties": {
         "center": {
+          "description": "The middle of the cube, relative to the anchor. Defaults to [0, 0, 0], the anchor itself.",
           "$ref": "#/$defs/rel_pos"
         },
         "radius": {
+          "description": "How far the cube reaches from its center in each direction, in blocks. A radius of 2 covers a 5 x 5 x 5 cube.",
           "type": "integer",
           "minimum": 1,
           "maximum": 32
@@ -31,22 +33,27 @@
       "additionalProperties": false
     },
     "block_properties": {
+      "description": "How the block behaves in the world: how hard it is to mine, which tool mines it, its light, sounds, shape and map colour. Without it you get a metal-sounding full cube (hardness 3.5, blast resistance 6).",
       "type": "object",
       "properties": {
         "hardness": {
+          "description": "How long the block takes to mine (default 3.5). Stone is 1.5, an iron block is 5.",
           "type": "number",
           "minimum": 0
         },
         "blast_resistance": {
+          "description": "How well the block survives explosions (default 6, the same as stone).",
           "type": "number",
           "minimum": 0
         },
         "light_level": {
+          "description": "The light the block always gives off, from 0 (default, no light) to 15. A state in 'visual.states' can set its own.",
           "type": "integer",
           "minimum": 0,
           "maximum": 15
         },
         "mining_tool": {
+          "description": "The tool that mines the block fastest. Without it no tool is faster than another.",
           "enum": [
             "pickaxe",
             "axe",
@@ -55,6 +62,7 @@
           ]
         },
         "requires_correct_tool": {
+          "description": "When true, mining the block without its 'mining_tool' drops nothing, like stone mined by hand. Defaults to false.",
           "type": "boolean"
         },
         "sound": {
@@ -102,6 +110,7 @@
               "type": "object",
               "properties": {
                 "base": {
+                  "description": "The vanilla sound set the block starts from; events you leave out keep its sounds. Defaults to 'metal'.",
                   "enum": [
                     "stone",
                     "metal",
@@ -149,9 +158,11 @@
                   "$ref": "#/$defs/identifier"
                 },
                 "hit": {
+                  "description": "Sound event played while someone is mining the block.",
                   "$ref": "#/$defs/identifier"
                 },
                 "fall": {
+                  "description": "Sound event played when someone lands on the block.",
                   "$ref": "#/$defs/identifier"
                 },
                 "volume": {
@@ -309,6 +320,7 @@
       "maximum": 100
     },
     "comparison": {
+      "description": "How two values are compared: 'eq' equal, 'ne' not equal, 'lt' less than, 'le' less than or equal, 'gt' greater than, 'ge' greater than or equal.",
       "enum": [
         "eq",
         "ne",
@@ -347,6 +359,7 @@
       ],
       "properties": {
         "$schema": {
+          "description": "Link to the JSON Schema for this file, so editors such as VS Code can check it and show help as you type. The game ignores it.",
           "type": "string"
         },
         "schema_version": {
@@ -356,6 +369,7 @@
           "$ref": "#/$defs/identifier"
         },
         "load_conditions": {
+          "description": "Conditions that must all hold for this file to load, such as another mod being installed. When one fails the file is skipped.",
           "$ref": "#/$defs/load_conditions"
         }
       },
@@ -400,12 +414,14 @@
       ]
     },
     "load_condition": {
+      "description": "One check made before a file loads: a mod being installed, the Minecraft version, the platform, or a group of other checks.",
       "type": "object",
       "required": [
         "type"
       ],
       "properties": {
         "type": {
+          "description": "What to check: 'mod_loaded', 'mc_version', 'platform', or 'all_of', 'any_of' and 'not' to combine other conditions.",
           "enum": [
             "mod_loaded",
             "mc_version",
@@ -432,6 +448,7 @@
             "properties": {
               "type": true,
               "mod": {
+                "description": "The id of the mod that must be installed, such as 'mekanism'.",
                 "type": "string",
                 "minLength": 1
               }
@@ -602,12 +619,15 @@
       ],
       "properties": {
         "type": {
+          "description": "What kind of resource this is, such as 'item', 'foundry_apparatus:fluid', 'foundry_apparatus:energy' or 'foundry_apparatus:xp'. It also sets the unit of 'amount'.",
           "$ref": "#/$defs/vocabulary_type"
         },
         "id": {
+          "description": "The exact item or fluid, such as 'minecraft:raw_iron'. Use either 'id' or 'tag'; outputs always need an 'id'.",
           "$ref": "#/$defs/identifier"
         },
         "tag": {
+          "description": "Matches any item or fluid with this tag instead of one id, such as 'c:ores/iron'. Use either 'id' or 'tag'. Inputs only: outputs need an 'id'.",
           "$ref": "#/$defs/identifier"
         },
         "amount": {
@@ -616,6 +636,7 @@
           "exclusiveMinimum": 0
         },
         "chance": {
+          "description": "Outputs: the percentage of times this result comes out, rolled on its own. Inside 'one_of' it is this result's share of a single roll. Without it the result always comes out.",
           "$ref": "#/$defs/chance"
         },
         "consumption": {
@@ -628,6 +649,7 @@
           "default": "end"
         },
         "storage": {
+          "description": "The id of the machine storage this entry comes from or goes to. Without it the machine uses every storage that can hold this type; set it when the machine has several, like two tanks.",
           "$ref": "#/$defs/local_name"
         },
         "components": {
@@ -676,6 +698,7 @@
           ]
         },
         "params": {
+          "description": "Extra settings for resource types that declare some, such as an addon's type. The built-in types take none.",
           "type": "object"
         }
       },
@@ -692,12 +715,15 @@
       "type": "object",
       "properties": {
         "id": {
+          "description": "The exact item or fluid, such as 'minecraft:iron_ingot'. Use either 'id' or 'tag'.",
           "$ref": "#/$defs/identifier"
         },
         "tag": {
+          "description": "Matches any item or fluid with this tag instead of one id, such as 'c:gems/diamond'. Use either 'id' or 'tag'.",
           "$ref": "#/$defs/identifier"
         },
         "components": {
+          "description": "Data components the item must have, such as a custom name or an enchantment. Other components are ignored unless 'strict' is true.",
           "$ref": "#/$defs/components_predicate"
         },
         "strict": {
@@ -745,6 +771,7 @@
       ]
     },
     "ticks": {
+      "description": "A time in ticks. Minecraft runs 20 ticks per second, so 100 is 5 seconds.",
       "type": "integer",
       "minimum": 0
     },
@@ -756,9 +783,11 @@
       ],
       "properties": {
         "type": {
+          "description": "Which trigger, condition, action or widget this is, such as 'foundry_apparatus:variable_compare'. A bare name means the foundry_apparatus namespace.",
           "$ref": "#/$defs/vocabulary_type"
         },
         "params": {
+          "description": "The settings of this entry. Which ones exist depends on its 'type'.",
           "type": "object"
         }
       },
@@ -782,6 +811,7 @@
       "type": "object",
       "properties": {
         "model": {
+          "description": "The block model shown in every state that has no look of its own, such as 'mypack:block/smelter'.",
           "$ref": "#/$defs/identifier"
         },
         "texture": {
@@ -872,6 +902,7 @@
                   ],
                   "properties": {
                     "kind": {
+                      "description": "How the part moves: 'rotate' turns at 'speed', 'translate' slides by 'amplitude', 'scale' grows by 'amplitude', 'oscillate' swings back and forth by 'amplitude' degrees.",
                       "enum": [
                         "rotate",
                         "translate",
@@ -880,6 +911,7 @@
                       ]
                     },
                     "axis": {
+                      "description": "The axis the part turns around or moves along. Required except for 'scale', which grows on all axes without it.",
                       "enum": [
                         "x",
                         "y",
@@ -928,19 +960,24 @@
                           "minItems": 1
                         },
                         "variable": {
+                          "description": "'variable' drive: the number variable of the machine that moves the part.",
                           "$ref": "#/$defs/local_name"
                         },
                         "min": {
+                          "description": "'variable' drive: the value at which the part is at rest (default 0).",
                           "type": "number"
                         },
                         "max": {
+                          "description": "'variable' drive: the value at which the part moves fully (default 1). Must be greater than 'min'.",
                           "type": "number"
                         },
                         "event": {
+                          "description": "'event' drive: the event name a 'play_animation' logic action fires to play this animation. Firing it again restarts it.",
                           "type": "string",
                           "pattern": "^[a-z0-9_]{1,32}$"
                         },
                         "duration_ticks": {
+                          "description": "'event' drive: how long the animation plays after the event, in ticks (default 20).",
                           "type": "integer",
                           "minimum": 1,
                           "maximum": 72000
@@ -1118,9 +1155,11 @@
               ]
             },
             "model": {
+              "description": "The GeckoLib model file, as a full path such as 'mypack:geo/press.geo.json'.",
               "$ref": "#/$defs/identifier"
             },
             "animations": {
+              "description": "The GeckoLib animation file, as a full path such as 'mypack:animations/press.animation.json'.",
               "$ref": "#/$defs/identifier"
             },
             "texture": {
@@ -1128,6 +1167,7 @@
               "$ref": "#/$defs/identifier"
             },
             "states": {
+              "description": "Which animation loops in each operational state, by its name in the animation file, such as {\"running\": \"animation.press.run\"}.",
               "type": "object",
               "propertyNames": {
                 "$ref": "#/$defs/machine_state"
@@ -1138,6 +1178,7 @@
               }
             },
             "events": {
+              "description": "Which animation plays once when a 'play_animation' logic action fires each event, such as {\"slam\": \"animation.press.slam\"}.",
               "type": "object",
               "propertyNames": {
                 "type": "string",
@@ -1149,6 +1190,7 @@
               }
             },
             "fallback": {
+              "description": "What players without GeckoLib see: 'static' (the normal block model) or 'animated_parts'.",
               "enum": [
                 "static",
                 "animated_parts"
@@ -1169,6 +1211,7 @@
             ],
             "properties": {
               "particle": {
+                "description": "The particle to show, such as 'minecraft:smoke'. Only simple particles work; ones that need extra data, like coloured dust, are skipped.",
                 "$ref": "#/$defs/identifier"
               },
               "states": {
@@ -1201,16 +1244,19 @@
                 "maxItems": 3
               },
               "speed": {
+                "description": "How fast the particles fly off (default 0.02).",
                 "type": "number",
                 "minimum": 0,
                 "maximum": 10
               },
               "count": {
+                "description": "How many particles appear each time (default 1).",
                 "type": "integer",
                 "minimum": 1,
                 "maximum": 64
               },
               "interval_ticks": {
+                "description": "How often particles appear, in ticks (default 5).",
                 "type": "integer",
                 "minimum": 1,
                 "maximum": 72000
@@ -1253,6 +1299,7 @@
               "additionalProperties": false
             },
             "events": {
+              "description": "A sound played once on each machine event, such as {\"recipe_completed\": \"mypack:press_done\"}.",
               "type": "object",
               "propertyNames": {
                 "enum": [

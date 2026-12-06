@@ -15,6 +15,7 @@
   ],
   "properties": {
     "previous_ids": {
+      "description": "Former ids of this block. After a rename, copies saved in worlds under an old id, placed or as items, become this block. Keep them while older worlds may still be loaded.",
       "$ref": "common.schema.json#/$defs/previous_ids"
     },
     "display_name": {
@@ -25,24 +26,30 @@
       "$ref": "common.schema.json#/$defs/item_tooltip"
     },
     "rarity": {
+      "description": "Colours the item's name like a vanilla rarity. Use either 'rarity' or 'name_color'.",
       "$ref": "common.schema.json#/$defs/item_rarity"
     },
     "name_color": {
+      "description": "An exact colour for the item's name, as #RRGGBB. Use either 'name_color' or 'rarity'.",
       "$ref": "common.schema.json#/$defs/name_color"
     },
     "kind": {
+      "description": "What the block is: 'casing', a plain block for building multiblock structures, or 'hatch', which lets pipes reach one storage of the multiblock it is part of.",
       "enum": [
         "casing",
         "hatch"
       ]
     },
     "properties": {
+      "description": "How the block behaves in the world: hardness, mining tool, sounds, shape, light and map colour. Casings do not turn, so their shape boxes are used as written.",
       "$ref": "common.schema.json#/$defs/block_properties"
     },
     "hatch": {
+      "description": "Required when 'kind' is 'hatch', and only allowed then: which storage the hatch reaches and how resources cross it.",
       "$ref": "#/$defs/hatch"
     },
     "visual": {
+      "description": "How the block looks: its model or texture, and a different look while its structure is formed. Blocks cannot have 'particles' or 'sounds'.",
       "$ref": "common.schema.json#/$defs/visual"
     }
   },
@@ -68,6 +75,7 @@
   "unevaluatedProperties": false,
   "$defs": {
     "hatch": {
+      "description": "How a hatch connects pipes, hoppers and cables to one storage of its multiblock. It holds nothing itself and works only while the structure is formed.",
       "type": "object",
       "required": [
         "resource_type",
@@ -75,6 +83,7 @@
       ],
       "properties": {
         "resource_type": {
+          "description": "What the hatch moves: 'foundry_apparatus:item', 'foundry_apparatus:fluid', 'foundry_apparatus:energy' or 'foundry_apparatus:xp' (experience moves as a liquid experience fluid).",
           "$ref": "common.schema.json#/$defs/vocabulary_type"
         },
         "storage": {
@@ -82,6 +91,7 @@
           "$ref": "common.schema.json#/$defs/local_name"
         },
         "direction": {
+          "description": "Which way resources may cross: 'in', 'out' or 'both'. They go in only if the hatch and the storage both allow input, and out only if both allow output.",
           "enum": [
             "in",
             "out",
@@ -94,6 +104,7 @@
           "minimum": 1
         },
         "exclusive": {
+          "description": "When true, pipes reach the storage only through hatches: the controller's own faces stop exposing it.",
           "type": "boolean",
           "default": false
         },
