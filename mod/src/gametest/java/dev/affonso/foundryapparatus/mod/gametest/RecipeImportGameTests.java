@@ -206,5 +206,19 @@ public final class RecipeImportGameTests {
             helper.assertTrue(output.count(v -> v.id().toString().equals("minecraft:stick")) == 4, "two stacked planks make four sticks");
         });
     }
-}
 
+    /** Spec 004 T046: without Mekanism its recipe types don't exist, and an import of them says so instead of failing. */
+    @GameTest(template = "empty_3x3x3")
+    public static void anImportOfAnAbsentModsRecipesIsReported(GameTestHelper helper) {
+        if (net.neoforged.fml.ModList.get().isLoaded("mekanism")) {
+            helper.succeed(); // the Mekanism profile checks the adapter instead
+            return;
+        }
+        List<ValidationDiagnostic> diagnostics = RuntimeSnapshotHolder.active().orElseThrow().snapshot().diagnostics().stream()
+                .filter(d -> d.code().equals("FA-RT-061")).toList();
+        helper.assertTrue(diagnostics.stream().anyMatch(d -> d.message().contains("fatest:import_mekanism_crushing") && d.message().contains("not registered")),
+                "Mekanism is absent: " + diagnostics);
+        helper.assertTrue(index().all(Identifier.of("fatest", "import_crusher")).isEmpty(), "and nothing was imported");
+        helper.succeed();
+    }
+}

@@ -31,6 +31,7 @@ public final class MekanismConnector implements FoundryMcExtension {
     @Override
     public void register(McExtensionRegistrar registrar) {
         registrar.bindConnector(MekanismChemicalType.ID, NeoForgeConnectorBindings.forCapability(CHEMICAL, Handler::new));
+        MekanismRecipeImports.register(); // recipe_import of Mekanism's item machines (T046)
     }
 
     /** The chemical storages one face reaches, as Mekanism tanks. */

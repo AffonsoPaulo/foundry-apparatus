@@ -166,4 +166,28 @@ public final class MekanismGameTests {
             helper.succeed();
         });
     }
+
+    /**
+     * Spec 004 T046: a {@code recipe_import} reads Mekanism's crushing and enriching recipes through the adapter: an item
+     * input keeps its item and amount (4 cookies), a tag input stays a tag, and the result keeps its count.
+     */
+    @GameTest(template = "empty_3x3x3")
+    public static void mekanismMachineRecipesCanBeImported(GameTestHelper helper) {
+        var index = dev.affonso.foundryapparatus.mod.registry.RuntimeSnapshotHolder.active().orElseThrow().index();
+        var cookie = index.find(Identifier.of("fatest", "import_mekanism_crushing/mekanism/crushing/biofuel/cookie"))
+                .orElseThrow(() -> new AssertionError("cookie crushing not imported"));
+        var in = cookie.recipe().inputs().get(0);
+        helper.assertTrue(in.resource().orElseThrow().id().equals(Identifier.of("minecraft", "cookie")) && in.amount() == 4,
+                "4 cookies in: " + in);
+        var out = cookie.recipe().outputs().get(0);
+        helper.assertTrue(out.resource().orElseThrow().id().equals(Identifier.of("mekanism", "bio_fuel")) && out.amount() == 3,
+                "3 bio fuel out: " + out);
+        var clay = index.find(Identifier.of("fatest", "import_mekanism_enriching/mekanism/enriching/clay_ball"))
+                .orElseThrow(() -> new AssertionError("clay enriching not imported"));
+        helper.assertTrue(clay.recipe().outputs().get(0).amount() == 4, "4 clay balls out");
+        var charcoal = index.find(Identifier.of("fatest", "import_mekanism_enriching/mekanism/enriching/charcoal"))
+                .orElseThrow(() -> new AssertionError("charcoal enriching not imported"));
+        helper.assertTrue(charcoal.recipe().inputs().get(0).resource().orElseThrow().tag(), "a tag input stays a tag");
+        helper.succeed();
+    }
 }
