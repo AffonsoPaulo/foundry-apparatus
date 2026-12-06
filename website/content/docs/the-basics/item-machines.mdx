@@ -133,7 +133,7 @@ and the same for each state you want:
 
 A state you leave out shows the base look, and so does an idle machine. The state look shows while the machine works in a
 player's inventory; a machine that stops working there (put in a chest, dropped, or out of the hand for an `in_hand`
-machine) goes back to its base look within two seconds. `light_level` has no effect on an item. Your own item model in
+machine) goes back to its base look within two seconds. `states.idle` and `light_level` would do nothing on an item, so they are refused ([`FA-SCH-004`](/docs/errors/fa-sch-004)). Your own item model in
 `assets/<namespace>/models/item/` still wins over the generated one; it can pick the state with the item property
 `foundry_apparatus:status` (`0.25` running, `0.5` paused, `0.75` errored, `0` otherwise).
 
