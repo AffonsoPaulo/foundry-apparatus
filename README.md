@@ -1,152 +1,255 @@
 # Foundry Apparatus
 
-[![Minecraft](https://img.shields.io/badge/Minecraft-1.21.1%20--%2026.3-62B47A?style=flat-square)](https://www.minecraft.net/)
-[![Loaders](https://img.shields.io/badge/Loaders-NeoForge%20%7C%20Fabric%20(Planned)-orange?style=flat-square)](#version--loader-support)
+[![Minecraft](https://img.shields.io/badge/Minecraft-1.21.1-62B47A?style=flat-square)](https://www.minecraft.net/)
+[![Loader](https://img.shields.io/badge/Loader-NeoForge-orange?style=flat-square)](https://neoforged.net/)
 [![License](https://img.shields.io/badge/License-PolyForm%20Shield%201.0.0-blue?style=flat-square)](./LICENSE)
-[![Status](https://img.shields.io/badge/Status-Early%20Development-yellow?style=flat-square)](#roadmap)
+[![Status](https://img.shields.io/badge/Status-pre--1.0-yellow?style=flat-square)](./CHANGELOG.md)
+[![Docs](https://img.shields.io/badge/Docs-foundryapparatus.affonso.dev-5865F2?style=flat-square)](https://foundryapparatus.affonso.dev/docs)
 
-**Foundry Apparatus** is a **data-driven custom machinery and apparatus engine for Minecraft**, designed from the ground up for modpack creators — both programmers and non-programmers.
+**Build your own Minecraft machines with a few JSON files. No Java, no code.**
 
-Define custom **single-block machines**, **multiblock structures** (with or without a dedicated controller), **portable item machines**, auxiliary casings/hatches/tools, custom GUIs, multi-resource recipes, 3D animations, and in-world action/reaction mechanics — all from a single versioned JSON contract that powers manual IDE editing, an offline **Web Editor**, and an **In-Game Visual Editor**.
+Foundry Apparatus is a NeoForge mod for modpack authors. You describe a machine in a small text file (what it
+stores, what it crafts, how its screen looks, how pipes connect to it) and the game turns it into a real block,
+multiblock or item.
 
-> **Project Status:** Early development. The repository is currently laying down the `v1` data contract and multi-version foundation.
-
----
-
-## Why Foundry Apparatus?
-
-Modpack creators today are often forced to choose between simple frameworks with rigid UIs/logic, overly complex tools with steep learning curves, or stitching together multiple separate mods and addons that break across Minecraft updates.
-
-Foundry Apparatus aims to bridge that gap around five core design goals:
-
-1. **Single Source of Truth:** One versioned JSON format + official JSON Schema powers IDE editing (with autocomplete), the Web Editor, and the In-Game Editor — zero divergence.
-2. **Progressive Complexity:** Creating a basic electric furnace takes minimal config or a few clicks from built-in templates; advanced mechanics (typed internal variables, optional free-form Node Graphs, 3D part animations, overclocking/parallelism) stay opt-in.
-3. **Unified Apparatus Model:** Single-block machines, multiblocks, and portable **Item Apparatus** run on the exact same core engine of resources, recipes, variables, GUIs, and world triggers/actions.
-4. **In-World Action & Reaction:** Machines aren't confined to static GUI crafting — they can react to world events, player/tool interactions, items in fluids, redstone, weather, or block changes and trigger real world effects, all surfaced natively in recipe viewers.
-5. **Batteries-Included Compatibility:** First-class optional native integration modules (no fragmented addon ecosystem required) alongside a public API for third-party addons.
+> **Status:** pre-1.0 (version `0.1.0` in development). The pack format may still change between releases; the
+> [Upgrade Guide](https://foundryapparatus.affonso.dev/docs/upgrade-guide) lists what to change in your files.
 
 ---
 
-## Planned Feature Highlights
+## What you can build
 
-### Unified Machine Formats & Auxiliary Content
-- **Single Block:** Custom physical properties, rotation, visual states (`idle`, `running`, `paused`, `errored`), and hybrid per-machine Side Config.
-- **Multiblock:** 3D layer patterns with rotation/mirroring, **dedicated controller** or **controllerless proxy mode** (built purely from vanilla/modded blocks and activated via tool/interaction), holographic layer preview, missing-block highlighting, server-authoritative **auto-builder**, and opt-in **`wall_sharing`**.
-- **Item Apparatus:** Portable machines persisted on the item stack with configurable operating modes (`on_use`, `in_hand`, `in_inventory`, and optional accessory slots).
-- **Auxiliary Blocks & Items:** Declare custom casings, thin-delegate I/O hatches, assembly tools, and upgrades in the same JSON pack — or freely reuse vanilla and modded blocks/items.
+- **Single-block machines** with item, fluid, energy, experience and redstone storages, side configuration,
+  automatic eject and pull, comparator output, redstone control, upgrades and tiers.
+- **Multiblocks**, with a controller or without one, hatches for pipes, a capture wand that writes a structure you
+  built into a machine file, a build guide, an auto-builder and shared walls.
+- **Item machines** that work in the inventory, in the hand or while used.
+- **Recipes** with items, fluids, energy and experience, chances, priorities, per-tick consumption, grid recipes,
+  crafting table recipes and imports of whole recipe types (such as smelting).
+- **Screens** made of slots, gauges, progress arrows, buttons, panels and windows, with themes and colours.
+- **Machine logic**: rules (or node graphs) that react to recipes, clicks, redstone, weather, explosions and more,
+  and change variables, storages, redstone output, light and the world, within the server's limits.
+- **Looks and feel**: per-state models, animated parts, particles and sounds, and optional GeckoLib models.
+- **Upgrades** for speed, efficiency, capacity, bonus chance, overclock and parallel batches.
 
-### Deep Mechanics & Visuals
-- **Multi-Resource Recipes:** Combine items, fluids (`mB`), energy, XP, redstone, and third-party mod resources with chances, continuous/start/end consumption, deterministic priority, upgrades, **overclocking**, and **parallelism**.
-- **Typed Internal Variables:** Declare per-machine `number` (with min/max), `boolean`, and `string`/enum state usable in recipes, actions, GUI gauges/text, and inspection HUDs.
-- **Progressive Action & Reaction Engine:** Structured declarative rules (`When [Trigger] + If [Conditions] → Do [Actions]`) by default, an optional free-form **Node Graph** running on the same event-driven runtime with server TPS/radius/anti-recursion budgets, and an optional KubeJS bridge.
-- **Lightweight 3D Visuals & FPS Protection:** Built-in zero-dependency Blockbench model & part-animation engine, optional skeletal animation extension, particles, audio loops, distance culling, and client quality controls.
-
-### Native Integrations ("Batteries Included")
-All third-party integrations load conditionally as optional soft dependencies with zero hard requirements:
-- **Built-in Native Resources:** Items, Fluids, Energy, Experience (XP), Redstone.
-- **First Wave (`1.21.1` NeoForge):** **Mekanism** (chemicals/gases/slurries/pigments/infuse types), **Ars Nouveau** (Source), **JEI / EMI** (multi-resource recipes, layer-by-layer multiblock previews, and in-world interactions), **Jade** (real-time inspection HUD).
-- **Public Extension API:** Register custom `ResourceTypes`, conditions, triggers, actions, and GUI widgets with automatic validation, recipe viewer, HUD, and editor catalog support.
-- **Future Wave:** Create, PneumaticCraft, Botania, Curios/Trinkets, REI, WTHIT, and KubeJS.
-
-### Dual-Audience Authoring Tools
-- **For Programmers:** Unified `foundry_apparatus/` pack folder, comment-tolerant JSON parsing, official JSON Schemas, deterministic loading with multiplayer fingerprinting, fast `/reload`, and live debug/trace commands.
-- **For Non-Programmers:**
-  - **In-Game Productivity Tools:** Multiblock capture wand, `/foundry export catalog`, and live execution trace.
-  - **Web Editor (`web-editor/`):** 100% static client-side web app (offline-capable, no backend) with templates, 3D multiblock layer painter, drag-and-drop GUI designer, recipe/rule/Node Graph editors, catalog import, and `.zip` / local-folder export.
-  - **In-Game Visual Editor:** Full in-world multiblock editor, GUI designer, and recipe/logic editor writing to the exact same `foundry_apparatus/` format.
+Every problem in a pack file is reported with a code (`FA-SCH-004`, `FA-REF-001`, ...) that has its own page in the
+[Error Codes](https://foundryapparatus.affonso.dev/docs/errors) explaining why it happened and how to fix it.
 
 ---
 
-## Modpack Directory Layout (`foundry_apparatus/`)
+## A first machine
 
-All custom definitions live in a single predictable folder at the modpack root (with optional per-world datapack overrides for reloadable definitions):
+Two files make a working Iron Smelter with its own screen. This is the machine:
 
-```text
-foundry_apparatus/
-├── machines/    # Single-block, multiblock, and item apparatus definitions
-├── blocks/      # Optional custom casings and I/O hatches
-├── items/       # Optional assembly tools and upgrades
-├── recipes/     # Machine processing recipes and acquisition crafting recipes
-├── guis/        # Declarative custom menu/GUI layouts
-├── logic/       # Optional reusable action/reaction rules and Node Graphs
-└── assets/      # Custom textures, Blockbench models, animations, and translations
+```json
+{
+  "schema_version": 1,
+  "id": "mypack:iron_smelter",
+  "display_name": "Iron Smelter",
+  "carrier": {
+    "type": "single_block"
+  },
+  "storages": [
+    {
+      "id": "input",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "in"
+    },
+    {
+      "id": "output",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "out"
+    }
+  ],
+  "gui": {
+    "width": 176,
+    "height": 166,
+    "widgets": [
+      {
+        "id": "input",
+        "type": "foundry_apparatus:item_slot",
+        "x": 55,
+        "y": 34,
+        "width": 18,
+        "height": 18,
+        "target_binding": "input"
+      },
+      {
+        "id": "progress",
+        "type": "foundry_apparatus:progress_bar",
+        "x": 79,
+        "y": 35,
+        "width": 24,
+        "height": 16
+      },
+      {
+        "id": "output",
+        "type": "foundry_apparatus:item_slot",
+        "x": 115,
+        "y": 34,
+        "width": 18,
+        "height": 18,
+        "target_binding": "output"
+      },
+      {
+        "id": "inventory",
+        "type": "foundry_apparatus:player_inventory",
+        "x": 7,
+        "y": 83,
+        "width": 162,
+        "height": 76
+      }
+    ]
+  }
+}
 ```
 
----
+Saved as `foundry_apparatus/machines/iron_smelter.json`. And this is its recipe, saved as
+`foundry_apparatus/recipes/smelt_iron.json`:
 
-## Version & Loader Support
-
-| Target | Loader | Status |
-| :--- | :--- | :--- |
-| **Minecraft 1.21.1** | NeoForge | Anchor target (in progress) |
-| **Minecraft 26.1 – 26.3** | NeoForge | Planned (Phase 5, multi-version build) |
-| **Minecraft 1.21.1 & 26.1 – 26.3** | Fabric | Planned (Phase 6, shared loader-agnostic core) |
-
----
-
-## Repository Structure
-
-```text
-foundry-apparatus/
-├── schemas/       # Official versioned JSON Schemas (v1) & reference examples
-├── mod/           # Java mod source (loader-agnostic common core + multi-version platform adapters)
-├── web-editor/    # Static client-side Web Editor sharing schemas/ directly
-├── LICENSE        # PolyForm Shield License 1.0.0
-└── README.md
+```json
+{
+  "schema_version": 1,
+  "id": "mypack:smelt_iron",
+  "type": "foundry_apparatus:machine_recipe",
+  "machines": [
+    "mypack:iron_smelter"
+  ],
+  "duration": 100,
+  "inputs": [
+    {
+      "type": "item",
+      "id": "minecraft:raw_iron",
+      "amount": 1
+    }
+  ],
+  "outputs": [
+    {
+      "type": "item",
+      "id": "minecraft:iron_ingot",
+      "amount": 1
+    }
+  ]
+}
 ```
 
-*(Subdirectories `schemas/`, `mod/`, and `web-editor/` are introduced progressively as each roadmap phase is implemented.)*
+Start the game, find the Iron Smelter in the Foundry Apparatus creative tab, and 1 raw iron becomes 1 iron ingot
+every 5 seconds. The full walkthrough is in
+[Your First Machine](https://foundryapparatus.affonso.dev/docs/getting-started/your-first-machine).
 
 ---
 
-## Building & Validating a Pack
+## Documentation
 
-Requirements: any JDK 17+ on the `PATH`. Gradle runs on Java 25 and compiles with Java 21; both are downloaded automatically when missing.
+Everything lives at **[foundryapparatus.affonso.dev/docs](https://foundryapparatus.affonso.dev/docs)**:
+
+| Section | What it covers |
+| :--- | :--- |
+| [Getting Started](https://foundryapparatus.affonso.dev/docs/getting-started/installation) | Installation, your first machine, the pack folder |
+| [The Basics](https://foundryapparatus.affonso.dev/docs/the-basics/machines) | Machines, multiblocks, item machines, storages, recipes, screens, sides, machine logic |
+| [Digging Deeper](https://foundryapparatus.affonso.dev/docs/digging-deeper/customization) | Panels and buttons, styles and themes, commands, configuration, extending Foundry |
+| [Integrations](https://foundryapparatus.affonso.dev/docs/integrations/jei) | JEI, EMI, Jade, KubeJS, CraftTweaker, Mekanism, Ars Nouveau |
+| [Reference](https://foundryapparatus.affonso.dev/docs/reference/machine-schema) | Every field of every file, generated from the official JSON Schemas |
+| [Error Codes](https://foundryapparatus.affonso.dev/docs/errors) | Every diagnostic, with wrong and fixed examples |
+
+The JSON Schemas are published at `https://foundryapparatus.affonso.dev/schemas/v1/`. Point a file's optional
+`"$schema"` field at one (for example `https://foundryapparatus.affonso.dev/schemas/v1/machine.schema.json`) and
+editors such as VS Code check it and show help as you type; the game ignores the field.
+
+---
+
+## Integrations
+
+All integrations are optional: Foundry Apparatus needs no other mod, and each one turns on when its mod is installed.
+`/foundry integrations` shows which are active.
+
+| Mod | What it adds |
+| :--- | :--- |
+| [JEI](https://foundryapparatus.affonso.dev/docs/integrations/jei) | A recipe category per machine, the machine as catalyst, and a "+" button that fills the open machine |
+| [EMI](https://foundryapparatus.affonso.dev/docs/integrations/emi) | The same categories, with the machine as workstation and the same "+" button |
+| [Jade](https://foundryapparatus.affonso.dev/docs/integrations/jade) | Machine state, progress, why it stopped, and variables you mark `hud_visible` |
+| [KubeJS](https://foundryapparatus.affonso.dev/docs/integrations/kubejs) | Add, override and remove machine recipes from scripts |
+| [CraftTweaker](https://foundryapparatus.affonso.dev/docs/integrations/crafttweaker) | Add and remove machine recipes from scripts |
+| [Mekanism](https://foundryapparatus.affonso.dev/docs/integrations/mekanism) | Chemical storages that Mekanism tubes fill and drain, and chemicals in recipes |
+| [Ars Nouveau](https://foundryapparatus.affonso.dev/docs/integrations/ars-nouveau) | Source storages fed by jars and relays, and Source in recipes |
+| GeckoLib | Animated models for single-block machines (client only) |
+
+The One Probe also shows what is inside a machine (items, fluids, energy), with nothing to configure.
+
+---
+
+## Installation
+
+**You need:** Minecraft 1.21.1 with NeoForge 21.1 or newer.
+
+1. Put the Foundry Apparatus jar in your instance's `mods` folder.
+2. Create a `foundry_apparatus` folder next to `mods`, with `machines` and `recipes` folders inside.
+3. Add your files and start the game. Recipe changes only need `/reload`; new machines need a restart.
+
+On a server, the server and every player need the mod and the same `foundry_apparatus` folder; ship it inside your
+modpack. Details: [Installation](https://foundryapparatus.affonso.dev/docs/getting-started/installation).
+
+No release is published yet: until then, build the jar from source (see [For developers](#for-developers)).
+Downloads on **Modrinth** and **CurseForge** are coming soon.
+
+---
+
+## For developers
+
+Requirements: any JDK 17+ on the `PATH`. Gradle runs on Java 25 and compiles with Java 21; both are downloaded
+automatically when missing.
 
 ```bash
 cd mod
-./gradlew :core:test                      # unit, schema-contract and diagnostics-corpus tests
-./gradlew ":1.21.1-neoforge:build"        # mod jar for Minecraft 1.21.1 (NeoForge)
+./gradlew build                                   # build everything
+./gradlew :core:test                              # unit, schema-contract and diagnostics-corpus tests
+./gradlew ":1.21.1-neoforge:build"                # mod jar for Minecraft 1.21.1 (NeoForge)
+./gradlew ":1.21.1-neoforge:runGameTestServer"    # in-game GameTests (exit code is non-zero on failure)
 
-# Validate a foundry_apparatus/ folder offline (exit code 0 = no errors, 1 = errors, 2 = usage/IO error)
+# GameTests with optional mods loaded: mekanism, ars_nouveau, kubejs, crafttweaker
+./gradlew ":1.21.1-neoforge:runGameTestServer" -Pfoundry.gametest.mods=mekanism
+
+# Validate a pack folder offline (exit code 0 = no errors, 1 = errors, 2 = usage/IO error)
 ./gradlew :core:validatePack --pack ../schemas/v1/examples/foundry_apparatus --format text
-
-# Stop earlier for faster feedback: syntax, schema, references, assets or full (default)
-./gradlew :core:validatePack --pack ../schemas/v1/examples/foundry_apparatus --format text --level syntax
 ```
 
-By default the validator also uses the bundled catalog of the game version (`schemas/v1/catalogs/vanilla-1.21.1.json`): typos in `minecraft:` ids, tags, data component types and references to vanilla models, textures and sounds are caught without the game, while ids and assets of other namespaces are left alone (`--no-vanilla-catalog` turns it off; maintainers regenerate the file with `./gradlew ":1.21.1-neoforge:generateVanillaCatalog"`).
+The offline validator can also check ids from the other mods of a modpack: export a catalog in game with
+`/foundry export` and pass it with `--catalog <path>`. See [Commands](https://foundryapparatus.affonso.dev/docs/digging-deeper/commands).
 
-To also check the ids and assets of the other mods of a modpack without the game, export a catalog from your installation with `/foundry export` (aliases `/fa`, `/apparatus`, `/foundryapparatus`; it writes `foundry_apparatus/exports/pack-catalog-<target>.json`; run it in singleplayer to include every model, texture and sound). `/foundry export <blocks|items|fluids|tags|components|mods|assets> [mod]` writes a smaller reference list, for example the items of one mod and pass it to the validator:
+**Addons.** Mods can add their own resource types, conditions and actions through the public extension API v1
+(`dev.affonso.foundryapparatus.api.v1`), discovered through `META-INF/services`. The API is still taking shape before
+1.0. See [Extending Foundry](https://foundryapparatus.affonso.dev/docs/digging-deeper/extending-foundry).
 
-```bash
-./gradlew :core:validatePack --pack <your pack folder> --format text --catalog <path>/pack-catalog-1.21.1-neoforge.json
+### Repository layout
+
+```text
+foundry-apparatus/
+├── mod/        # The mod: loader-independent core (core/) and the NeoForge target (Stonecutter)
+├── schemas/    # Official JSON Schemas (v1), diagnostics catalog, vanilla catalog and the example pack
+├── website/    # Documentation portal (Fumadocs / Next.js)
+└── tools/      # Helper scripts
 ```
 
-Validation levels are cumulative: `syntax` (JSON/JSONC, file layout and names), `schema` (fields, types, identifiers), `references` (links between pack files), `assets` (models, textures, blockstates, animations, languages, sounds) and `full`. Every report states its level and what it did not check. The game always validates at `full` and then checks game ids, tags and data components; assets of Minecraft or other mods can only be checked by the game client, which logs any block or item that renders with a missing model or texture.
+The official example pack, with machines like an electric furnace, a fluid mixer, a blast furnace multiblock, a
+pocket furnace and a storm altar, is in [`schemas/v1/examples/foundry_apparatus`](./schemas/v1/examples/foundry_apparatus).
 
-Inside `foundry_apparatus/`, each category folder (`machines/`, `blocks/`, `items/`, `recipes/`, `guis/`, `logic/`, `assets/`) may contain any number of nested subfolders, e.g. `recipes/applied/press_quartz.json`.
+### Planned
 
----
-
-## Roadmap
-
-- **Phase 0 — Data Contract `v1` & Unified Loader:** Official JSON Schemas, reference examples, multi-level validator, deterministic `foundry_apparatus/` loader, and multi-version repository foundation.
-- **Phase 1 — Unified Runtime MVP (`1.21.1` NeoForge):** Single-block, multiblock (controller & controllerless proxy), and Item Apparatus runtime, native base resources, custom GUIs, auxiliary blocks/items, capture wand, and `/foundry export catalog`.
-- **Phase 2 — Action/Reaction, Variables, QoL & 3D Visuals:** Typed variables, event-driven rules + optional Node Graph runtime, holographic preview, missing-block highlighting, auto-builder, `wall_sharing`, upgrades/overclocking/parallelism, and lightweight 3D animations/VFX.
-- **Phase 3 — First-Wave Native Integrations & Public API:** Mekanism, Ars Nouveau, JEI, EMI, Jade, and versioned Public Extension API.
-- **Phase 4 — Web Editor (`web-editor/`):** Offline client-side visual studio sharing `schemas/` and `/foundry export catalog`.
-- **Phase 5 — Multi-Version Expansion (`26.1` – `26.3`):** Full NeoForge parity and pack portability across `1.21.1` and `26.1`–`26.3`.
-- **Phase 6 — In-Game Visual Editor & Fabric Port:** Complete in-game visual editor and full Fabric port with ecosystem integrations.
+- Item machines working from Curios or Trinkets slots, once those integrations exist.
+- Addon triggers and GUI widgets: accepted and validated today, but nothing runs them yet.
+- The recipe viewer "+" button for grid recipes and item machines.
 
 ---
 
 ## License
 
-Foundry Apparatus is licensed under the source-available [**PolyForm Shield License 1.0.0**](./LICENSE) ([polyformproject.org/licenses/shield/1.0.0](https://polyformproject.org/licenses/shield/1.0.0)).
+Foundry Apparatus is source-available under the [**PolyForm Shield License 1.0.0**](./LICENSE).
 
-**In plain terms:**
-- **Allowed:** Using the mod in personal or monetized modpacks (CurseForge, Modrinth, etc.), running servers, creating videos/streams, reading/studying the source code, submitting contributions, and building compatible addons.
-- **Not allowed:** Using this software or its source code to create or distribute a competing product or service (even free of charge).
+- **Allowed:** using the mod in personal or monetized modpacks, running servers, making videos and streams, reading
+  and studying the source, contributing, and building compatible addons.
+- **Not allowed:** using this software or its source to make or distribute a competing product or service (even for
+  free).
 
-See [LICENSE](./LICENSE) for the full legal terms.
+See [LICENSE](./LICENSE) for the full terms. Changes are listed in the [CHANGELOG](./CHANGELOG.md).
