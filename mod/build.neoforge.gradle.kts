@@ -1,5 +1,6 @@
 plugins {
     alias(libs.plugins.moddevgradle)
+    `maven-publish`
 }
 
 // :core (pure Java, zero dependencies) is part of the mod: its classes are packaged in the mod jar and its source
@@ -269,5 +270,81 @@ tasks {
 
     named<Jar>("jar") {
         from(coreMain.output)
+    }
+}
+
+// ----------------------------------------------------------------------------------------------
+// Public API v1, Minecraft-facing part (spec 004 T026a): one jar per target, versioned with the mod.
+// It needs the declarative jar (:core apiJar) at compile time; the mod jar carries both at runtime.
+// ----------------------------------------------------------------------------------------------
+val apiMcPackages = listOf("dev/affonso/foundryapparatus/api/v1/mc/**")
+val apiMcBaseName = "foundry-apparatus-api-v1-mc"
+val apiMcVersion = "${sc.properties["mod.version"]}+mc${sc.current.version}"
+
+val apiMcJar = tasks.register<Jar>("apiMcJar") {
+    group = "api"
+    description = "Packages the Minecraft-facing public API v1 for this target."
+    archiveBaseName = apiMcBaseName
+    archiveVersion = apiMcVersion
+    from(sourceSets.main.get().output.classesDirs) { include(apiMcPackages) } // the license comes with every Jar
+}
+
+val apiMcSourcesJar = tasks.register<Jar>("apiMcSourcesJar") {
+    group = "api"
+    archiveBaseName = apiMcBaseName
+    archiveVersion = apiMcVersion
+    archiveClassifier = "sources"
+    from(sourceSets.main.get().allJava) { include(apiMcPackages) }
+}
+
+val apiMcJavadoc = tasks.register<Javadoc>("apiMcJavadoc") {
+    group = "api"
+    description = "Javadoc of the Minecraft-facing API v1; broken references and malformed comments fail the build."
+    source = sourceSets.main.get().allJava.matching { include(apiMcPackages) }
+    classpath = sourceSets.main.get().compileClasspath + sourceSets.main.get().output
+    setDestinationDir(layout.buildDirectory.dir("docs/api-mc-javadoc").get().asFile)
+    (options as StandardJavadocDocletOptions).apply {
+        encoding = "UTF-8"
+        addStringOption("Xdoclint:all,-missing", "-quiet")
+        addBooleanOption("Werror", true)
+    }
+}
+
+val apiMcJavadocJar = tasks.register<Jar>("apiMcJavadocJar") {
+    group = "api"
+    archiveBaseName = apiMcBaseName
+    archiveVersion = apiMcVersion
+    archiveClassifier = "javadoc"
+    from(apiMcJavadoc)
+}
+
+publishing {
+    publications {
+        register<MavenPublication>("apiV1Mc") {
+            groupId = "dev.affonso.foundryapparatus"
+            artifactId = apiMcBaseName
+            version = apiMcVersion
+            artifact(apiMcJar)
+            artifact(apiMcSourcesJar)
+            artifact(apiMcJavadocJar)
+            val modVersion = sc.properties["mod.version"].toString() // captured as a string: configuration-cache safe
+            pom.withXml {
+                // the declarative jar, same mod version
+                val dep = asNode().appendNode("dependencies").appendNode("dependency")
+                dep.appendNode("groupId", "dev.affonso.foundryapparatus")
+                dep.appendNode("artifactId", "foundry-apparatus-api-v1")
+                dep.appendNode("version", modVersion)
+                dep.appendNode("scope", "compile")
+            }
+        }
+    }
+    repositories {
+        // Same open point as the declarative jar (research.md §10): a property, else a local folder.
+        val url = providers.gradleProperty("foundry.api.repoUrl").orNull
+        maven {
+            name = "apiRepo"
+            setUrl(url ?: rootProject.layout.projectDirectory.dir("core/build/api-repo").asFile.toURI().toString())
+            if (url != null) credentials(PasswordCredentials::class)
+        }
     }
 }

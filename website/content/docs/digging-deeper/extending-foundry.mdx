@@ -25,6 +25,41 @@ From one extension class, your mod can register:
 
 Everything you register must use your mod's namespace: a mod with id `mymod` registers `mymod:...` only.
 
+## Getting the API
+
+The API comes in two jars, both versioned with the mod (API `0.1.0` goes with Foundry `0.1.0`):
+
+| Jar | What it holds | Minecraft classes |
+|---|---|---|
+| `foundry-apparatus-api-v1-<version>.jar` | the declarative part: `FoundryExtension`, the registrar, resource types, conditions and actions | none |
+| `foundry-apparatus-api-v1-mc-<version>+mc1.21.1.jar` | how your types look and connect to other mods' pipes | yes, one jar per Minecraft version |
+
+Each one comes with a `-sources` and a `-javadoc` jar. Until they're published to a Maven repository, take them from the
+GitHub release, put them in a `libs/` folder of your mod, and compile against them only. The Foundry mod jar already
+contains both, so don't ship them with your mod:
+
+```kotlin title="build.gradle.kts"
+dependencies {
+    compileOnly(files("libs/foundry-apparatus-api-v1-0.1.0.jar"))
+    compileOnly(files("libs/foundry-apparatus-api-v1-mc-0.1.0+mc1.21.1.jar"))
+}
+```
+
+To build them yourself from the repository, run `./gradlew :core:apiJar ":1.21.1-neoforge:apiMcJar"` in the `mod`
+folder; they land in `core/build/libs` and `versions/1.21.1-neoforge/build/libs`.
+
+### When the API changes
+
+- Something that will go away is marked `@Deprecated(since = "<version>")`, and its Javadoc names what to use instead.
+  It keeps working until API version 2, which only comes with the next major version of the mod.
+- If your mod still calls it, the startup report shows [`FA-API-008`](/docs/errors/fa-api-008) once for your mod, with
+  the replacement.
+- Every change to Foundry is checked against the declarative API jar of the latest release, so a release can't remove
+  or change what your compiled mod calls there by accident. (The `-mc` jar isn't checked this way yet.)
+
+Before Foundry 1.0 the API may still change between versions; the [Upgrade Guide](/docs/upgrade-guide) lists what to
+update.
+
 ## Writing the extension
 
 Make a class that implements `FoundryExtension`, with a public constructor that takes no arguments:
