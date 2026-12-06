@@ -7,6 +7,9 @@ before 1.0.0, any release may change the pack format without a migration.
 
 ### Added
 
+- **Jade on every block of a multiblock.** Casings, hatches and every other block of a formed multiblock now show
+  their machine in Jade, and a block that several wall-sharing multiblocks own lists them (`Shared by: ...`, up to 4;
+  `inspection.shared_walls` turns it off). Jade only gets a machine's details for a block the player can see.
 - **Choose what Jade shows per machine.** A machine's `inspection` takes a ready profile (`full`, the default,
   `compact`, `minimal`, `hidden`) or an object that turns the state, reason and progress lines on or off, picks the
   storages and variables to list (in place of Jade's own item, fluid and energy lines) and adds up to 4 lines of your

@@ -213,6 +213,16 @@ class StorageAutomationTest {
         assertEquals(2, advanced.lines().size());
         assertEquals(List.of("heat"), advanced.lines().get(0).with());
 
+        var walls = validator.machine(json(base.formatted("{\"shared_walls\":false}").replace("{\"type\":\"single_block\"}",
+                "{\"type\":\"multiblock\",\"mode\":\"controller\",\"pattern\":{\"layers\":[[\"CK\"]]},\"key\":{\"C\":{\"block\":\"minecraft:iron_block\"},"
+                + "\"K\":{\"controller\":true}},\"controller_properties\":{\"hardness\":3},\"allowed_rotations\":[\"horizontal\"],"
+                + "\"wall_sharing\":true}")), "machines/i.json").orElseThrow(() -> new AssertionError(codes() + " " + ctx.out().diagnostics())).definition().inspection();
+        assertTrue(codes().isEmpty(), codes().toString());
+        assertFalse(walls.sharedWalls(), "shared_walls is read");
+        validator.machine(json(base.formatted("{\"shared_walls\":false}")), "machines/i.json");
+        validator.machine(json(base.formatted("\"compact\"").replace("\"single_block\"", "\"item\",\"operation_modes\":[\"in_inventory\"]")),
+                "machines/i.json");
+        assertEquals(List.of("/inspection", "/inspection"), pointers("FA-SCH-004"), "no effect: shared walls on a single block, inspection on an item machine");
         validator.machine(json(base.formatted("\"loud\"")), "machines/i.json");
         validator.machine(json(base.formatted("{\"storages\":[\"nope\"]}")), "machines/i.json");
         validator.machine(json(base.formatted("{\"lines\":[{\"text\":\"a\",\"translate\":\"b\"}]}")), "machines/i.json");
@@ -221,8 +231,8 @@ class StorageAutomationTest {
                 "machines/i.json");
         validator.machine(json(base.formatted("{\"variables\":[\"heat\",\"heat\",\"heat\",\"heat\",\"heat\",\"heat\",\"heat\",\"heat\",\"heat\"]}")),
                 "machines/i.json");
-        assertEquals(List.of("/inspection", "/inspection/storages", "/inspection/lines/0/translate", "/inspection/lines/0/with",
-                "/inspection/lines", "/inspection/variables"), pointers("FA-SCH-004"));
+        assertEquals(List.of("/inspection", "/inspection", "/inspection", "/inspection/storages", "/inspection/lines/0/translate",
+                "/inspection/lines/0/with", "/inspection/lines", "/inspection/variables"), pointers("FA-SCH-004"));
     }
 
     @Test

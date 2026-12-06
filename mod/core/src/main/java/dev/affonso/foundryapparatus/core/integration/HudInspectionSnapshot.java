@@ -24,11 +24,20 @@ import java.util.Optional;
  * @param parts which of the state, reason and progress lines to draw, and whether the storages above replace the HUD
  *     mod's own item, fluid and energy lines (the machine's {@code inspection})
  * @param lines the author's extra lines, at most 4
+ * @param sharedWith on a block several wall-sharing multiblocks own: those machines, at most
+ *     {@link HudSnapshotBuilder#MAX_WALL_OWNERS}; empty otherwise
  */
 public record HudInspectionSnapshot(Identifier apparatusId, boolean formed, String state, String reasonCode, int progressTicks,
-        int totalDurationTicks, List<Resource> storages, List<Variable> variables, Parts parts, List<Line> lines) {
+        int totalDurationTicks, List<Resource> storages, List<Variable> variables, Parts parts, List<Line> lines,
+        List<Identifier> sharedWith) {
 
-    private static final int VERSION = 2;
+    private static final int VERSION = 3;
+
+    /** Not on a shared wall. */
+    public HudInspectionSnapshot(Identifier apparatusId, boolean formed, String state, String reasonCode, int progressTicks,
+            int totalDurationTicks, List<Resource> storages, List<Variable> variables, Parts parts, List<Line> lines) {
+        this(apparatusId, formed, state, reasonCode, progressTicks, totalDurationTicks, storages, variables, parts, lines, List.of());
+    }
 
     /** Without inspection rules: every part, no extra line. */
     public HudInspectionSnapshot(Identifier apparatusId, boolean formed, String state, String reasonCode, int progressTicks,
@@ -38,19 +47,31 @@ public record HudInspectionSnapshot(Identifier apparatusId, boolean formed, Stri
 
     /** The same snapshot with other parts. */
     public HudInspectionSnapshot withParts(Parts other) {
-        return new HudInspectionSnapshot(apparatusId, formed, state, reasonCode, progressTicks, totalDurationTicks, storages, variables, other, lines);
+        return new HudInspectionSnapshot(apparatusId, formed, state, reasonCode, progressTicks, totalDurationTicks, storages, variables, other, lines,
+                sharedWith);
+    }
+
+    /** The same snapshot on a shared wall: these machines own the block (kept to the first few). */
+    public HudInspectionSnapshot withSharedWith(List<Identifier> owners) {
+        return new HudInspectionSnapshot(apparatusId, formed, state, reasonCode, progressTicks, totalDurationTicks, storages, variables, parts, lines,
+                owners.subList(0, Math.min(owners.size(), HudSnapshotBuilder.MAX_WALL_OWNERS)));
     }
 
     /** Which built-in lines show. */
-    public record Parts(boolean state, boolean reason, boolean progress, boolean replaceHostStorages) {
-        public static final Parts ALL = new Parts(true, true, true, false);
+    public record Parts(boolean state, boolean reason, boolean progress, boolean replaceHostStorages, boolean sharedWalls) {
+        public static final Parts ALL = new Parts(true, true, true, false, true);
+
+        /** Shared walls listed. */
+        public Parts(boolean state, boolean reason, boolean progress, boolean replaceHostStorages) {
+            this(state, reason, progress, replaceHostStorages, true);
+        }
 
         int bits() {
-            return (state ? 1 : 0) | (reason ? 2 : 0) | (progress ? 4 : 0) | (replaceHostStorages ? 8 : 0);
+            return (state ? 1 : 0) | (reason ? 2 : 0) | (progress ? 4 : 0) | (replaceHostStorages ? 8 : 0) | (sharedWalls ? 16 : 0);
         }
 
         static Parts of(int bits) {
-            return new Parts((bits & 1) != 0, (bits & 2) != 0, (bits & 4) != 0, (bits & 8) != 0);
+            return new Parts((bits & 1) != 0, (bits & 2) != 0, (bits & 4) != 0, (bits & 8) != 0, (bits & 16) != 0);
         }
     }
 
@@ -70,6 +91,7 @@ public record HudInspectionSnapshot(Identifier apparatusId, boolean formed, Stri
         variables = List.copyOf(variables);
         Objects.requireNonNull(parts, "parts");
         lines = List.copyOf(lines);
+        sharedWith = List.copyOf(sharedWith);
     }
 
     /** One storage: its type, what it holds (fluid, chemical…) when it holds one kind, and how much of how much. */
@@ -124,6 +146,10 @@ public record HudInspectionSnapshot(Identifier apparatusId, boolean formed, Stri
                     out.writeUTF(a);
                 }
             }
+            out.writeByte(sharedWith.size());
+            for (Identifier owner : sharedWith) {
+                out.writeUTF(owner.toString());
+            }
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
@@ -169,7 +195,12 @@ public record HudInspectionSnapshot(Identifier apparatusId, boolean formed, Stri
                 }
                 lines.add(new Line(translate, text, args));
             }
-            return Optional.of(new HudInspectionSnapshot(id, formed, state, reason, progress, total, storages, variables, parts, lines));
+            int ownerCount = Math.min(in.readUnsignedByte(), HudSnapshotBuilder.MAX_WALL_OWNERS);
+            List<Identifier> owners = new ArrayList<>();
+            for (int i = 0; i < ownerCount; i++) {
+                owners.add(Identifier.parse(in.readUTF()));
+            }
+            return Optional.of(new HudInspectionSnapshot(id, formed, state, reason, progress, total, storages, variables, parts, lines, owners));
         } catch (IOException | RuntimeException e) {
             return Optional.empty();
         }

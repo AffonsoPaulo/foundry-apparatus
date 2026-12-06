@@ -21,9 +21,16 @@ Under the machine's name:
   `storage: amount / capacity`.
 - **Your variables**, the ones you mark `hud_visible` (see below).
 
-**Multiblocks.** Looking at any block of a multiblock without a controller shows the whole machine, with all of its
-storages, since there is no machine block for Jade to read. A controller multiblock answers from its controller
-block.
+**Multiblocks.** Looking at any block of a formed multiblock shows its machine: the controller, a casing, a hatch, or
+any block of a multiblock without a controller. A hatch works like the machine's own block: Jade shows what the hatch
+exposes, and Foundry adds only what Jade can't read. On every other block (casings, the blocks of a multiblock without
+a controller), Jade has nothing to read, so Foundry lists all of the machine's storages.
+
+**Shared walls.** A block that two or more [wall-sharing](/docs/the-basics/multiblocks#sharing-walls) multiblocks own also shows
+which machines share it: `Shared by: Blast Furnace, Coke Oven` (up to 4 names; `Coke Oven ×2` when the same machine
+appears twice). The rest of the box describes one of them.
+
+Jade only gets this for a block the player can see: a machine behind a wall shows nothing more than its name.
 
 ## Showing a variable
 
@@ -71,7 +78,7 @@ Everything above shows by default. To show less, or something of your own, add `
 | `hidden` | only the block's name and mod |
 
 With `compact`, `minimal` and `hidden`, Jade's own item, fluid and energy lines are hidden too, on the machine's own
-block. Hatches are blocks of their own: Jade still shows what a hatch holds.
+block and on its hatches.
 
 For full control, write an object instead. Every field is optional, and anything you leave out keeps its default:
 
@@ -104,11 +111,13 @@ For full control, write an object instead. Every field is optional, and anything
 - **`state`, `reason`, `progress`:** turn each built-in line on or off. With `state` off and `progress` on, Jade shows
   `Progress: 45%` on its own.
 - **`storages`:** `true` keeps the default, `false` shows none, and a list shows exactly those storages, in that order.
-  On the machine's own block, a list takes the place of Jade's own item, fluid and energy lines, so the machine shows
-  one consistent list. On the blocks of a multiblock without a controller, Jade's own lines stay: they show that
+  On the machine's own block and its hatches, a list takes the place of Jade's own item, fluid and energy lines, so the
+  machine shows one consistent list. On the blocks of a multiblock without a controller, Jade's own lines stay: they show that
   block's own contents (a barrel's inventory), not the machine's.
 - **`variables`:** `true` shows every `hud_visible` variable, `false` none, and a list those variables, in that order,
   even ones without `hud_visible`.
+- **`shared_walls`:** `true` (the default) names the machines that share a wall block, `false` leaves that line out.
+  It is off in the `compact`, `minimal` and `hidden` profiles.
 - **`lines`:** up to 4 extra lines. A `text` line shows as written. A `translate` line looks up the key in your
   language file (`assets/<namespace>/lang/en_us.json`, see [what goes where](/docs/getting-started/the-pack-folder#what-goes-where)) and fills each `%s` with the current value of the variables in
   `with`, in order:

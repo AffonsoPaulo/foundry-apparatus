@@ -164,6 +164,13 @@ public final class ApparatusValidator {
         ProcessingRules processing = processing(r);
         InteractionRules interaction = interaction(r, carrier);
         dev.affonso.foundryapparatus.core.model.InspectionRules inspection = inspection(r, storages, variables);
+        if (r.has("inspection") && carrier.isPresent() && carrier.get() instanceof ItemCarrier) {
+            r.domain("inspection", "'inspection'", "an item machine is never placed, so Jade never shows it: 'inspection' has no effect");
+        }
+        if (r.raw("inspection").filter(v -> v instanceof JsonObject o && o.members().containsKey("shared_walls")).isPresent() && carrier.isPresent()
+                && !(carrier.get() instanceof CarrierDefinition.MultiblockCarrier mb && mb.wallSharing())) {
+            r.domain("inspection", "'shared_walls'", "only a multiblock with 'wall_sharing' has shared walls: 'shared_walls' has no effect");
+        }
         if (carrier.isPresent() && !processing.redstone().equals(ProcessingRules.RedstoneControl.DEFAULT)
                 && (carrier.get() instanceof ItemCarrier || carrier.get() instanceof CarrierDefinition.MultiblockCarrier mb
                         && mb.mode() == CarrierDefinition.FormationMode.CONTROLLERLESS)) {
@@ -230,7 +237,7 @@ public final class ApparatusValidator {
         if (object.isEmpty()) {
             return dev.affonso.foundryapparatus.core.model.InspectionRules.FULL;
         }
-        ObjectReader in = r.child(object.get()).allow("state", "reason", "progress", "storages", "variables", "lines");
+        ObjectReader in = r.child(object.get()).allow("state", "reason", "progress", "storages", "variables", "lines", "shared_walls");
         java.util.Set<String> storageIds = new java.util.HashSet<>();
         storages.forEach(s -> storageIds.add(s.id()));
         java.util.Set<String> variableNames = new java.util.HashSet<>();
@@ -276,7 +283,7 @@ public final class ApparatusValidator {
                     with.stream().filter(variableNames::contains).limit(dev.affonso.foundryapparatus.core.model.InspectionRules.MAX_LINE_ARGS).toList()));
         }
         var rules = new dev.affonso.foundryapparatus.core.model.InspectionRules(in.bool("state", true), in.bool("reason", true),
-                in.bool("progress", true), shownStorages, shownVariables, lines);
+                in.bool("progress", true), shownStorages, shownVariables, lines, in.bool("shared_walls", true));
         in.finish();
         return rules;
     }
