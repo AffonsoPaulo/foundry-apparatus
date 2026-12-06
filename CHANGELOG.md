@@ -7,6 +7,9 @@ before 1.0.0, any release may change the pack format without a migration.
 
 ### Added
 
+- **Foundry Apparatus as the creator mod of pack items.** Pack blocks, items and item machines report
+  `foundry_apparatus` as their creator mod, so JEI shows **Foundry Apparatus** as their mod instead of the pack's
+  namespace (unless the pack is named with attribution turned off). EMI has no such hook and still shows the namespace.
 - **API jars for addon developers.** The public API v1 ships as `foundry-apparatus-api-v1` (declarative, no Minecraft
   classes) and `foundry-apparatus-api-v1-mc` (one per Minecraft version), each with sources and Javadoc, versioned with
   the mod and attached to each release. The repository to publish them to is a property (`foundry.api.repoUrl`).
