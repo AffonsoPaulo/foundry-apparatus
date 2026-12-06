@@ -70,13 +70,18 @@ enum FoundryJadeClientProvider implements IBlockComponentProvider {
             tooltip.add(Component.translatable("foundry_apparatus.hud.variable", v.name(), v.value()));
         }
         if (!s.sharedWith().isEmpty()) {
+            // the same machine twice reads "Shared Press ×2", in first-seen order
+            java.util.Map<dev.affonso.foundryapparatus.core.api.Identifier, Integer> counts = new java.util.LinkedHashMap<>();
+            s.sharedWith().forEach(id -> counts.merge(id, 1, Integer::sum));
             Component names = Component.empty();
-            for (int n = 0; n < s.sharedWith().size(); n++) {
-                var id = s.sharedWith().get(n);
-                if (n > 0) {
+            boolean first = true;
+            for (var e : counts.entrySet()) {
+                if (!first) {
                     names = names.copy().append(", ");
                 }
-                names = names.copy().append(Component.translatable("block." + id.namespace() + "." + id.path()));
+                first = false;
+                Component name = Component.translatable("block." + e.getKey().namespace() + "." + e.getKey().path());
+                names = names.copy().append(e.getValue() > 1 ? Component.translatable("foundry_apparatus.hud.shared_count", name, e.getValue()) : name);
             }
             tooltip.add(Component.translatable("foundry_apparatus.hud.shared_with", names).withStyle(ChatFormatting.GRAY));
         }

@@ -73,9 +73,6 @@ public final class HudInspections {
         if (!level.isLoaded(pos) || !player.canInteractWithBlock(pos, 2.0)) {
             return new Result(Outcome.OUT_OF_REACH, Optional.empty());
         }
-        if (!inSight(player, pos)) {
-            return new Result(Outcome.OUT_OF_SIGHT, Optional.empty());
-        }
         long now = level.getGameTime();
         long[] window = REQUESTS.computeIfAbsent(player.getUUID(), u -> new long[] {now, 0});
         if (now - window[0] >= 20 || now < window[0]) {
@@ -86,6 +83,9 @@ public final class HudInspections {
             return new Result(Outcome.RATE_LIMITED, Optional.empty());
         }
         window[1]++;
+        if (!inSight(player, pos)) { // after the rate limit: each check costs a few ray casts
+            return new Result(Outcome.OUT_OF_SIGHT, Optional.empty());
+        }
         Key key = new Key(level.dimension(), pos.asLong());
         Cached cached = CACHE.get(key);
         if (cached != null && now - cached.gameTime() >= 0 && now - cached.gameTime() < setting("integrations.jade.cache_ticks")) {
@@ -144,6 +144,9 @@ public final class HudInspections {
         if (structure.isPresent()) {
             return structure.get().instance().map(i -> build(i, true, true));
         }
+        // a hatch exposes its storages to Jade like a machine's own block does: treat it the same way, so nothing shows twice
+        boolean hatch = level.getBlockState(pos).getBlock() instanceof dev.affonso.foundryapparatus.mod.block.AuxiliaryBlock auxiliary
+                && auxiliary.hatch().isPresent();
         Optional<HudInspectionSnapshot> found = Optional.empty();
         List<dev.affonso.foundryapparatus.core.api.Identifier> owners = new ArrayList<>();
         for (long owner : new java.util.TreeSet<>(MultiblockWorlds.of(level).index().ownersAt(pos.asLong()))) {
@@ -151,7 +154,7 @@ public final class HudInspections {
                     && host.instance().isPresent()) {
                 owners.add(host.instance().get().definition().id());
                 if (found.isEmpty()) {
-                    found = host.instance().map(i -> build(i, host.isFormed(), true));
+                    found = host.instance().map(i -> build(i, host.isFormed(), !hatch));
                 }
             }
         }
