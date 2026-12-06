@@ -257,6 +257,45 @@ public final class VirtualPackGameTests {
         helper.succeed();
     }
 
+    /**
+     * Spec 003 T022a: an item machine with per-state looks gets one item model override per operational state on the
+     * {@code foundry_apparatus:status} property; a state without a look falls back to the base, and a texture is drawn flat.
+     */
+    @GameTest(template = "empty_3x3x3")
+    public static void itemMachinesGetPerStateItemModels(GameTestHelper helper) throws java.io.IOException {
+        java.nio.file.Path root = java.nio.file.Files.createTempDirectory("fa-item-states");
+        java.nio.file.Files.createDirectories(root.resolve("machines"));
+        java.nio.file.Files.writeString(root.resolve("machines/pocket.json"), """
+                {"schema_version": 1, "id": "case:pocket", "display_name": "Pocket", "carrier": {"type": "item", "operation_modes": ["in_inventory"]},
+                 "storages": [{"id": "in", "resource_type": "foundry_apparatus:item", "slots": 1}],
+                 "visual": {"texture": "minecraft:item/iron_ingot", "states": {"running": {"texture": "minecraft:item/gold_ingot"},
+                   "errored": {"model": "minecraft:item/barrier"}}}}
+                """);
+        java.nio.file.Files.writeString(root.resolve("machines/plain.json"), """
+                {"schema_version": 1, "id": "case:plain", "display_name": "Plain", "carrier": {"type": "item", "operation_modes": ["in_inventory"]},
+                 "storages": [{"id": "in", "resource_type": "foundry_apparatus:item", "slots": 1}],
+                 "visual": {"model": "minecraft:item/stick"}}
+                """);
+        var snapshot = new dev.affonso.foundryapparatus.core.loader.FoundryPackLoader().loadStartup(root,
+                dev.affonso.foundryapparatus.core.loader.LoadEnvironment.defaults(),
+                dev.affonso.foundryapparatus.core.loader.DefensiveLimits.defaults());
+        SortedMap<String, byte[]> files = dev.affonso.foundryapparatus.mod.pack.VirtualClientResourcePack.build(snapshot, root, id -> true, id -> true);
+        var model = com.google.gson.JsonParser.parseString(text(files, "assets/case/models/item/pocket.json")).getAsJsonObject();
+        String base = model.get("parent").getAsString();
+        helper.assertTrue(text(files, "assets/foundry_apparatus/models/" + base.substring("foundry_apparatus:".length()) + ".json")
+                .contains("minecraft:item/iron_ingot"), "the base draws the machine's texture flat: " + base);
+        var overrides = model.getAsJsonArray("overrides");
+        helper.assertTrue(overrides != null && overrides.size() == 3, "one override per state: " + model);
+        String running = overrides.get(0).getAsJsonObject().get("model").getAsString();
+        helper.assertTrue(overrides.get(0).getAsJsonObject().getAsJsonObject("predicate").get("foundry_apparatus:status").getAsDouble() == 0.25
+                && text(files, "assets/foundry_apparatus/models/" + running.substring("foundry_apparatus:".length()) + ".json")
+                        .contains("minecraft:item/gold_ingot"), "running draws its texture: " + running);
+        helper.assertTrue(overrides.get(1).getAsJsonObject().get("model").getAsString().equals(base), "paused falls back to the base");
+        helper.assertTrue(overrides.get(2).getAsJsonObject().get("model").getAsString().equals("minecraft:item/barrier"), "errored uses its model");
+        helper.assertTrue(!text(files, "assets/case/models/item/plain.json").contains("overrides"), "no states, no overrides");
+        helper.succeed();
+    }
+
     /** Authors may write JSON assets as JSONC; the game reads models strictly, so they are served as strict JSON. */
     @GameTest(template = "empty_3x3x3")
     public static void jsoncAssetsAreServedAsStrictJson(GameTestHelper helper) throws java.io.IOException {

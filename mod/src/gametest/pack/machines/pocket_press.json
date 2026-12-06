@@ -9,6 +9,14 @@
       "in_inventory"
     ]
   },
+  "visual": {
+    "texture": "minecraft:item/iron_ingot",
+    "states": {
+      "running": {
+        "texture": "minecraft:item/gold_ingot"
+      }
+    }
+  },
   "storages": [
     {
       "id": "input",

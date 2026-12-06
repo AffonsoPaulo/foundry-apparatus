@@ -91,6 +91,7 @@ public final class ItemMachine implements MachineCore.Owner {
                 core.logicTick();
                 MachineCore.tick(machine, level, pos);
             }
+            showStatus(machine.state()); // renews the look's status while it works
         });
         flush();
     }
@@ -165,6 +166,7 @@ public final class ItemMachine implements MachineCore.Owner {
         return new CarrierHostCallbacks() {
             @Override
             public void onVisualStateChanged(ApparatusOperationalState state, boolean formed) {
+                showStatus(state);
             }
 
             @Override
@@ -203,5 +205,30 @@ public final class ItemMachine implements MachineCore.Owner {
                 .filter(d -> d != null && d.carrier() instanceof dev.affonso.foundryapparatus.core.model.CarrierDefinition.ItemCarrier)
                 .map(d -> ((dev.affonso.foundryapparatus.core.model.CarrierDefinition.ItemCarrier) d.carrier()).maxStateBytes().orElse(fallback))
                 .orElse(fallback);
+    }
+
+    /**
+     * Puts the operational state on the stack for the client's per-state item model, valid for a short while and renewed
+     * while the machine works; nothing for machines without a running, paused or errored look.
+     */
+    void showStatus(ApparatusOperationalState state) {
+        boolean looks = core.instance().map(i -> i.definition().visual().states().keySet().stream()
+                .anyMatch(s -> s.equals("running") || s.equals("paused") || s.equals("errored"))).orElse(false);
+        int wanted = !looks ? 0 : switch (state) {
+            case RUNNING -> 1;
+            case PAUSED -> 2;
+            case ERRORED -> 3;
+            default -> 0;
+        };
+        long now = level.getGameTime();
+        Long current = stack.get(ApparatusContentsHandler.VISUAL_STATUS);
+        if (wanted == 0) {
+            if (current != null) {
+                stack.remove(ApparatusContentsHandler.VISUAL_STATUS);
+            }
+        } else if (current == null || (current & 3) != wanted
+                || (current >>> 2) - now < ApparatusContentsHandler.VISUAL_STATUS_RENEW_TICKS) {
+            stack.set(ApparatusContentsHandler.VISUAL_STATUS, ((now + ApparatusContentsHandler.VISUAL_STATUS_TICKS) << 2) | wanted);
+        }
     }
 }
