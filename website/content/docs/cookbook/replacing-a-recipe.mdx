@@ -1,0 +1,116 @@
+---
+title: Replace a Recipe
+description: Change what an existing machine recipe takes or gives, without leaving the old version behind.
+since: 0.1.0
+---
+
+The Iron Smelter's `mypack:smelt_iron` turns one raw iron into one ingot in 100 ticks. Say you want it to give **two** ingots in **80** ticks. How you replace it depends on where you write the new version.
+
+<Tabs items={['JSON', 'KubeJS', 'CraftTweaker']} groupId="recipe-language" persist>
+<Tab value="JSON">
+
+Edit the recipe's own file and keep its `id`:
+
+```json title="foundry_apparatus/recipes/smelt_iron.json"
+{
+  "schema_version": 1,
+  "id": "mypack:smelt_iron",
+  "type": "foundry_apparatus:machine_recipe",
+  "machines": [
+    "mypack:iron_smelter"
+  ],
+  "duration": 80,
+  "inputs": [
+    {
+      "type": "foundry_apparatus:item",
+      "id": "minecraft:raw_iron",
+      "amount": 1
+    }
+  ],
+  "outputs": [
+    {
+      "type": "foundry_apparatus:item",
+      "id": "minecraft:iron_ingot",
+      "amount": 2
+    }
+  ]
+}
+```
+
+Don't add a second file with the same `id` to override the first: two recipe files can't share an id, so **both** are left out and the report shows [`FA-SCH-006`](/docs/errors/fa-sch-006).
+
+</Tab>
+<Tab value="KubeJS">
+
+Add a recipe with the **same id**. The script's version takes the place of the original, even when the original lives in the pack folder:
+
+```js title="kubejs/server_scripts/smelt_iron.js"
+ServerEvents.recipes(event => {
+  event.recipes.foundry_apparatus.machine_recipe({
+    schema_version: 1,
+    machines: [
+      'mypack:iron_smelter'
+    ],
+    duration: 80,
+    inputs: [
+      {
+        type: 'foundry_apparatus:item',
+        id: 'minecraft:raw_iron',
+        amount: 1
+      }
+    ],
+    outputs: [
+      {
+        type: 'foundry_apparatus:item',
+        id: 'minecraft:iron_ingot',
+        amount: 2
+      }
+    ]
+  }).id('mypack:smelt_iron')
+})
+```
+
+`/foundry recipes mypack:iron_smelter` then shows `mypack:smelt_iron` as coming from `KubeJS`.
+
+</Tab>
+<Tab value="CraftTweaker">
+
+CraftTweaker names every recipe it adds `crafttweaker:<name>`, so it can't reuse the original id. Remove the original by name, then add the new version:
+
+```zenscript title="scripts/smelt_iron.zs"
+<recipetype:foundry_apparatus:machine_recipe>.removeByName("mypack:smelt_iron");
+
+<recipetype:foundry_apparatus:machine_recipe>.addJsonRecipe("smelt_iron", {
+    schema_version: 1,
+    machines: [
+        "mypack:iron_smelter"
+    ],
+    duration: 80,
+    inputs: [
+        {
+            type: "foundry_apparatus:item",
+            id: "minecraft:raw_iron",
+            amount: 1
+        }
+    ],
+    outputs: [
+        {
+            type: "foundry_apparatus:item",
+            id: "minecraft:iron_ingot",
+            amount: 2
+        }
+    ]
+});
+```
+
+The new recipe's id is `crafttweaker:smelt_iron`. Anything that points at the recipe by id, such as [`/foundry recipe why`](/docs/digging-deeper/commands), needs the new name.
+
+</Tab>
+</Tabs>
+
+Run `/reload` to apply the change.
+
+## Related
+
+- To take a recipe out without replacing it, see [Remove a Recipe](/docs/cookbook/removing-a-recipe).
+- To keep a recipe but let another one win when both match, give the winner a higher [`priority`](/docs/the-basics/recipes#when-several-recipes-match) instead.

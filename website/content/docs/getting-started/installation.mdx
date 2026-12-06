@@ -61,6 +61,15 @@ The mod version matters too. When a version changes how the client and server ta
 
 Recipes and screen layouts always come from the server, including after each `/reload`. Textures, models and language files come from each player's own folder, so a player with an older copy sees old looks or names but can still play. The usual setup is to ship the folder inside the modpack, so players get it automatically.
 
+## Shader packs
+
+Foundry Apparatus has **not been tested with shader packs or shader loaders yet**. What we can say from the code:
+
+- The mod ships no shaders of its own.
+- [Animated parts](/docs/the-basics/machines) and the outlines around wrong blocks of a [multiblock](/docs/the-basics/multiblocks#seeing-what-is-wrong) are drawn with Minecraft's own render types. GeckoLib models are drawn by GeckoLib.
+
+If something looks wrong with shaders on, [open an issue](https://github.com/AffonsoPaulo/foundry-apparatus/issues) with the shader loader and pack you use.
+
 ## Next steps
 
 The folder is empty for now. Let's put something in it: build [your first machine](/docs/getting-started/your-first-machine).
