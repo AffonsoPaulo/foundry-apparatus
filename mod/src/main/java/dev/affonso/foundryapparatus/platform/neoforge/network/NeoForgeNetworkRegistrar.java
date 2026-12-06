@@ -50,6 +50,9 @@ public final class NeoForgeNetworkRegistrar {
         registrar.playToClient(dev.affonso.foundryapparatus.mod.visual.PartDrivesPayload.TYPE,
                 dev.affonso.foundryapparatus.mod.visual.PartDrivesPayload.CODEC,
                 (payload, context) -> dev.affonso.foundryapparatus.mod.visual.PartDrivesPayload.receive(payload));
+        registrar.playToClient(dev.affonso.foundryapparatus.mod.visual.ApparatusEffectPayload.TYPE,
+                dev.affonso.foundryapparatus.mod.visual.ApparatusEffectPayload.CODEC,
+                (payload, context) -> dev.affonso.foundryapparatus.mod.visual.ApparatusEffectPayload.receive(payload));
         registrar.playToClient(dev.affonso.foundryapparatus.mod.multiblock.MultiblockDiagnosticPayload.TYPE,
                 dev.affonso.foundryapparatus.mod.multiblock.MultiblockDiagnosticPayload.CODEC,
                 (payload, context) -> dev.affonso.foundryapparatus.mod.multiblock.MultiblockDiagnosticPayload.receive(payload));

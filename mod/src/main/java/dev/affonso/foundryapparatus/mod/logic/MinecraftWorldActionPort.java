@@ -311,21 +311,26 @@ final class MinecraftWorldActionPort implements WorldActionPort {
         // the offset is measured from the block's corner and turns with the machine around the block's center
         double[] raw = vector(p.get("offset").orElse(null), 0.5, 1.0, 0.5);
         double[] offset = rotation.get().apply(raw[0] - 0.5, raw[1] - 0.5, raw[2] - 0.5);
-        double x = pos.getX() + 0.5 + offset[0];
-        double y = pos.getY() + 0.5 + offset[1];
-        double z = pos.getZ() + 0.5 + offset[2];
+        // relative to the anchor block's corner: the payload carries the anchor once and small offsets
+        float x = (float) (0.5 + offset[0]);
+        float y = (float) (0.5 + offset[1]);
+        float z = (float) (0.5 + offset[2]);
         switch (spec.action().path()) {
             case "spawn_particles" -> particle(p).ifPresent(options -> {
                 double[] rawSpread = vector(p.get("spread").orElse(null), 0.25, 0.25, 0.25);
                 double[] turned = rotation.get().apply(rawSpread[0], rawSpread[1], rawSpread[2]);
-                double[] spread = {Math.abs(turned[0]), Math.abs(turned[1]), Math.abs(turned[2])};
                 int count = Math.max(1, Math.min(64, integer(p, "count", 8)));
-                l.sendParticles(options, x, y, z, count, spread[0], spread[1], spread[2], number(p, "speed", 0.02));
+                boolean dust = options instanceof DustParticleOptions;
+                int color = dust ? color(p) : -1;
+                dev.affonso.foundryapparatus.mod.visual.ApparatusEffects.queue(l, pos, dev.affonso.foundryapparatus.mod.visual.ApparatusEffectPayload.Effect
+                        .particles(BuiltInRegistries.PARTICLE_TYPE.getKey(options.getType()).toString(), x, y, z, (float) Math.abs(turned[0]),
+                                (float) Math.abs(turned[1]), (float) Math.abs(turned[2]), (float) number(p, "speed", 0.02), count, color,
+                                dust ? (float) Math.max(0.01, Math.min(4, number(p, "scale", 1))) : 0));
             });
-            case "play_sound" -> rl(str(p, "sound")).map(id -> net.minecraft.resources.ResourceKey.create(Registries.SOUND_EVENT, id))
-                    .flatMap(BuiltInRegistries.SOUND_EVENT::getHolder).ifPresent(sound ->
-                    l.playSound(null, x, y, z, sound, SoundSource.BLOCKS, (float) Math.max(0, Math.min(4, number(p, "volume", 1))),
-                            (float) Math.max(0.5, Math.min(2, number(p, "pitch", 1)))));
+            // any sound id: registered ones and those a resource pack declares (players' games resolve it by name)
+            case "play_sound" -> rl(str(p, "sound")).ifPresent(id -> dev.affonso.foundryapparatus.mod.visual.ApparatusEffects.queue(l, pos,
+                    dev.affonso.foundryapparatus.mod.visual.ApparatusEffectPayload.Effect.sound(id.toString(), x, y, z,
+                            (float) Math.max(0, Math.min(4, number(p, "volume", 1))), (float) Math.max(0.5, Math.min(2, number(p, "pitch", 1))), 0)));
             default -> {
                 // play_animation: the machine's animated parts with an event drive of that name play it (spec 003 US5)
                 if (l.getBlockEntity(pos) instanceof dev.affonso.foundryapparatus.mod.block.ApparatusHostBlockEntity host) {
@@ -342,13 +347,18 @@ final class MinecraftWorldActionPort implements WorldActionPort {
             return Optional.empty();
         }
         if (id.get().equals(ResourceLocation.withDefaultNamespace("dust"))) {
-            String color = str(p, "color");
-            int rgb = color != null && color.matches("#[0-9a-fA-F]{6}") ? Integer.parseInt(color.substring(1), 16) : 0xFF0000;
+            int rgb = color(p);
             float scale = (float) Math.max(0.01, Math.min(4, number(p, "scale", 1)));
             return Optional.of(new DustParticleOptions(new Vector3f(((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f), scale));
         }
         return Optional.ofNullable(BuiltInRegistries.PARTICLE_TYPE.get(id.get())).filter(t -> t instanceof SimpleParticleType)
                 .map(t -> (ParticleOptions) t);
+    }
+
+    /** A dust particle's {@code color} ({@code #RRGGBB}); red when missing or malformed. */
+    private static int color(JsonObject p) {
+        String color = str(p, "color");
+        return color != null && color.matches("#[0-9a-fA-F]{6}") ? Integer.parseInt(color.substring(1), 16) : 0xFF0000;
     }
 
     @Override

@@ -343,26 +343,29 @@
         ]
       },
       {
-        "id": "aim",
+        "id": "show",
         "trigger": {
-          "type": "neighbor_changed",
+          "type": "variable_changed",
           "params": {
-            "block": "minecraft:diamond_block"
+            "variable": "charge",
+            "op": "eq",
+            "value": 30
           }
         },
         "actions": [
           {
-            "type": "place_block",
+            "type": "play_sound",
             "params": {
-              "offset": [
-                0,
-                1,
-                0
-              ],
-              "block": {
-                "block": "minecraft:emerald_block"
-              },
-              "anchor": "target"
+              "sound": "minecraft:block.note_block.pling",
+              "volume": 0.5
+            }
+          },
+          {
+            "type": "spawn_particles",
+            "params": {
+              "particle": "minecraft:dust",
+              "count": 4,
+              "color": "#00FF00"
             }
           }
         ]
@@ -528,6 +531,31 @@
             "params": {
               "variable": "landed_any",
               "amount": 1
+            }
+          }
+        ]
+      },
+      {
+        "id": "aim",
+        "trigger": {
+          "type": "neighbor_changed",
+          "params": {
+            "block": "minecraft:diamond_block"
+          }
+        },
+        "actions": [
+          {
+            "type": "place_block",
+            "params": {
+              "offset": [
+                0,
+                1,
+                0
+              ],
+              "block": {
+                "block": "minecraft:emerald_block"
+              },
+              "anchor": "target"
             }
           }
         ]
