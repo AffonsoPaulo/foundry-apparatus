@@ -75,6 +75,13 @@ jobs:
       - name: Build anchor target (1.21.1-neoforge)
         run: ./gradlew ":1.21.1-neoforge:build" --console=plain
 
+      # Public API v1 jars (spec 004 T026a), versioned with the mod, attached to the release. With the repository
+      # property set (an open point, research.md §10) they are also published there.
+      - name: Build the public API jars
+        run: |
+          ./gradlew :core:publishAllPublicationsToApiRepoRepository \
+            ":1.21.1-neoforge:publishAllPublicationsToApiRepoRepository" --console=plain
+
       - name: Run GameTests (1.21.1-neoforge)
         run: ./gradlew ":1.21.1-neoforge:runGameTestServer" --console=plain
 
@@ -106,4 +113,6 @@ jobs:
           jar="versions/1.21.1-neoforge/build/libs/foundry_apparatus-${VERSION}+mc1.21.1-neoforge.jar"
           test -f "$jar"
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "Foundry Apparatus $VERSION" \
-            --notes-file "$RUNNER_TEMP/notes.md" "$jar" run/gametest/tick-budget.json
+            --notes-file "$RUNNER_TEMP/notes.md" "$jar" run/gametest/tick-budget.json \
+              core/build/libs/foundry-apparatus-api-v1-*.jar \
+              versions/1.21.1-neoforge/build/libs/foundry-apparatus-api-v1-mc-*.jar

@@ -1,5 +1,7 @@
 plugins {
     alias(libs.plugins.moddevgradle)
+    `maven-publish`
+    id("me.champeau.gradle.japicmp") version "0.4.6"
 }
 
 // :core (pure Java, zero dependencies) is part of the mod: its classes are packaged in the mod jar and its source
@@ -270,4 +272,117 @@ tasks {
     named<Jar>("jar") {
         from(coreMain.output)
     }
+}
+
+// ----------------------------------------------------------------------------------------------
+// Public API v1, Minecraft-facing part (spec 004 T026a): one jar per target, versioned with the mod.
+// It needs the declarative jar (:core apiJar) at compile time; the mod jar carries both at runtime.
+// ----------------------------------------------------------------------------------------------
+val apiMcPackages = listOf(
+    "dev/affonso/foundryapparatus/api/v1/mc/**",
+    "dev/affonso/foundryapparatus/platform/neoforge/api/v1/**", // the loader's connector bindings
+)
+val apiMcBaseName = "foundry-apparatus-api-v1-mc"
+val apiMcVersion = "${sc.properties["mod.version"]}+mc${sc.current.version}"
+
+val apiMcJar = tasks.register<Jar>("apiMcJar") {
+    group = "api"
+    description = "Packages the Minecraft-facing public API v1 for this target."
+    archiveBaseName = apiMcBaseName
+    archiveVersion = apiMcVersion
+    from(sourceSets.main.get().output.classesDirs) { include(apiMcPackages) } // the license comes with every Jar
+}
+
+val apiMcSourcesJar = tasks.register<Jar>("apiMcSourcesJar") {
+    group = "api"
+    archiveBaseName = apiMcBaseName
+    archiveVersion = apiMcVersion
+    archiveClassifier = "sources"
+    from(sourceSets.main.get().allJava) { include(apiMcPackages) }
+}
+
+val apiMcJavadoc = tasks.register<Javadoc>("apiMcJavadoc") {
+    group = "api"
+    description = "Javadoc of the Minecraft-facing API v1; broken references and malformed comments fail the build."
+    source = sourceSets.main.get().allJava.matching { include(apiMcPackages) }
+    classpath = sourceSets.main.get().compileClasspath + sourceSets.main.get().output
+    setDestinationDir(layout.buildDirectory.dir("docs/api-mc-javadoc").get().asFile)
+    (options as StandardJavadocDocletOptions).apply {
+        encoding = "UTF-8"
+        addStringOption("Xdoclint:all,-missing", "-quiet")
+        addBooleanOption("Werror", true)
+    }
+}
+
+val apiMcJavadocJar = tasks.register<Jar>("apiMcJavadocJar") {
+    group = "api"
+    archiveBaseName = apiMcBaseName
+    archiveVersion = apiMcVersion
+    archiveClassifier = "javadoc"
+    from(apiMcJavadoc)
+}
+
+publishing {
+    publications {
+        register<MavenPublication>("apiV1Mc") {
+            groupId = "dev.affonso.foundryapparatus"
+            artifactId = apiMcBaseName
+            version = apiMcVersion
+            artifact(apiMcJar)
+            artifact(apiMcSourcesJar)
+            artifact(apiMcJavadocJar)
+            val modVersion = sc.properties["mod.version"].toString() // captured as a string: configuration-cache safe
+            pom.withXml {
+                // the declarative jar, same mod version
+                val dep = asNode().appendNode("dependencies").appendNode("dependency")
+                dep.appendNode("groupId", "dev.affonso.foundryapparatus")
+                dep.appendNode("artifactId", "foundry-apparatus-api-v1")
+                dep.appendNode("version", modVersion)
+                dep.appendNode("scope", "compile")
+            }
+        }
+    }
+    repositories {
+        // Same open point as the declarative jar (research.md §10): a property, else a local folder.
+        val url = providers.gradleProperty("foundry.api.repoUrl").orNull
+        maven {
+            name = "apiRepo"
+            setUrl(url ?: rootProject.layout.projectDirectory.dir("core/build/api-repo").asFile.toURI().toString())
+            if (url != null) credentials(PasswordCredentials::class)
+        }
+    }
+}
+
+// The API jars are enough to build an addon (spec 004 T026a): the test addon compiles against them and the game alone,
+// without the mod's own classes.
+val apiAddonCompileCheck = tasks.register<JavaCompile>("apiAddonCompileCheck") {
+    group = "api"
+    description = "Compiles the test addon against the two public API jars and Minecraft only."
+    source = testaddon.java
+    val coreClasses: File = coreMain.output.classesDirs.singleFile // a plain File: configuration-cache safe
+    classpath = files(sourceSets.main.get().compileClasspath.filter { it != coreClasses }) +
+        files(project(":core").tasks.named("apiJar"), apiMcJar)
+    destinationDirectory = layout.buildDirectory.dir("tmp/apiAddonCompileCheck")
+    options.release = 21
+    options.encoding = "UTF-8"
+    options.compilerArgs.add("-proc:none")
+}
+
+// Binary compatibility of the -mc jar against the last release's (-Pfoundry.api.mcBaseline=<jar>), like :core:apiCompat;
+// report-only with -Pfoundry.api.reportOnly=true (before 1.0.0). Skipped without a baseline.
+val apiMcBaseline = providers.gradleProperty("foundry.api.mcBaseline")
+tasks.register<me.champeau.gradle.japicmp.JapicmpTask>("apiMcCompat") {
+    group = "api"
+    description = "Fails if the Minecraft-facing API v1 breaks binary compatibility with the baseline jar."
+    val baseline: Provider<File> = apiMcBaseline.map<File> { File(it) }
+    onlyIf("a baseline jar is given with -Pfoundry.api.mcBaseline") { baseline.isPresent }
+    // only the -mc jars are compared; the declarative jar and the game are on both classpaths as dependencies
+    val deps = files(project(":core").tasks.named("apiJar")) + sourceSets.main.get().compileClasspath
+    oldArchives.from(baseline.map<List<File>> { listOf(it) }.orElse(emptyList()))
+    oldClasspath.from(baseline.map<List<File>> { listOf(it) }.orElse(emptyList()), deps)
+    newArchives.from(apiMcJar)
+    newClasspath.from(apiMcJar, deps)
+    onlyBinaryIncompatibleModified = true
+    failOnModification = !providers.gradleProperty("foundry.api.reportOnly").map { it.toBoolean() }.getOrElse(false)
+    txtOutputFile = layout.buildDirectory.file("reports/api-mc-compat.txt")
 }

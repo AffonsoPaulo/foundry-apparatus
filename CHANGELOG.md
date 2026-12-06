@@ -7,6 +7,11 @@ before 1.0.0, any release may change the pack format without a migration.
 
 ### Added
 
+- **API jars for addon developers.** The public API v1 ships as `foundry-apparatus-api-v1` (declarative, no Minecraft
+  classes) and `foundry-apparatus-api-v1-mc` (one per Minecraft version), each with sources and Javadoc, versioned with
+  the mod and attached to each release. The repository to publish them to is a property (`foundry.api.repoUrl`).
+  Every pull request compares both jars with the latest release's (report-only before 1.0.0) and compiles the test addon
+  against them alone.
 - **Load findings in the report.** A machine whose saved state had storages kept aside (`FA-RT-003`), contents over a
   smaller capacity (`FA-RT-004`), a newer or unreadable save (`FA-RT-002`, `FA-RT-014`) now writes the code to the server
   log and to `/foundry report`, at the machine's file. Redstone storages and entries on item machines are reported at
