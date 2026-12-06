@@ -370,7 +370,7 @@ public final class RuntimeSnapshotHolder {
                 return Optional.of("is not a particle the game knows");
             }
             return type.get() instanceof net.minecraft.core.particles.SimpleParticleType ? Optional.empty()
-                    : Optional.of("needs extra data (such as a colour or a block)");
+                    : Optional.of("needs extra data (such as a block or an item)");
         });
         // Refused extension registrations (FA-API-*) belong in the same report as the pack's problems.
         List<ValidationDiagnostic> extensionFound = extensionFindings.get();

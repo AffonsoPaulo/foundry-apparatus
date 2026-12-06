@@ -24,6 +24,11 @@
   ],
   "gui": "example:pocket_furnace",
   "visual": {
-    "model": "minecraft:block/furnace"
+    "model": "minecraft:block/furnace",
+    "states": {
+      "running": {
+        "model": "minecraft:block/furnace_on"
+      }
+    }
   }
 }

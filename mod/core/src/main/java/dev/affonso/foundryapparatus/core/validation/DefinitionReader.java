@@ -535,29 +535,39 @@ public final class DefinitionReader {
             double speed = p.number("speed", false, 0, 10).orElse(dev.affonso.foundryapparatus.core.model.StateEffects.DEFAULT_SPEED);
             int count = (int) p.integer("count", false, 1, 64).orElse(dev.affonso.foundryapparatus.core.model.StateEffects.DEFAULT_COUNT);
             int interval = (int) p.integer("interval_ticks", false, 1, 72000).orElse(dev.affonso.foundryapparatus.core.model.StateEffects.DEFAULT_INTERVAL_TICKS);
-            // colour and size are minecraft:dust's own data: on any other particle they would do nothing
-            boolean dust = particle.map(id -> id.toString().equals("minecraft:dust")).orElse(false);
-            int color = -1;
-            Optional<String> hex = p.string("color", false);
-            if (hex.isPresent()) {
-                if (!hex.get().matches("#[0-9a-fA-F]{6}")) {
-                    p.domain("color", "'" + hex.get() + "'", "a colour written as #RRGGBB");
-                } else if (!dust && particle.isPresent()) {
-                    p.domain("color", "'" + hex.get() + "'", "only on 'minecraft:dust', the particle that takes a colour");
-                } else {
-                    color = Integer.parseInt(hex.get().substring(1), 16);
-                }
-            }
-            double scale = p.number("scale", false, 0.01, 4).orElse(1.0);
-            if (p.has("scale") && !dust && particle.isPresent()) {
-                p.domain("scale", String.valueOf(scale), "only on 'minecraft:dust', the particle that takes a size");
-            }
+            int color = dustColor(p, particle);
+            double scale = dustScale(p, particle);
             p.finish();
-            int c = color;
             particle.ifPresent(id -> out.add(new dev.affonso.foundryapparatus.core.model.StateEffects.Emitter(id, states, offset[0], offset[1], offset[2],
-                    spread[0], spread[1], spread[2], speed, count, interval, c, scale, p.spanOf("particle"))));
+                    spread[0], spread[1], spread[2], speed, count, interval, color, scale, p.spanOf("particle"))));
         }
         return out;
+    }
+
+    /** {@code color} of a {@code minecraft:dust} particle (0xRRGGBB, -1 for red); on any other particle it would do nothing. */
+    private static int dustColor(ObjectReader p, Optional<Identifier> particle) {
+        Optional<String> hex = p.string("color", false);
+        if (hex.isEmpty()) {
+            return -1;
+        }
+        if (!hex.get().matches("#[0-9a-fA-F]{6}")) {
+            p.domain("color", "'" + hex.get() + "'", "a colour written as #RRGGBB");
+            return -1;
+        }
+        if (particle.isPresent() && !particle.get().toString().equals("minecraft:dust")) {
+            p.domain("color", "'" + hex.get() + "'", "only on 'minecraft:dust', the particle that takes a colour");
+            return -1;
+        }
+        return Integer.parseInt(hex.get().substring(1), 16);
+    }
+
+    /** {@code scale} of a {@code minecraft:dust} particle (default 1); on any other particle it would do nothing. */
+    private static double dustScale(ObjectReader p, Optional<Identifier> particle) {
+        double scale = p.number("scale", false, 0.01, 4).orElse(1.0);
+        if (p.has("scale") && particle.isPresent() && !particle.get().toString().equals("minecraft:dust")) {
+            p.domain("scale", String.valueOf(scale), "only on 'minecraft:dust', the particle that takes a size");
+        }
+        return scale;
     }
 
     /**
@@ -633,7 +643,7 @@ public final class DefinitionReader {
         List<String> structure = dev.affonso.foundryapparatus.core.model.StateEffects.STRUCTURE_STATES;
         List<dev.affonso.foundryapparatus.core.model.StateEffects.Transition> out = new ArrayList<>();
         for (ObjectReader t : entries) {
-            t.allow("from", "to", "sound", "volume", "pitch", "particle", "count", "offset", "spread", "speed");
+            t.allow("from", "to", "sound", "volume", "pitch", "particle", "count", "offset", "spread", "speed", "color", "scale");
             Optional<String> to = t.enumValue("to", true, allowed);
             Optional<String> from = t.enumValue("from", false, allowed);
             boolean ok = to.isPresent() && (from.isPresent() || !t.has("from"));
@@ -664,10 +674,12 @@ public final class DefinitionReader {
             double d = dev.affonso.foundryapparatus.core.model.StateEffects.DEFAULT_SPREAD;
             double[] spread = vec3(t, "spread", false, 0, 8).orElse(new double[] {d, d, d});
             double speed = t.number("speed", false, 0, 10).orElse(dev.affonso.foundryapparatus.core.model.StateEffects.DEFAULT_SPEED);
+            int color = dustColor(t, particle);
+            double scale = dustScale(t, particle);
             t.finish();
             if (ok && (sound.isPresent() || particle.isPresent())) {
                 out.add(new dev.affonso.foundryapparatus.core.model.StateEffects.Transition(from, to.get(), sound, volume, pitch, particle, count,
-                        offset[0], offset[1], offset[2], spread[0], spread[1], spread[2], speed, t.spanOf("particle")));
+                        offset[0], offset[1], offset[2], spread[0], spread[1], spread[2], speed, color, scale, t.spanOf("particle")));
             }
         }
         return out;

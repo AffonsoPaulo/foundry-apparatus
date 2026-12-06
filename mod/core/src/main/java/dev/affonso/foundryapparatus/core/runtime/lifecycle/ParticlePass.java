@@ -33,13 +33,13 @@ public final class ParticlePass {
         for (ApparatusDefinition machine : snapshot.startupModels().machines().values()) {
             for (StateEffects.Emitter emitter : machine.visual().effects().particles()) {
                 if (emitter.particle().toString().equals("minecraft:dust")) {
-                    continue; // an emitter draws dust with its own colour and size (spec 003 T023)
+                    continue; // dust is drawn with its own colour and size (spec 003 T023), in bursts too (T023b)
                 }
                 checker.problem(emitter.particle()).ifPresent(problem -> out.report(DiagnosticCodes.FA_RT_062, emitter.particleSpan(),
                         Map.of("particle", emitter.particle().toString(), "detail", problem)));
             }
             for (StateEffects.Transition t : machine.visual().effects().transitions()) {
-                t.particle().flatMap(checker::problem).ifPresent(problem -> out.report(DiagnosticCodes.FA_RT_062, t.particleSpan(),
+                t.particle().filter(id -> !id.toString().equals("minecraft:dust")).flatMap(checker::problem).ifPresent(problem -> out.report(DiagnosticCodes.FA_RT_062, t.particleSpan(),
                         Map.of("particle", t.particle().get().toString(), "detail", problem)));
             }
         }

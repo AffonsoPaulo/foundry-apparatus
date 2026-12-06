@@ -45,15 +45,17 @@ public final class SkeletalVisualGameTests {
 
     /**
      * Spec 003 T046: unknown particles and particles that need data (in emitters and state-change bursts) are reported when
-     * the pack loads, not skipped silently. Dust in an emitter is drawn with its colour (T023); in a burst it still isn't.
+     * the pack loads, not skipped silently. Dust is drawn with its colour, in emitters (T023) and bursts (T023b).
      */
     @GameTest(template = "empty_3x3x3")
     public static void particlesThatCannotBeShownAreReported(GameTestHelper helper) {
         var found = RuntimeSnapshotHolder.active().orElseThrow().snapshot().diagnostics().stream()
                 .filter(d -> d.code().equals("FA-RT-062") && d.location().relativePath().endsWith("particle_press.json")).toList();
         helper.assertTrue(found.size() == 3, "three problems: " + found);
-        helper.assertTrue(found.stream().anyMatch(d -> d.message().contains("minecraft:dust")
+        helper.assertTrue(found.stream().anyMatch(d -> d.message().contains("minecraft:block")
                 && d.location().fieldPath().equals("/visual/transitions/0/particle")), "a state-change burst is checked too: " + found);
+        helper.assertTrue(found.stream().noneMatch(d -> d.location().fieldPath().equals("/visual/transitions/1/particle")),
+                "a burst draws coloured dust too (T023b): " + found);
         helper.assertTrue(found.stream().anyMatch(d -> d.message().contains("minecraft:block") && d.message().contains("extra data")
                 && d.location().fieldPath().equals("/visual/particles/1/particle") && d.location().line() == 11), "block particles need a block, at their own line: " + found);
         helper.assertTrue(found.stream().noneMatch(d -> d.location().fieldPath().equals("/visual/particles/3/particle")),

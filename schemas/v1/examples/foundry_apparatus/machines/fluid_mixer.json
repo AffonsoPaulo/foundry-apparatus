@@ -115,6 +115,16 @@
         "offset": [0.5, 1.05, 0.5],
         "spread": [0.15, 0, 0.15],
         "interval_ticks": 8
+      },
+      // coloured dust: "color" and "scale" only work on minecraft:dust
+      {
+        "particle": "minecraft:dust",
+        "color": "#33CCFF",
+        "scale": 0.8,
+        "offset": [0.5, 1.05, 0.5],
+        "spread": [0.25, 0, 0.25],
+        "count": 2,
+        "interval_ticks": 4
       }
     ],
     "sounds": {

@@ -322,4 +322,26 @@ class ScalingAndVisualFieldsTest {
                 """), "machines/pocket.json");
         assertEquals(List.of("FA-SCH-004 /visual", "FA-SCH-004 /visual"), errors());
     }
+
+    /** Spec 003 T022: an item machine's parts follow its state only; a GeckoLib model is never drawn on an item. */
+    @Test
+    void itemMachinePartsFollowTheirStateOnly() {
+        String item = "{\"type\": \"item\", \"operation_modes\": [\"in_inventory\"]}";
+        startup.machine(json(machine("""
+                , "visual": {"animated_parts": [{"id": "fan", "model": "mypack:item/fan",
+                   "animations": [{"kind": "rotate", "axis": "y", "speed": 9, "drive": {"type": "state", "states": ["running"]}}]}]}""")
+                .replace("{\"type\": \"single_block\"}", item)), "machines/press.json");
+        assertEquals(List.of(), errors(), "a state drive is fine");
+        reset();
+        startup.machine(json(machine("""
+                , "visual": {"animated_parts": [{"id": "fan", "model": "mypack:item/fan",
+                   "animations": [{"kind": "scale", "amplitude": 0.1, "drive": {"type": "variable", "variable": "heat", "min": 0, "max": 100}}]}]}""")
+                .replace("{\"type\": \"single_block\"}", item)), "machines/press.json");
+        assertEquals(List.of("FA-SCH-004 /visual"), errors(), "a variable drive never reaches an item");
+        reset();
+        startup.machine(json(machine("""
+                , "visual": {"skeletal": {"provider": "geckolib", "model": "mypack:geo/a", "animations": "mypack:animations/a", "texture": "mypack:item/a"}}""")
+                .replace("{\"type\": \"single_block\"}", item)), "machines/press.json");
+        assertEquals(List.of("FA-SCH-004 /visual"), errors(), "a GeckoLib model is never drawn on an item");
+    }
 }

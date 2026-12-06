@@ -121,6 +121,37 @@ public final class ItemApparatusGameTests {
         });
     }
 
+    /** Spec 003 T022: an item machine with moving parts but no per-state looks still carries its state, for its parts. */
+    @GameTest(template = "empty_3x3x3")
+    public static void anItemMachineWithPartsCarriesItsState(GameTestHelper helper) {
+        ServerPlayer player = player(helper);
+        ItemStack stack = machine("parts_pocket");
+        player.getInventory().setItem(20, stack);
+        feed(helper, stack, 1);
+        tickInventory(helper, player, 3, () -> {
+            helper.assertTrue(ApparatusContentsHandler.visibleStatus(stack, helper.getLevel().getGameTime()) == 1,
+                    "a parts-only machine shows running: " + stack.get(ApparatusContentsHandler.VISUAL_STATUS));
+            helper.succeed();
+        });
+    }
+
+    /** An item machine whose mode is not met drops an expired look status on its next inventory tick, decoding nothing. */
+    @GameTest(template = "empty_3x3x3")
+    public static void anExpiredStatusIsDroppedWhileTheModeIsNotMet(GameTestHelper helper) {
+        ServerPlayer player = player(helper);
+        ItemStack stack = machine("hand_press");
+        player.getInventory().setItem(20, stack); // in_hand: not in a hand, so it does not run
+        long now = helper.getLevel().getGameTime();
+        stack.set(ApparatusContentsHandler.VISUAL_STATUS, ((now + 30) << 2) | 1);
+        stack.getItem().inventoryTick(stack, helper.getLevel(), player, 20, false);
+        helper.assertTrue(stack.has(ApparatusContentsHandler.VISUAL_STATUS), "a status still valid is kept");
+        stack.set(ApparatusContentsHandler.VISUAL_STATUS, ((now - 1) << 2) | 1);
+        stack.getItem().inventoryTick(stack, helper.getLevel(), player, 20, false);
+        helper.assertTrue(!stack.has(ApparatusContentsHandler.VISUAL_STATUS), "an expired one is dropped");
+        helper.assertTrue(!stack.has(ApparatusContentsHandler.STATE), "and nothing was decoded or written");
+        helper.succeed();
+    }
+
     /**
      * A stack that stops being ticked mid-recipe (put in a chest, dropped, out of the hand) is never re-told it stopped:
      * its status expires by itself, so it falls back to the base look.

@@ -110,4 +110,47 @@ public final class TickBudgetGameTests {
             helper.succeed();
         });
     }
+
+    /**
+     * Spec 003 T038 (SC-002): what logic abuse costs on top of a working base. Fifty furnaces work; then ten machines
+     * whose rules chain a custom event into itself, feed a variable change back into itself and run more steps than the per-tick limit allows are added.
+     * The limits cut each one short, so the base should barely notice. Informational: the numbers go to the job summary.
+     */
+    @GameTest(template = "empty_12x3x12", batch = "logic_abuse_benchmark", timeoutTicks = 400)
+    public static void logicAbuseOnTopOfAWorkingBase(GameTestHelper helper) {
+        List<ApparatusInstance> machines = new ArrayList<>();
+        List<ApparatusInstance> abusers = new ArrayList<>();
+        double[] base = new double[1];
+        var furnace = BuiltInRegistries.BLOCK.get(ResourceLocation.parse("example:electric_furnace"));
+        for (int x = 1; x <= 10; x++) {
+            for (int z = 1; z <= 5; z++) {
+                BlockPos pos = new BlockPos(x, 1, z);
+                helper.setBlock(pos, furnace);
+                ApparatusInstance machine = ((SingleApparatusBlockEntity) helper.getBlockEntity(pos)).instance().orElseThrow();
+                ((ItemResourceStorage) machine.storages().get("input")).insert(
+                        MinecraftVariants.toVariant(new ItemStack(Items.RAW_IRON), helper.getLevel().registryAccess()), 64, false);
+                machines.add(machine);
+            }
+        }
+        helper.onEachTick(() -> machines.forEach(m -> ((EnergyResourceStorage) m.storages().get("energy")).insert(100, false)));
+        helper.runAfterDelay(WINDOW + 5, () -> {
+            base[0] = averageMs(helper);
+            var abuse = BuiltInRegistries.BLOCK.get(ResourceLocation.parse("fatest:logic_abuse"));
+            for (int x = 1; x <= 10; x++) {
+                BlockPos pos = new BlockPos(x, 1, 8);
+                helper.setBlock(pos, abuse);
+                abusers.add(((SingleApparatusBlockEntity) helper.getBlockEntity(pos)).instance().orElseThrow());
+            }
+        });
+        helper.runAfterDelay(2L * WINDOW + 20, () -> {
+            double loaded = averageMs(helper);
+            double pct = base[0] <= 0 ? 0 : (loaded - base[0]) * 100 / base[0];
+            helper.assertTrue(abusers.size() == 10 && abusers.stream().allMatch(m -> m.variables().value("n").map(v -> ((Number) v).doubleValue() > 0).orElse(false)),
+                    "the abusive rules ran");
+            Benchmarks.record(helper.getLevel().getServer(), "logic-abuse", String.format(java.util.Locale.ROOT,
+                    "{\"base_ms\": %.3f, \"with_abuse_ms\": %.3f, \"added_ms\": %.3f, \"added_pct\": %.1f, \"target_pct\": 5}%n",
+                    base[0], loaded, loaded - base[0], pct));
+            helper.succeed();
+        });
+    }
 }

@@ -104,12 +104,12 @@ public final class EventSounds {
         }
         if (t.particle().isPresent()) {
             ResourceLocation key = ResourceLocation.tryParse(t.particle().get().toString());
-            // simple particles only (FA-RT-062 warns about the rest at load)
-            if (key != null && BuiltInRegistries.PARTICLE_TYPE.get(key) instanceof SimpleParticleType) {
+            // simple particles and coloured dust (FA-RT-062 warns about the rest at load)
+            if (key != null && ApparatusEffects.particle(key, t.color(), t.scale()) != null) {
                 double[] spread = StateEffectPlanner.turn(0.5 + t.spreadX(), 0.5 + t.spreadY(), 0.5 + t.spreadZ(), facing[0], facing[1]);
                 queued |= ApparatusEffects.queue(level, pos, ApparatusEffectPayload.Effect.particles(key.toString(), (float) at[0], (float) at[1],
                         (float) at[2], (float) Math.abs(spread[0] - 0.5), (float) Math.abs(spread[1] - 0.5), (float) Math.abs(spread[2] - 0.5),
-                        (float) t.speed(), t.count(), -1, 0));
+                        (float) t.speed(), t.count(), t.color(), (float) t.scale()));
             }
         }
         return queued;

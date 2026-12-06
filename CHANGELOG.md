@@ -6,6 +6,7 @@ before 1.0.0, any release may change the pack format without a migration.
 ## [Unreleased]
 
 ### Added
+- Item machines can have moving parts (`animated_parts` with `state` drives), drawn on the item in the inventory, the hand and on the ground; state-change bursts (`transitions`) take coloured dust too. The example pack shows them: the Pocket Furnace lights up while it smelts, the Hand Grinder spins a wheel, and the Fluid Mixer gives off blue dust.
 - State particles can be coloured dust: an emitter with `"particle": "minecraft:dust"` takes a `color` (`#RRGGBB`) and a `scale`. `color`/`scale` on another particle, and `states.idle` or `light_level` on an item machine, are refused because they would do nothing.
 - Item machines change their look with their state: `visual.states` (`running`, `paused`, `errored`) picks another texture or model for the item while it works, through the `foundry_apparatus:status` item property.
 - **KubeJS typed machine recipes.** `event.recipes.foundry_apparatus.machine_recipe(machines, outputs, inputs?, duration?)`

@@ -55,9 +55,16 @@ public record StateEffects(List<Emitter> particles, Optional<Loop> loop, Map<Str
      *
      * @param particleSpan where {@code particle} is written, for diagnostics only
      */
+    /** @param color {@code minecraft:dust}'s colour as 0xRRGGBB, or -1 for red; {@code scale} its size */
     public record Transition(Optional<String> from, String to, Optional<Identifier> sound, double volume, double pitch,
             Optional<Identifier> particle, int count, double offsetX, double offsetY, double offsetZ, double spreadX, double spreadY,
-            double spreadZ, double speed, dev.affonso.foundryapparatus.core.json.SourceSpan particleSpan) {
+            double spreadZ, double speed, int color, double scale, dev.affonso.foundryapparatus.core.json.SourceSpan particleSpan) {
+
+        public Transition(Optional<String> from, String to, Optional<Identifier> sound, double volume, double pitch,
+                Optional<Identifier> particle, int count, double offsetX, double offsetY, double offsetZ, double spreadX, double spreadY,
+                double spreadZ, double speed, dev.affonso.foundryapparatus.core.json.SourceSpan particleSpan) {
+            this(from, to, sound, volume, pitch, particle, count, offsetX, offsetY, offsetZ, spreadX, spreadY, spreadZ, speed, -1, 1, particleSpan);
+        }
     }
 
     /**
