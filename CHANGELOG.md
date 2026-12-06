@@ -156,6 +156,11 @@ before 1.0.0, any release may change the pack format without a migration.
 
 ### Fixed
 
+- **`anchor: "target"` works.** `block_at` and the world actions with `"anchor": "target"` now count their offset from
+  the block the trigger points at (the changed neighbour, the clicked block, the block an item machine's holder looks
+  at, or where an explosion, lightning bolt or falling block happened) instead of from the machine. Delayed steps and
+  events raised by the rule keep the target; a firing without one skips the step (`no-target` in `/foundry trace`), and
+  a target beyond the action radius is refused with `FA-RT-054`.
 - **Multiblock outlines:** they no longer crash the client (the outlines are drawn after particles, where the game passes a pose stack), they disappear as soon as the structure forms, and they no longer replace the action bar line that names the first wrong block.
 - Variables raised by upgrades no longer reset when the machine loads: the bonus already applied is saved with the machine, so a value machine logic set while the upgrades were installed survives saving and loading.
 

@@ -137,9 +137,9 @@ public final class MachineVariableGameTests {
         return lost + " lost, " + queue.entries();
     }
 
-    private static final String EXPECTED_STEPS = "0 lost, [ScheduledAction[stepId=0123456789abcdef, remainingTicks=40, game=true, depth=0, anchor=Optional.empty], "
+    private static final String EXPECTED_STEPS = "0 lost, [ScheduledAction[stepId=0123456789abcdef, remainingTicks=40, game=true, depth=0, anchor=Optional.empty, target=OptionalLong.empty], "
             + "ScheduledAction[stepId=fedcba9876543210, remainingTicks=7, game=true, depth=2, anchor=Optional[HolderAnchor[holder=" + HOLDER
-            + ", dimension=minecraft:overworld, itemSessionToken=" + SESSION + "]]]]";
+            + ", dimension=minecraft:overworld, itemSessionToken=" + SESSION + "]], target=OptionalLong.empty]]";
 
     /** An item machine without logic keeps saved steps as they are, in the stack's saved state (a block machine with logic: LogicRuntimeGameTests). */
     @GameTest(template = "empty_3x3x3")
