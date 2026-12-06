@@ -6,6 +6,7 @@ before 1.0.0, any release may change the pack format without a migration.
 ## [Unreleased]
 
 ### Added
+- Recipe viewer layout per machine (`recipe_viewer`): input and output columns, a vertical flow, the arrow (hidden, another sprite, its size), a background texture, exact spots for each part, resources shown as text, and the minimum width. JEI and EMI both follow it; without it, recipes look as before. Text lines now name items, fluids and addon types (through a presentation binding) instead of printing their ids.
 
 - **Jade on every block of a multiblock.** Casings, hatches and every other block of a formed multiblock now show
   their machine in Jade, and a block that several wall-sharing multiblocks own lists them (`Shared by: ...`, up to 4;

@@ -4,8 +4,8 @@ import dev.affonso.foundryapparatus.core.integration.viewer.RecipeViewerEntrySet
 import dev.affonso.foundryapparatus.core.integration.viewer.RecipeViewerEntrySet.MachineRecipeView;
 import dev.affonso.foundryapparatus.core.integration.viewer.RecipeViewerEntrySet.ResourceDisplayEntry;
 import dev.affonso.foundryapparatus.mod.client.integration.ViewerIngredients;
-import dev.affonso.foundryapparatus.mod.client.integration.ViewerLayout;
-import dev.affonso.foundryapparatus.mod.client.integration.ViewerLayout.Placed;
+import dev.affonso.foundryapparatus.core.integration.viewer.ViewerLayout;
+import dev.affonso.foundryapparatus.core.integration.viewer.ViewerLayout.Placed;
 import java.util.ArrayList;
 import java.util.List;
 import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
@@ -29,14 +29,13 @@ import org.jetbrains.annotations.Nullable;
 /** One JEI category for one machine, drawn with the layout JEI and EMI share. */
 final class MachineRecipeCategory implements IRecipeCategory<MachineRecipeView> {
 
-    private static final ResourceLocation ARROW = ResourceLocation.withDefaultNamespace("container/furnace/burn_progress");
-
     private final RecipeType<MachineRecipeView> type;
     private final Component title;
     private final IDrawable icon;
     private final IGuiHelper gui;
     private final int width;
     private final int height;
+    private final dev.affonso.foundryapparatus.core.model.ViewerLayoutRules rules;
 
     MachineRecipeCategory(MachineCategoryView view, RecipeType<MachineRecipeView> type, IGuiHelper gui) {
         this.type = type;
@@ -44,11 +43,12 @@ final class MachineRecipeCategory implements IRecipeCategory<MachineRecipeView> 
         String ns = view.machineId().namespace();
         String path = view.machineId().path();
         this.title = Component.translatableWithFallback("block." + ns + "." + path, view.titleKey());
+        this.rules = view.layout();
         this.icon = gui.createDrawableItemStack(FoundryJeiPlugin.catalystStack(view).orElse(new ItemStack(Items.STRUCTURE_BLOCK)));
-        int w = 120;
+        int w = 0;
         int h = 28;
         for (MachineRecipeView recipe : view.recipes()) {
-            ViewerLayout layout = ViewerLayout.of(recipe);
+            ViewerLayout layout = ViewerLayout.of(recipe, rules);
             w = Math.max(w, layout.width());
             h = Math.max(h, layout.height());
         }
@@ -91,7 +91,7 @@ final class MachineRecipeCategory implements IRecipeCategory<MachineRecipeView> 
 
     @Override
     public void setRecipe(IRecipeLayoutBuilder builder, MachineRecipeView recipe, IFocusGroup focuses) {
-        ViewerLayout layout = ViewerLayout.of(recipe);
+        ViewerLayout layout = ViewerLayout.of(recipe, rules);
         for (Placed p : layout.inputs()) {
             slot(builder.addSlot(RecipeIngredientRole.INPUT, p.x() + 1, p.y() + 1), p, recipe);
         }
@@ -135,17 +135,18 @@ final class MachineRecipeCategory implements IRecipeCategory<MachineRecipeView> 
 
     @Override
     public void draw(MachineRecipeView recipe, IRecipeSlotsView slots, GuiGraphics graphics, double mouseX, double mouseY) {
-        ViewerLayout layout = ViewerLayout.of(recipe);
-        graphics.blitSprite(ARROW, layout.arrowX(), layout.arrowY(), 24, 16);
+        ViewerLayout layout = ViewerLayout.of(recipe, rules);
+        dev.affonso.foundryapparatus.mod.client.integration.ViewerDrawing.background(graphics, layout);
+        dev.affonso.foundryapparatus.mod.client.integration.ViewerDrawing.arrow(graphics, layout);
         var font = Minecraft.getInstance().font;
         int y = layout.linesY();
         for (ViewerLayout.Line line : layout.lines()) {
-            graphics.drawString(font, ViewerIngredients.line(line), 0, y, 0xFF404040, false);
+            graphics.drawString(font, ViewerIngredients.line(line), layout.textX(), y, 0xFF404040, false);
             y += ViewerLayout.LINE;
         }
         graphics.drawString(font, Component.translatable("foundry_apparatus.viewer.duration",
                 java.math.BigDecimal.valueOf(recipe.durationTicks()).divide(java.math.BigDecimal.valueOf(20)).stripTrailingZeros().toPlainString()),
-                0, y, 0xFF404040, false);
+                layout.textX(), y, 0xFF404040, false);
     }
 
     @Override

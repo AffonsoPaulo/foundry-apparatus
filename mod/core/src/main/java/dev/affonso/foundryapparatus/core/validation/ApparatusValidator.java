@@ -53,8 +53,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalDouble;
-import java.util.OptionalInt;
 import java.util.OptionalLong;
+import java.util.OptionalInt;
 import java.util.Set;
 
 /**
@@ -93,7 +93,7 @@ public final class ApparatusValidator {
         }
         Optional<DefinitionReader.HeaderParts> parts = reader.header(r);
         r.allow("previous_ids", "display_name", "tooltip", "rarity", "name_color", "carrier", "storages", "on_break", "variables", "gui", "logic",
-                "logic_refs", "visual", "upgrades", "processing", "tier", "interaction", "inspection");
+                "logic_refs", "visual", "upgrades", "processing", "tier", "interaction", "inspection", "recipe_viewer");
         List<IdentityValidator.PreviousId> previous = List.of();
         if (parts.isPresent()) {
             identity.checkDeclaration(parts.get().id(), root, relativePath);
@@ -164,6 +164,7 @@ public final class ApparatusValidator {
         ProcessingRules processing = processing(r);
         InteractionRules interaction = interaction(r, carrier);
         dev.affonso.foundryapparatus.core.model.InspectionRules inspection = inspection(r, storages, variables);
+        dev.affonso.foundryapparatus.core.model.ViewerLayoutRules viewerLayout = recipeViewer(r);
         if (r.has("inspection") && carrier.isPresent() && carrier.get() instanceof ItemCarrier) {
             r.domain("inspection", "'inspection'", "an item machine is never placed, so Jade never shows it: 'inspection' has no effect");
         }
@@ -205,7 +206,7 @@ public final class ApparatusValidator {
         String digest = StartupDigest.machine(header.get().id(), previousIds, displayName.get(), carrier.get(), storages,
                 onBreak, visual, presentation);
         ApparatusDefinition definition = new ApparatusDefinition(header.get(), previousIds, displayName.get(), carrier.get(),
-                storages, onBreak, variables, guiRef, inlineGui, logic, logicRefs, visual, upgrades, processing, presentation, interaction, inspection, digest);
+                storages, onBreak, variables, guiRef, inlineGui, logic, logicRefs, visual, upgrades, processing, presentation, interaction, inspection, viewerLayout, digest);
         return Optional.of(new Parsed<>(definition, new IdentityValidator.IdentityEntry(header.get().id(), previous)));
     }
 
@@ -286,6 +287,85 @@ public final class ApparatusValidator {
                 in.bool("progress", true), shownStorages, shownVariables, lines, in.bool("shared_walls", true));
         in.finish();
         return rules;
+    }
+
+    /**
+     * How JEI and EMI lay out this machine's recipes ({@code recipe_viewer}, spec 004 T047): {@code input_columns},
+     * {@code output_columns}, {@code flow} ({@code horizontal} or {@code vertical}), {@code arrow} ({@code "none"}, a sprite
+     * id, or {@code {sprite, width, height}}), {@code background} ({@code {texture, width, height}}), the spots
+     * {@code inputs_at}, {@code outputs_at}, {@code arrow_at} and {@code text_at} ({@code {x, y}}), {@code as_text}
+     * (resource types drawn as text lines) and {@code min_width}. Absent: the default layout.
+     */
+    private dev.affonso.foundryapparatus.core.model.ViewerLayoutRules recipeViewer(ObjectReader r) {
+        var d = dev.affonso.foundryapparatus.core.model.ViewerLayoutRules.DEFAULT;
+        Optional<JsonObject> object = r.object("recipe_viewer", false);
+        if (object.isEmpty()) {
+            return d;
+        }
+        int max = dev.affonso.foundryapparatus.core.model.ViewerLayoutRules.MAX_POSITION;
+        ObjectReader v = r.child(object.get()).allow("input_columns", "output_columns", "flow", "arrow", "background", "inputs_at",
+                "outputs_at", "arrow_at", "text_at", "as_text", "min_width");
+        int inputColumns = v.integer("input_columns", 1, dev.affonso.foundryapparatus.core.model.ViewerLayoutRules.MAX_COLUMNS, d.inputColumns());
+        int outputColumns = v.integer("output_columns", 1, dev.affonso.foundryapparatus.core.model.ViewerLayoutRules.MAX_COLUMNS, d.outputColumns());
+        var flow = v.enumValue("flow", false, List.of("horizontal", "vertical"))
+                .map(f -> f.equals("vertical") ? dev.affonso.foundryapparatus.core.model.ViewerLayoutRules.Flow.VERTICAL
+                        : dev.affonso.foundryapparatus.core.model.ViewerLayoutRules.Flow.HORIZONTAL)
+                .orElse(d.flow());
+        var arrow = d.arrow();
+        Optional<JsonValue> rawArrow = v.raw("arrow");
+        if (rawArrow.isPresent() && rawArrow.get() instanceof JsonValue.JsonString s) {
+            if (s.value().equals("none")) {
+                arrow = dev.affonso.foundryapparatus.core.model.ViewerLayoutRules.Arrow.NONE;
+            } else {
+                Optional<Identifier> sprite = v.parseIdentifier(s.value(), v.spanOf("arrow"));
+                if (sprite.isPresent()) {
+                    arrow = new dev.affonso.foundryapparatus.core.model.ViewerLayoutRules.Arrow(true, sprite.get(), 24, 16);
+                }
+            }
+        } else if (rawArrow.isPresent()) {
+            Optional<JsonObject> arrowObject = v.object("arrow", false);
+            if (arrowObject.isPresent()) {
+                ObjectReader a = v.child(arrowObject.get()).allow("sprite", "width", "height");
+                Identifier sprite = a.identifier("sprite", true).orElse(d.arrow().sprite());
+                arrow = new dev.affonso.foundryapparatus.core.model.ViewerLayoutRules.Arrow(true, sprite, a.integer("width", 1, 64, 24),
+                        a.integer("height", 1, 64, 16));
+                a.finish();
+            }
+        }
+        Optional<dev.affonso.foundryapparatus.core.model.ViewerLayoutRules.Background> background = v.object("background", false).flatMap(o -> {
+            ObjectReader b = v.child(o).allow("texture", "width", "height");
+            Optional<Identifier> texture = b.identifier("texture", true);
+            OptionalLong width = b.integer("width", true, 1, max);
+            OptionalLong height = b.integer("height", true, 1, max);
+            b.finish();
+            return texture.isPresent() && width.isPresent() && height.isPresent()
+                    ? Optional.of(new dev.affonso.foundryapparatus.core.model.ViewerLayoutRules.Background(texture.get(), (int) width.getAsLong(),
+                            (int) height.getAsLong()))
+                    : Optional.empty();
+        });
+        List<Identifier> asText = v.identifiers("as_text", false);
+        if (asText.size() > dev.affonso.foundryapparatus.core.model.ViewerLayoutRules.MAX_AS_TEXT) {
+            v.domain("as_text", asText.size() + " types", "at most " + dev.affonso.foundryapparatus.core.model.ViewerLayoutRules.MAX_AS_TEXT);
+        }
+        var rules = new dev.affonso.foundryapparatus.core.model.ViewerLayoutRules(inputColumns, outputColumns, flow, arrow, background,
+                point(v, "inputs_at"), point(v, "outputs_at"), point(v, "arrow_at"), point(v, "text_at"),
+                java.util.Set.copyOf(asText.subList(0, Math.min(asText.size(), dev.affonso.foundryapparatus.core.model.ViewerLayoutRules.MAX_AS_TEXT))),
+                v.integer("min_width", 0, max, d.minWidth()));
+        v.finish();
+        return rules;
+    }
+
+    private static Optional<dev.affonso.foundryapparatus.core.model.ViewerLayoutRules.Point> point(ObjectReader v, String field) {
+        return v.object(field, false).flatMap(o -> {
+            int max = dev.affonso.foundryapparatus.core.model.ViewerLayoutRules.MAX_POSITION;
+            ObjectReader p = v.child(o).allow("x", "y");
+            OptionalLong x = p.integer("x", true, 0, max);
+            OptionalLong y = p.integer("y", true, 0, max);
+            p.finish();
+            return x.isPresent() && y.isPresent()
+                    ? Optional.of(new dev.affonso.foundryapparatus.core.model.ViewerLayoutRules.Point((int) x.getAsLong(), (int) y.getAsLong()))
+                    : Optional.empty();
+        });
     }
 
     /** {@code true} (or absent): the default; {@code false}: none; a list: those ids, in order, each one checked. */

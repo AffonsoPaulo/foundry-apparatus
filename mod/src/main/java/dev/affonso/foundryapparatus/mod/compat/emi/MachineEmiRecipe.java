@@ -3,8 +3,8 @@ package dev.affonso.foundryapparatus.mod.compat.emi;
 import dev.affonso.foundryapparatus.core.integration.viewer.RecipeViewerEntrySet.MachineRecipeView;
 import dev.affonso.foundryapparatus.core.integration.viewer.RecipeViewerEntrySet.ResourceDisplayEntry;
 import dev.affonso.foundryapparatus.mod.client.integration.ViewerIngredients;
-import dev.affonso.foundryapparatus.mod.client.integration.ViewerLayout;
-import dev.affonso.foundryapparatus.mod.client.integration.ViewerLayout.Placed;
+import dev.affonso.foundryapparatus.core.integration.viewer.ViewerLayout;
+import dev.affonso.foundryapparatus.core.integration.viewer.ViewerLayout.Placed;
 import dev.emi.emi.api.recipe.EmiRecipe;
 import dev.emi.emi.api.recipe.EmiRecipeCategory;
 import dev.emi.emi.api.stack.EmiIngredient;
@@ -30,11 +30,12 @@ final class MachineEmiRecipe implements EmiRecipe {
     private final ResourceLocation id;
 
     /** @param id the recipe's own id, or a synthetic one for a recipe already shown in another machine's category */
-    MachineEmiRecipe(EmiRecipeCategory category, MachineRecipeView recipe, ResourceLocation id) {
+    MachineEmiRecipe(EmiRecipeCategory category, MachineRecipeView recipe, ResourceLocation id,
+            dev.affonso.foundryapparatus.core.model.ViewerLayoutRules rules) {
         this.id = id;
         this.category = category;
         this.recipe = recipe;
-        this.layout = ViewerLayout.of(recipe);
+        this.layout = ViewerLayout.of(recipe, rules);
         for (Placed p : layout.inputs()) {
             inputs.add(ingredient(p.entry()));
         }
@@ -101,6 +102,10 @@ final class MachineEmiRecipe implements EmiRecipe {
 
     @Override
     public void addWidgets(WidgetHolder widgets) {
+        if (layout.rules().background().isPresent()) {
+            widgets.addDrawable(0, 0, layout.width(), layout.height(),
+                    (graphics, mouseX, mouseY, delta) -> dev.affonso.foundryapparatus.mod.client.integration.ViewerDrawing.background(graphics, layout));
+        }
         for (int i = 0; i < layout.inputs().size(); i++) {
             Placed p = layout.inputs().get(i);
             tooltips(widgets.addSlot(inputs.get(i), p.x(), p.y()), p);
@@ -108,15 +113,20 @@ final class MachineEmiRecipe implements EmiRecipe {
         for (Placed p : layout.outputs()) {
             tooltips(widgets.addSlot(ingredient(p.entry()), p.x(), p.y()).recipeContext(this), p);
         }
-        widgets.addFillingArrow(layout.arrowX(), layout.arrowY(), Math.max(1, recipe.durationTicks()) * 50);
+        if (layout.rules().standardArrow()) {
+            widgets.addFillingArrow(layout.arrowX(), layout.arrowY(), Math.max(1, recipe.durationTicks()) * 50);
+        } else if (layout.rules().arrow().shown()) {
+            widgets.addDrawable(0, 0, layout.width(), layout.height(),
+                    (graphics, mouseX, mouseY, delta) -> dev.affonso.foundryapparatus.mod.client.integration.ViewerDrawing.arrow(graphics, layout));
+        }
         int y = layout.linesY();
         for (ViewerLayout.Line line : layout.lines()) {
-            widgets.addText(ViewerIngredients.line(line), 0, y, 0xFF404040, false);
+            widgets.addText(ViewerIngredients.line(line), layout.textX(), y, 0xFF404040, false);
             y += ViewerLayout.LINE;
         }
         widgets.addText(Component.translatable("foundry_apparatus.viewer.duration",
                 java.math.BigDecimal.valueOf(recipe.durationTicks()).divide(java.math.BigDecimal.valueOf(20)).stripTrailingZeros().toPlainString()),
-                0, y, 0xFF404040, false);
+                layout.textX(), y, 0xFF404040, false);
     }
 
     private void tooltips(SlotWidget slot, Placed p) {

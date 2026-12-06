@@ -39,9 +39,14 @@ public record RecipeViewerEntrySet(long syncGeneration, List<MachineCategoryView
      * @param catalyst the item a player holds to place the machine, shown as the category's workstation; empty for
      *     structure machines, which have none
      */
-    public record MachineCategoryView(Identifier machineId, String titleKey, Optional<Identifier> catalyst, List<MachineRecipeView> recipes) {
+    public record MachineCategoryView(Identifier machineId, String titleKey, Optional<Identifier> catalyst, List<MachineRecipeView> recipes,
+            dev.affonso.foundryapparatus.core.model.ViewerLayoutRules layout) {
         public MachineCategoryView {
             recipes = List.copyOf(recipes);
+        }
+
+        public MachineCategoryView(Identifier machineId, String titleKey, Optional<Identifier> catalyst, List<MachineRecipeView> recipes) {
+            this(machineId, titleKey, catalyst, recipes, dev.affonso.foundryapparatus.core.model.ViewerLayoutRules.DEFAULT);
         }
     }
 

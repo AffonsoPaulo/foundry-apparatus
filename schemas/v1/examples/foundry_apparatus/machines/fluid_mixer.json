@@ -92,6 +92,13 @@
     }
   ],
   "gui": "example:fluid_mixer",
+  // JEI and EMI: water and lava stacked above the arrow, the obsidian below it
+  "recipe_viewer": {
+    "input_columns": 1,
+    "output_columns": 1,
+    "flow": "vertical",
+    "min_width": 90
+  },
   "logic_refs": [
     "example:overheat_rules"
   ],

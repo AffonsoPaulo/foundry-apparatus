@@ -747,6 +747,195 @@
           "additionalProperties": false
         }
       ]
+    },
+    "recipe_viewer": {
+      "type": "object",
+      "description": "How JEI and EMI lay out this machine's recipes. Without it: inputs in three columns on the left, the furnace arrow, outputs in two columns on the right, text lines below.",
+      "properties": {
+        "input_columns": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9,
+          "default": 3,
+          "description": "How many input slots go in one row."
+        },
+        "output_columns": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9,
+          "default": 2,
+          "description": "How many output slots go in one row."
+        },
+        "flow": {
+          "type": "string",
+          "enum": [
+            "horizontal",
+            "vertical"
+          ],
+          "default": "horizontal",
+          "description": "horizontal: inputs, arrow and outputs from left to right. vertical: from top to bottom, with the arrow pointing down."
+        },
+        "arrow": {
+          "description": "The arrow between inputs and outputs: \"none\" hides it, a sprite id replaces it (24×16), or an object sets the sprite and its size.",
+          "oneOf": [
+            {
+              "type": "string",
+              "description": "\"none\", or a GUI sprite id (assets/<namespace>/textures/gui/sprites/<path>.png)."
+            },
+            {
+              "type": "object",
+              "properties": {
+                "sprite": {
+                  "type": "string",
+                  "description": "A GUI sprite id."
+                },
+                "width": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 64,
+                  "default": 24
+                },
+                "height": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 64,
+                  "default": 16
+                }
+              },
+              "required": [
+                "sprite"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "background": {
+          "type": "object",
+          "description": "A texture drawn under the recipe from its top-left corner; the recipe is at least this size.",
+          "properties": {
+            "texture": {
+              "type": "string",
+              "description": "A texture id: <namespace>:<path> for assets/<namespace>/textures/<path>.png."
+            },
+            "width": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 512
+            },
+            "height": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 512
+            }
+          },
+          "required": [
+            "texture",
+            "width",
+            "height"
+          ],
+          "additionalProperties": false
+        },
+        "inputs_at": {
+          "type": "object",
+          "description": "Where the input grid starts, instead of the computed spot.",
+          "properties": {
+            "x": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 512
+            },
+            "y": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 512
+            }
+          },
+          "required": [
+            "x",
+            "y"
+          ],
+          "additionalProperties": false
+        },
+        "outputs_at": {
+          "type": "object",
+          "description": "Where the output grid starts, instead of the computed spot.",
+          "properties": {
+            "x": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 512
+            },
+            "y": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 512
+            }
+          },
+          "required": [
+            "x",
+            "y"
+          ],
+          "additionalProperties": false
+        },
+        "arrow_at": {
+          "type": "object",
+          "description": "Where the arrow goes, instead of the computed spot.",
+          "properties": {
+            "x": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 512
+            },
+            "y": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 512
+            }
+          },
+          "required": [
+            "x",
+            "y"
+          ],
+          "additionalProperties": false
+        },
+        "text_at": {
+          "type": "object",
+          "description": "Where the text lines start, instead of below everything.",
+          "properties": {
+            "x": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 512
+            },
+            "y": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 512
+            }
+          },
+          "required": [
+            "x",
+            "y"
+          ],
+          "additionalProperties": false
+        },
+        "as_text": {
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+            "type": "string"
+          },
+          "description": "Resource types shown as a text line even where a viewer could show a slot (foundry_apparatus:item, foundry_apparatus:fluid). A line can't be searched for or clicked in the viewer."
+        },
+        "min_width": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 512,
+          "default": 120,
+          "description": "The narrowest the recipe is drawn."
+        }
+      },
+      "additionalProperties": false
     }
   },
   "unevaluatedProperties": false,
