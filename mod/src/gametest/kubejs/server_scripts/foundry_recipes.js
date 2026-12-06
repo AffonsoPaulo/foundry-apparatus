@@ -32,6 +32,8 @@ ServerEvents.recipes(event => {
     inputs: [{ type: 'foundry_apparatus:item', id: 'minecraft:dirt', amount: 1 }],
     outputs: [{ type: 'foundry_apparatus:item', id: 'minecraft:stone', amount: 1 }]
   }).id('fatest:kubejs_broken')
+  // A typo in a typed recipe: reported at this line, with a suggestion (spec 004 T021).
+  event.recipes.foundry_apparatus.machine_recipe('fatest:mini_pres', 'minecraft:gold_nugget').id('fatest:kubejs_typo')
 })
 
 // Overriding a pack-folder recipe: a script recipe with the same id.

@@ -193,4 +193,28 @@ public final class MekanismGameTests {
         helper.assertTrue(charcoal.recipe().inputs().get(0).resource().orElseThrow().tag(), "a tag input stays a tag");
         helper.succeed();
     }
+
+    /**
+     * Spec 004 T009: a chemical hatch of a formed multiblock answers Mekanism's handler for the machine's chemical
+     * storage, capped by its max_transfer_per_tick (100 of 250 go in), and the storage really receives it.
+     */
+    @GameTest(template = "empty_3x3x3", timeoutTicks = 100)
+    public static void aChemicalHatchReachesTheMultiblocksStorage(GameTestHelper helper) {
+        if (skip(helper)) {
+            return;
+        }
+        BlockPos controller = new BlockPos(1, 1, 1);
+        helper.setBlock(controller.west(), BuiltInRegistries.BLOCK.get(ResourceLocation.parse("fatest:mek_hatch")));
+        helper.setBlock(controller, BuiltInRegistries.BLOCK.get(ResourceLocation.parse("fatest:mek_hatch_tank")));
+        helper.runAfterDelay(2, () -> {
+            var host = (dev.affonso.foundryapparatus.mod.block.MultiblockHostBlockEntity) helper.getBlockEntity(controller);
+            helper.assertTrue(host.isFormed(), "formed");
+            String problem = MekanismProbe.pipeIn(helper, helper.absolutePos(controller.west()), Direction.UP, 250);
+            helper.assertTrue(problem.contains("left"), "the hatch caps what goes in: " + problem);
+            long seen = MekanismProbe.amountSeen(helper, helper.absolutePos(controller.west()), Direction.UP);
+            ExtensionResourceStorage gas = storage(host.instance().orElseThrow(), "gas");
+            helper.assertTrue(gas.amount() == 100 && seen == 100, "100 reached the machine: " + gas.amount() + ", Mekanism sees " + seen);
+            helper.succeed();
+        });
+    }
 }

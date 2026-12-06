@@ -1,0 +1,133 @@
+{
+  "schema_version": 1,
+  "id": "fatest:grid_crafter",
+  "width": 176,
+  "height": 166,
+  "widgets": [
+    {
+      "id": "g0",
+      "type": "foundry_apparatus:item_slot",
+      "x": 29,
+      "y": 16,
+      "width": 18,
+      "height": 18,
+      "target_binding": "grid",
+      "params": {
+        "slot": 0
+      }
+    },
+    {
+      "id": "g1",
+      "type": "foundry_apparatus:item_slot",
+      "x": 47,
+      "y": 16,
+      "width": 18,
+      "height": 18,
+      "target_binding": "grid",
+      "params": {
+        "slot": 1
+      }
+    },
+    {
+      "id": "g2",
+      "type": "foundry_apparatus:item_slot",
+      "x": 65,
+      "y": 16,
+      "width": 18,
+      "height": 18,
+      "target_binding": "grid",
+      "params": {
+        "slot": 2
+      }
+    },
+    {
+      "id": "g3",
+      "type": "foundry_apparatus:item_slot",
+      "x": 29,
+      "y": 34,
+      "width": 18,
+      "height": 18,
+      "target_binding": "grid",
+      "params": {
+        "slot": 3
+      }
+    },
+    {
+      "id": "g4",
+      "type": "foundry_apparatus:item_slot",
+      "x": 47,
+      "y": 34,
+      "width": 18,
+      "height": 18,
+      "target_binding": "grid",
+      "params": {
+        "slot": 4
+      }
+    },
+    {
+      "id": "g5",
+      "type": "foundry_apparatus:item_slot",
+      "x": 65,
+      "y": 34,
+      "width": 18,
+      "height": 18,
+      "target_binding": "grid",
+      "params": {
+        "slot": 5
+      }
+    },
+    {
+      "id": "g6",
+      "type": "foundry_apparatus:item_slot",
+      "x": 29,
+      "y": 52,
+      "width": 18,
+      "height": 18,
+      "target_binding": "grid",
+      "params": {
+        "slot": 6
+      }
+    },
+    {
+      "id": "g7",
+      "type": "foundry_apparatus:item_slot",
+      "x": 47,
+      "y": 52,
+      "width": 18,
+      "height": 18,
+      "target_binding": "grid",
+      "params": {
+        "slot": 7
+      }
+    },
+    {
+      "id": "g8",
+      "type": "foundry_apparatus:item_slot",
+      "x": 65,
+      "y": 52,
+      "width": 18,
+      "height": 18,
+      "target_binding": "grid",
+      "params": {
+        "slot": 8
+      }
+    },
+    {
+      "id": "output",
+      "type": "foundry_apparatus:item_slot",
+      "x": 123,
+      "y": 34,
+      "width": 18,
+      "height": 18,
+      "target_binding": "output"
+    },
+    {
+      "id": "inventory",
+      "type": "foundry_apparatus:player_inventory",
+      "x": 7,
+      "y": 83,
+      "width": 162,
+      "height": 76
+    }
+  ]
+}

@@ -590,7 +590,9 @@ public final class RuntimeMenu extends AbstractContainerMenu {
         }
         Map<Slot, ItemStack> player = new LinkedHashMap<>();
         for (Slot slot : slots.subList(machineSlotCount, slots.size())) {
-            player.put(slot, slot.getItem().copy());
+            if (!(slot instanceof PanelSlot panel && panel.locked())) { // the open item machine's own stack is never touched
+                player.put(slot, slot.getItem().copy());
+            }
         }
         boolean moved;
         clicking = true;
@@ -618,7 +620,11 @@ public final class RuntimeMenu extends AbstractContainerMenu {
                 }
             });
         }
-        player.forEach(Slot::set);
+        player.forEach((slot, stack) -> {
+            if (!ItemStack.matches(slot.getItem(), stack)) {
+                slot.set(stack); // only what the attempt changed: an untouched stack keeps its identity
+            }
+        });
         return false;
     }
 

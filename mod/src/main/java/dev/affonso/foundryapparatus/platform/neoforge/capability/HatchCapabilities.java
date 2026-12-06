@@ -91,6 +91,93 @@ public final class HatchCapabilities {
             IEnergyStorage handler = new ApparatusEnergyStorage(List.of(binding.get().entry()));
             return binding.get().limit().isPresent() ? new LimitedEnergy(handler, level, pos, binding.get().limit().getAsLong()) : handler;
         }, blocks);
+        // addon resource types (spec 004 T003a/T009): a hatch bound to a storage of a type with a capability connector
+        // answers that capability, through the same gates and max_transfer_per_tick
+        dev.affonso.foundryapparatus.platform.neoforge.event.NeoForgeLifecycleHooks.bindings().connectors().forEach((type, bridge) -> {
+            if (bridge instanceof dev.affonso.foundryapparatus.platform.neoforge.api.v1.NeoForgeConnectorBindings.CapabilityBridge<?> capability) {
+                registerConnector(event, blocks, type, capability);
+            }
+        });
+    }
+
+    private static <C> void registerConnector(RegisterCapabilitiesEvent event, Block[] blocks, dev.affonso.foundryapparatus.core.api.Identifier type,
+            dev.affonso.foundryapparatus.platform.neoforge.api.v1.NeoForgeConnectorBindings.CapabilityBridge<C> bridge) {
+        event.registerBlock(bridge.capability(), (level, pos, state, entity, side) -> {
+            Optional<Binding> binding = binding(level, pos, state.getBlock());
+            if (binding.isEmpty()) {
+                return null;
+            }
+            var connections = dev.affonso.foundryapparatus.mod.block.FaceConnections.of(
+                    new FaceAccess(binding.get().machineId(), List.of(binding.get().entry())), type, Optional.ofNullable(side));
+            if (connections.isEmpty()) {
+                return null;
+            }
+            if (binding.get().limit().isPresent()) {
+                long limit = binding.get().limit().getAsLong();
+                connections = connections.stream().<dev.affonso.foundryapparatus.api.v1.mc.ExternalConnectorBridge.Connection>map(
+                        c -> new LimitedConnection(c, level, pos, limit)).toList();
+            }
+            return bridge.connect(connections);
+        }, blocks);
+    }
+
+    /** An addon connection through a hatch with {@code max_transfer_per_tick}: both directions share the hatch's budget. */
+    private record LimitedConnection(dev.affonso.foundryapparatus.api.v1.mc.ExternalConnectorBridge.Connection inner, Level level, BlockPos pos,
+            long limit) implements dev.affonso.foundryapparatus.api.v1.mc.ExternalConnectorBridge.Connection {
+
+        @Override
+        public dev.affonso.foundryapparatus.api.v1.ExtensionStorage storage() {
+            var storage = inner.storage();
+            return new dev.affonso.foundryapparatus.api.v1.ExtensionStorage() {
+                @Override
+                public long amount() {
+                    return storage.amount();
+                }
+
+                @Override
+                public long capacity() {
+                    return storage.capacity();
+                }
+
+                @Override
+                public Optional<dev.affonso.foundryapparatus.core.api.Identifier> substance() {
+                    return storage.substance();
+                }
+
+                @Override
+                public long insert(Optional<dev.affonso.foundryapparatus.core.api.Identifier> substance, long amount, boolean simulate) {
+                    long moved = storage.insert(substance, Math.min(amount, remaining(level, pos, limit)), simulate);
+                    if (!simulate) {
+                        spend(level, pos, moved);
+                    }
+                    return moved;
+                }
+
+                @Override
+                public long extract(long amount, boolean simulate) {
+                    long moved = storage.extract(Math.min(amount, remaining(level, pos, limit)), simulate);
+                    if (!simulate) {
+                        spend(level, pos, moved);
+                    }
+                    return moved;
+                }
+            };
+        }
+
+        @Override
+        public Optional<net.minecraft.core.Direction> side() {
+            return inner.side();
+        }
+
+        @Override
+        public boolean canInsert() {
+            return inner.canInsert();
+        }
+
+        @Override
+        public boolean canExtract() {
+            return inner.canExtract();
+        }
     }
 
     /**

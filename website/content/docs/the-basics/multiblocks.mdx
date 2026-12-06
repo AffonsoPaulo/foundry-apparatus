@@ -414,7 +414,7 @@ Then put it in the pattern like any other block, as the `I` of the furnace [abov
 
 | Field | What it does |
 |---|---|
-| `resource_type` | What the hatch moves: `foundry_apparatus:item`, `fluid`, `energy` or `xp` (experience moves as a [liquid experience fluid](/docs/the-basics/storages)). |
+| `resource_type` | What the hatch moves: `foundry_apparatus:item`, `fluid`, `energy` or `xp` (experience moves as a [liquid experience fluid](/docs/the-basics/storages)), or a type an integration adds, such as Mekanism's [`foundry_apparatus:chemical`](/docs/integrations/mekanism). |
 | `storage` | Which [storage](/docs/the-basics/storages) of the machine it reaches. You may leave it out when the machine has exactly one storage of that resource type. |
 | `direction` | `in`, `out` or `both`. Resources go in only if the hatch **and** the storage allow input, and out only if both allow output. |
 | `max_transfer_per_tick` | Optional. The most that may cross the hatch in one game tick, both ways together: items, millibuckets, FE or millibuckets of experience. Leave it out for no limit. |

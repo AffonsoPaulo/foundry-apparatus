@@ -81,6 +81,28 @@ public final class KubeJSGameTests {
         helper.succeed();
     }
 
+    /**
+     * Spec 004 T021: a typo in a typed script recipe is reported at its script line, in front of the recipe id, with a
+     * "did you mean" naming the machine it was meant to be; the line number is the one in the script, not a guess.
+     */
+    @GameTest(template = "empty_3x3x3")
+    public static void aScriptRecipeProblemNamesItsScriptLine(GameTestHelper helper) {
+        if (!GameTestProfileGameTest.profileHas("kubejs")) {
+            helper.succeed();
+            return;
+        }
+        helper.assertTrue(index().find(Identifier.of("fatest", "kubejs_typo")).isEmpty(), "refused");
+        var typo = RuntimeSnapshotHolder.active().orElseThrow().snapshot().diagnostics().stream()
+                .filter(d -> d.location().relativePath().contains("fatest:kubejs_typo")).toList();
+        helper.assertTrue(!typo.isEmpty(), "reported: " + typo);
+        var d = typo.getFirst();
+        helper.assertTrue(d.location().relativePath().matches(".*foundry_recipes\\.js\\D+\\d+.*→ fatest:kubejs_typo"),
+                "at the script line, then the id: " + d.location().relativePath());
+        String all = d.message() + " " + d.suggestion().orElse("");
+        helper.assertTrue(all.contains("fatest:mini_press"), "did you mean fatest:mini_press: " + all);
+        helper.succeed();
+    }
+
     /** A script recipe with the id of a pack-folder recipe replaces it. */
     @GameTest(template = "empty_3x3x3")
     public static void aScriptRecipeOverridesOneWithTheSameId(GameTestHelper helper) {

@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "id": "fatest:mek_hatch_tank",
+  "load_conditions": [{ "type": "mod_loaded", "mod": "mekanism" }],
+  "display_name": "Chemical Hatch Test Multiblock",
+  "carrier": {
+    "type": "multiblock",
+    "mode": "controller",
+    "controller_properties": { "hardness": 3, "blast_resistance": 6 },
+    "pattern": { "layers": [["CK"]] },
+    "key": {
+      "C": { "block": "fatest:mek_hatch" },
+      "K": { "controller": true }
+    },
+    "allowed_rotations": ["horizontal"]
+  },
+  "storages": [
+    { "id": "gas", "resource_type": "foundry_apparatus:chemical", "capacity": 1000, "direction": "both" }
+  ]
+}
