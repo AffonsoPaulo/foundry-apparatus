@@ -365,6 +365,7 @@
   ],
   "properties": {
     "previous_ids": {
+      "description": "Former ids of this machine. After a rename, machines saved in worlds under an old id, placed or as items, become this one with everything they held. Keep them while older worlds may still be loaded.",
       "$ref": "common.schema.json#/$defs/previous_ids"
     },
     "display_name": {
@@ -376,12 +377,15 @@
       "$ref": "common.schema.json#/$defs/item_tooltip"
     },
     "rarity": {
+      "description": "Colours the item's name like a vanilla rarity. Use either 'rarity' or 'name_color'.",
       "$ref": "common.schema.json#/$defs/item_rarity"
     },
     "name_color": {
+      "description": "An exact colour for the item's name, as #RRGGBB. Use either 'name_color' or 'rarity'.",
       "$ref": "common.schema.json#/$defs/name_color"
     },
     "carrier": {
+      "description": "The machine's physical shape: a 'single_block', a 'multiblock' structure, or an 'item' players carry.",
       "oneOf": [
         {
           "$ref": "#/$defs/single_block"
@@ -395,6 +399,7 @@
       ]
     },
     "storages": {
+      "description": "What the machine holds: inventories, tanks, batteries and experience. Recipes and screens point at each one by its 'id'.",
       "type": "array",
       "items": {
         "$ref": "#/$defs/storage"
@@ -449,6 +454,7 @@
       ]
     },
     "variables": {
+      "description": "Values the machine keeps and saves, like its heat or a mode. Logic, recipe conditions and screen widgets can read and change them.",
       "type": "array",
       "items": {
         "$ref": "#/$defs/variable"
@@ -466,9 +472,11 @@
       ]
     },
     "logic": {
+      "description": "Logic written inside the machine file: rules or a node graph that react to triggers. To share logic between machines, use 'logic_refs' instead.",
       "$ref": "logic.schema.json#/$defs/inline_body"
     },
     "logic_refs": {
+      "description": "Ids of logic files in foundry_apparatus/logic/ that this machine runs, for logic shared between machines.",
       "type": "array",
       "items": {
         "$ref": "common.schema.json#/$defs/identifier"
@@ -476,9 +484,11 @@
       "uniqueItems": true
     },
     "visual": {
+      "description": "How the machine looks: its model, a look per state, moving parts, a GeckoLib model, particles and sounds.",
       "$ref": "common.schema.json#/$defs/visual"
     },
     "upgrades": {
+      "description": "Upgrade slots, which upgrades fit and how many, the caps of their combined effects, parallel batches and overclock. Without it the machine takes no upgrades.",
       "$ref": "#/$defs/upgrades"
     },
     "tier": {
@@ -489,6 +499,7 @@
       ],
       "properties": {
         "next": {
+          "description": "The id of the machine this one becomes when a 'tier_upgrade' item is used on it. Must be a single-block machine of your pack.",
           "$ref": "common.schema.json#/$defs/identifier"
         }
       },
@@ -562,6 +573,7 @@
       "type": "object",
       "properties": {
         "open_screen": {
+          "description": "'use' opens the screen with a right-click, 'sneak_use' only while sneaking with empty hands, and 'never' gives the machine no screen. A structure without a controller ignores it.",
           "enum": [
             "use",
             "sneak_use",
@@ -570,31 +582,38 @@
           "default": "use"
         },
         "max_distance": {
+          "description": "How close, in blocks, a player must be to open the screen and keep it open.",
           "type": "number",
           "minimum": 1,
           "maximum": 64,
           "default": 8
         },
         "requires": {
+          "description": "What a player needs to open the screen. Fields left out are not checked. Operators can always open it.",
           "type": "object",
           "properties": {
             "item": {
+              "description": "An item the player must hold in either hand, such as a key. Use either 'item' or 'tag'.",
               "$ref": "common.schema.json#/$defs/identifier"
             },
             "tag": {
+              "description": "Any item of this tag held in either hand, such as 'c:tools/wrench'. Use either 'item' or 'tag'.",
               "$ref": "common.schema.json#/$defs/identifier"
             },
             "owner_only": {
+              "description": "Only the player who placed the machine (or formed the multiblock) may open it.",
               "type": "boolean",
               "default": false
             },
             "permission_level": {
+              "description": "The lowest permission level a player needs, as in vanilla commands: 0 is every player, operators go up to 4.",
               "type": "integer",
               "minimum": 0,
               "maximum": 4,
               "default": 0
             },
             "message": {
+              "description": "What a refused player sees above the hotbar. Without it they see the reason in their own language.",
               "type": "string",
               "minLength": 1
             }
@@ -614,6 +633,7 @@
   "unevaluatedProperties": false,
   "$defs": {
     "side_mode": {
+      "description": "What pipes may do on a face: 'in' put things in, 'out' take things out, 'both', or 'none' (pipes do not connect).",
       "enum": [
         "in",
         "out",
@@ -631,9 +651,11 @@
           "const": "single_block"
         },
         "properties": {
+          "description": "How the block behaves in the world: hardness, mining tool, sounds, shape, light and map colour.",
           "$ref": "common.schema.json#/$defs/block_properties"
         },
         "rotation": {
+          "description": "Which ways the machine can face: 'horizontal' (north, south, east or west), 'all_directions' (also up and down) or 'none'. Its sides follow the front.",
           "enum": [
             "none",
             "horizontal",
@@ -659,6 +681,7 @@
           }
         },
         "allow_player_side_config": {
+          "description": "Whether players may change which side does what from the machine's screen. false keeps the sides fixed to 'default_sides'.",
           "type": "boolean",
           "default": true
         },
@@ -688,12 +711,14 @@
           "const": "multiblock"
         },
         "mode": {
+          "description": "'controller' gives the structure a controller block that is the machine. With 'controllerless' the structure itself is the machine and no block is replaced.",
           "enum": [
             "controller",
             "controllerless"
           ]
         },
         "controller_properties": {
+          "description": "The controller block's physical properties: hardness, mining tool, sounds and so on. Required in controller mode.",
           "$ref": "common.schema.json#/$defs/block_properties"
         },
         "pattern": {
@@ -704,6 +729,7 @@
           ],
           "properties": {
             "layers": {
+              "description": "The layers of the structure, from the bottom up. Each layer is a list of rows and each character a block, explained by 'key'.",
               "type": "array",
               "minItems": 1,
               "items": {
@@ -719,6 +745,7 @@
           "additionalProperties": false
         },
         "key": {
+          "description": "What each character of the pattern means: a block, a block tag, or the controller.",
           "type": "object",
           "propertyNames": {
             "type": "string",
@@ -729,6 +756,7 @@
           }
         },
         "allowed_rotations": {
+          "description": "Which ways the structure may be built. Without it, 'horizontal': facing any of the four compass directions.",
           "type": "array",
           "items": {
             "enum": [
@@ -740,10 +768,12 @@
           "uniqueItems": true
         },
         "allow_mirror": {
+          "description": "Whether the structure also forms when built mirrored.",
           "type": "boolean",
           "default": false
         },
         "assembly_tool": {
+          "description": "Makes the structure form only when a player uses it with this tool, instead of by itself when the last block is placed. Name the tool by 'item' or 'tag'.",
           "type": "object",
           "properties": {
             "item": {
@@ -753,17 +783,21 @@
               "$ref": "common.schema.json#/$defs/identifier"
             },
             "components": {
+              "description": "Data components the tool must have. Other components are ignored unless 'strict' is true.",
               "$ref": "common.schema.json#/$defs/components_predicate"
             },
             "strict": {
+              "description": "Require exactly the listed components and no others.",
               "type": "boolean",
               "default": false
             },
             "consume_durability": {
+              "description": "Whether each successful assembly costs the tool 'damage_amount' durability. Never in creative mode.",
               "type": "boolean",
               "default": false
             },
             "damage_amount": {
+              "description": "Durability taken from the tool per assembly, when 'consume_durability' is true.",
               "type": "integer",
               "minimum": 0,
               "default": 0
@@ -799,6 +833,7 @@
           "description": "Lets this structure share blocks with other formed structures whose machines also set wall_sharing. Only for mode 'controller': refused on controllerless structures. Controllers and hatches are never shared; breaking a shared block unforms every structure using it."
         },
         "allow_player_side_config": {
+          "description": "Whether players may change which side of the controller does what from the screen. Refused on controllerless structures, which reach pipes only through hatches.",
           "type": "boolean",
           "default": true
         },
@@ -820,9 +855,11 @@
       "type": "object",
       "properties": {
         "block": {
+          "description": "The block this character must be, such as 'minecraft:iron_block'. Use 'block', 'tag' or 'controller'.",
           "$ref": "common.schema.json#/$defs/identifier"
         },
         "tag": {
+          "description": "Any block of this tag matches this character. Use 'block', 'tag' or 'controller'.",
           "$ref": "common.schema.json#/$defs/identifier"
         },
         "properties": {
@@ -882,6 +919,7 @@
           "const": "item"
         },
         "operation_modes": {
+          "description": "When the item machine works: 'in_inventory' anywhere in the player's inventory, 'in_hand' while held, 'on_use' while the use button is held. It works when any listed mode is met. 'curio_trinket' arrives with the Curios and Trinkets integrations.",
           "type": "array",
           "minItems": 1,
           "uniqueItems": true,
@@ -895,12 +933,14 @@
           }
         },
         "max_stack_size": {
+          "description": "How many of this item machine fit in one stack (default 1).",
           "type": "integer",
           "minimum": 1,
           "maximum": 99,
           "default": 1
         },
         "bar_binding": {
+          "description": "The id of a storage whose fill is drawn as a bar on the item, like a tool's durability bar.",
           "$ref": "common.schema.json#/$defs/local_name"
         },
         "open_screen": {
@@ -931,6 +971,7 @@
           "$ref": "common.schema.json#/$defs/local_name"
         },
         "resource_type": {
+          "description": "What the storage holds: 'foundry_apparatus:item', 'foundry_apparatus:fluid', 'foundry_apparatus:energy', 'foundry_apparatus:xp', or an addon's type. Item storages use 'slots', the others 'capacity'.",
           "$ref": "common.schema.json#/$defs/vocabulary_type"
         },
         "capacity": {
@@ -951,6 +992,7 @@
           "maximum": 1000000000
         },
         "direction": {
+          "description": "Which way things flow through hoppers, pipes and the screen: 'in' (recipes take from it), 'out' (recipes put results in it) or 'both'.",
           "enum": [
             "in",
             "out",
@@ -959,6 +1001,7 @@
           "default": "both"
         },
         "filter": {
+          "description": "Limits the storage to these resources, each by 'id' or 'tag'. Without it, anything of the storage's type fits.",
           "type": "array",
           "items": {
             "$ref": "common.schema.json#/$defs/resource_ref"
@@ -1015,9 +1058,11 @@
                     ],
                     "properties": {
                       "id": {
+                        "description": "The fluid this rate applies to.",
                         "$ref": "common.schema.json#/$defs/identifier"
                       },
                       "mb_per_point": {
+                        "description": "Millibuckets of this fluid per experience point.",
                         "type": "integer",
                         "minimum": 1,
                         "maximum": 1000000
@@ -1192,6 +1237,7 @@
           "$ref": "common.schema.json#/$defs/local_name"
         },
         "type": {
+          "description": "'number' needs 'min' and 'max'; a 'string' can be limited to 'allowed_values'.",
           "enum": [
             "number",
             "boolean",
@@ -1199,6 +1245,7 @@
           ]
         },
         "hud_visible": {
+          "description": "Show the variable's value in Jade when players look at the machine. Variables without it never leave the server.",
           "type": "boolean",
           "default": false
         }
@@ -1222,15 +1269,18 @@
               "type": true,
               "hud_visible": true,
               "min": {
+                "description": "The lowest value. A value below it becomes 'min'.",
                 "type": "number"
               },
               "max": {
+                "description": "The highest value. A value above it becomes 'max'.",
                 "type": "number"
               },
               "default": {
                 "type": "number"
               },
               "unit": {
+                "description": "Text shown after the value, such as '°C'.",
                 "type": "string"
               }
             },
@@ -1271,9 +1321,11 @@
               "type": true,
               "hud_visible": true,
               "default": {
+                "description": "The starting value, at most 256 characters.",
                 "type": "string"
               },
               "allowed_values": {
+                "description": "The only values the variable may hold, each at most 256 characters. Without it any string fits.",
                 "type": "array",
                 "items": {
                   "type": "string"
@@ -1334,22 +1386,26 @@
           ],
           "properties": {
             "preset": {
+              "description": "'standard': each tier is twice as fast for 4 times the energy per tick. 'perfect': twice as fast for twice the energy per tick. Use a preset or 'speed_per_tier' with 'cost_per_tier', never both.",
               "enum": [
                 "standard",
                 "perfect"
               ]
             },
             "speed_per_tier": {
+              "description": "How much faster each tier runs, instead of a 'preset'. Needs 'cost_per_tier'.",
               "type": "number",
               "exclusiveMinimum": 1,
               "maximum": 16
             },
             "cost_per_tier": {
+              "description": "How much the energy per tick grows each tier, instead of a 'preset'. Needs 'speed_per_tier'.",
               "type": "number",
               "minimum": 1,
               "maximum": 64
             },
             "max_tiers": {
+              "description": "The highest tier the machine may reach. When a recipe starts, the machine picks the highest tier it can pay for; 0 turns overclock off.",
               "type": "integer",
               "minimum": 0,
               "maximum": 8

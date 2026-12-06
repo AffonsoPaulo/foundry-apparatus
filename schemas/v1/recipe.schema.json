@@ -14,6 +14,7 @@
   ],
   "properties": {
     "type": {
+      "description": "What kind of recipe this is: a machine recipe, a shaped or shapeless crafting table recipe, or an import that turns another recipe type into machine recipes.",
       "enum": [
         "foundry_apparatus:machine_recipe",
         "foundry_apparatus:crafting_shaped",
@@ -22,6 +23,7 @@
       ]
     },
     "enabled": {
+      "description": "Set to false to switch the recipe off without deleting its file.",
       "type": "boolean",
       "default": true
     }
@@ -43,6 +45,7 @@
   "unevaluatedProperties": false,
   "$defs": {
     "machine_recipe": {
+      "description": "A recipe a machine runs: what it takes, how long it works and what it gives back.",
       "type": "object",
       "required": [
         "type",
@@ -60,6 +63,7 @@
           "default": 0
         },
         "machines": {
+          "description": "The ids of the machines that can run this recipe. One recipe can serve several machines.",
           "type": "array",
           "minItems": 1,
           "uniqueItems": true,
@@ -169,6 +173,7 @@
           ]
         },
         "inputs": {
+          "description": "What the machine takes: items, fluids, energy or experience, each with a 'type' and an 'amount'. The recipe only starts when every input is there and every output fits.",
           "type": "array",
           "items": {
             "$ref": "common.schema.json#/$defs/resource_amount"
@@ -189,6 +194,7 @@
           }
         },
         "conditions": {
+          "description": "Conditions checked when the recipe is about to start, such as a 'variable_compare' on a machine variable. The machine waits while one is not met; a running recipe finishes anyway.",
           "type": "array",
           "items": {
             "$ref": "common.schema.json#/$defs/typed_entry"
@@ -226,6 +232,7 @@
       ],
       "properties": {
         "one_of": {
+          "description": "The results to pick from. Each needs a 'chance': its share of a single roll.",
           "type": "array",
           "minItems": 1,
           "items": {
@@ -242,12 +249,14 @@
           }
         },
         "chance": {
+          "description": "The percentage of times the group rolls at all. Without it the group always rolls.",
           "$ref": "common.schema.json#/$defs/chance"
         }
       },
       "additionalProperties": false
     },
     "ingredient": {
+      "description": "One item a crafting recipe accepts, by 'id' or by 'tag'.",
       "$ref": "common.schema.json#/$defs/resource_ref"
     },
     "result": {
@@ -266,12 +275,14 @@
           "default": 1
         },
         "components": {
+          "description": "Data components put on the item made, written like in vanilla recipe results.",
           "$ref": "common.schema.json#/$defs/components_patch"
         }
       },
       "additionalProperties": false
     },
     "crafting_shaped": {
+      "description": "A crafting table recipe where the position of each item matters.",
       "type": "object",
       "required": [
         "type",
@@ -284,6 +295,7 @@
           "const": "foundry_apparatus:crafting_shaped"
         },
         "pattern": {
+          "description": "The crafting grid drawn with letters, one string per row, top to bottom. Each letter is a slot and a space is an empty slot.",
           "type": "array",
           "minItems": 1,
           "maxItems": 3,
@@ -294,6 +306,7 @@
           }
         },
         "key": {
+          "description": "What each letter of the pattern means: an item 'id' or a 'tag'.",
           "type": "object",
           "propertyNames": {
             "type": "string",
@@ -309,6 +322,7 @@
       }
     },
     "crafting_shapeless": {
+      "description": "A crafting table recipe where the position of the items does not matter.",
       "type": "object",
       "required": [
         "type",
@@ -320,6 +334,7 @@
           "const": "foundry_apparatus:crafting_shapeless"
         },
         "ingredients": {
+          "description": "The items the recipe needs, one per grid slot, in any order.",
           "type": "array",
           "minItems": 1,
           "maxItems": 9,
@@ -371,6 +386,7 @@
               "additionalProperties": false,
               "properties": {
                 "multiplier": {
+                  "description": "Scales each source recipe's cooking time: 0.5 makes them twice as fast, 2 twice as slow.",
                   "type": "number",
                   "exclusiveMinimum": 0,
                   "maximum": 1000

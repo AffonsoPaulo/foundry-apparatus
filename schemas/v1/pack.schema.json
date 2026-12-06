@@ -10,6 +10,7 @@
   "additionalProperties": false,
   "properties": {
     "$schema": {
+      "description": "Link to this JSON Schema, so editors such as VS Code can check the file and show help as you type. The game ignores it.",
       "type": "string"
     },
     "schema_version": {

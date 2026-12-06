@@ -15,6 +15,7 @@
   ],
   "properties": {
     "previous_ids": {
+      "description": "Former ids of this item. After a rename, copies saved in worlds under an old id become this item. Keep them while older worlds may still be loaded.",
       "$ref": "common.schema.json#/$defs/previous_ids"
     },
     "display_name": {
@@ -25,12 +26,15 @@
       "$ref": "common.schema.json#/$defs/item_tooltip"
     },
     "rarity": {
+      "description": "Colours the item's name like a vanilla rarity. Use either 'rarity' or 'name_color'.",
       "$ref": "common.schema.json#/$defs/item_rarity"
     },
     "name_color": {
+      "description": "An exact colour for the item's name, as #RRGGBB. Use either 'name_color' or 'rarity'.",
       "$ref": "common.schema.json#/$defs/name_color"
     },
     "kind": {
+      "description": "What the item is for: 'assembly_tool', a tool a multiblock can require to form; 'upgrade', which goes in a machine's upgrade slots; or 'tier_upgrade', which turns a machine into its next tier.",
       "enum": [
         "assembly_tool",
         "upgrade",
@@ -38,6 +42,7 @@
       ]
     },
     "max_stack_size": {
+      "description": "How many fit in one stack (default 64). In a machine's upgrade slot every item of the stack counts, so this also limits upgrades per slot. An item with durability always stacks to 1.",
       "type": "integer",
       "minimum": 1,
       "maximum": 99,
@@ -50,6 +55,7 @@
       "default": 0
     },
     "upgrade": {
+      "description": "Only for kind 'upgrade': what each installed item does to the machine. Effects add up per item and across upgrades, within the machine's 'upgrades.limits'.",
       "type": "object",
       "properties": {
         "speed": {
@@ -139,6 +145,7 @@
       "additionalProperties": false
     },
     "visual": {
+      "description": "How the item looks: its model or texture. Items cannot have 'particles' or 'sounds'.",
       "$ref": "common.schema.json#/$defs/visual"
     }
   },
