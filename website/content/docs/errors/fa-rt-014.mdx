@@ -12,7 +12,7 @@ Each machine saves its contents in a small versioned package. This machine's pac
 
 Foundry doesn't guess and doesn't reset the machine. It makes the machine **read-only protected**: it stops working, nothing in it changes, and the original saved data is written back unchanged every time the world saves. That way nothing is lost while the problem is looked at.
 
-In this version the code is not written to the log or to `/foundry report`; you notice it because the machine stands still, and commands refuse to change it.
+When the machine loads, the code is written to the server log, with the machine's id and where it stands, and to [`/foundry report`](/docs/digging-deeper/commands#foundry-report), at the machine's file. The machine also stands still, and commands refuse to change it.
 
 ## Wrong
 

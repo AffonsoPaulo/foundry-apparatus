@@ -94,6 +94,33 @@ public final class MachineCore {
         return Optional.ofNullable(instance);
     }
 
+    /**
+     * Puts what loading the saved state found (kept-aside storages, excess over a smaller capacity, a newer or unreadable
+     * save, a reset variable) in the server log and in {@code /foundry report}, at the machine's definition file.
+     */
+    private void reportLoadEvent(ApparatusDefinition definition, dev.affonso.foundryapparatus.core.runtime.RuntimeEvent e) {
+        String storage = e.storageId().orElse("?");
+        java.util.Map<String, Object> args = switch (e.code()) {
+            case "FA-RT-002" -> {
+                // the detail reads "envelope_version <found> > <supported>"
+                String[] parts = e.detail().replaceAll("[^0-9>]", "").split(">");
+                yield parts.length == 2 ? java.util.Map.of("found", parts[0], "supported", parts[1])
+                        : java.util.Map.of("found", e.detail(), "supported", "?");
+            }
+            case "FA-RT-014" -> java.util.Map.of("detail", e.detail());
+            case "FA-RT-059" -> java.util.Map.of("variable", e.detail());
+            default -> java.util.Map.of("storage", storage);
+        };
+        var diagnostic = dev.affonso.foundryapparatus.core.validation.DiagnosticCatalog.bundled().create(e.code(),
+                definition.header().source(), args);
+        RuntimeSnapshotHolder.runtimeDiagnostics().report(diagnostic, Optional.of(owner.where()));
+        if (e.code().equals("FA-RT-014")) {
+            LOGGER.error("[{}] {} at {}: {}", e.code(), owner.definitionId(), owner.where(), diagnostic.message());
+        } else {
+            LOGGER.warn("[{}] {} at {}: {}", e.code(), owner.definitionId(), owner.where(), diagnostic.message());
+        }
+    }
+
     private void build(Level level) {
         Optional<RuntimeSnapshotHolder.Active> active = RuntimeSnapshotHolder.active();
         if (active.isEmpty()) {
@@ -111,9 +138,8 @@ public final class MachineCore {
                 for (var e : created.loadTree(EnvelopeNbt.decode(pendingEnvelope, level.registryAccess()))) {
                     if (e.code().equals(dev.affonso.foundryapparatus.core.validation.DiagnosticCodes.FA_RT_059)) {
                         resetVariables = true;
-                        LOGGER.warn("[FA-RT-059] Saved variable '{}' of {} at {} was reset to its default after a definition change",
-                                e.detail(), owner.definitionId(), owner.where());
                     }
+                    reportLoadEvent(definition.get(), e);
                 }
             } catch (RuntimeException e) {
                 LOGGER.error("Foundry Apparatus could not read the saved state of {} at {}; it is kept unchanged", owner.definitionId(),

@@ -18,7 +18,7 @@ Foundry never throws those contents away. It keeps them aside in the machine's s
 
 Kept contents share a size budget. If they grow too big, items are dropped next to the machine instead ([`FA-RT-005`](/docs/errors/fa-rt-005)).
 
-In this version the code is not written to the log or to `/foundry report`; this page explains what happens to the contents.
+When the machine loads, the code is written to the server log, with the machine's id and where it stands, and to [`/foundry report`](/docs/digging-deeper/commands#foundry-report), at the machine's file. This page explains what happens to the contents.
 
 ## Wrong
 
@@ -44,6 +44,12 @@ The machine had a `catalyst` storage, and a pack update removed it while machine
 ```
 
 The catalyst items disappear from the screen, but they are still saved with each machine.
+
+When each of those machines loads, the server log shows:
+
+```text
+[FA-RT-003] mypack:infuser at minecraft:overworld 120, 64, -38: Contents preserved for storage 'catalyst', which is no longer declared or whose resource type is unavailable.
+```
 
 ## Fixed
 

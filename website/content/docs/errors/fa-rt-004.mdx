@@ -14,7 +14,7 @@ Foundry fills the storage up to its new size and keeps the rest aside in the mac
 
 The kept part only goes back into the storage when the storage is big enough again **and** empty when the machine loads.
 
-In this version the code is not written to the log or to `/foundry report`; this page explains what happens to the contents.
+When the machine loads, the code is written to the server log, with the machine's id and where it stands, and to [`/foundry report`](/docs/digging-deeper/commands#foundry-report), at the machine's file. This page explains what happens to the contents.
 
 ## Wrong
 

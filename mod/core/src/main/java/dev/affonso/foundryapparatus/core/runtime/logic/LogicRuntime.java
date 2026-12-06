@@ -957,7 +957,8 @@ public final class LogicRuntime {
         }
         JsonValue offset = p.get("offset").orElse(null);
         if (!withinRadius(offset)) {
-            report("FA-RT-054", logic, type + " offset " + offset + " is beyond the server's limit " + limits.maxActionRadius());
+            report("FA-RT-054", logic, type + " offset " + (offset == null ? "[0, 0, 0]"
+                    : dev.affonso.foundryapparatus.core.json.StrictJsonWriter.write(offset)) + " is beyond the server's limit " + limits.maxActionRadius());
             return "FA-RT-054";
         }
         WorldActionOutcome r = logic.host.world().mutateBlock(offsetPos(logic, offset), new WorldActionPort.BlockMutationSpec(type, p),
