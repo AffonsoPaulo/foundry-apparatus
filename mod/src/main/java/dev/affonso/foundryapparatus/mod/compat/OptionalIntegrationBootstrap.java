@@ -110,6 +110,41 @@ public final class OptionalIntegrationBootstrap {
         }
     }
 
+    /**
+     * Modules that start when their host mod calls Foundry (recipe viewers, the inspection HUD, script mods): they are
+     * active whenever the host is installed.
+     */
+    record HostModule(String moduleId, String testedRange, Predicate<String> inTestedRange) {
+    }
+
+    static final List<HostModule> HOST_CALLBACK_MODULES = List.of(
+            new HostModule("crafttweaker", "21.x", v -> v.startsWith("21.")),
+            new HostModule("emi", "1.1.x", v -> v.startsWith("1.1.")),
+            new HostModule("jade", "15.x", v -> v.startsWith("15.")),
+            new HostModule("jei", "19.x", v -> v.startsWith("19.")),
+            new HostModule("kubejs", "2101.x", v -> v.startsWith("2101.")));
+
+    /** Every known module, extension-window and host-callback alike, by module id (for {@code /foundry integrations}). */
+    public static List<IntegrationModuleDescriptor> allModules() {
+        return allModules(descriptors(), PlatformServices.get().loadedMods());
+    }
+
+    public static List<IntegrationModuleDescriptor> allModules(List<IntegrationModuleDescriptor> window, Map<String, String> loadedMods) {
+        List<IntegrationModuleDescriptor> all = new ArrayList<>(window);
+        for (Module m : EXTENSION_WINDOW_MODULES) {
+            if (window.stream().noneMatch(d -> d.moduleId().equals(m.moduleId())) && !loadedMods.containsKey(m.targetModId())) {
+                all.add(IntegrationModuleDescriptor.absent(m.moduleId(), m.targetModId(), m.phase()));
+            }
+        }
+        for (HostModule h : HOST_CALLBACK_MODULES) {
+            String version = loadedMods.get(h.moduleId());
+            all.add(version == null ? IntegrationModuleDescriptor.absent(h.moduleId(), h.moduleId(), ActivationPhase.HOST_CALLBACK)
+                    : IntegrationModuleDescriptor.active(h.moduleId(), h.moduleId(), version, h.testedRange(), h.inTestedRange().test(version),
+                            List.of(), List.of(), ActivationPhase.HOST_CALLBACK));
+        }
+        return all.stream().sorted(IntegrationModuleDescriptor.BY_MODULE).toList();
+    }
+
     /** What happened to each module so far, in module order (for {@code /foundry integrations} and the report). */
     public static List<IntegrationModuleDescriptor> descriptors() {
         return descriptors.stream().sorted(IntegrationModuleDescriptor.BY_MODULE).toList();

@@ -141,6 +141,28 @@ class ExtensionRegistryGovernanceTest {
         assertTrue(registry.resourceTypeDefinition(mana).flatMap(ResourceTypeDefinition::storageFactory).isPresent());
     }
 
+    /** {@code /foundry integrations} (T027a): per third-party mod, what was accepted, refused, and whether it was switched off. */
+    @Test
+    void eachAddonsOutcomeIsSummarized() {
+        ExtensionRegistry registry = run(
+                addon("manamod", r -> {
+                    r.registerResourceType(type("manamod:mana"));
+                    r.registerCondition(condition("manamod:mana_full"));
+                    r.registerResourceType(type("othermod:stolen"));
+                }),
+                addon("future", new ApiVersion(2, 0), r -> r.registerResourceType(type("future:mana"))),
+                addon("broken", r -> {
+                    r.registerResourceType(type("broken:mana"));
+                    throw new IllegalStateException("boom");
+                }));
+        java.util.Map<String, ExtensionRegistry.ExtensionSummary> byMod = registry.extensionSummaries().stream()
+                .collect(java.util.stream.Collectors.toMap(ExtensionRegistry.ExtensionSummary::ownerModId, x -> x));
+        assertEquals(java.util.Set.of("manamod", "future", "broken"), byMod.keySet(), "Foundry's own extension is not listed");
+        assertEquals(new ExtensionRegistry.ExtensionSummary("manamod", FoundryApiV1.API_VERSION.toString(), 2, 1, false), byMod.get("manamod"));
+        assertTrue(byMod.get("future").failed() && byMod.get("future").accepted() == 0 && byMod.get("future").requiredApiVersion().equals("2.0"));
+        assertTrue(byMod.get("broken").failed() && byMod.get("broken").accepted() == 0, byMod.get("broken")::toString);
+    }
+
     @Test
     void fa001AnExtensionForAnotherApiMajorIsRejectedWhole() {
         ExtensionRegistry registry = run(addon("future", new ApiVersion(2, 0), r -> r.registerResourceType(type("future:mana"))),
