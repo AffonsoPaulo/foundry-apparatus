@@ -54,7 +54,7 @@ public final class FoundryEmiPlugin implements EmiPlugin {
                     id = ResourceLocation.fromNamespaceAndPath("foundry_apparatus",
                             "/machine/" + ns + "/" + path + "/" + recipe.recipeId().namespace() + "/" + recipe.recipeId().path());
                 }
-                registry.addRecipe(new MachineEmiRecipe(category, recipe, id));
+                registry.addRecipe(new MachineEmiRecipe(category, recipe, id, view.layout()));
             }
         }
         if (RuntimeMenu.type() != null) {

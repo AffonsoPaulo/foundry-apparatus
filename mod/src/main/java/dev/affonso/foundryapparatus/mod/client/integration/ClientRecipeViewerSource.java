@@ -47,4 +47,11 @@ public final class ClientRecipeViewerSource {
         }
         return last;
     }
+
+    /** How the viewers lay out one machine's recipes: its {@code recipe_viewer} rules, or the default layout. */
+    public static dev.affonso.foundryapparatus.core.model.ViewerLayoutRules rules(Identifier machineId) {
+        return RuntimeSnapshotHolder.startup().map(s -> s.startupModels().machines().get(machineId))
+                .map(ApparatusDefinition::viewerLayout)
+                .orElse(dev.affonso.foundryapparatus.core.model.ViewerLayoutRules.DEFAULT);
+    }
 }
