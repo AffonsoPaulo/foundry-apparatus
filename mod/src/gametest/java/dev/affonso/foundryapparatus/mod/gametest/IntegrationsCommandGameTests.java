@@ -3,6 +3,7 @@ package dev.affonso.foundryapparatus.mod.gametest;
 import dev.affonso.foundryapparatus.core.integration.IntegrationModuleDescriptor;
 import dev.affonso.foundryapparatus.core.integration.IntegrationModuleDescriptor.ActivationPhase;
 import dev.affonso.foundryapparatus.core.integration.IntegrationModuleDescriptor.IntegrationModuleStatus;
+import dev.affonso.foundryapparatus.mod.command.IntegrationsCommand;
 import dev.affonso.foundryapparatus.mod.compat.OptionalIntegrationBootstrap;
 import dev.affonso.foundryapparatus.mod.registry.RuntimeSnapshotHolder;
 import dev.affonso.foundryapparatus.platform.neoforge.FoundryApparatusNeoForge;
@@ -56,22 +57,48 @@ public final class IntegrationsCommandGameTests {
         helper.succeed();
     }
 
-    /** A module whose target is installed but failed is listed as failed with FA-COMPAT-011; host mods count as active. */
+    /**
+     * A module whose target is installed but whose code breaks (here a missing method, as after a target update) goes
+     * through the real bootstrap path and is reported failed with FA-COMPAT-011; the command prints it, with the version,
+     * the out-of-range warning and every third-party extension line.
+     */
     @GameTest(template = "empty_3x3x3")
-    public static void aFailedModuleShowsItsReason(GameTestHelper helper) {
-        IntegrationModuleDescriptor failed = IntegrationModuleDescriptor.failed("mekanism", "mekanism", "10.7.9", "10.7.x", true,
-                new NoSuchMethodError("mekanism.api.Thing.gone()"), ActivationPhase.EXTENSION_WINDOW);
-        List<IntegrationModuleDescriptor> all = OptionalIntegrationBootstrap.allModules(List.of(failed),
-                Map.of("mekanism", "10.7.9", "jei", "19.76.1.484", "jade", "12.0.0"));
-        IntegrationModuleDescriptor mekanism = all.stream().filter(m -> m.moduleId().equals("mekanism")).findFirst().orElseThrow();
+    public static void aFailedModuleIsReportedAndPrinted(GameTestHelper helper) {
+        List<IntegrationModuleDescriptor> outcomes = new java.util.ArrayList<>();
+        var broken = new OptionalIntegrationBootstrap.Module("mekanism", "mekanism", ActivationPhase.EXTENSION_WINDOW, "10.7.x",
+                v -> v.startsWith("10.7."), () -> {
+                    throw new NoSuchMethodError("mekanism.api.Thing.gone()");
+                });
+        var providers = OptionalIntegrationBootstrap.providers(List.of(broken), Map.of("mekanism", "11.0.1"), outcomes::add);
+        dev.affonso.foundryapparatus.core.integration.ExtensionRegistry.freeze(providers);
+        IntegrationModuleDescriptor mekanism = outcomes.stream().filter(m -> m.moduleId().equals("mekanism")).findFirst().orElseThrow();
         helper.assertTrue(mekanism.status() == IntegrationModuleStatus.FAILED_INCOMPATIBLE
                 && mekanism.reason().map(r -> r.code().equals("FA-COMPAT-011")).orElse(false), "failed with its reason: " + mekanism);
+
+        List<IntegrationModuleDescriptor> all = OptionalIntegrationBootstrap.allModules(outcomes,
+                Map.of("mekanism", "11.0.1", "jei", "19.76.1.484", "jade", "12.0.0"));
         IntegrationModuleDescriptor jei = all.stream().filter(m -> m.moduleId().equals("jei")).findFirst().orElseThrow();
         helper.assertTrue(jei.status() == IntegrationModuleStatus.ACTIVE && jei.detectedTargetVersion().orElse("").equals("19.76.1.484"), "jei: " + jei);
-        IntegrationModuleDescriptor jade = all.stream().filter(m -> m.moduleId().equals("jade")).findFirst().orElseThrow();
-        helper.assertTrue(jade.diagnostics().stream().anyMatch(d -> d.code().equals("FA-COMPAT-012")), "an untested Jade version warns: " + jade);
         helper.assertTrue(all.size() == MODULES.size(), "still one entry per module: " + all.size());
+
+        String text = IntegrationsCommand.render(all, List.of(
+                new dev.affonso.foundryapparatus.core.integration.ExtensionRegistry.ExtensionSummary("manamod", "1.0", 3, 1, false),
+                new dev.affonso.foundryapparatus.core.integration.ExtensionRegistry.ExtensionSummary("oldmod", "2.0", 0, 0, true))).getString();
+        String mekLine = line(text, "mekanism");
+        helper.assertTrue(mekLine.contains("failed") && mekLine.contains("11.0.1") && mekLine.contains("FA-COMPAT-011")
+                && mekLine.contains("FA-COMPAT-012"), "mekanism line: " + mekLine);
+        String jadeLine = line(text, "jade");
+        helper.assertTrue(jadeLine.contains("active") && jadeLine.contains("12.0.0") && jadeLine.contains("FA-COMPAT-012"), "jade line: " + jadeLine);
+        helper.assertTrue(line(text, "emi").contains("not installed") && line(text, "emi").contains("FA-COMPAT-010"), "emi line: " + text);
+        String mana = line(text, "manamod");
+        helper.assertTrue(mana.contains("API 1.0") && mana.contains("3 accepted") && mana.contains("1 refused") && !mana.contains("switched off"),
+                "manamod line: " + mana);
+        helper.assertTrue(line(text, "oldmod").contains("switched off"), "oldmod line: " + text);
         helper.succeed();
+    }
+
+    private static String line(String text, String id) {
+        return java.util.Arrays.stream(text.split("\n")).map(String::strip).filter(l -> l.startsWith(id + " ")).findFirst().orElse("<missing " + id + ">");
     }
 
     /** In a profile with optional mods, the modules of those mods are active. */
@@ -89,6 +116,10 @@ public final class IntegrationsCommandGameTests {
                     .filter(m -> expected.contains(m.moduleId()) && m.status() != IntegrationModuleStatus.ACTIVE)
                     .map(m -> m.moduleId() + "=" + m.status()).toList();
             helper.assertTrue(notActive.isEmpty(), "modules of this profile that are not active: " + notActive);
+            List<String> untested = OptionalIntegrationBootstrap.allModules().stream().filter(m -> expected.contains(m.moduleId())
+                    && m.diagnostics().stream().anyMatch(d -> d.code().equals("FA-COMPAT-012"))).map(m -> m.moduleId()
+                    + " " + m.detectedTargetVersion().orElse("?")).toList();
+            helper.assertTrue(untested.isEmpty(), "versions outside the tested range (update the range): " + untested);
             helper.succeed();
         }
     }

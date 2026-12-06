@@ -56,7 +56,8 @@ public final class ExtensionRegistry {
      * @param ownerModId the mod
      * @param requiredApiVersion the API version it asked for, or {@code ?} when it couldn't even say
      * @param accepted registrations that joined the registry
-     * @param rejected registrations refused one by one (wrong namespace, duplicate, malformed, too late)
+     * @param rejected registrations refused one by one inside the window (wrong namespace, duplicate, malformed); calls made
+     *        after the window closed are reported as {@code FA-API-004} but not counted here
      * @param failed whether the whole extension was switched off (it threw, or needs a newer API)
      */
     public record ExtensionSummary(String ownerModId, String requiredApiVersion, int accepted, int rejected, boolean failed) {

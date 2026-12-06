@@ -19,7 +19,7 @@ import net.minecraft.network.chat.MutableComponent;
  * the version found, why it is off, and the resource types it added; then every third-party extension with the API
  * version it needs and how many registrations were accepted and refused.
  */
-final class IntegrationsCommand {
+public final class IntegrationsCommand {
 
     private IntegrationsCommand() {
     }
@@ -30,6 +30,13 @@ final class IntegrationsCommand {
 
     static int show(CommandSourceStack source) {
         List<IntegrationModuleDescriptor> modules = OptionalIntegrationBootstrap.allModules();
+        MutableComponent message = render(modules, NeoForgeLifecycleHooks.extensions().extensionSummaries());
+        source.sendSuccess(() -> message, false);
+        return modules.size();
+    }
+
+    /** The command's chat output for these modules and third-party extensions. */
+    public static MutableComponent render(List<IntegrationModuleDescriptor> modules, List<ExtensionRegistry.ExtensionSummary> addons) {
         MutableComponent message = ChatText.header(ChatText.tr("integrations.title", "Integrations"), ChatFormatting.GREEN);
         for (IntegrationModuleDescriptor m : modules) {
             message.append(ChatText.line(Component.literal(m.moduleId())));
@@ -42,8 +49,10 @@ final class IntegrationsCommand {
                 message.append(ChatText.separator()).append(ChatText.action(Component.literal(type.toString()), ClickEvent.Action.COPY_TO_CLIPBOARD,
                         type.toString(), ChatText.tr("integrations.copy", "Copy this resource type id")));
             }
+            for (Identifier extension : m.registeredExtensions()) {
+                message.append(ChatText.separator()).append(ChatText.value(extension.toString()));
+            }
         }
-        List<ExtensionRegistry.ExtensionSummary> addons = NeoForgeLifecycleHooks.extensions().extensionSummaries();
         message.append(ChatText.line(ChatText.tr("integrations.extensions", "Extensions from other mods:")));
         if (addons.isEmpty()) {
             message.append(ChatText.tr("integrations.none", "none").withStyle(ChatFormatting.GRAY));
@@ -57,8 +66,7 @@ final class IntegrationsCommand {
                 message.append(ChatText.separator()).append(ChatText.tr("integrations.failed", "switched off").withStyle(ChatFormatting.RED));
             }
         }
-        source.sendSuccess(() -> message, false);
-        return modules.size();
+        return message;
     }
 
     private static MutableComponent status(IntegrationModuleDescriptor m) {

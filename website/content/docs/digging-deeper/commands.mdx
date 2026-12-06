@@ -270,6 +270,9 @@ A version Foundry wasn't tested with adds `FA-COMPAT-012`; the integration still
 Below, every other mod that extends Foundry through its API, with the API version it needs and how many of its
 registrations were accepted and refused. Needs permission 2.
 
+The list is what the **server** sees. On a dedicated server, client-only mods such as JEI, EMI or Jade show as
+"not installed" even when every player has them: their integration runs on each player's game.
+
 ## `/foundry purge-missing`
 
 Lists the placeholders kept for content whose definition is gone, and with `confirm` removes them for good on the next
