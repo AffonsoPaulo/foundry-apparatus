@@ -93,7 +93,12 @@ public final class ApparatusItem extends Item {
         }
         boolean run = modeMet(player, stack);
         if (!run) {
-            return; // paused: nothing is decoded or written while the mode is not met
+            // paused: nothing is decoded or written while the mode is not met; an expired look status is just dropped
+            if (stack.has(dev.affonso.foundryapparatus.mod.block.ApparatusContentsHandler.VISUAL_STATUS)
+                    && dev.affonso.foundryapparatus.mod.block.ApparatusContentsHandler.visibleStatus(stack, server.getGameTime()) == 0) {
+                stack.remove(dev.affonso.foundryapparatus.mod.block.ApparatusContentsHandler.VISUAL_STATUS);
+            }
+            return;
         }
         ItemMachines.resolve(server, stack, machineId).ifPresent(machine -> machine.tick(player.blockPosition()));
     }

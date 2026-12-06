@@ -177,6 +177,14 @@ public final class ApparatusValidator {
             if (visual.states().values().stream().anyMatch(s -> s.lightLevel().isPresent())) {
                 r.domain("visual", "'light_level'", "an item gives off no light: 'light_level' has no effect on an item machine");
             }
+            // an item tells the client only its operational state: progress, variables and events never reach it
+            if (visual.animatedParts().stream().flatMap(p -> p.animations().stream())
+                    .anyMatch(a -> a.drive().type() != dev.affonso.foundryapparatus.core.model.AnimatedPartSpec.DriveType.STATE)) {
+                r.domain("visual", "'animated_parts' drive", "parts of an item machine follow its state only: use a 'state' drive");
+            }
+            if (visual.skeletal().isPresent()) {
+                r.domain("visual", "'skeletal'", "a GeckoLib model is drawn on a placed block: an item machine never shows it");
+            }
         }
         if (r.has("inspection") && carrier.isPresent() && carrier.get() instanceof ItemCarrier) {
             r.domain("inspection", "'inspection'", "an item machine is never placed, so Jade never shows it: 'inspection' has no effect");

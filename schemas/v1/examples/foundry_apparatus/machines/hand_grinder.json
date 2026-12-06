@@ -24,6 +24,30 @@
   ],
   "gui": "example:hand_grinder",
   "visual": {
-    "model": "minecraft:block/grindstone"
+    "model": "minecraft:block/grindstone",
+    "animated_parts": [
+      {
+        "id": "wheel",
+        "model": "minecraft:block/end_rod",
+        "pivot": [
+          8,
+          8,
+          8
+        ],
+        "animations": [
+          {
+            "kind": "rotate",
+            "axis": "y",
+            "speed": 18,
+            "drive": {
+              "type": "state",
+              "states": [
+                "running"
+              ]
+            }
+          }
+        ]
+      }
+    ]
   }
 }

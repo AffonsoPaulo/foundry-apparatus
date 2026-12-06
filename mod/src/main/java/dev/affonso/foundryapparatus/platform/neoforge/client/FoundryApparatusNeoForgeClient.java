@@ -31,6 +31,27 @@ public final class FoundryApparatusNeoForgeClient {
         modEventBus.addListener(net.neoforged.fml.event.lifecycle.FMLClientSetupEvent.class, event -> event.enqueueWork(() ->
                 dev.affonso.foundryapparatus.platform.neoforge.event.NeoForgeLifecycleHooks.bindings()
                         .runClientTasks(dev.affonso.foundryapparatus.mod.registry.ExtensionFaultLog::log)));
+        // item machines' moving parts (spec 003 T022): their item model is wrapped and drawn by the item part renderer
+        modEventBus.addListener(net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent.class, event ->
+                dev.affonso.foundryapparatus.mod.registry.RuntimeSnapshotHolder.startup().ifPresent(snapshot -> {
+                    var parts = dev.affonso.foundryapparatus.platform.neoforge.client.visual.ApparatusItemPartRenderer.itemsWithParts(
+                            snapshot.startupModels().machines().values());
+                    if (!parts.isEmpty()) {
+                        event.registerItem(dev.affonso.foundryapparatus.platform.neoforge.client.visual.ApparatusItemPartRenderer.extensions(parts),
+                                parts.keySet().toArray(net.minecraft.world.item.Item[]::new));
+                    }
+                }));
+        modEventBus.addListener(ModelEvent.ModifyBakingResult.class, event ->
+                dev.affonso.foundryapparatus.mod.registry.RuntimeSnapshotHolder.startup().ifPresent(snapshot -> {
+                    for (var item : dev.affonso.foundryapparatus.platform.neoforge.client.visual.ApparatusItemPartRenderer.itemsWithParts(
+                            snapshot.startupModels().machines().values()).keySet()) {
+                        var key = dev.affonso.foundryapparatus.platform.neoforge.client.visual.ApparatusItemPartRenderer.inventoryModel(item);
+                        var model = event.getModels().get(key);
+                        if (model != null) {
+                            event.getModels().put(key, new dev.affonso.foundryapparatus.platform.neoforge.client.visual.ApparatusItemPartRenderer.PartsModel(model));
+                        }
+                    }
+                }));
         // item machines' per-state looks (spec 003 T022a)
         modEventBus.addListener(net.neoforged.fml.event.lifecycle.FMLClientSetupEvent.class, event -> event.enqueueWork(() ->
                 dev.affonso.foundryapparatus.mod.registry.RuntimeSnapshotHolder.startup().ifPresent(snapshot ->

@@ -137,6 +137,39 @@ machine) goes back to its base look within two seconds. `states.idle` and `light
 `assets/<namespace>/models/item/` still wins over the generated one; it can pick the state with the item property
 `foundry_apparatus:status` (`0.25` running, `0.5` paused, `0.75` errored, `0` otherwise).
 
+### Moving parts
+
+An item machine can have [moving parts](/docs/the-basics/machines#moving-parts-particles-and-sounds) too, drawn on the
+item in the inventory, in the hand and on the ground. An item only tells the game what state it is in, so its parts follow
+`state` drives:
+
+```json
+"visual": {
+  "model": "minecraft:block/grindstone",
+  "animated_parts": [
+    {
+      "id": "wheel",
+      "model": "minecraft:block/end_rod",
+      "pivot": [8, 8, 8],
+      "animations": [
+        {
+          "kind": "rotate",
+          "axis": "y",
+          "speed": 18,
+          "drive": {
+            "type": "state",
+            "states": ["running"]
+          }
+        }
+      ]
+    }
+  ]
+}
+```
+
+`progress`, `variable` and `event` drives, and a GeckoLib `skeletal` model, never reach an item, so they are refused
+([`FA-SCH-004`](/docs/errors/fa-sch-004)). Players can turn the animations off with [`visuals.decorative_animations`](/docs/digging-deeper/configuration).
+
 ## Safety rules
 
 Item machines can move around a lot, so a few rules keep their contents from being lost or copied:

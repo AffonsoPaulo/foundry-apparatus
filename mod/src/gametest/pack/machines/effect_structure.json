@@ -41,7 +41,8 @@
     },
     "transitions": [
       { "to": "formed", "sound": "minecraft:block.beacon.activate", "particle": "minecraft:poof", "count": 12 },
-      { "to": "unformed", "sound": "minecraft:block.beacon.deactivate", "volume": 0.5 }
+      { "to": "unformed", "sound": "minecraft:block.beacon.deactivate", "volume": 0.5,
+        "particle": "minecraft:dust", "color": "#33CCFF", "scale": 2, "count": 4 }
     ]
   }
 }
