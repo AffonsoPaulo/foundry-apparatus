@@ -251,6 +251,28 @@ The item comes with every input storage full, and every output empty, so the fir
 
 Place the machine (or, for an item machine, just use it) and it starts with those contents. Like a [broken machine that keeps its contents](/docs/the-basics/machines#how-it-breaks-and-how-strong-it-is), a filled item doesn't stack.
 
+## See which integrations are on
+
+```text
+/foundry integrations
+```
+
+Lists every optional integration ([JEI](/docs/integrations/jei), [EMI](/docs/integrations/emi),
+[Jade](/docs/integrations/jade), [KubeJS](/docs/integrations/kubejs), [CraftTweaker](/docs/integrations/crafttweaker),
+[Mekanism](/docs/integrations/mekanism), [Ars Nouveau](/docs/integrations/ars-nouveau)) with its status:
+
+- **active**, with the version found, and the resource types it added (click one to copy its id);
+- **not installed** (`FA-COMPAT-010`);
+- **failed** (`FA-COMPAT-011`): the mod is there but the integration couldn't start, so only that integration is off.
+
+A version Foundry wasn't tested with adds `FA-COMPAT-012`; the integration still runs.
+
+Below, every other mod that extends Foundry through its API, with the API version it needs and how many of its
+registrations were accepted and refused. Needs permission 2.
+
+The list is what the **server** sees. On a dedicated server, client-only mods such as JEI, EMI or Jade show as
+"not installed" even when every player has them: their integration runs on each player's game.
+
 ## `/foundry purge-missing`
 
 Lists the placeholders kept for content whose definition is gone, and with `confirm` removes them for good on the next

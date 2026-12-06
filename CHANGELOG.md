@@ -7,6 +7,8 @@ before 1.0.0, any release may change the pack format without a migration.
 
 ### Added
 
+- **`/foundry integrations`.** Lists every optional integration (active with its version, not installed, or failed with
+  its reason) and every third-party extension with the API version it needs and its accepted and refused registrations.
 - **CraftTweaker machine recipes.** Scripts add machine recipes with
   `<recipetype:foundry_apparatus:machine_recipe>.addJsonRecipe(name, {...})` and remove any machine recipe with
   `removeByName`, the pack folder's included. Script recipes are checked like recipe files and attributed to CraftTweaker.

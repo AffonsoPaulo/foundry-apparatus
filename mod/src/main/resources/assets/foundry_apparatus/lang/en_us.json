@@ -317,5 +317,16 @@
   "foundry_apparatus.hud.state_progress": "%s: %s%%",
   "foundry_apparatus.hud.storage": "%s: %s",
   "foundry_apparatus.hud.variable": "%s: %s",
-  "config.jade.plugin_foundry_apparatus.machine": "Foundry Apparatus machine info"
+  "config.jade.plugin_foundry_apparatus.machine": "Foundry Apparatus machine info",
+  "command.foundry_apparatus.integrations.title": "Integrations",
+  "command.foundry_apparatus.integrations.copy": "Copy this resource type id",
+  "command.foundry_apparatus.integrations.extensions": "Extensions from other mods:",
+  "command.foundry_apparatus.integrations.none": "none",
+  "command.foundry_apparatus.integrations.api": "API %s",
+  "command.foundry_apparatus.integrations.accepted": "accepted",
+  "command.foundry_apparatus.integrations.rejected": "refused",
+  "command.foundry_apparatus.integrations.failed": "switched off",
+  "command.foundry_apparatus.integrations.active": "active",
+  "command.foundry_apparatus.integrations.absent": "not installed",
+  "command.foundry_apparatus.integrations.failed_module": "failed"
 }
