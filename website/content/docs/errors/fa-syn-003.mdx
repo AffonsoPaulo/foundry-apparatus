@@ -6,8 +6,84 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-SYN-003" />
 
+## Why this happened
+
+A number is written in a way JSON does not accept. JSON is stricter than most calculators: a decimal number must start with a digit (`0.5`, not `.5`), it cannot end with a dot (`5`, not `5.`), it cannot start with `+` or with an extra `0` (`7`, not `07`), and words like `NaN` or `Infinity` are not numbers at all.
+
+## Wrong
+
+A [chance](/docs/the-basics/recipes#chances) written as `.5`:
+
+```json title="foundry_apparatus/recipes/smelt_iron.json"
+{
+  "schema_version": 1,
+  "id": "mypack:smelt_iron",
+  "type": "foundry_apparatus:machine_recipe",
+  "machines": [
+    "mypack:iron_smelter"
+  ],
+  "duration": 100,
+  "inputs": [
+    {
+      "type": "item",
+      "id": "minecraft:raw_iron",
+      "amount": 1
+    }
+  ],
+  "outputs": [
+    {
+      "type": "item",
+      "id": "minecraft:iron_ingot",
+      "amount": 1
+    },
+    {
+      "type": "item",
+      "id": "minecraft:iron_nugget",
+      "amount": 1,
+      "chance": .5
+    }
+  ]
+}
+```
+
+```text
+recipes/smelt_iron.json:26:17 /outputs/1/chance [FA-SYN-003] Invalid numeric literal '.5' (NaN, Infinity and malformed numbers are not allowed).
+```
+
+## Fixed
+
+```json title="foundry_apparatus/recipes/smelt_iron.json"
+{
+  "schema_version": 1,
+  "id": "mypack:smelt_iron",
+  "type": "foundry_apparatus:machine_recipe",
+  "machines": [
+    "mypack:iron_smelter"
+  ],
+  "duration": 100,
+  "inputs": [
+    {
+      "type": "item",
+      "id": "minecraft:raw_iron",
+      "amount": 1
+    }
+  ],
+  "outputs": [
+    {
+      "type": "item",
+      "id": "minecraft:iron_ingot",
+      "amount": 1
+    },
+    {
+      "type": "item",
+      "id": "minecraft:iron_nugget",
+      "amount": 1,
+      "chance": 0.5
+    }
+  ]
+}
+```
+
 ## How to fix
 
-Replace '…' with a finite decimal number.
-
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+Rewrite the number named in the message as a plain decimal: digits, at most one dot with a digit on both sides, and an optional `-` in front. Then save and run `/reload`.

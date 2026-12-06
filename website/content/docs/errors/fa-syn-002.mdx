@@ -6,8 +6,63 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-SYN-002" />
 
+## Why this happened
+
+The same field name appears twice in one `{ }` block. JSON readers disagree on which of the two values should win, so instead of guessing, Foundry Apparatus refuses the file. This usually happens after copying a few lines from another file and forgetting that the field was already there.
+
+## Wrong
+
+`width` is written twice:
+
+```json title="foundry_apparatus/guis/smelter.json"
+{
+  "schema_version": 1,
+  "id": "mypack:smelter",
+  "width": 176,
+  "height": 166,
+  "width": 180,
+  "widgets": [
+    {
+      "id": "inventory",
+      "type": "foundry_apparatus:player_inventory",
+      "x": 7,
+      "y": 83,
+      "width": 162,
+      "height": 76
+    }
+  ]
+}
+```
+
+```text
+guis/smelter.json:6:3 /width [FA-SYN-002] Duplicate key 'width' in the same JSON object.
+```
+
+## Fixed
+
+Keep only the value you want:
+
+```json title="foundry_apparatus/guis/smelter.json"
+{
+  "schema_version": 1,
+  "id": "mypack:smelter",
+  "width": 180,
+  "height": 166,
+  "widgets": [
+    {
+      "id": "inventory",
+      "type": "foundry_apparatus:player_inventory",
+      "x": 7,
+      "y": 83,
+      "width": 162,
+      "height": 76
+    }
+  ]
+}
+```
+
 ## How to fix
 
-Remove or rename one of the duplicate '…' keys.
-
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+1. Go to the line in the message: it points at the second copy of the field.
+2. Decide which value is the right one and delete the other line.
+3. Save and run `/reload` (or restart, for a machine, block or item).

@@ -6,8 +6,63 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-SEC-005" />
 
+## Why this happened
+
+The file uses `__proto__` as a field name. It has no meaning in Foundry Apparatus, but in JavaScript, the language of web-based tools, a field with that name can change how every object behaves. So that a pack can never do that to a tool that reads it, the name is forbidden everywhere and the whole file is skipped. It usually comes from a script or a tool that exported its internal data by mistake.
+
+## Wrong
+
+```json title="foundry_apparatus/guis/smelter.json"
+{
+  "schema_version": 1,
+  "id": "mypack:smelter",
+  "__proto__": {
+    "width": 176
+  },
+  "width": 176,
+  "height": 166,
+  "widgets": [
+    {
+      "id": "inventory",
+      "type": "foundry_apparatus:player_inventory",
+      "x": 7,
+      "y": 83,
+      "width": 162,
+      "height": 76
+    }
+  ]
+}
+```
+
+```text
+guis/smelter.json:4:3 /__proto__ [FA-SEC-005] Forbidden object key '__proto__'.
+```
+
+## Fixed
+
+Remove the `__proto__` field and keep the real fields:
+
+```json title="foundry_apparatus/guis/smelter.json"
+{
+  "schema_version": 1,
+  "id": "mypack:smelter",
+  "width": 176,
+  "height": 166,
+  "widgets": [
+    {
+      "id": "inventory",
+      "type": "foundry_apparatus:player_inventory",
+      "x": 7,
+      "y": 83,
+      "width": 162,
+      "height": 76
+    }
+  ]
+}
+```
+
 ## How to fix
 
-Rename or remove the '…' key.
-
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+1. Delete the `__proto__` field named in the message, with everything inside it.
+2. If a tool generated the file, check that the values you meant to set are still there as normal fields.
+3. Save and run `/reload` (or restart, for a machine, block or item).

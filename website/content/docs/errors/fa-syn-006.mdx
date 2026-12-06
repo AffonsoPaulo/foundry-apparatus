@@ -6,8 +6,46 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-SYN-006" />
 
+## Why this happened
+
+Pack files must be saved as UTF-8, the text encoding every modern editor uses by default. This file was saved in another encoding, usually an old Windows one (ANSI or Windows-1252), so a letter like `ç`, `ã` or `é` was written as a byte that UTF-8 does not allow. The position in the message points at that letter.
+
+The same error also appears when a file or folder cannot be read at all, for example because another program has locked it or its permissions forbid reading. Then the message says so instead of naming a byte.
+
+## Wrong
+
+A block whose name has accented letters, saved as Windows-1252 instead of UTF-8. On screen the file looks normal:
+
+```json title="foundry_apparatus/blocks/steel_casing.json"
+{
+  "schema_version": 1,
+  "id": "mypack:steel_casing",
+  "display_name": "Caixa de Aço",
+  "kind": "casing"
+}
+```
+
+```text
+blocks/steel_casing.json:4:30 [FA-SYN-006] File could not be read as UTF-8 text: invalid UTF-8 byte sequence at byte offset 85.
+```
+
+## Fixed
+
+The same text, saved with UTF-8 encoding:
+
+```json title="foundry_apparatus/blocks/steel_casing.json"
+{
+  "schema_version": 1,
+  "id": "mypack:steel_casing",
+  "display_name": "Caixa de Aço",
+  "kind": "casing"
+}
+```
+
 ## How to fix
 
-Save the file with UTF-8 encoding.
+1. Open the file in your editor and save it again as **UTF-8**. In VS Code, click the encoding in the status bar (bottom right), choose **Save with Encoding**, then **UTF-8**. In Notepad, use **Save as** and pick **UTF-8** under **Encoding**.
+2. Check that the accented letters still look right, and retype them if they do not.
+3. Save and run `/reload` (or restart, for a machine, block or item).
 
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+If the message says the file could not be read, close the program that has it open, check its permissions, and try again.

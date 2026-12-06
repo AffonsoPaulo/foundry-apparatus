@@ -6,8 +6,86 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-REF-005" />
 
+## Why this happened
+
+An item in your pack carries data components (the `components` field: an item's name, enchantments, maximum stack size, and so on), and the game refused one of the values. Components use the same JSON as the `/give` command and vanilla recipe results, and the game checks them with its own rules: a value outside the allowed range, a misspelled enchantment, a number written as text.
+
+The element that uses the item, such as the recipe, is switched off. The end of the message is the game's own explanation of what is wrong.
+
+This check needs the running game, so the offline validator does not report it: you see it in game with `/foundry report`.
+
+## Wrong
+
+`minecraft:max_stack_size` only accepts values from 1 to 99:
+
+```json title="foundry_apparatus/recipes/smelt_iron.json"
+{
+  "schema_version": 1,
+  "id": "mypack:smelt_iron",
+  "type": "foundry_apparatus:machine_recipe",
+  "machines": [
+    "mypack:iron_smelter"
+  ],
+  "duration": 100,
+  "inputs": [
+    {
+      "type": "item",
+      "id": "minecraft:raw_iron",
+      "amount": 1
+    }
+  ],
+  "outputs": [
+    {
+      "type": "item",
+      "id": "minecraft:iron_ingot",
+      "amount": 1,
+      "components": {
+        "minecraft:max_stack_size": 200
+      }
+    }
+  ]
+}
+```
+
+```text
+recipes/smelt_iron.json:21:21 /outputs/0/components [FA-REF-005] Invalid data component value in 'components': … .
+```
+
+In place of `…`, the game says what is wrong with the value, here that 200 is outside the range 1 to 99.
+
+## Fixed
+
+```json title="foundry_apparatus/recipes/smelt_iron.json"
+{
+  "schema_version": 1,
+  "id": "mypack:smelt_iron",
+  "type": "foundry_apparatus:machine_recipe",
+  "machines": [
+    "mypack:iron_smelter"
+  ],
+  "duration": 100,
+  "inputs": [
+    {
+      "type": "item",
+      "id": "minecraft:raw_iron",
+      "amount": 1
+    }
+  ],
+  "outputs": [
+    {
+      "type": "item",
+      "id": "minecraft:iron_ingot",
+      "amount": 1,
+      "components": {
+        "minecraft:max_stack_size": 16
+      }
+    }
+  ]
+}
+```
+
 ## How to fix
 
-Fix the value: data components use the same JSON format as the /give command and vanilla recipe results.
-
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+1. Read the end of the message: it is the game's explanation.
+2. Fix the value. To find the right format, build the item in game with `/give` and copy its components.
+3. Save and run `/reload`, then check `/foundry report` again. See [commands](/docs/digging-deeper/commands#find-and-fix-problems).

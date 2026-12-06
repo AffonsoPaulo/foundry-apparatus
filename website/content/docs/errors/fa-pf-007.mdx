@@ -6,8 +6,103 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-PF-007" />
 
+## Why this happened
+
+Two recipes of the same machine take exactly the same inputs and have the same `priority`. When those items are in the machine, both recipes match, and the mod has to pick one by id: the [rule](/docs/the-basics/recipes#when-several-recipes-match) is predictable, but one of the recipes will never run. Usually one of them is a copy that was meant to be different.
+
+This is a warning: both recipes still load.
+
+## Wrong
+
+A faster copy of a recipe, with the same input and no `priority`:
+
+```json title="foundry_apparatus/recipes/smelt_iron.json"
+{
+  "schema_version": 1,
+  "id": "mypack:smelt_iron",
+  "type": "foundry_apparatus:machine_recipe",
+  "machines": [
+    "mypack:iron_smelter"
+  ],
+  "duration": 100,
+  "inputs": [
+    {
+      "type": "item",
+      "id": "minecraft:raw_iron",
+      "amount": 1
+    }
+  ],
+  "outputs": [
+    {
+      "type": "item",
+      "id": "minecraft:iron_ingot",
+      "amount": 1
+    }
+  ]
+}
+```
+
+```json title="foundry_apparatus/recipes/smelt_iron_fast.json"
+{
+  "schema_version": 1,
+  "id": "mypack:smelt_iron_fast",
+  "type": "foundry_apparatus:machine_recipe",
+  "machines": [
+    "mypack:iron_smelter"
+  ],
+  "duration": 40,
+  "inputs": [
+    {
+      "type": "item",
+      "id": "minecraft:raw_iron",
+      "amount": 1
+    }
+  ],
+  "outputs": [
+    {
+      "type": "item",
+      "id": "minecraft:iron_ingot",
+      "amount": 1
+    }
+  ]
+}
+```
+
+```text
+recipes/smelt_iron_fast.json:1:1 /inputs [FA-PF-007] Recipes 'mypack:smelt_iron_fast' and 'mypack:smelt_iron' have identical inputs and equal priority on machine 'mypack:iron_smelter'.
+```
+
+## Fixed
+
+Give the recipe that should win a higher `priority`:
+
+```json title="foundry_apparatus/recipes/smelt_iron_fast.json"
+{
+  "schema_version": 1,
+  "id": "mypack:smelt_iron_fast",
+  "type": "foundry_apparatus:machine_recipe",
+  "machines": [
+    "mypack:iron_smelter"
+  ],
+  "duration": 40,
+  "inputs": [
+    {
+      "type": "item",
+      "id": "minecraft:raw_iron",
+      "amount": 1
+    }
+  ],
+  "outputs": [
+    {
+      "type": "item",
+      "id": "minecraft:iron_ingot",
+      "amount": 1
+    }
+  ],
+  "priority": 1
+}
+```
+
 ## How to fix
 
-Give one of the recipes a different priority or different inputs.
-
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+Decide which recipe should run. Give it a higher `priority`, change the inputs of the other one, or delete the copy you do not need. To switch a recipe off without deleting it, add `"enabled": false`.

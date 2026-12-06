@@ -6,8 +6,106 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-SCH-006" />
 
+## Why this happened
+
+Two files declare the same `id`, and both are loaded. Every id must be unique, otherwise the mod cannot know which file you mean. Neither file wins: both are reported, each naming the other.
+
+This usually happens when you keep a backup copy of a file inside the pack folder, or copy a file to start a new one and forget to change its `id`.
+
+## Wrong
+
+A backup copy of a recipe kept in `recipes/backup/`:
+
+```json title="foundry_apparatus/recipes/smelt_iron.json"
+{
+  "schema_version": 1,
+  "id": "mypack:smelt_iron",
+  "type": "foundry_apparatus:machine_recipe",
+  "machines": [
+    "mypack:iron_smelter"
+  ],
+  "duration": 100,
+  "inputs": [
+    {
+      "type": "item",
+      "id": "minecraft:raw_iron",
+      "amount": 1
+    }
+  ],
+  "outputs": [
+    {
+      "type": "item",
+      "id": "minecraft:iron_ingot",
+      "amount": 1
+    }
+  ]
+}
+```
+
+```json title="foundry_apparatus/recipes/backup/smelt_iron.json"
+{
+  "schema_version": 1,
+  "id": "mypack:smelt_iron",
+  "type": "foundry_apparatus:machine_recipe",
+  "machines": [
+    "mypack:iron_smelter"
+  ],
+  "duration": 100,
+  "inputs": [
+    {
+      "type": "item",
+      "id": "minecraft:raw_iron",
+      "amount": 1
+    }
+  ],
+  "outputs": [
+    {
+      "type": "item",
+      "id": "minecraft:iron_ingot",
+      "amount": 1
+    }
+  ]
+}
+```
+
+```text
+recipes/backup/smelt_iron.json:3:9 /id [FA-SCH-006] Duplicate active id 'mypack:smelt_iron' also declared in 'recipes/smelt_iron.json'.
+recipes/smelt_iron.json:3:9 /id [FA-SCH-006] Duplicate active id 'mypack:smelt_iron' also declared in 'recipes/backup/smelt_iron.json'.
+```
+
+## Fixed
+
+Delete the backup (keep backups outside the `foundry_apparatus/` folder), so only one file has the id:
+
+```json title="foundry_apparatus/recipes/smelt_iron.json"
+{
+  "schema_version": 1,
+  "id": "mypack:smelt_iron",
+  "type": "foundry_apparatus:machine_recipe",
+  "machines": [
+    "mypack:iron_smelter"
+  ],
+  "duration": 100,
+  "inputs": [
+    {
+      "type": "item",
+      "id": "minecraft:raw_iron",
+      "amount": 1
+    }
+  ],
+  "outputs": [
+    {
+      "type": "item",
+      "id": "minecraft:iron_ingot",
+      "amount": 1
+    }
+  ]
+}
+```
+
 ## How to fix
 
-Give each definition a unique id or make their load_conditions mutually exclusive.
-
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+1. Open the two files named in the message.
+2. If one is an old copy, delete it or move it out of the pack folder.
+3. If both are wanted, give one of them a new `id` (and rename its file to match).
+4. If the two files are alternatives for different setups, give them [load conditions](/docs/integrations/mekanism#when-mekanism-is-not-installed) that can never be true at the same time, for example one with `mod_loaded` and the other with `not` around the same condition.

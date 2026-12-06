@@ -6,8 +6,53 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-SEC-001" />
 
+## Why this happened
+
+The pack folder contains a link (a symbolic link, or a junction on Windows) that points outside the `foundry_apparatus/` folder, or at a folder that contains itself. The mod only reads files that really live inside the pack folder, so a pack can never pull in files from elsewhere on the computer, and a link loop can never make it read forever. The link is skipped.
+
+A link that points at nothing (its target was moved or deleted) is reported the same way.
+
+## Wrong
+
+`guis/smelter.json` is not a real file but a link to a file in a folder next to the pack:
+
+```text
+foundry_apparatus/
+  guis/
+    smelter.json  ->  ../../outside/smelter.json
+```
+
+```text
+guis/smelter.json [FA-SEC-001] Path 'guis/smelter.json' escapes the foundry_apparatus/ folder or forms a symlink cycle.
+```
+
+## Fixed
+
+Replace the link with a real copy of the file:
+
+```json title="foundry_apparatus/guis/smelter.json"
+{
+  "schema_version": 1,
+  "id": "mypack:smelter",
+  "width": 176,
+  "height": 166,
+  "widgets": [
+    {
+      "id": "inventory",
+      "type": "foundry_apparatus:player_inventory",
+      "x": 7,
+      "y": 83,
+      "width": 162,
+      "height": 76
+    }
+  ]
+}
+```
+
 ## How to fix
 
-Remove the symlink or move the file inside the foundry_apparatus/ folder.
+1. Delete the link named in the message.
+2. Copy the real file into the pack folder at the same place.
+3. Save and run `/reload` (or restart, for a machine, block or item).
 
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+If you keep shared files in one place on purpose, copy them into each pack when you build it instead of linking to them.

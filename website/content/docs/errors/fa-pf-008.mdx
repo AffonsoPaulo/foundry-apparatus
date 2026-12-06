@@ -6,8 +6,111 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-PF-008" />
 
+## Why this happened
+
+Part of a [node graph](/docs/reference/logic-schema#node-graphs) can never do anything. Either a node has no path leading to it from a trigger, so nothing ever reaches it, or a trigger has no edge going out, so it starts nothing. Usually an edge was forgotten.
+
+This is a warning: the rest of the graph still works.
+
+## Wrong
+
+The `sparks` node has no edge leading to it:
+
+```json title="foundry_apparatus/logic/forge_heat.json"
+{
+  "schema_version": 1,
+  "id": "mypack:forge_heat",
+  "node_graph": {
+    "nodes": [
+      {
+        "id": "start",
+        "kind": "trigger",
+        "type": "foundry_apparatus:recipe_completed"
+      },
+      {
+        "id": "warm",
+        "kind": "action",
+        "type": "foundry_apparatus:add_variable",
+        "params": {
+          "variable": "heat",
+          "amount": 1
+        }
+      },
+      {
+        "id": "sparks",
+        "kind": "action",
+        "type": "foundry_apparatus:spawn_particles",
+        "params": {
+          "particle": "minecraft:electric_spark",
+          "count": 4
+        }
+      }
+    ],
+    "edges": [
+      {
+        "from": "start",
+        "to": "warm"
+      }
+    ]
+  }
+}
+```
+
+```text
+logic/forge_heat.json:20:7 /node_graph/nodes/2 [FA-PF-008] Suspicious logic or structure: node 'sparks' is never reached from a trigger.
+```
+
+## Fixed
+
+Connect it:
+
+```json title="foundry_apparatus/logic/forge_heat.json"
+{
+  "schema_version": 1,
+  "id": "mypack:forge_heat",
+  "node_graph": {
+    "nodes": [
+      {
+        "id": "start",
+        "kind": "trigger",
+        "type": "foundry_apparatus:recipe_completed"
+      },
+      {
+        "id": "warm",
+        "kind": "action",
+        "type": "foundry_apparatus:add_variable",
+        "params": {
+          "variable": "heat",
+          "amount": 1
+        }
+      },
+      {
+        "id": "sparks",
+        "kind": "action",
+        "type": "foundry_apparatus:spawn_particles",
+        "params": {
+          "particle": "minecraft:electric_spark",
+          "count": 4
+        }
+      }
+    ],
+    "edges": [
+      {
+        "from": "start",
+        "to": "warm"
+      },
+      {
+        "from": "warm",
+        "to": "sparks"
+      }
+    ]
+  }
+}
+```
+
 ## How to fix
 
-Connect the node to a trigger or remove the dead branch.
-
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+1. Find the node named in the message.
+2. Add an edge that reaches it from a trigger (directly or through other nodes), or, for a trigger, an edge from it to an action.
+3. If the node is left over from an earlier idea, delete it.
+4. Save and run `/reload`.

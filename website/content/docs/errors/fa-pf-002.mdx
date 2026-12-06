@@ -6,8 +6,115 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-PF-002" />
 
+## Why this happened
+
+A recipe uses a kind of resource the machine has nowhere to keep. Here the recipe needs water, but the Iron Smelter only has item storages, so there is no tank for the water to go into. The check also looks at the storage's `direction`: an input needs a storage that accepts things in (`in` or `both`), an output one that lets things out (`out` or `both`).
+
+The recipe is switched off until this is fixed.
+
+## Wrong
+
+The machine has only item storages:
+
+```json title="foundry_apparatus/machines/iron_smelter.json"
+{
+  "schema_version": 1,
+  "id": "mypack:iron_smelter",
+  "display_name": "Iron Smelter",
+  "carrier": {
+    "type": "single_block"
+  },
+  "storages": [
+    {
+      "id": "input",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "in"
+    },
+    {
+      "id": "output",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "out"
+    }
+  ]
+}
+```
+
+Its recipe needs a fluid:
+
+```json title="foundry_apparatus/recipes/wash_iron.json"
+{
+  "schema_version": 1,
+  "id": "mypack:wash_iron",
+  "type": "foundry_apparatus:machine_recipe",
+  "machines": [
+    "mypack:iron_smelter"
+  ],
+  "duration": 100,
+  "inputs": [
+    {
+      "type": "item",
+      "id": "minecraft:raw_iron",
+      "amount": 1
+    },
+    {
+      "type": "fluid",
+      "id": "minecraft:water",
+      "amount": 250
+    }
+  ],
+  "outputs": [
+    {
+      "type": "item",
+      "id": "minecraft:iron_ingot",
+      "amount": 2
+    }
+  ]
+}
+```
+
+```text
+recipes/wash_iron.json:15:5 /inputs/1/type [FA-PF-002] Recipe needs resource type 'foundry_apparatus:fluid', but machine 'mypack:iron_smelter' has no compatible storage or hatch.
+```
+
+## Fixed
+
+Give the machine a fluid storage:
+
+```json title="foundry_apparatus/machines/iron_smelter.json"
+{
+  "schema_version": 1,
+  "id": "mypack:iron_smelter",
+  "display_name": "Iron Smelter",
+  "carrier": {
+    "type": "single_block"
+  },
+  "storages": [
+    {
+      "id": "input",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "in"
+    },
+    {
+      "id": "water",
+      "resource_type": "foundry_apparatus:fluid",
+      "capacity": 4000,
+      "direction": "in"
+    },
+    {
+      "id": "output",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "out"
+    }
+  ]
+}
+```
+
 ## How to fix
 
-Add a '…' storage to machine '…'.
-
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+1. Add a [storage](/docs/the-basics/storages#fluid-energy-and-experience-storages) of the type named in the message to the machine, with a suitable `direction`.
+2. Or, if the recipe is meant for another machine, fix its `machines` list.
+3. Restart the game (machines are loaded at startup).

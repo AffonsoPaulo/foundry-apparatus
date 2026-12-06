@@ -8,26 +8,71 @@ since: "0.1.0"
 
 ## Why this happened
 
-Ids must look like `namespace:name`, using only lowercase letters, digits, `_`, `-`, `.` and `/`. Capital letters and spaces are not allowed, because Minecraft itself does not allow them.
+Ids must look like `namespace:name`, using only lowercase letters, digits, `_`, `-`, `.` and `/`. Capital letters and spaces are not allowed, because Minecraft itself does not allow them. The file with the bad id is skipped, so every file that points at it reports that the id is unknown.
 
 ## Wrong
 
-An id with capital letters and a space:
+A machine id with capital letters and a space:
 
-```json
-"id": "MyPack:Iron Smelter"
+```json title="foundry_apparatus/machines/iron_smelter.json"
+{
+  "schema_version": 1,
+  "id": "MyPack:Iron Smelter",
+  "display_name": "Iron Smelter",
+  "carrier": {
+    "type": "single_block"
+  },
+  "storages": [
+    {
+      "id": "input",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "in"
+    },
+    {
+      "id": "output",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "out"
+    }
+  ]
+}
 ```
 
 ```text
 machines/iron_smelter.json:3:9 /id [FA-SCH-003] Invalid identifier 'MyPack:Iron Smelter': expected 'namespace:path' using lowercase letters, digits, '_', '-', '.' and '/'.
+recipes/smelt_iron.json:1:1 /machines/0 [FA-REF-001] Unknown machine 'mypack:iron_smelter'.
 ```
+
+The second line comes from the recipe: it points at `mypack:iron_smelter`, which does not exist while the machine is skipped.
 
 ## Fixed
 
-```json
-"id": "mypack:iron_smelter"
+```json title="foundry_apparatus/machines/iron_smelter.json"
+{
+  "schema_version": 1,
+  "id": "mypack:iron_smelter",
+  "display_name": "Iron Smelter",
+  "carrier": {
+    "type": "single_block"
+  },
+  "storages": [
+    {
+      "id": "input",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "in"
+    },
+    {
+      "id": "output",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "out"
+    }
+  ]
+}
 ```
 
 ## How to fix
 
-Write the id in lowercase and replace spaces with `_`. The name players see goes in `display_name`, which can use any text: `"display_name": "Iron Smelter"`. Remember to update every file that points at the old id. See [ids](/docs/getting-started/the-pack-folder#ids-how-files-find-each-other).
+Write the id in lowercase and replace spaces with `_`. The name players see goes in `display_name`, which can use any text: `"display_name": "Iron Smelter"`. Then check that every file pointing at it uses exactly the same id. See [ids](/docs/getting-started/the-pack-folder#ids-how-files-find-each-other).

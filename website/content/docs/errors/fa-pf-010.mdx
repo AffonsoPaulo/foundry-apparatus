@@ -6,8 +6,77 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-PF-010" />
 
+## Why this happened
+
+An id points at something that does not exist, and there is something with a very similar name that does. It is most likely a typo, and the suggestion says what you probably meant.
+
+It comes together with the error [`FA-REF-004`](/docs/errors/fa-ref-004) for the same id, which switches off the recipe (or other element) that uses it. This warning only adds the suggestion.
+
+## Wrong
+
+`raw_irn` instead of `raw_iron`:
+
+```json title="foundry_apparatus/recipes/smelt_iron.json"
+{
+  "schema_version": 1,
+  "id": "mypack:smelt_iron",
+  "type": "foundry_apparatus:machine_recipe",
+  "machines": [
+    "mypack:iron_smelter"
+  ],
+  "duration": 100,
+  "inputs": [
+    {
+      "type": "item",
+      "id": "minecraft:raw_irn",
+      "amount": 1
+    }
+  ],
+  "outputs": [
+    {
+      "type": "item",
+      "id": "minecraft:iron_ingot",
+      "amount": 1
+    }
+  ]
+}
+```
+
+```text
+recipes/smelt_iron.json:12:13 /inputs/0/id [FA-REF-004] External id 'minecraft:raw_irn' does not exist in the game registries; the dependent element was disabled.
+  Suggestion: Check the id spelling or install the mod that provides it.
+recipes/smelt_iron.json:12:13 /inputs/0/id [FA-PF-010] Probable typo in id 'minecraft:raw_irn'.
+  Suggestion: Did you mean 'minecraft:raw_iron'?
+```
+
+## Fixed
+
+```json title="foundry_apparatus/recipes/smelt_iron.json"
+{
+  "schema_version": 1,
+  "id": "mypack:smelt_iron",
+  "type": "foundry_apparatus:machine_recipe",
+  "machines": [
+    "mypack:iron_smelter"
+  ],
+  "duration": 100,
+  "inputs": [
+    {
+      "type": "item",
+      "id": "minecraft:raw_iron",
+      "amount": 1
+    }
+  ],
+  "outputs": [
+    {
+      "type": "item",
+      "id": "minecraft:iron_ingot",
+      "amount": 1
+    }
+  ]
+}
+```
+
 ## How to fix
 
-Did you mean …?
-
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+Replace the id with the suggested one, if it is what you meant. Then save and run `/reload` (or restart, for a machine, block or item).

@@ -6,8 +6,52 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-SYN-004" />
 
+## Why this happened
+
+The file is bigger than 2 MiB (2,097,152 bytes), the largest file the mod agrees to read. The limit protects servers and the game from files that would take too long to load. A real definition is never that big: a file this large usually has something pasted into it by accident, such as a long comment, image data or a whole log.
+
+## Wrong
+
+A screen file that starts with a huge pasted comment (about 2.3 MB of text), followed by the actual screen:
+
+```text title="foundry_apparatus/guis/smelter.json"
+// base64 image data base64 image data base64 image data ... (2.3 MB of text)
+{
+  "schema_version": 1,
+  "id": "mypack:smelter",
+  ...
+}
+```
+
+```text
+guis/smelter.json:1:1 [FA-SYN-004] File is 2340266 bytes, above the maximum of 2097152 bytes.
+```
+
+## Fixed
+
+Delete the pasted content and keep only the definition:
+
+```json title="foundry_apparatus/guis/smelter.json"
+{
+  "schema_version": 1,
+  "id": "mypack:smelter",
+  "width": 176,
+  "height": 166,
+  "widgets": [
+    {
+      "id": "inventory",
+      "type": "foundry_apparatus:player_inventory",
+      "x": 7,
+      "y": 83,
+      "width": 162,
+      "height": 76
+    }
+  ]
+}
+```
+
 ## How to fix
 
-Split the definition into smaller files or remove unused content.
-
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+1. Open the file and look for the large block that does not belong there. Your editor's scroll bar shows it as a very long section.
+2. Delete it. If the file really is that big, split it into several smaller files, one definition per file.
+3. Save and run `/reload` (or restart, for a machine, block or item).

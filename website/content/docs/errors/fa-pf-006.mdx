@@ -6,8 +6,80 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-PF-006" />
 
+## Why this happened
+
+A widget on a [screen](/docs/the-basics/screens) is in a bad spot. Either it sticks out past the edge of the screen (or of its panel), or it is a widget players click on, like a slot or a button, and it covers another one. Players would click the wrong thing, or not be able to reach part of it.
+
+This is a warning: the screen still opens.
+
+## Wrong
+
+The upgrade slot sits on top of the player's inventory:
+
+```json title="foundry_apparatus/guis/smelter.json"
+{
+  "schema_version": 1,
+  "id": "mypack:smelter",
+  "width": 176,
+  "height": 166,
+  "widgets": [
+    {
+      "id": "inventory",
+      "type": "foundry_apparatus:player_inventory",
+      "x": 7,
+      "y": 83,
+      "width": 162,
+      "height": 76
+    },
+    {
+      "id": "upgrade",
+      "type": "foundry_apparatus:upgrade_slot",
+      "x": 152,
+      "y": 80,
+      "width": 18,
+      "height": 18
+    }
+  ]
+}
+```
+
+```text
+guis/smelter.json:15:5 /widgets/1 [FA-PF-006] Widget 'upgrade' overlaps interactive widget 'inventory'.
+```
+
+## Fixed
+
+Move it to a free spot:
+
+```json title="foundry_apparatus/guis/smelter.json"
+{
+  "schema_version": 1,
+  "id": "mypack:smelter",
+  "width": 176,
+  "height": 166,
+  "widgets": [
+    {
+      "id": "inventory",
+      "type": "foundry_apparatus:player_inventory",
+      "x": 7,
+      "y": 83,
+      "width": 162,
+      "height": 76
+    },
+    {
+      "id": "upgrade",
+      "type": "foundry_apparatus:upgrade_slot",
+      "x": 152,
+      "y": 8,
+      "width": 18,
+      "height": 18
+    }
+  ]
+}
+```
+
 ## How to fix
 
-Move or resize '…' so it stays inside the GUI and does not overlap other interactive widgets.
-
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+1. Find the widget named in the message, and the one it overlaps.
+2. Change its `x` and `y` (or `width` and `height`) so it stays inside the screen and does not cover the other widget. `x + width` must not pass the screen's `width`, and `y + height` must not pass its `height`.
+3. Save and run `/reload`.

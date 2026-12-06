@@ -6,8 +6,122 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-SCH-009" />
 
+## Why this happened
+
+A node graph in a [logic](/docs/reference/logic-schema#node-graphs) file cannot run as drawn. The message says what is wrong, for example:
+
+- an edge loops back to a node that already ran (`'sparks' -> 'wait'` below), so the graph would never finish;
+- an edge starts or ends at a node id that does not exist, or two nodes share an id;
+- an edge leaves from a port the node does not have, or points back at a trigger;
+- the graph has more than 256 nodes or 512 edges.
+
+A graph runs from its trigger forward, step by step, and must always reach an end. To repeat something, use a new trigger (for example an interval) instead of a loop.
+
+## Wrong
+
+After the particles, an edge goes back to the `wait` node, making a loop:
+
+```json title="foundry_apparatus/logic/sparks.json"
+{
+  "schema_version": 1,
+  "id": "mypack:sparks",
+  "node_graph": {
+    "nodes": [
+      {
+        "id": "start",
+        "kind": "trigger",
+        "type": "foundry_apparatus:recipe_completed"
+      },
+      {
+        "id": "wait",
+        "kind": "action",
+        "type": "foundry_apparatus:delay",
+        "params": {
+          "ticks": 20
+        }
+      },
+      {
+        "id": "sparks",
+        "kind": "action",
+        "type": "foundry_apparatus:spawn_particles",
+        "params": {
+          "particle": "minecraft:electric_spark",
+          "count": 4
+        }
+      }
+    ],
+    "edges": [
+      {
+        "from": "start",
+        "to": "wait"
+      },
+      {
+        "from": "wait",
+        "to": "sparks"
+      },
+      {
+        "from": "sparks",
+        "to": "wait"
+      }
+    ]
+  }
+}
+```
+
+```text
+logic/sparks.json:38:7 /node_graph/edges/2 [FA-SCH-009] Node graph error: edge 'sparks' -> 'wait' closes a cycle.
+```
+
+## Fixed
+
+Remove the edge that closes the loop:
+
+```json title="foundry_apparatus/logic/sparks.json"
+{
+  "schema_version": 1,
+  "id": "mypack:sparks",
+  "node_graph": {
+    "nodes": [
+      {
+        "id": "start",
+        "kind": "trigger",
+        "type": "foundry_apparatus:recipe_completed"
+      },
+      {
+        "id": "wait",
+        "kind": "action",
+        "type": "foundry_apparatus:delay",
+        "params": {
+          "ticks": 20
+        }
+      },
+      {
+        "id": "sparks",
+        "kind": "action",
+        "type": "foundry_apparatus:spawn_particles",
+        "params": {
+          "particle": "minecraft:electric_spark",
+          "count": 4
+        }
+      }
+    ],
+    "edges": [
+      {
+        "from": "start",
+        "to": "wait"
+      },
+      {
+        "from": "wait",
+        "to": "sparks"
+      }
+    ]
+  }
+}
+```
+
 ## How to fix
 
-Fix the node or edge, keep port types compatible and stay within … nodes and … edges.
-
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+1. Go to the edge or node named in the message.
+2. Remove the edge that closes a loop, or fix the node id or port it uses.
+3. If you wanted something to repeat, start it from a trigger that fires again, such as an interval, instead of an edge going back.
+4. Save and run `/reload`.

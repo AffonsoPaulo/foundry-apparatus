@@ -6,8 +6,106 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-SCH-008" />
 
+## Why this happened
+
+Two or more machines point at each other in a circle through [`tier.next`](/docs/the-basics/machines#tier-upgrades): the Iron Smelter upgrades to the Advanced Iron Smelter, which upgrades back to the Iron Smelter. A tier chain has to end somewhere, so every machine of the circle is reported, each with the full loop.
+
+## Wrong
+
+Two machines whose `tier.next` point at each other:
+
+```json title="foundry_apparatus/machines/iron_smelter.json"
+{
+  "schema_version": 1,
+  "id": "mypack:iron_smelter",
+  "display_name": "Iron Smelter",
+  "carrier": {
+    "type": "single_block"
+  },
+  "storages": [
+    {
+      "id": "input",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "in"
+    },
+    {
+      "id": "output",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "out"
+    }
+  ],
+  "tier": {
+    "next": "mypack:advanced_iron_smelter"
+  }
+}
+```
+
+```json title="foundry_apparatus/machines/advanced_iron_smelter.json"
+{
+  "schema_version": 1,
+  "id": "mypack:advanced_iron_smelter",
+  "display_name": "Advanced Iron Smelter",
+  "carrier": {
+    "type": "single_block"
+  },
+  "storages": [
+    {
+      "id": "input",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "in"
+    },
+    {
+      "id": "output",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "out"
+    }
+  ],
+  "tier": {
+    "next": "mypack:iron_smelter"
+  }
+}
+```
+
+```text
+machines/advanced_iron_smelter.json:1:1 [FA-SCH-008] Circular reference detected: mypack:advanced_iron_smelter -> mypack:iron_smelter -> mypack:advanced_iron_smelter.
+machines/iron_smelter.json:1:1 [FA-SCH-008] Circular reference detected: mypack:iron_smelter -> mypack:advanced_iron_smelter -> mypack:iron_smelter.
+```
+
+## Fixed
+
+The last tier has no `tier.next`:
+
+```json title="foundry_apparatus/machines/advanced_iron_smelter.json"
+{
+  "schema_version": 1,
+  "id": "mypack:advanced_iron_smelter",
+  "display_name": "Advanced Iron Smelter",
+  "carrier": {
+    "type": "single_block"
+  },
+  "storages": [
+    {
+      "id": "input",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "in"
+    },
+    {
+      "id": "output",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "out"
+    }
+  ]
+}
+```
+
 ## How to fix
 
-Break the cycle by removing one of the references.
-
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+1. Follow the loop shown in the message, from left to right.
+2. Remove `tier` from the machine that should be the last tier, or point it at a new, better machine.
+3. Save and restart the game (machines are loaded at startup).

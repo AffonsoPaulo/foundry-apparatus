@@ -6,8 +6,77 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-SCH-011" />
 
+## Why this happened
+
+The file has a field the mod does not know. Most of the time it is a typo, and the suggestion says which field you probably meant. The file is skipped instead of quietly ignoring the field, because a misspelled field would otherwise do nothing without telling you.
+
+Mods that add their own fields write them with their namespace, like `addon:my_field`; those are always accepted.
+
+## Wrong
+
+A [storage](/docs/the-basics/storages) written with `slot` instead of `slots`:
+
+```json title="foundry_apparatus/machines/iron_smelter.json"
+{
+  "schema_version": 1,
+  "id": "mypack:iron_smelter",
+  "display_name": "Iron Smelter",
+  "carrier": {
+    "type": "single_block"
+  },
+  "storages": [
+    {
+      "id": "input",
+      "resource_type": "foundry_apparatus:item",
+      "slot": 1,
+      "direction": "in"
+    },
+    {
+      "id": "output",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "out"
+    }
+  ]
+}
+```
+
+```text
+machines/iron_smelter.json:9:5 /storages/0/slots [FA-SCH-002] Field 'slots' is missing or has the wrong type (expected integer).
+machines/iron_smelter.json:12:7 /storages/0/slot [FA-SCH-011] Unknown field 'slot'.
+```
+
+The typo is reported twice: `slots` is missing, and `slot` is unknown. The recipe of the skipped machine also reports it as unknown.
+
+## Fixed
+
+```json title="foundry_apparatus/machines/iron_smelter.json"
+{
+  "schema_version": 1,
+  "id": "mypack:iron_smelter",
+  "display_name": "Iron Smelter",
+  "carrier": {
+    "type": "single_block"
+  },
+  "storages": [
+    {
+      "id": "input",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "in"
+    },
+    {
+      "id": "output",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "out"
+    }
+  ]
+}
+```
+
 ## How to fix
 
-Remove '…' or fix its spelling…; fields added by addons must be namespaced, for example 'addon:…'.
-
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+1. Go to the field named in the message and compare it with the [reference pages](/docs/reference/machine-schema).
+2. Fix the spelling, or remove the field if it does not exist.
+3. Save and run `/reload` (or restart, for a machine, block or item).
