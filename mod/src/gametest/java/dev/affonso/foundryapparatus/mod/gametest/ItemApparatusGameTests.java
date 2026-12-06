@@ -426,6 +426,11 @@ public final class ItemApparatusGameTests {
         helper.assertTrue(energy.receiveEnergy(300, false) == 300, "300 FE in");
         helper.assertTrue(energy.extractEnergy(100, false) == 0, "an input storage gives nothing out");
         helper.assertTrue(energy.getMaxEnergyStored() == 1000, "only the exposed storage counts: " + energy.getMaxEnergyStored());
+        ItemStack afterCharge = machine("charged_pocket");
+        afterCharge.set(ApparatusContentsHandler.STATE, CustomData.of(stack.get(ApparatusContentsHandler.STATE).copyTag()));
+        long charged = ((dev.affonso.foundryapparatus.core.runtime.storage.EnergyResourceStorage) live(helper, afterCharge).instance().orElseThrow()
+                .storage("power").orElseThrow()).stored();
+        helper.assertTrue(charged == 300, "the charge is in the stack before anything else happens: " + charged);
         var fluids = stack.getCapability(net.neoforged.neoforge.capabilities.Capabilities.FluidHandler.ITEM);
         helper.assertTrue(fluids != null, "a fluid capability");
         int filled = fluids.fill(new net.neoforged.neoforge.fluids.FluidStack(net.minecraft.world.level.material.Fluids.WATER, 500),
