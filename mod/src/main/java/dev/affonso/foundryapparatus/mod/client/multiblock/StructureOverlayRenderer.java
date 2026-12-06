@@ -6,9 +6,7 @@ import com.mojang.math.Axis;
 import dev.affonso.foundryapparatus.core.multiblock.StructureOverlays;
 import dev.affonso.foundryapparatus.mod.multiblock.StructureOverlayCells;
 import dev.affonso.foundryapparatus.mod.multiblock.StructureOverlayCells.ClientCell;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -34,9 +32,6 @@ public final class StructureOverlayRenderer {
     private static final float LIFT = 0.002f;
     private static final int FULL_BRIGHT = 0xF000F0;
 
-    private static final Map<String, TextureAtlasSprite> SPRITES = new HashMap<>();
-    private static int spritesFor = -1;
-
     private StructureOverlayRenderer() {
     }
 
@@ -52,10 +47,6 @@ public final class StructureOverlayRenderer {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) {
             return;
-        }
-        if (spritesFor != StructureOverlayCells.version()) { // a resource reload swaps the atlas: looked up again on change
-            SPRITES.clear();
-            spritesFor = StructureOverlayCells.version();
         }
         double maxDistance = mc.options.getEffectiveRenderDistance() * 16.0;
         double maxSq = maxDistance * maxDistance;
@@ -98,8 +89,8 @@ public final class StructureOverlayRenderer {
     }
 
     private static void drawTexture(Minecraft mc, PoseStack pose, VertexConsumer sheet, ClientCell cell, BlockPos pos) {
-        TextureAtlasSprite sprite = SPRITES.computeIfAbsent(cell.look().texture(),
-                id -> mc.getTextureAtlas(InventoryMenu.BLOCK_ATLAS).apply(ResourceLocation.parse(id)));
+        // looked up every frame (a map lookup): a resource reload (F3+T) swaps the atlas, so nothing is kept
+        TextureAtlasSprite sprite = mc.getTextureAtlas(InventoryMenu.BLOCK_ATLAS).apply(ResourceLocation.parse(cell.look().texture()));
         for (String face : StructureOverlayCells.FACES) {
             if (!cell.look().covers(face)) {
                 continue;

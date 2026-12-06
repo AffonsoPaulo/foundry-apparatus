@@ -98,6 +98,17 @@ public final class StructureMachineGameTests {
                 && !copper.look().covers("down") && copper.look().emissive(), "a texture on front and top, glowing: " + copper);
         var back = roundTrip(payload);
         helper.assertTrue(back.cells().equals(payload.cells()), "round-trips");
+        var forged = new dev.affonso.foundryapparatus.mod.multiblock.StructureOverlayCells.Payload(chunk, java.util.List.of(
+                new dev.affonso.foundryapparatus.mod.multiblock.StructureOverlayCells.ClientCell(copper.pos(),
+                        new dev.affonso.foundryapparatus.mod.multiblock.StructureOverlayCells.Look("Not An Id!", "", 1, true), 0)));
+        boolean refused;
+        try {
+            roundTrip(forged);
+            refused = false;
+        } catch (IllegalArgumentException e) {
+            refused = true;
+        }
+        helper.assertTrue(refused, "a payload with a broken id is refused on decode");
         helper.setBlock(center.east(), Blocks.AIR);
         var after = dev.affonso.foundryapparatus.mod.multiblock.StructureOverlayCells.payload(manager, chunk);
         helper.assertTrue(after.cells().stream().noneMatch(c -> c.pos() == helper.absolutePos(center).asLong()), "gone once it comes apart: " + after);

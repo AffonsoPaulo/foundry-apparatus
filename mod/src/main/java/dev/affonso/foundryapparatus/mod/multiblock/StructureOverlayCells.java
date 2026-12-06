@@ -99,7 +99,11 @@ public final class StructureOverlayCells {
             }
             List<Look> table = new ArrayList<>(looks);
             for (int i = 0; i < looks; i++) {
-                table.add(new Look(buf.readUtf(256), buf.readUtf(256), buf.readByte() & 0x3F, buf.readBoolean()));
+                Look look = new Look(buf.readUtf(256), buf.readUtf(256), buf.readByte() & 0x3F, buf.readBoolean());
+                if (look.texture().isEmpty() == look.model().isEmpty() || !validId(look.texture()) || !validId(look.model())) {
+                    throw new IllegalArgumentException("bad overlay"); // exactly one of texture or model, both real ids
+                }
+                table.add(look);
             }
             int count = buf.readVarInt();
             if (count < 0 || count > MAX_CELLS) {
@@ -116,6 +120,10 @@ public final class StructureOverlayCells {
                 cells.add(new ClientCell(pos, table.get(look), front));
             }
             return new Payload(chunk, cells);
+        }
+
+        private static boolean validId(String id) {
+            return id.isEmpty() || ResourceLocation.tryParse(id) != null;
         }
 
         @Override
