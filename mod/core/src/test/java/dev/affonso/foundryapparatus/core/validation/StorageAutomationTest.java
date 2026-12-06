@@ -194,6 +194,36 @@ class StorageAutomationTest {
     }
 
     @Test
+    void inspectionProfilesAndPartsAreReadAndChecked() {
+        String base = "{\"schema_version\":1,\"id\":\"mypack:i\",\"display_name\":\"I\",\"carrier\":{\"type\":\"single_block\"},"
+                + "\"storages\":[{\"id\":\"tank\",\"resource_type\":\"foundry_apparatus:fluid\",\"capacity\":1000,\"direction\":\"in\"},"
+                + "{\"id\":\"power\",\"resource_type\":\"foundry_apparatus:energy\",\"capacity\":1000,\"direction\":\"in\"}],"
+                + "\"variables\":[{\"name\":\"heat\",\"type\":\"number\",\"min\":0,\"max\":100,\"default\":0}],"
+                + "\"inspection\":%s}";
+        var compact = validator.machine(json(base.formatted("\"compact\"")), "machines/i.json").orElseThrow().definition().inspection();
+        assertEquals(dev.affonso.foundryapparatus.core.model.InspectionRules.COMPACT, compact);
+        var advanced = validator.machine(json(base.formatted("{\"reason\":false,\"storages\":[\"power\",\"tank\"],\"variables\":false,"
+                + "\"lines\":[{\"translate\":\"mypack.hud.heat\",\"with\":[\"heat\"]},{\"text\":\"Handle with care\"}]}")),
+                "machines/i.json").orElseThrow().definition().inspection();
+        assertTrue(codes().isEmpty(), codes().toString());
+        assertTrue(advanced.state() && !advanced.reason() && advanced.progress());
+        assertEquals(java.util.Optional.of(List.of("power", "tank")), advanced.storages(), "the author's order");
+        assertEquals(java.util.Optional.of(List.of()), advanced.variables(), "false means none");
+        assertTrue(advanced.replacesHostStorages());
+        assertEquals(2, advanced.lines().size());
+        assertEquals(List.of("heat"), advanced.lines().get(0).with());
+
+        validator.machine(json(base.formatted("\"loud\"")), "machines/i.json");
+        validator.machine(json(base.formatted("{\"storages\":[\"nope\"]}")), "machines/i.json");
+        validator.machine(json(base.formatted("{\"lines\":[{\"text\":\"a\",\"translate\":\"b\"}]}")), "machines/i.json");
+        validator.machine(json(base.formatted("{\"lines\":[{\"translate\":\"k\",\"with\":[\"cold\"]}]}")), "machines/i.json");
+        validator.machine(json(base.formatted("{\"lines\":[{\"text\":\"1\"},{\"text\":\"2\"},{\"text\":\"3\"},{\"text\":\"4\"},{\"text\":\"5\"}]}")),
+                "machines/i.json");
+        assertEquals(List.of("/inspection", "/inspection/storages", "/inspection/lines/0/translate", "/inspection/lines/0/with",
+                "/inspection/lines"), pointers("FA-SCH-004"));
+    }
+
+    @Test
     void redstoneControlIsReadAndChecked() {
         String base = "{\"schema_version\":1,\"id\":\"mypack:r\",\"display_name\":\"R\",\"carrier\":{\"type\":\"single_block\"},"
                 + "\"processing\":{\"redstone\":%s}}";

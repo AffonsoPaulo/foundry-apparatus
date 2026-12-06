@@ -93,7 +93,7 @@ public final class ApparatusValidator {
         }
         Optional<DefinitionReader.HeaderParts> parts = reader.header(r);
         r.allow("previous_ids", "display_name", "tooltip", "rarity", "name_color", "carrier", "storages", "on_break", "variables", "gui", "logic",
-                "logic_refs", "visual", "upgrades", "processing", "tier", "interaction");
+                "logic_refs", "visual", "upgrades", "processing", "tier", "interaction", "inspection");
         List<IdentityValidator.PreviousId> previous = List.of();
         if (parts.isPresent()) {
             identity.checkDeclaration(parts.get().id(), root, relativePath);
@@ -163,6 +163,7 @@ public final class ApparatusValidator {
         }
         ProcessingRules processing = processing(r);
         InteractionRules interaction = interaction(r, carrier);
+        dev.affonso.foundryapparatus.core.model.InspectionRules inspection = inspection(r, storages, variables);
         if (carrier.isPresent() && !processing.redstone().equals(ProcessingRules.RedstoneControl.DEFAULT)
                 && (carrier.get() instanceof ItemCarrier || carrier.get() instanceof CarrierDefinition.MultiblockCarrier mb
                         && mb.mode() == CarrierDefinition.FormationMode.CONTROLLERLESS)) {
@@ -197,8 +198,107 @@ public final class ApparatusValidator {
         String digest = StartupDigest.machine(header.get().id(), previousIds, displayName.get(), carrier.get(), storages,
                 onBreak, visual, presentation);
         ApparatusDefinition definition = new ApparatusDefinition(header.get(), previousIds, displayName.get(), carrier.get(),
-                storages, onBreak, variables, guiRef, inlineGui, logic, logicRefs, visual, upgrades, processing, presentation, interaction, digest);
+                storages, onBreak, variables, guiRef, inlineGui, logic, logicRefs, visual, upgrades, processing, presentation, interaction, inspection, digest);
         return Optional.of(new Parsed<>(definition, new IdentityValidator.IdentityEntry(header.get().id(), previous)));
+    }
+
+    /**
+     * {@code inspection}: what Jade shows for this machine. A profile name ({@code full}, the default, {@code compact},
+     * {@code minimal}, {@code hidden}) or an object: {@code state}, {@code reason}, {@code progress} (booleans),
+     * {@code storages} and {@code variables} (true for the default, false for none, or a list of ids in display order) and
+     * {@code lines} (at most 4: {@code text}, or {@code translate} with the variables of {@code with}).
+     */
+    private dev.affonso.foundryapparatus.core.model.InspectionRules inspection(ObjectReader r, List<StorageSlotSpec> storages,
+            List<VariableDefinition> variables) {
+        Optional<JsonValue> raw = r.raw("inspection");
+        if (raw.isEmpty()) {
+            return dev.affonso.foundryapparatus.core.model.InspectionRules.FULL;
+        }
+        if (raw.get() instanceof JsonValue.JsonString s) {
+            return switch (s.value()) {
+                case "full" -> dev.affonso.foundryapparatus.core.model.InspectionRules.FULL;
+                case "compact" -> dev.affonso.foundryapparatus.core.model.InspectionRules.COMPACT;
+                case "minimal" -> dev.affonso.foundryapparatus.core.model.InspectionRules.MINIMAL;
+                case "hidden" -> dev.affonso.foundryapparatus.core.model.InspectionRules.HIDDEN;
+                default -> {
+                    r.domain("inspection", "'" + s.value() + "'", "the inspection profiles are 'full', 'compact', 'minimal' and 'hidden'");
+                    yield dev.affonso.foundryapparatus.core.model.InspectionRules.FULL;
+                }
+            };
+        }
+        Optional<JsonObject> object = r.object("inspection", false);
+        if (object.isEmpty()) {
+            return dev.affonso.foundryapparatus.core.model.InspectionRules.FULL;
+        }
+        ObjectReader in = r.child(object.get()).allow("state", "reason", "progress", "storages", "variables", "lines");
+        java.util.Set<String> storageIds = new java.util.HashSet<>();
+        storages.forEach(s -> storageIds.add(s.id()));
+        java.util.Set<String> variableNames = new java.util.HashSet<>();
+        variables.forEach(v -> variableNames.add(v.name()));
+        Optional<List<String>> shownStorages = selection(in, "storages", storageIds, "storage");
+        Optional<List<String>> shownVariables = selection(in, "variables", variableNames, "variable");
+        List<dev.affonso.foundryapparatus.core.model.InspectionRules.Line> lines = new ArrayList<>();
+        List<ObjectReader> rawLines = in.objects("lines", false);
+        if (rawLines.size() > dev.affonso.foundryapparatus.core.model.InspectionRules.MAX_LINES) {
+            in.domain("lines", rawLines.size() + " lines", "at most " + dev.affonso.foundryapparatus.core.model.InspectionRules.MAX_LINES
+                    + " extra lines fit in the inspection box");
+        }
+        for (ObjectReader line : rawLines.subList(0, Math.min(rawLines.size(), dev.affonso.foundryapparatus.core.model.InspectionRules.MAX_LINES))) {
+            line.allow("text", "translate", "with");
+            Optional<String> text = line.nonEmptyString("text", false);
+            Optional<String> translate = line.nonEmptyString("translate", false);
+            if (text.isPresent() == translate.isPresent()) {
+                line.domain(text.isPresent() ? "translate" : "text", "a line", "a line has either 'text' or 'translate', not both and not neither");
+                line.finish();
+                continue;
+            }
+            for (String key : List.of("text", "translate")) {
+                Optional<String> value = key.equals("text") ? text : translate;
+                if (value.isPresent() && value.get().length() > dev.affonso.foundryapparatus.core.model.InspectionRules.MAX_LINE_TEXT) {
+                    line.domain(key, value.get().length() + " characters", "at most "
+                            + dev.affonso.foundryapparatus.core.model.InspectionRules.MAX_LINE_TEXT + " characters");
+                }
+            }
+            List<String> with = line.strings("with", false);
+            if (text.isPresent() && !with.isEmpty()) {
+                line.domain("with", "'with'", "only a 'translate' line takes variables");
+            }
+            if (with.size() > dev.affonso.foundryapparatus.core.model.InspectionRules.MAX_LINE_ARGS) {
+                line.domain("with", with.size() + " variables", "at most " + dev.affonso.foundryapparatus.core.model.InspectionRules.MAX_LINE_ARGS);
+            }
+            for (String name : with) {
+                if (!variableNames.contains(name)) {
+                    line.domain("with", "'" + name + "'", "not a variable of this machine");
+                }
+            }
+            line.finish();
+            lines.add(new dev.affonso.foundryapparatus.core.model.InspectionRules.Line(text, translate,
+                    with.stream().filter(variableNames::contains).limit(dev.affonso.foundryapparatus.core.model.InspectionRules.MAX_LINE_ARGS).toList()));
+        }
+        var rules = new dev.affonso.foundryapparatus.core.model.InspectionRules(in.bool("state", true), in.bool("reason", true),
+                in.bool("progress", true), shownStorages, shownVariables, lines);
+        in.finish();
+        return rules;
+    }
+
+    /** {@code true} (or absent): the default; {@code false}: none; a list: those ids, in order, each one checked. */
+    private static Optional<List<String>> selection(ObjectReader in, String field, java.util.Set<String> known, String what) {
+        Optional<JsonValue> value = in.raw(field);
+        if (value.isEmpty() || value.get() instanceof JsonValue.JsonBoolean b && b.value()) {
+            return Optional.empty();
+        }
+        if (value.get() instanceof JsonValue.JsonBoolean) {
+            return Optional.of(List.of());
+        }
+        List<String> kept = new ArrayList<>();
+        for (String id : in.strings(field, false)) {
+            if (!known.contains(id)) {
+                in.domain(field, "'" + id + "'", "not a " + what + " of this machine");
+            } else if (!kept.contains(id)) {
+                kept.add(id);
+            }
+        }
+        return Optional.of(kept);
     }
 
     /**

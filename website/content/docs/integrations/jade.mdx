@@ -46,10 +46,78 @@ shows it, with its `unit`:
 }
 ```
 
-Jade then shows `heat: 20 C`. Variables without `hud_visible` never leave the server.
+Jade then shows `heat: 20 C`. A variable without `hud_visible` never leaves the server, unless you name it in
+`inspection` (below).
 
 Jade shows at most 8 storages and 8 variables per machine, in the order you declared them, and cuts names and values
 longer than 32 characters.
+
+## Choosing what Jade shows
+
+Everything above shows by default. To show less, or something of your own, add `inspection` to the
+[machine file](/docs/reference/machine-schema). The easy way is a ready profile:
+
+```json title="foundry_apparatus/machines/forge.json"
+{
+  "inspection": "compact"
+}
+```
+
+| Profile | What Jade shows |
+|---|---|
+| `full` (default) | state, reason, progress, storages and `hud_visible` variables |
+| `compact` | state, reason and progress |
+| `minimal` | the state alone |
+| `hidden` | only the block's name and mod |
+
+With `compact`, `minimal` and `hidden`, Jade's own item, fluid and energy lines are hidden too.
+
+For full control, write an object instead. Every field is optional, and anything you leave out keeps its default:
+
+```json title="foundry_apparatus/machines/forge.json"
+{
+  "inspection": {
+    "reason": false,
+    "storages": [
+      "energy",
+      "molten_metal"
+    ],
+    "variables": [
+      "pressure"
+    ],
+    "lines": [
+      {
+        "translate": "mypack.hud.heat",
+        "with": [
+          "heat"
+        ]
+      },
+      {
+        "text": "Handle with care"
+      }
+    ]
+  }
+}
+```
+
+- **`state`, `reason`, `progress`:** turn each built-in line on or off. With `state` off and `progress` on, Jade shows
+  `Progress: 45%` on its own.
+- **`storages`:** `true` keeps the default, `false` shows none, and a list shows exactly those storages, in that order.
+  A list takes the place of Jade's own item, fluid and energy lines, so the machine shows one consistent list.
+- **`variables`:** `true` shows every `hud_visible` variable, `false` none, and a list those variables, in that order,
+  even ones without `hud_visible`.
+- **`lines`:** up to 4 extra lines. A `text` line shows as written. A `translate` line looks up the key in your
+  language file (`assets/<namespace>/lang/en_us.json`, see [what goes where](/docs/getting-started/the-pack-folder#what-goes-where)) and fills each `%s` with the current value of the variables in
+  `with`, in order:
+
+  ```json title="assets/mypack/lang/en_us.json"
+  {
+    "mypack.hud.heat": "Core at %s"
+  }
+  ```
+
+One answer stays under 2 KiB: if extra lines would push it past that, the last ones are left out. A storage or variable
+name that doesn't exist on the machine is reported when the pack loads ([`FA-SCH-004`](/docs/errors/fa-sch-004)).
 
 ## On a server
 

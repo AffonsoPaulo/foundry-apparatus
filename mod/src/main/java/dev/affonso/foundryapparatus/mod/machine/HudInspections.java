@@ -126,13 +126,18 @@ public final class HudInspections {
      *     own block, but not from a structure's other blocks, and never addon types
      */
     static HudInspectionSnapshot build(ApparatusInstance i, boolean formed, boolean allStorages) {
+        var rules = i.definition().inspection();
+        // an author's storage list replaces the HUD mod's own item/fluid/energy lines, so every kind is listed
+        allStorages = allStorages || rules.replacesHostStorages();
         List<Resource> storages = new ArrayList<>();
         for (ResourceStorage storage : i.storages().values()) {
             resource(storage, allStorages).ifPresent(storages::add);
         }
         Map<String, String> values = new HashMap<>();
+        java.util.Set<String> wanted = new java.util.HashSet<>(rules.variables().orElse(List.of()));
+        rules.lines().forEach(l -> wanted.addAll(l.with()));
         for (VariableDefinition d : i.definition().variables()) {
-            if (d.hudVisible()) {
+            if (d.hudVisible() || wanted.contains(d.name())) {
                 MenuState.Variable v = RuntimeMenu.variable(d, i.variables().value(d.name()).orElse(null));
                 values.put(d.name(), v.unit().isEmpty() ? v.text() : v.text() + " " + v.unit());
             }
@@ -141,7 +146,7 @@ public final class HudInspections {
         int total = i.activeRecipe().map(a -> a.duration()).orElse(0);
         String state = i.isReadOnlyProtected() ? "PROTECTED" : i.state().name();
         return HudSnapshotBuilder.build(i.definition().id(), formed, state, i.reasonCode().name(), progress, total, storages,
-                i.definition().variables(), values);
+                i.definition().variables(), values, rules);
     }
 
     private static Optional<Resource> resource(ResourceStorage storage, boolean all) {

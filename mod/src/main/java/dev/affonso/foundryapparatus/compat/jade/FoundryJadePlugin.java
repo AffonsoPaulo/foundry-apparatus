@@ -23,5 +23,6 @@ public final class FoundryJadePlugin implements IWailaPlugin {
     @Override
     public void registerClient(IWailaClientRegistration registration) {
         registration.registerBlockComponent(FoundryJadeClientProvider.INSTANCE, Block.class);
+        registration.addTooltipCollectedCallback(FoundryJadeClientProvider::onTooltipCollected);
     }
 }

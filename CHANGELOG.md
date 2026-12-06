@@ -7,6 +7,10 @@ before 1.0.0, any release may change the pack format without a migration.
 
 ### Added
 
+- **Choose what Jade shows per machine.** A machine's `inspection` takes a ready profile (`full`, the default,
+  `compact`, `minimal`, `hidden`) or an object that turns the state, reason and progress lines on or off, picks the
+  storages and variables to list (in place of Jade's own item, fluid and energy lines) and adds up to 4 lines of your
+  own, filled with variable values. Unknown storages or variables are reported (`FA-SCH-004`).
 - **Foundry Apparatus as the creator mod of pack items.** Pack blocks, items and item machines report
   `foundry_apparatus` as their creator mod, so JEI shows **Foundry Apparatus** as their mod instead of the pack's
   namespace (unless the pack is named with attribution turned off). EMI has no such hook and still shows the namespace.

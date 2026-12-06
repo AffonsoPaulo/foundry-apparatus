@@ -57,6 +57,28 @@ public final class HudInspectionGameTests {
         helper.succeed();
     }
 
+    /**
+     * A machine whose {@code inspection} picks its parts: the reason is off, the storages are the author's (energy before
+     * water, standing in for the HUD mod's own lines), a non-hud_visible variable shows because it is listed, and the extra
+     * lines arrive with their variables' current values.
+     */
+    @GameTest(template = "empty_3x3x3")
+    public static void aMachinesInspectionRulesShapeWhatIsSent(GameTestHelper helper) {
+        helper.setBlock(POS, BuiltInRegistries.BLOCK.get(ResourceLocation.parse("fatest:hud_press_custom")));
+        ServerPlayer player = playerNextTo(helper, POS);
+        HudInspections.Result result = HudInspections.inspect(player, helper.absolutePos(POS));
+        helper.assertTrue(result.outcome() == Outcome.SENT, "sent: " + result.outcome());
+        HudInspectionSnapshot s = HudInspectionSnapshot.decode(result.data().orElseThrow()).orElseThrow();
+        helper.assertTrue(s.parts().equals(new HudInspectionSnapshot.Parts(true, false, true, true)), "parts: " + s.parts());
+        helper.assertTrue(s.storages().stream().map(HudInspectionSnapshot.Resource::storageId).toList().equals(java.util.List.of("energy", "water")),
+                "the author's storages, in order, fluids and energy included: " + s.storages());
+        helper.assertTrue(s.variables().size() == 1 && s.variables().get(0).name().equals("secret") && s.variables().get(0).value().equals("3"),
+                "the listed variable: " + s.variables());
+        helper.assertTrue(s.lines().equals(java.util.List.of(new HudInspectionSnapshot.Line(true, "fatest.hud.heat", java.util.List.of("20 C")),
+                new HudInspectionSnapshot.Line(false, "Handle with care", java.util.List.of()))), "the extra lines: " + s.lines());
+        helper.succeed();
+    }
+
     /** A block that isn't part of a machine gets nothing; neither does a machine out of reach. */
     @GameTest(template = "empty_3x3x3")
     public static void unrelatedBlocksAndFarMachinesGetNothing(GameTestHelper helper) {
