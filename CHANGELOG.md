@@ -7,6 +7,14 @@ before 1.0.0, any release may change the pack format without a migration.
 
 ### Added
 
+- **Foundry Apparatus as the creator mod of pack items.** Pack blocks, items and item machines report
+  `foundry_apparatus` as their creator mod, so JEI shows **Foundry Apparatus** as their mod instead of the pack's
+  namespace (unless the pack is named with attribution turned off). EMI has no such hook and still shows the namespace.
+- **API jars for addon developers.** The public API v1 ships as `foundry-apparatus-api-v1` (declarative, no Minecraft
+  classes) and `foundry-apparatus-api-v1-mc` (one per Minecraft version), each with sources and Javadoc, versioned with
+  the mod and attached to each release. The repository to publish them to is a property (`foundry.api.repoUrl`).
+  Every pull request compares both jars with the latest release's (report-only before 1.0.0) and compiles the test addon
+  against them alone.
 - **Portal cookbook and gaps.** New Cookbook section: add, replace and remove a machine recipe, a recipe with a Mekanism
   chemical, one with Ars Nouveau Source (each in JSON, KubeJS and CraftTweaker), crafting recipes for machines, and a
   tour of the official example pack. The machines page now gives the overclock formula with a worked example, and the

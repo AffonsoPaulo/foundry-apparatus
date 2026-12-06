@@ -22,6 +22,11 @@ import net.minecraft.world.item.component.CustomData;
 /** A machine's item. Its tooltip lists the contents it carries, or warns what breaking the machine loses. */
 public final class ApparatusBlockItem extends BlockItem {
 
+    @Override
+    public String getCreatorModId(net.minecraft.world.item.ItemStack stack) {
+        return dev.affonso.foundryapparatus.mod.item.CreatorAttribution.creatorModId(stack);
+    }
+
     public ApparatusBlockItem(SingleApparatusBlock block, Properties properties) {
         super(block, properties);
     }

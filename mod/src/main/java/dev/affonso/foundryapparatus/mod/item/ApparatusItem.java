@@ -40,6 +40,11 @@ import net.minecraft.world.level.Level;
  */
 public final class ApparatusItem extends Item {
 
+    @Override
+    public String getCreatorModId(net.minecraft.world.item.ItemStack stack) {
+        return dev.affonso.foundryapparatus.mod.item.CreatorAttribution.creatorModId(stack);
+    }
+
     /** Using an {@code on_use} machine lasts as long as the button is held. */
     private static final int USE_TICKS = 72_000;
 

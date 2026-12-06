@@ -158,6 +158,21 @@ public final class VirtualPackGameTests {
         helper.succeed();
     }
 
+    /**
+     * Recipe viewers (JEI) read the creator mod of an item: every kind of pack item credits Foundry Apparatus, not the
+     * pack's namespace, which is not a mod (spec 004 FR-025).
+     */
+    @GameTest(template = "empty_3x3x3")
+    public static void packItemsCreditFoundryAsTheirCreatorMod(GameTestHelper helper) {
+        for (String id : List.of("example:electric_furnace", "example:steel_casing", "example:speed_upgrade", "example:pocket_furnace")) {
+            Item item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(id));
+            helper.assertTrue(item != Items.AIR, "registered: " + id);
+            String creator = item.getCreatorModId(new ItemStack(item));
+            helper.assertTrue("foundry_apparatus".equals(creator), id + " creator mod: " + creator);
+        }
+        helper.succeed();
+    }
+
     @GameTest(template = "empty_3x3x3")
     public static void resourcePackHasAssetsModelsAndNames(GameTestHelper helper) {
         try (PackResources pack = VirtualPacks.clientResources().orElseThrow().open()) {
