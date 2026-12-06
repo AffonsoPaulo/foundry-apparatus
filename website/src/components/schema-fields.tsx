@@ -1,4 +1,4 @@
-import { TypeTable, type TypeNode } from 'fumadocs-ui/components/type-table';
+import { FieldTable, type Field } from '@/components/field-table';
 import { readSchema } from '@/lib/repo-data';
 
 type Json = Record<string, unknown>;
@@ -54,7 +54,7 @@ export function SchemaFields({ file, def, params }: { file: string; def?: string
     return <p>No parameters.</p>;
   }
   const required = new Set((target.required as string[] | undefined) ?? []);
-  const type: Record<string, TypeNode> = {};
+  const type: Record<string, Field> = {};
   for (const [name, raw] of Object.entries(target.properties as Record<string, Json>)) {
     if (raw === (false as unknown)) continue;
     type[name] = {
@@ -64,5 +64,5 @@ export function SchemaFields({ file, def, params }: { file: string; def?: string
       required: required.has(name),
     };
   }
-  return <TypeTable type={type} />;
+  return <FieldTable fields={type} />;
 }
