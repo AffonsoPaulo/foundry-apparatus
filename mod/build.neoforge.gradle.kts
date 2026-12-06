@@ -120,6 +120,12 @@ dependencies {
         "gametestRuntimeOnly"("software.bernie.geckolib:geckolib-neoforge-${sc.current.version}:${sc.properties["deps.geckolib"]}") { isTransitive = false }
     }
     "gametestCompileOnly"("com.hollingsworth.ars_nouveau:ars_nouveau-${sc.current.version}:${sc.properties["deps.ars_nouveau"]}") { isTransitive = false }
+    if ("kubejs" in gametestMods) { // KubeJS needs Rhino at runtime; its scripts come from src/gametest/kubejs
+        "gametestRuntimeOnly"("dev.latvian.mods:kubejs-neoforge:${sc.properties["deps.kubejs"]}") { isTransitive = false }
+        "gametestRuntimeOnly"("dev.latvian.mods:rhino:${sc.properties["deps.rhino"]}") { isTransitive = false }
+    }
+    "gametestCompileOnly"("dev.latvian.mods:kubejs-neoforge:${sc.properties["deps.kubejs"]}") { isTransitive = false }
+    "gametestCompileOnly"("dev.latvian.mods:rhino:${sc.properties["deps.rhino"]}") { isTransitive = false }
 }
 
 neoForge {
@@ -209,8 +215,15 @@ val syncGameTestDatapack = tasks.register<Sync>("syncGameTestDatapack") {
     from(rootProject.file("src/gametest/datapack"))
     into(file("${gametestDir}world/datapacks"))
 }
+// Script fixtures for the KubeJS profile (spec 004 T024), into <game dir>/kubejs.
+val syncGameTestKubeJS = tasks.register<Sync>("syncGameTestKubeJS") {
+    from(rootProject.file("src/gametest/kubejs"))
+    into(file("${gametestDir}kubejs"))
+    preserve { include("config/**", "probe/**", "exported/**", "README.txt") }
+}
 tasks.matching { it.name == "runGameTestServer" }.configureEach {
     dependsOn(syncGameTestPack, syncGameTestDatapack)
+    if ("kubejs" in gametestMods) dependsOn(syncGameTestKubeJS)
 }
 
 java {

@@ -1,0 +1,70 @@
+---
+title: KubeJS
+description: Add, override and remove machine recipes from KubeJS scripts.
+since: 0.1.0
+---
+
+If your pack already uses [KubeJS](https://www.curseforge.com/minecraft/mc-mods/kubejs), you can write
+[machine recipes](/docs/the-basics/recipes) in its scripts instead of JSON files. Nothing extra needs installing: KubeJS
+and Foundry Apparatus work together as they are.
+
+## Adding a recipe
+
+Put this in `kubejs/server_scripts/`:
+
+```js title="kubejs/server_scripts/machine_recipes.js"
+ServerEvents.recipes(event => {
+  event.recipes.foundry_apparatus.machine_recipe({
+    schema_version: 1,
+    machines: [
+      'mypack:iron_smelter'
+    ],
+    duration: 100,
+    inputs: [
+      {
+        type: 'item',
+        id: 'minecraft:raw_iron',
+        amount: 1
+      }
+    ],
+    outputs: [
+      {
+        type: 'item',
+        id: 'minecraft:iron_ingot',
+        amount: 1
+      }
+    ]
+  }).id('mypack:smelt_iron')
+})
+```
+
+The object takes exactly the fields of a recipe file, without `type` and `id`. Give the recipe its id with `.id()`;
+without one, KubeJS makes one up, and the recipe can't be found again by a stable name.
+
+`event.custom({...})` works too, with `type: 'foundry_apparatus:machine_recipe'` in the object.
+
+Run `/reload` after editing a script, like after editing a recipe file.
+
+## Overriding and removing recipes
+
+Remove a recipe by its id, whether it comes from your pack folder, a datapack or another script:
+
+```js title="kubejs/server_scripts/machine_recipes.js"
+ServerEvents.recipes(event => {
+  event.remove({ id: 'mypack:smelt_iron' })
+})
+```
+
+To change a recipe, add a new one with the same `.id()`.
+
+`event.remove({ type: 'foundry_apparatus:machine_recipe' })` removes every machine recipe. Removing by `input` or
+`output` doesn't find machine recipes yet: remove them by id.
+
+## When a script recipe is wrong
+
+A script recipe goes through the same checks as a recipe file. A wrong one (an unknown machine, a missing field) is
+left out, KubeJS logs it with its script line, and [`/foundry report`](/docs/digging-deeper/commands#foundry-report)
+lists Foundry's error code for it, marked `(kubejs)`.
+
+`/foundry recipes <machine>` lists every recipe of a machine with where it comes from, so script recipes show as
+`KubeJS`.

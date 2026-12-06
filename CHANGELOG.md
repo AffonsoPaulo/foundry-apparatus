@@ -7,6 +7,9 @@ before 1.0.0, any release may change the pack format without a migration.
 
 ### Added
 
+- **KubeJS machine recipes.** Scripts add machine recipes with `event.recipes.foundry_apparatus.machine_recipe({...})`
+  or `event.custom({...})`, and remove any machine recipe by id, the pack folder's included. Script recipes are checked
+  like recipe files; their problems show in `/foundry report` and `/foundry recipes` attributes them to KubeJS.
 - **Jade machine info.** Looking at a machine shows its state and progress, why it stopped, its experience and
   addon storages, and the variables marked `hud_visible`. Any block of a multiblock without a controller answers for
   its machine. Answers

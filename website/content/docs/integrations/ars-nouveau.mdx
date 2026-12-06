@@ -115,7 +115,39 @@ Use the same type in a recipe input. `id` is always `foundry_apparatus:source`, 
 </Tab>
 <Tab value="KubeJS">
 
-The KubeJS integration arrives in a later release. Until then, write this recipe as JSON.
+```js title="kubejs/server_scripts/source_pressing.js"
+ServerEvents.recipes(event => {
+  event.recipes.foundry_apparatus.machine_recipe({
+    schema_version: 1,
+    machines: [
+      'mypack:source_press'
+    ],
+    duration: 40,
+    inputs: [
+      {
+        type: 'foundry_apparatus:item',
+        id: 'minecraft:cobblestone',
+        amount: 1
+      },
+      {
+        type: 'foundry_apparatus:source',
+        id: 'foundry_apparatus:source',
+        amount: 100,
+        storage: 'source'
+      }
+    ],
+    outputs: [
+      {
+        type: 'foundry_apparatus:item',
+        id: 'minecraft:stone',
+        amount: 1
+      }
+    ]
+  }).id('mypack:source_pressing')
+})
+```
+
+The object is the same as the JSON file, without `type` and `id`; the id goes in `.id()`. See [KubeJS](/docs/integrations/kubejs).
 
 </Tab>
 <Tab value="CraftTweaker">
