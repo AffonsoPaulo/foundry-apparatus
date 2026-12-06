@@ -120,6 +120,39 @@ jobs:
           path: mod/run/gametest/tick-budget.json
           if-no-files-found: ignore
 
+      # Informational benchmarks (spec 003 T038): shown in the job summary, a warning past their target, never a failure.
+      - name: Show the benchmarks
+        if: always()
+        continue-on-error: true
+        working-directory: mod/run/gametest/benchmarks
+        run: |
+          {
+            echo "## Benchmarks (informational)"
+            echo
+            echo "| Benchmark | Result | Target |"
+            echo "| --- | --- | --- |"
+            if [ -f logic-abuse.json ]; then
+              jq -r '"| Logic abuse on a working base | +\(.added_pct)% (+\(.added_ms) ms per tick: \(.base_ms) → \(.with_abuse_ms)) | ≤ \(.target_pct)% |"' logic-abuse.json
+            fi
+            if [ -f auto-build.json ]; then
+              jq -r '"| Auto-build, \(.blocks) blocks | \(.ticks) ticks (\(.us_per_block) µs per block) | ≤ \(.target_ticks) ticks |"' auto-build.json
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ -f logic-abuse.json ] && jq -e '.added_pct > .target_pct' logic-abuse.json >/dev/null; then
+            echo "::warning title=Benchmark::Logic abuse added $(jq -r .added_pct logic-abuse.json)% per tick (target $(jq -r .target_pct logic-abuse.json)%)"
+          fi
+          if [ -f auto-build.json ] && jq -e '.ticks > .target_ticks' auto-build.json >/dev/null; then
+            echo "::warning title=Benchmark::Auto-build took $(jq -r .ticks auto-build.json) ticks (target $(jq -r .target_ticks auto-build.json))"
+          fi
+
+      - name: Keep the benchmarks
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: benchmarks
+          path: mod/run/gametest/benchmarks/
+          if-no-files-found: ignore
+
   docs:
     name: Docs portal
     runs-on: ubuntu-latest
