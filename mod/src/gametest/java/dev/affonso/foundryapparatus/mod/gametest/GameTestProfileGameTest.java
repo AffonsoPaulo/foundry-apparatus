@@ -33,7 +33,7 @@ public final class GameTestProfileGameTest {
     }
 
     /** The optional mods a profile may load. */
-    static final List<String> OPTIONAL_MODS = List.of("mekanism", "ars_nouveau", "curios", "geckolib", "jei", "emi", "jade", "kubejs", "crafttweaker", "ftbchunks", "ftbteams", "ftblibrary", "architectury");
+    static final List<String> OPTIONAL_MODS = List.of("mekanism", "ars_nouveau", "curios", "geckolib", "jei", "emi", "jade", "kubejs", "crafttweaker", "ftbchunks", "ftbteams", "ftblibrary", "architectury", "create", "immersiveengineering");
 
     @GameTest(template = "empty_3x3x3")
     public static void theDefaultProfileHasNoOptionalMod(GameTestHelper helper) {

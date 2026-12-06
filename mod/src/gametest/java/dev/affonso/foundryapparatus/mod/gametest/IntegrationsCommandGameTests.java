@@ -22,7 +22,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @PrefixGameTestTemplate(false)
 public final class IntegrationsCommandGameTests {
 
-    private static final List<String> MODULES = List.of("ars_nouveau", "crafttweaker", "emi", "jade", "jei", "kubejs", "mekanism");
+    private static final List<String> MODULES = List.of("ars_nouveau", "crafttweaker", "create", "emi", "immersiveengineering", "jade", "jei", "kubejs", "mekanism");
 
     private IntegrationsCommandGameTests() {
     }

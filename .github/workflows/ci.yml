@@ -102,7 +102,7 @@ jobs:
 
       # Second profile (spec 004): Mekanism loaded, running only the tests of the optional integrations.
       - name: Run GameTests with Mekanism (1.21.1-neoforge)
-        run: ./gradlew ":1.21.1-neoforge:runGameTestServer" -Pfoundry.gametest.mods=mekanism --console=plain
+        run: ./gradlew ":1.21.1-neoforge:runGameTestServer" -Pfoundry.gametest.mods=mekanism,create,immersiveengineering --console=plain
 
       - name: Run GameTests with Ars Nouveau and FTB Chunks (1.21.1-neoforge)
         run: ./gradlew ":1.21.1-neoforge:runGameTestServer" -Pfoundry.gametest.mods=ars_nouveau,ftbchunks --console=plain
