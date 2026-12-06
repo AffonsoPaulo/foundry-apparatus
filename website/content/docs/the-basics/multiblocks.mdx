@@ -303,7 +303,8 @@ A few things to know:
 - **It is drawn within your render distance only**, and a structure has at most 4096 blocks, so a large structure
   never draws more than that.
 - **Model overlays are read at startup**, like other models, so a new `model` needs a restart. A new `texture` needs a
-  resource reload (F3+T).
+  resource reload (F3+T). After a `/reload` that changes an overlay, a structure that is already formed shows the new
+  overlay once it is rebuilt or its chunk loads again.
 - Shader packs: the overlay is drawn with the same pass as the build guide, so whatever the build guide looks like with
   your shaders, the overlay looks the same.
 
