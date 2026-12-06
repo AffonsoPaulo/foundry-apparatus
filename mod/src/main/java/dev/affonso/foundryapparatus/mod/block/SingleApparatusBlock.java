@@ -377,7 +377,7 @@ public class SingleApparatusBlock extends BaseEntityBlock implements MachineBloc
                 // player_interact rules see every click the machine's interaction rules allow; the screen still opens
                 if (!(dev.affonso.foundryapparatus.mod.menu.MachineAccess.decide(clicker, clicked, pos, false)
                         instanceof dev.affonso.foundryapparatus.mod.menu.MachineAccess.Decision.Refused)) {
-                    dev.affonso.foundryapparatus.mod.logic.LogicServer.playerInteract(machine, clicker.getMainHandItem(), clicker.isSecondaryUseActive());
+                    dev.affonso.foundryapparatus.mod.logic.LogicServer.playerInteract(machine, clicker.getMainHandItem(), clicker.isSecondaryUseActive(), pos);
                 }
                 if (!hasGui) {
                     return InteractionResult.SUCCESS; // a machine without a screen takes the click for its logic

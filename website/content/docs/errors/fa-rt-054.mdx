@@ -57,6 +57,8 @@ A rule that spawns a mob 6 blocks above the machine, on a server where `logic.ma
 
 Checks and area triggers say which part is too far, for example `block_at reaches beyond the server's limit 4` or `entity_in_area area reaches beyond the server's limit 4`.
 
+A step with `"anchor": "target"` counts from the block its trigger points at, so the same offset can land farther away: the spot (plus the area's radius) must still be within the limit of the machine, or the message reads `foundry_apparatus:place_block aims at a target beyond the server's limit 4 from the machine`. See [Where an action happens](/docs/the-basics/machine-logic#where-an-action-happens).
+
 ## Fixed
 
 Keep the action within the server's radius:
