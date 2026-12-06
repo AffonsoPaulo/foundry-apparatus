@@ -7,6 +7,12 @@ before 1.0.0, any release may change the pack format without a migration.
 
 ### Added
 
+- **Load findings in the report.** A machine whose saved state had storages kept aside (`FA-RT-003`), contents over a
+  smaller capacity (`FA-RT-004`), a newer or unreadable save (`FA-RT-002`, `FA-RT-014`) now writes the code to the server
+  log and to `/foundry report`, at the machine's file. Redstone storages and entries on item machines are reported at
+  startup (`FA-RT-009`).
+- **Clearer diagnostics.** `FA-RT-054` names a refused offset as written (`[0,12,0]`); the suggestions of `FA-EDIT-002`,
+  `FA-TOOL-010`, `FA-RT-058`, `FA-SEC-002` and `FA-PF-015` now match what the mod checks.
 - **`/foundry integrations`.** Lists every optional integration (active with its version, not installed, or failed with
   its reason) and every third-party extension with the API version it needs and its accepted and refused registrations.
 - **CraftTweaker machine recipes.** Scripts add machine recipes with

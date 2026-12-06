@@ -76,7 +76,7 @@
       "severity": "ERROR",
       "category": "security",
       "message": "Path '{path}' contains invalid characters or an OS reserved name.",
-      "suggestion": "Rename the file or folder using only lowercase letters, digits, '_', '-' and '.'.",
+      "suggestion": "Rename the file or folder without the characters \\ < > : \" | ? *, without a trailing dot or space, and without a reserved Windows name such as CON or AUX.",
       "docs_slug": "fa-sec-002",
       "since": "0.1.0",
       "scope": "shared"
@@ -626,7 +626,7 @@
       "severity": "WARNING",
       "category": "preflight",
       "message": "'{path}' is not a Foundry Apparatus category folder; its files were ignored.",
-      "suggestion": "Move the files into machines/, blocks/, items/, recipes/, guis/, logic/ or assets/{didYouMean}; subfolders inside a category are allowed.",
+      "suggestion": "Move the files into machines/, blocks/, items/, recipes/, guis/, logic/, creative_tabs/ or assets/{didYouMean}; subfolders inside a category are allowed.",
       "docs_slug": "fa-pf-015",
       "since": "0.1.0",
       "scope": "shared"
@@ -735,7 +735,7 @@
       "code": "FA-RT-008",
       "severity": "ERROR",
       "category": "runtime",
-      "message": "Item apparatus state would exceed {limit} bytes; the operation was refused.",
+      "message": "Item apparatus state would exceed {limit} bytes; the change was refused or undone.",
       "suggestion": "Reduce the contents stored in the item.",
       "docs_slug": "fa-rt-008",
       "since": "0.1.0",
@@ -886,7 +886,7 @@
       "severity": "WARNING",
       "category": "runtime",
       "message": "Widget trigger rejected: {detail}.",
-      "suggestion": "Wait for the cooldown or use a machine you own.",
+      "suggestion": "Wait for the cooldown and click again; spectators cannot use machine buttons.",
       "docs_slug": "fa-rt-058",
       "since": "0.1.0",
       "scope": "mod"
@@ -1026,7 +1026,7 @@
       "severity": "ERROR",
       "category": "editor",
       "message": "Writes are disabled on this dedicated server.",
-      "suggestion": "Set editor.server_write_enabled = true in the server config.",
+      "suggestion": "Set commands.server_write_enabled = true in the server config.",
       "docs_slug": "fa-edit-002",
       "since": "0.1.0",
       "scope": "mod"
@@ -1196,7 +1196,7 @@
       "severity": "ERROR",
       "category": "tooling",
       "message": "Catalog does not match the official schema or has an unsupported version.",
-      "suggestion": "Export the catalog again with /foundry export catalog.",
+      "suggestion": "Export the catalog again with /foundry export.",
       "docs_slug": "fa-tool-010",
       "since": "0.1.0",
       "scope": "tooling"

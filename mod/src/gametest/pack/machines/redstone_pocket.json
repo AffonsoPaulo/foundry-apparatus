@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "id": "fatest:redstone_pocket",
+  "display_name": "Redstone Pocket Test Item",
+  "gui": "fatest:mini_press",
+  "carrier": {
+    "type": "item",
+    "operation_modes": [
+      "in_inventory"
+    ]
+  },
+  "storages": [
+    {
+      "id": "input",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "in"
+    },
+    {
+      "id": "output",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "out"
+    },
+    {
+      "id": "signal",
+      "resource_type": "foundry_apparatus:redstone",
+      "capacity": 15,
+      "direction": "in"
+    }
+  ]
+}

@@ -600,6 +600,21 @@ class LogicRuntimeTest {
         assertEquals(1, heat(unlucky));
     }
 
+    /** The refused offset is written as the author wrote it, not as a Java object. */
+    @Test
+    void aBlockActionTooFarAwayNamesItsOffsetReadably() {
+        LogicRuntime rt = runtime(Map.of("logic.max_action_radius", 4));
+        FakeHost host = new FakeHost();
+        MachineLogic logic = rt.attach(press(), plan("""
+                [{"id": "a", "trigger": {"type": "custom_event", "params": {"event": "go"}},
+                  "actions": [{"type": "place_block", "params": {"block": "minecraft:stone", "offset": [0, 12, 0]}}]}]
+                """), host).orElseThrow();
+        rt.beginTick(1);
+        event(rt, logic, "go");
+        assertEquals(List.of("FA-RT-054"), codes());
+        assertTrue(reports.get(0).detail().contains("offset [0,12,0]"), reports.get(0)::detail);
+    }
+
     @Test
     void anAreaFarFromTheMachineIsRefusedEvenWithASmallRadius() {
         LogicRuntime rt = runtime(Map.of("logic.max_action_radius", 4));

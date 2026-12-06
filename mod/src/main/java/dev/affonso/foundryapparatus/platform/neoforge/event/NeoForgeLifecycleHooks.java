@@ -83,8 +83,10 @@ public final class NeoForgeLifecycleHooks {
         dev.affonso.foundryapparatus.mod.recipe.RecipeImports.compoundParts(i -> i.getCustomIngredient()
                 instanceof net.neoforged.neoforge.common.crafting.CompoundIngredient compound ? java.util.Optional.of(compound.children()) : java.util.Optional.empty());
         // Tags load before the runtime exists at startup, so check once the server is up and again after each /reload.
-        NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.server.ServerStartedEvent.class,
-                e -> dev.affonso.foundryapparatus.platform.neoforge.capability.XpFluids.reportUnresolved());
+        NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.server.ServerStartedEvent.class, e -> {
+            dev.affonso.foundryapparatus.platform.neoforge.capability.XpFluids.reportUnresolved();
+            reportCarrierMismatches();
+        });
         NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.TagsUpdatedEvent.class, e -> {
             if (e.getUpdateCause() == net.neoforged.neoforge.event.TagsUpdatedEvent.UpdateCause.SERVER_DATA_LOAD) {
                 dev.affonso.foundryapparatus.platform.neoforge.capability.XpFluids.reportUnresolved();
@@ -158,6 +160,16 @@ public final class NeoForgeLifecycleHooks {
      * The extension registry: its window opens once, on the first registry event (before validation pass 1 of the startup
      * load), finds every addon extension, runs them after Foundry's own and freezes (spec 004 T006).
      */
+    /** {@code FA-RT-009}: redstone storages and redstone recipe entries of item machines, which have no faces for redstone. */
+    static void reportCarrierMismatches() {
+        dev.affonso.foundryapparatus.mod.registry.RuntimeSnapshotHolder.active().ifPresent(active ->
+                dev.affonso.foundryapparatus.core.runtime.InactiveFeatureDetector.detectCarrierMismatches(active.snapshot(),
+                        dev.affonso.foundryapparatus.core.validation.DiagnosticCatalog.bundled()).forEach(d -> {
+                            dev.affonso.foundryapparatus.mod.registry.RuntimeSnapshotHolder.runtimeDiagnostics().report(d, java.util.Optional.empty());
+                            org.slf4j.LoggerFactory.getLogger("Foundry Apparatus").warn("[{}] {}: {}", d.code(), d.location().relativePath(), d.message());
+                        }));
+    }
+
     public static synchronized dev.affonso.foundryapparatus.core.integration.ExtensionRegistry extensions() {
         if (extensions == null) {
             dev.affonso.foundryapparatus.platform.neoforge.FoundryExtensionBootstrap.Result window =

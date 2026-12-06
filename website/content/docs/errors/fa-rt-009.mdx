@@ -10,7 +10,7 @@ since: "0.1.0"
 
 Some parts of a machine only make sense for a certain shape of machine. The main case is redstone on an [item machine](/docs/the-basics/item-machines#safety-rules): an item has no faces, so it can't receive or send a redstone signal. A `foundry_apparatus:redstone` storage on an item machine is left out when the machine is built, and the rest of the machine works normally.
 
-This code is meant to point at such declarations. In this version the check isn't wired in yet: neither the validator nor the game reports `FA-RT-009`, so the redstone storage is skipped silently. This page tells you what to look for.
+When the server starts, Foundry checks every item machine and writes `FA-RT-009` to the server log and to [`/foundry report`](/docs/digging-deeper/commands#foundry-report) for each redstone storage or redstone recipe entry it ignores. The offline validator doesn't check this.
 
 ## Wrong
 
@@ -45,10 +45,10 @@ An item machine with a redstone storage:
 }
 ```
 
-When the check is reported, it reads:
+The server log shows:
 
 ```text
-[FA-RT-009] 'foundry_apparatus:redstone' is not applicable to carrier 'item' and was ignored.
+[FA-RT-009] machines/pocket_lamp.json: 'foundry_apparatus:redstone' is not applicable to carrier 'item' and was ignored.
 ```
 
 ## Fixed

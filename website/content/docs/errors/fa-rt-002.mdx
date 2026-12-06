@@ -12,7 +12,7 @@ Each machine saves its contents in a small versioned package. This machine was s
 
 Rather than guess and risk losing contents, the machine becomes **read-only protected**: it stops working, nothing in it changes, and its saved data is written back exactly as it was read. Open the world again with the newer version and the machine works as before.
 
-In this version the code is not written to the log or to `/foundry report`. You notice it when a machine stands still after a downgrade, or when a command refuses to change it.
+When the machine loads, the code is written to the server log, with the machine's id and where it stands, and to [`/foundry report`](/docs/digging-deeper/commands#foundry-report), at the machine's file. The machine also stands still, and commands refuse to change it.
 
 ## Wrong
 

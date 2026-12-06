@@ -3,6 +3,6 @@
   "description": "OS reserved file name.",
   "applicability": ["fs", "zip"],
   "diagnostics": [
-    {"code": "FA-SEC-002", "file": "guis/CON.json", "fieldPath": "", "suggestion": "Rename the file or folder using only lowercase letters, digits, '_', '-' and '.'."}
+    {"code": "FA-SEC-002", "file": "guis/CON.json", "fieldPath": "", "suggestion": "Rename the file or folder without the characters \\ < > : \" | ? *, without a trailing dot or space, and without a reserved Windows name such as CON or AUX."}
   ]
 }
