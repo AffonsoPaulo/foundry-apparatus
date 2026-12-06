@@ -252,7 +252,8 @@ public final class DefinitionReader {
             return VisualDefinition.NONE;
         }
         ObjectReader r = parent.child(o.get())
-                .allow("model", "texture", "states", "formed_properties", "animated_parts", "skeletal", "particles", "sounds");
+                .allow("model", "texture", "states", "formed_properties", "animated_parts", "skeletal", "particles", "sounds",
+                        "effect_presets", "transitions");
         List<VisualDefinition.AssetReference> refs = new ArrayList<>();
         Optional<Identifier> model = r.identifier("model", false);
         model.ifPresent(m -> refs.add(new VisualDefinition.AssetReference(m, "model", r.spanOf("model"))));
@@ -281,19 +282,24 @@ public final class DefinitionReader {
                         light.isPresent() ? java.util.OptionalInt.of((int) light.getAsLong()) : java.util.OptionalInt.empty()));
             }
         });
-        boolean animated = r.has("animated_parts") || r.has("particles") || r.has("sounds") || r.has("skeletal");
+        boolean animated = r.has("animated_parts") || r.has("particles") || r.has("sounds") || r.has("skeletal")
+                || r.has("effect_presets") || r.has("transitions");
         List<VisualDefinition.VariableUse> variableUses = new ArrayList<>();
         List<dev.affonso.foundryapparatus.core.model.AnimatedPartSpec> parts = new ArrayList<>();
         Set<String> partIds = animatedParts(r, refs, variableUses, parts);
         Optional<VisualDefinition.Skeletal> skeletal = skeletal(r, partIds, refs);
-        List<dev.affonso.foundryapparatus.core.model.StateEffects.Emitter> emitters = particles(r);
-        dev.affonso.foundryapparatus.core.model.StateEffects effects = visualSounds(r, emitters);
+        List<dev.affonso.foundryapparatus.core.model.StateEffects.Emitter> emitters = new ArrayList<>(particles(r));
+        Optional<dev.affonso.foundryapparatus.core.model.StateEffects.Loop> presetLoop = presets(r, emitters);
+        dev.affonso.foundryapparatus.core.model.StateEffects effects = visualSounds(r, emitters, presetLoop, transitions(r));
+        boolean structureLooks = stateVisuals.containsKey("formed") || stateVisuals.containsKey("unformed");
         VisualDefinition.FormedProperties formed = r.enumValue("formed_properties", false, List.of("none", "formed", "formed_and_connections"))
                 .map(v -> VisualDefinition.FormedProperties.valueOf(v.toUpperCase(java.util.Locale.ROOT)))
-                .orElse(stateVisuals.containsKey("formed") || stateVisuals.containsKey("unformed")
-                        ? VisualDefinition.FormedProperties.FORMED : VisualDefinition.FormedProperties.NONE);
-        if (formed == VisualDefinition.FormedProperties.NONE && (stateVisuals.containsKey("formed") || stateVisuals.containsKey("unformed"))) {
+                .orElse(structureLooks || effects.usesStructureStates() ? VisualDefinition.FormedProperties.FORMED : VisualDefinition.FormedProperties.NONE);
+        if (formed == VisualDefinition.FormedProperties.NONE && structureLooks) {
             r.domain("formed_properties", "'none'", "the 'formed' and 'unformed' states need the 'formed' property: drop them or keep the property");
+        } else if (formed == VisualDefinition.FormedProperties.NONE && effects.usesStructureStates()) {
+            r.domain("formed_properties", "'none'", "effects in the 'formed' and 'unformed' states need the 'formed' property:"
+                    + " drop those states or keep the property");
         }
         r.finish();
         return new VisualDefinition(model, texture, stateVisuals, refs, animated, formed, variableUses, parts, effects, skeletal);
@@ -536,13 +542,18 @@ public final class DefinitionReader {
         return out;
     }
 
-    /** {@code states} of a particle emitter or the loop: the valid operational states named, or {@code running}. */
+    /**
+     * {@code states} of a particle emitter or the loop: the valid states named (operational ones, and {@code formed} /
+     * {@code unformed} for a multiblock controller's structure), or {@code running}.
+     */
     private Set<String> effectStates(ObjectReader r) {
-        operationalStates(r, "states", false);
+        List<String> allowed = dev.affonso.foundryapparatus.core.model.StateEffects.EFFECT_STATES;
         Set<String> states = new java.util.LinkedHashSet<>();
         for (String s : r.strings("states", false)) {
-            if (VisualDefinition.OPERATIONAL_STATES.contains(s)) {
+            if (allowed.contains(s)) {
                 states.add(s);
+            } else {
+                r.domain("states", "'" + s + "'", "one of " + String.join(", ", allowed));
             }
         }
         if (states.isEmpty() && r.raw("states").orElse(null) instanceof JsonArray a && a.elements().isEmpty()) {
@@ -551,13 +562,109 @@ public final class DefinitionReader {
         return states.isEmpty() && !r.has("states") ? dev.affonso.foundryapparatus.core.model.StateEffects.DEFAULT_STATES : states;
     }
 
+    /**
+     * {@code visual.effect_presets}: ready-made effects by name. Their emitters are added to {@code emitters} (the cap of
+     * {@link #MAX_PARTICLE_EMITTERS} counts them too); returns the loop one of them brings. Two presets with a loop are an
+     * error: only one loop plays.
+     */
+    private Optional<dev.affonso.foundryapparatus.core.model.StateEffects.Loop> presets(ObjectReader r,
+            List<dev.affonso.foundryapparatus.core.model.StateEffects.Emitter> emitters) {
+        List<String> names = r.strings("effect_presets", false);
+        Optional<dev.affonso.foundryapparatus.core.model.StateEffects.Loop> loop = Optional.empty();
+        String loopFrom = null;
+        Set<String> seen = new java.util.HashSet<>();
+        dev.affonso.foundryapparatus.core.json.SourceSpan span = r.spanOf("effect_presets");
+        for (String name : names) {
+            Optional<dev.affonso.foundryapparatus.core.model.StateEffectPresets.Preset> preset = dev.affonso.foundryapparatus.core.model.StateEffectPresets.get(name);
+            if (preset.isEmpty()) {
+                r.domain("effect_presets", "'" + name + "'", "one of " + String.join(", ", dev.affonso.foundryapparatus.core.model.StateEffectPresets.names()));
+                continue;
+            }
+            if (!seen.add(name)) {
+                r.domain("effect_presets", "'" + name + "'", "each preset once");
+                continue;
+            }
+            for (dev.affonso.foundryapparatus.core.model.StateEffects.Emitter e : preset.get().particles()) {
+                emitters.add(new dev.affonso.foundryapparatus.core.model.StateEffects.Emitter(e.particle(), e.states(), e.offsetX(), e.offsetY(),
+                        e.offsetZ(), e.spreadX(), e.spreadY(), e.spreadZ(), e.speed(), e.count(), e.intervalTicks(), span));
+            }
+            if (preset.get().loop().isPresent()) {
+                if (loop.isPresent()) {
+                    r.domain("effect_presets", "'" + name + "'", "one looping sound: '" + loopFrom + "' already brings one");
+                } else {
+                    loop = preset.get().loop();
+                    loopFrom = name;
+                }
+            }
+        }
+        if (emitters.size() > MAX_PARTICLE_EMITTERS && !names.isEmpty()) {
+            r.domain("effect_presets", emitters.size() + " particle emitters with the presets", "at most " + MAX_PARTICLE_EMITTERS + " in all");
+        }
+        return loop;
+    }
+
+    /** Most state-change effects one visual declares. */
+    static final int MAX_TRANSITIONS = 16;
+
+    /** {@code visual.transitions}: a one-shot sound and/or particle burst when the machine changes state. */
+    private List<dev.affonso.foundryapparatus.core.model.StateEffects.Transition> transitions(ObjectReader r) {
+        List<ObjectReader> entries = r.objects("transitions", false);
+        if (entries.size() > MAX_TRANSITIONS) {
+            r.domain("transitions", entries.size() + " transitions", "at most " + MAX_TRANSITIONS);
+        }
+        List<String> allowed = dev.affonso.foundryapparatus.core.model.StateEffects.EFFECT_STATES;
+        List<String> structure = dev.affonso.foundryapparatus.core.model.StateEffects.STRUCTURE_STATES;
+        List<dev.affonso.foundryapparatus.core.model.StateEffects.Transition> out = new ArrayList<>();
+        for (ObjectReader t : entries) {
+            t.allow("from", "to", "sound", "volume", "pitch", "particle", "count", "offset", "spread", "speed");
+            Optional<String> to = t.enumValue("to", true, allowed);
+            Optional<String> from = t.enumValue("from", false, allowed);
+            boolean ok = to.isPresent() && (from.isPresent() || !t.has("from"));
+            if (to.isPresent() && from.isPresent()) {
+                if (structure.contains(to.get())) {
+                    t.domain("from", "'" + from.get() + "'", "a structure forms or comes apart from any state: leave 'from' out");
+                    ok = false;
+                } else if (structure.contains(from.get())) {
+                    t.domain("from", "'" + from.get() + "'", "one of " + String.join(", ", VisualDefinition.OPERATIONAL_STATES)
+                            + " (forming is its own transition: 'to': \"formed\")");
+                    ok = false;
+                } else if (from.get().equals(to.get())) {
+                    t.domain("from", "'" + from.get() + "'", "a state other than 'to'");
+                    ok = false;
+                }
+            }
+            Optional<Identifier> sound = t.identifier("sound", false);
+            Optional<Identifier> particle = t.identifier("particle", false);
+            if (!t.has("sound") && !t.has("particle")) {
+                t.domain("to", to.map(v -> "'" + v + "'").orElse("transition"), "a 'sound', a 'particle' or both");
+                ok = false;
+            }
+            double volume = t.number("volume", false, 0, 4).orElse(1);
+            double pitch = t.number("pitch", false, 0.5, 2).orElse(1);
+            int count = (int) t.integer("count", false, 1, 64).orElse(8);
+            double[] offset = vec3(t, "offset", false, -8, 8).orElse(new double[] {dev.affonso.foundryapparatus.core.model.StateEffects.DEFAULT_OFFSET_X,
+                    dev.affonso.foundryapparatus.core.model.StateEffects.DEFAULT_OFFSET_Y, dev.affonso.foundryapparatus.core.model.StateEffects.DEFAULT_OFFSET_Z});
+            double d = dev.affonso.foundryapparatus.core.model.StateEffects.DEFAULT_SPREAD;
+            double[] spread = vec3(t, "spread", false, 0, 8).orElse(new double[] {d, d, d});
+            double speed = t.number("speed", false, 0, 10).orElse(dev.affonso.foundryapparatus.core.model.StateEffects.DEFAULT_SPEED);
+            t.finish();
+            if (ok && (sound.isPresent() || particle.isPresent())) {
+                out.add(new dev.affonso.foundryapparatus.core.model.StateEffects.Transition(from, to.get(), sound, volume, pitch, particle, count,
+                        offset[0], offset[1], offset[2], spread[0], spread[1], spread[2], speed, t.spanOf("particle")));
+            }
+        }
+        return out;
+    }
+
     /** {@code visual.sounds}: a loop while in some states, and one-shot sounds per event. */
     private dev.affonso.foundryapparatus.core.model.StateEffects visualSounds(ObjectReader r,
-            List<dev.affonso.foundryapparatus.core.model.StateEffects.Emitter> emitters) {
+            List<dev.affonso.foundryapparatus.core.model.StateEffects.Emitter> emitters,
+            Optional<dev.affonso.foundryapparatus.core.model.StateEffects.Loop> presetLoop,
+            List<dev.affonso.foundryapparatus.core.model.StateEffects.Transition> transitions) {
         Optional<JsonObject> o = r.object("sounds", false);
         if (o.isEmpty()) {
-            return emitters.isEmpty() ? dev.affonso.foundryapparatus.core.model.StateEffects.NONE
-                    : new dev.affonso.foundryapparatus.core.model.StateEffects(emitters, Optional.empty(), Map.of());
+            return emitters.isEmpty() && presetLoop.isEmpty() && transitions.isEmpty() ? dev.affonso.foundryapparatus.core.model.StateEffects.NONE
+                    : new dev.affonso.foundryapparatus.core.model.StateEffects(emitters, presetLoop, Map.of(), transitions);
         }
         ObjectReader s = r.child(o.get()).allow("loop", "events");
         Optional<dev.affonso.foundryapparatus.core.model.StateEffects.Loop> loopOut = s.object("loop", false).map(s::child).flatMap(loop -> {
@@ -585,7 +692,10 @@ public final class DefinitionReader {
             er.finish();
         });
         s.finish();
-        return new dev.affonso.foundryapparatus.core.model.StateEffects(emitters, loopOut, eventSounds);
+        if (loopOut.isPresent() && presetLoop.isPresent()) {
+            s.domain("loop", "'loop'", "one looping sound: a preset in 'effect_presets' already brings one");
+        }
+        return new dev.affonso.foundryapparatus.core.model.StateEffects(emitters, loopOut.or(() -> presetLoop), eventSounds, transitions);
     }
 
     /** {@code [x, y, z]}: three numbers between {@code min} and {@code max}. */

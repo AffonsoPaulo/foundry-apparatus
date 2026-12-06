@@ -29,6 +29,8 @@
     "widgetTriggerCooldownTicks": 4,
     "traceBufferCapacity": 32,
     "maxCosmeticEffectsPerMachinePerTick": 8,
-    "maxMismatchesPerDiagnostic": 64
+    "maxMismatchesPerDiagnostic": 64,
+    "oneShotEffectCooldownTicks": 4,
+    "maxEffectsPerMachinePerTick": 64
   }
 }

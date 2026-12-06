@@ -14,8 +14,9 @@ import net.minecraft.world.level.Level;
 /**
  * Server side of {@link ApparatusEffectPayload}: logic's particles and sounds and the machines' event sounds are queued
  * here during a tick and leave at its end, one payload per anchor block, to the players tracking that block's chunk
- * (spec 003 FR-017). Repeats in a tick are merged and an anchor sends at most {@link ApparatusEffectPayload#MAX_EFFECTS}
- * effects per tick (see {@link EffectBatch}). Server thread only.
+ * (spec 003 FR-017). Repeats in a tick are merged and an anchor sends at most {@code effects.max_per_machine_per_tick}
+ * effects per tick (server setting, never above {@link ApparatusEffectPayload#MAX_EFFECTS}; see {@link EffectBatch}).
+ * Server thread only.
  */
 public final class ApparatusEffects {
 
@@ -28,6 +29,8 @@ public final class ApparatusEffects {
     }
 
     private static final EffectBatch<Anchor, ApparatusEffectPayload.Effect> BATCH = new EffectBatch<>(ApparatusEffectPayload.MAX_EFFECTS);
+    /** The server setting's cap, read again at the end of every tick (so a config change applies from the next tick). */
+    private static int cap = ApparatusEffectPayload.MAX_EFFECTS;
 
     /** Test hook: told every payload a flush sends and its recipients (tests add and remove their own). */
     public static final List<Consumer<Sent>> SENT = new java.util.concurrent.CopyOnWriteArrayList<>();
@@ -40,7 +43,23 @@ public final class ApparatusEffects {
      * Queue sounds with seed 0: the flush gives each its seed, so the same sound twice in a tick merges.
      */
     public static boolean queue(ServerLevel level, BlockPos pos, ApparatusEffectPayload.Effect effect) {
-        return BATCH.add(new Anchor(level.dimension(), pos.asLong()), effect);
+        return BATCH.add(new Anchor(level.dimension(), pos.asLong()), effect, cap);
+    }
+
+    /** Yaw and pitch of a block's facing, as the part renderer and the client's state particles read them. */
+    public static double[] facing(net.minecraft.world.level.block.state.BlockState state) {
+        net.minecraft.core.Direction facing = state.hasProperty(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING)
+                ? state.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING)
+                : state.hasProperty(net.minecraft.world.level.block.state.properties.BlockStateProperties.FACING)
+                        ? state.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.FACING) : net.minecraft.core.Direction.NORTH;
+        return switch (facing) {
+            case EAST -> new double[] {90, 0};
+            case SOUTH -> new double[] {180, 0};
+            case WEST -> new double[] {270, 0};
+            case UP -> new double[] {0, 270};
+            case DOWN -> new double[] {0, 90};
+            default -> new double[] {0, 0};
+        };
     }
 
     /** The players an effect at {@code pos} reaches: those whose game has its chunk (the same players block updates reach). */
@@ -50,6 +69,7 @@ public final class ApparatusEffects {
 
     /** End of a server tick: sends what each anchor queued. */
     public static void flush(MinecraftServer server) {
+        cap = dev.affonso.foundryapparatus.platform.PlatformServices.get().settings().logicLimit("effects.max_per_machine_per_tick");
         if (BATCH.isEmpty()) {
             return;
         }
@@ -77,5 +97,6 @@ public final class ApparatusEffects {
     /** The server stopped: nothing queued survives it. */
     public static void clear() {
         BATCH.drain();
+        cap = ApparatusEffectPayload.MAX_EFFECTS;
     }
 }

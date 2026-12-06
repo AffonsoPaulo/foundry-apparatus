@@ -3,6 +3,7 @@ package dev.affonso.foundryapparatus.mod.client.visual;
 import dev.affonso.foundryapparatus.core.model.StateEffects;
 import dev.affonso.foundryapparatus.core.runtime.visual.StateEffectPlanner;
 import dev.affonso.foundryapparatus.mod.block.ApparatusHostBlockEntity;
+import dev.affonso.foundryapparatus.mod.block.FormedStates;
 import dev.affonso.foundryapparatus.mod.block.MachineStatus;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.AbstractTickableSoundInstance;
@@ -20,7 +21,8 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 
 /**
- * Particles and the looping sound of machines, produced by this game from each block's {@code status} (FR-029): nothing
+ * Particles and the looping sound of machines, produced by this game from each block's {@code status} and, on a multiblock
+ * controller, its {@code formed} property (FR-029, T046): nothing
  * crosses the network. Particles obey the player's {@code visuals} options (distance, density, particles per second); the
  * loop stops by itself when the state changes, the block goes away, or the player moves out of hearing range.
  */
@@ -42,8 +44,9 @@ public final class ClientStateEffects {
             return;
         }
         String status = status(state);
+        boolean formed = formed(state);
         double distance = Math.sqrt(mc.player.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5));
-        effects.loop().ifPresent(loop -> loop(mc, entity, pos, effects, loop, status, distance));
+        effects.loop().ifPresent(loop -> loop(mc, entity, pos, effects, loop, status, formed, distance));
         var settings = ClientVisualSettings.get();
         if (effects.particles().isEmpty() || distance > settings.particleCullDistance()) {
             return;
@@ -51,7 +54,7 @@ public final class ClientStateEffects {
         double[] facing = facing(state);
         StateEffectPlanner.BlockState carry = entity.stateEffectsCarry();
         long time = level.getGameTime();
-        for (StateEffectPlanner.Burst burst : StateEffectPlanner.bursts(effects, carry, status, time, pos.asLong(),
+        for (StateEffectPlanner.Burst burst : StateEffectPlanner.bursts(effects, carry, status, formed, time, pos.asLong(),
                 settings.particleDensityMultiplier(), facing[0], facing[1])) {
             ParticleOptions particle = particle(burst.emitter());
             if (particle == null) {
@@ -74,18 +77,14 @@ public final class ClientStateEffects {
         return state.hasProperty(MachineStatus.PROPERTY) ? state.getValue(MachineStatus.PROPERTY).getSerializedName() : "idle";
     }
 
+    /** Whether the block's structure is formed: only a multiblock controller with the {@code formed} property has one. */
+    static boolean formed(BlockState state) {
+        return state.hasProperty(FormedStates.FORMED) && state.getValue(FormedStates.FORMED);
+    }
+
     /** Yaw and pitch of the block's facing, as the part renderer reads them. */
     static double[] facing(BlockState state) {
-        Direction facing = state.hasProperty(BlockStateProperties.HORIZONTAL_FACING) ? state.getValue(BlockStateProperties.HORIZONTAL_FACING)
-                : state.hasProperty(BlockStateProperties.FACING) ? state.getValue(BlockStateProperties.FACING) : Direction.NORTH;
-        return switch (facing) {
-            case EAST -> new double[] {90, 0};
-            case SOUTH -> new double[] {180, 0};
-            case WEST -> new double[] {270, 0};
-            case UP -> new double[] {0, 270};
-            case DOWN -> new double[] {0, 90};
-            default -> new double[] {0, 0};
-        };
+        return dev.affonso.foundryapparatus.mod.visual.ApparatusEffects.facing(state);
     }
 
     /** Simple particle types only: types that need extra data (dust colour, block) are skipped. */
@@ -95,9 +94,9 @@ public final class ClientStateEffects {
     }
 
     private static void loop(Minecraft mc, ApparatusHostBlockEntity entity, BlockPos pos, StateEffects effects, StateEffects.Loop loop,
-            String status, double distance) {
+            String status, boolean formed, double distance) {
         double range = 16 * Math.max(1, loop.volume()) + LOOP_MARGIN;
-        boolean wanted = StateEffectPlanner.loopPlays(effects, status) && distance <= range && entity.clientVolume() > 0;
+        boolean wanted = StateEffectPlanner.loopPlays(effects, status, formed) && distance <= range && entity.clientVolume() > 0;
         Object current = entity.clientLoop();
         boolean playing = current instanceof LoopSound sound && !sound.isStopped() && mc.getSoundManager().isActive(sound);
         long now = entity.getLevel() == null ? 0 : entity.getLevel().getGameTime();
@@ -145,7 +144,7 @@ public final class ClientStateEffects {
             Minecraft mc = Minecraft.getInstance();
             Level level = entity.getLevel();
             if (entity.isRemoved() || level == null || level != mc.level || mc.player == null
-                    || !StateEffectPlanner.loopPlays(effects, status(entity.getBlockState()))
+                    || !StateEffectPlanner.loopPlays(effects, status(entity.getBlockState()), formed(entity.getBlockState()))
                     || Math.sqrt(mc.player.distanceToSqr(x, y, z)) > range || entity.clientVolume() <= 0) {
                 stop();
                 return;

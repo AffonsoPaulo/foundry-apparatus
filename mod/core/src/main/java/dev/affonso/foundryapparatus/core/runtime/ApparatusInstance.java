@@ -325,9 +325,8 @@ public final class ApparatusInstance {
             wake();
             callbacks.onVisualStateChanged(state, formed);
             syncTracker.markDirty("formed");
-            if (lifecycle != null) {
-                publish(dev.affonso.foundryapparatus.core.runtime.logic.ApparatusLifecycleEvents.Event.structure(newFormed));
-            }
+            // the logic or the effects listener (a machine without logic still sends its formed/disassembled effects)
+            publish(dev.affonso.foundryapparatus.core.runtime.logic.ApparatusLifecycleEvents.Event.structure(newFormed));
         }
     }
 

@@ -575,6 +575,17 @@
         "errored"
       ]
     },
+    "effect_state": {
+      "description": "A state an effect plays in: an operational state, or 'formed'/'unformed' for whether a multiblock controller's structure is formed. Naming both kinds means both must hold.",
+      "enum": [
+        "idle",
+        "running",
+        "paused",
+        "errored",
+        "formed",
+        "unformed"
+      ]
+    },
     "name_color": {
       "description": "The item's name colour, as #RRGGBB. Wins over the rarity, so do not set both.",
       "type": "string",
@@ -1146,7 +1157,7 @@
             "provider",
             "model",
             "animations",
-                "texture"
+            "texture"
           ],
           "properties": {
             "provider": {
@@ -1217,9 +1228,9 @@
               "states": {
                 "type": "array",
                 "items": {
-                  "$ref": "#/$defs/machine_state"
+                  "$ref": "#/$defs/effect_state"
                 },
-                "description": "Operational states: idle, running, paused, errored."
+                "description": "States the particles show in: idle, running, paused, errored, and on a multiblock controller formed or unformed."
               },
               "offset": {
                 "description": "Where the particles start, in blocks from the machine's corner.",
@@ -1265,8 +1276,25 @@
             "additionalProperties": false
           }
         },
+        "effect_presets": {
+          "description": "Ready-made effects by name, added to 'particles' and 'sounds'. furnace: smoke and front flames with the furnace crackle; smoke; steam; sparks; bubbles; magic; hum: the beacon hum; error_smoke: large smoke while errored. All but error_smoke play while running. Their particles count toward the 16 emitters; only one looping sound in all.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "furnace",
+              "smoke",
+              "steam",
+              "sparks",
+              "bubbles",
+              "magic",
+              "hum",
+              "error_smoke"
+            ]
+          }
+        },
         "sounds": {
-          "description": "A sound looping while in some states (default: running), made by each player's game, and one-shot sounds per event, played by the server at most once every 4 ticks per event.",
+          "description": "A sound looping while in some states (default: running), made by each player's game, and one-shot sounds per event, played by the server at most once per event every effects.one_shot_cooldown_ticks ticks (server setting, default 4).",
           "type": "object",
           "properties": {
             "loop": {
@@ -1281,9 +1309,9 @@
                 "states": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/$defs/machine_state"
+                    "$ref": "#/$defs/effect_state"
                   },
-                  "description": "Operational states: idle, running, paused, errored."
+                  "description": "States the loop plays in: idle, running, paused, errored, and on a multiblock controller formed or unformed."
                 },
                 "volume": {
                   "type": "number",
@@ -1318,6 +1346,92 @@
             }
           },
           "additionalProperties": false
+        },
+        "transitions": {
+          "description": "A one-shot sound and/or particle burst the server sends when the machine changes state: into 'to', from 'from' or from any state. 'to': 'formed' or 'unformed' plays when a multiblock controller's structure forms or comes apart.",
+          "type": "array",
+          "maxItems": 16,
+          "items": {
+            "type": "object",
+            "required": [
+              "to"
+            ],
+            "anyOf": [
+              {
+                "required": [
+                  "sound"
+                ]
+              },
+              {
+                "required": [
+                  "particle"
+                ]
+              }
+            ],
+            "properties": {
+              "from": {
+                "description": "The state left: idle, running, paused or errored (leave it out for any state, and always for formed/unformed).",
+                "$ref": "#/$defs/machine_state"
+              },
+              "to": {
+                "description": "The state entered.",
+                "$ref": "#/$defs/effect_state"
+              },
+              "sound": {
+                "description": "The sound to play once, such as 'minecraft:block.piston.extend'.",
+                "$ref": "#/$defs/identifier"
+              },
+              "volume": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 4
+              },
+              "pitch": {
+                "type": "number",
+                "minimum": 0.5,
+                "maximum": 2
+              },
+              "particle": {
+                "description": "A simple particle to burst once, such as 'minecraft:poof'.",
+                "$ref": "#/$defs/identifier"
+              },
+              "count": {
+                "description": "How many particles (default 8).",
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 64
+              },
+              "offset": {
+                "description": "Where the burst starts, in blocks from the machine's corner (default [0.5, 1, 0.5]); turns with the machine.",
+                "type": "array",
+                "items": {
+                  "type": "number",
+                  "minimum": -8,
+                  "maximum": 8
+                },
+                "minItems": 3,
+                "maxItems": 3
+              },
+              "spread": {
+                "description": "How far around 'offset' the particles appear (default 0.25 each way).",
+                "type": "array",
+                "items": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 8
+                },
+                "minItems": 3,
+                "maxItems": 3
+              },
+              "speed": {
+                "description": "How fast the particles fly off (default 0.02).",
+                "type": "number",
+                "minimum": 0,
+                "maximum": 10
+              }
+            },
+            "additionalProperties": false
+          }
         }
       },
       "additionalProperties": false

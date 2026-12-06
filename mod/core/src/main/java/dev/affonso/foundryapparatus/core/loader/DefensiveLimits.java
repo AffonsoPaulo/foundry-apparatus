@@ -60,7 +60,9 @@ public record DefensiveLimits(
             int widgetTriggerCooldownTicks,
             int traceBufferCapacity,
             int maxCosmeticEffectsPerMachinePerTick,
-            int maxMismatchesPerDiagnostic) {
+            int maxMismatchesPerDiagnostic,
+            int oneShotEffectCooldownTicks,
+            int maxEffectsPerMachinePerTick) {
     }
 
     private static volatile DefensiveLimits defaults;
@@ -127,7 +129,9 @@ public record DefensiveLimits(
                                 intNumber(r, "widgetTriggerCooldownTicks"),
                                 intNumber(r, "traceBufferCapacity"),
                                 intNumber(r, "maxCosmeticEffectsPerMachinePerTick"),
-                                intNumber(r, "maxMismatchesPerDiagnostic"))));
+                                intNumber(r, "maxMismatchesPerDiagnostic"),
+                                nonNegative(r, "oneShotEffectCooldownTicks"),
+                                intNumber(r, "maxEffectsPerMachinePerTick"))));
     }
 
     private static int nonNegative(JsonObject o, String name) {

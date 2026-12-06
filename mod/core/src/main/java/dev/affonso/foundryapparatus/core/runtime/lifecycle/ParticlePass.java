@@ -13,7 +13,7 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * Validation pass 2, game side: every particle a machine gives off ({@code visual.particles}) must be one the game knows
+ * Validation pass 2, game side: every particle a machine gives off ({@code visual.particles}, {@code visual.transitions}) must be one the game knows
  * and can show without extra data. A problem is {@code FA-RT-062}, a warning: particles are cosmetic, so the machine
  * stays and only that emitter is skipped (spec 003 T046).
  */
@@ -34,6 +34,10 @@ public final class ParticlePass {
             for (StateEffects.Emitter emitter : machine.visual().effects().particles()) {
                 checker.problem(emitter.particle()).ifPresent(problem -> out.report(DiagnosticCodes.FA_RT_062, emitter.particleSpan(),
                         Map.of("particle", emitter.particle().toString(), "detail", problem)));
+            }
+            for (StateEffects.Transition t : machine.visual().effects().transitions()) {
+                t.particle().flatMap(checker::problem).ifPresent(problem -> out.report(DiagnosticCodes.FA_RT_062, t.particleSpan(),
+                        Map.of("particle", t.particle().get().toString(), "detail", problem)));
             }
         }
         if (out.diagnostics().isEmpty()) {

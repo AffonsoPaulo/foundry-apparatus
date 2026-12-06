@@ -14,6 +14,13 @@ before 1.0.0, any release may change the pack format without a migration.
   `compact`, `minimal`, `hidden`) or an object that turns the state, reason and progress lines on or off, picks the
   storages and variables to list (in place of Jade's own item, fluid and energy lines) and adds up to 4 lines of your
   own, filled with variable values. Unknown storages or variables are reported (`FA-SCH-004`).
+- **Ready-made machine effects, effects while formed, and effects on state changes.** `visual.effect_presets` names
+  ready-made particles and loops (`furnace`, `smoke`, `steam`, `sparks`, `bubbles`, `magic`, `hum`, `error_smoke`).
+  On a multiblock controller, particle and loop `states` can name `formed` and `unformed`. `visual.transitions` sends
+  a one-shot sound and/or particle burst when the machine enters a state, or when its structure forms or comes apart.
+- **Server settings for machine effects.** `effects.one_shot_cooldown_ticks` (default `4`) spaces one machine's repeated
+  event sounds and state-change effects, and `effects.max_per_machine_per_tick` (default `64`) caps the effects one
+  machine sends per tick.
 - **Machine effects in one message to the players who can see them.** Logic's `spawn_particles` and `play_sound` and
   the machines' event sounds now travel as one `apparatus_effect` message per machine per tick, sent only to players
   whose game has the machine's chunk; a repeat in the tick is sent once and a machine sends at most 64 effects a tick.
@@ -159,11 +166,15 @@ before 1.0.0, any release may change the pack format without a migration.
 
 ### Fixed
 
+- The `formed` and `disassembled` event sounds now play on multiblocks without machine logic: the structure change was
+  only announced when the machine had logic.
 - **Multiblock outlines:** they no longer crash the client (the outlines are drawn after particles, where the game passes a pose stack), they disappear as soon as the structure forms, and they no longer replace the action bar line that names the first wrong block.
 - Variables raised by upgrades no longer reset when the machine loads: the bonus already applied is saved with the machine, so a value machine logic set while the upgrades were installed survives saving and loading.
 
 ### Changed
 
+- The client setting `sounds.one_shot_cooldown_ticks` is gone. It was never read; the server's
+  `effects.one_shot_cooldown_ticks` decides how often a machine repeats a one-shot sound.
 - **Network protocol version 2.** Every payload is now registered with version "2" (spec 003 changed the shape of `menu_delta`). A client and a server on different versions are refused while connecting, with NeoForge's message naming the mod and both versions.
 - **Upgrades now have default caps:** recipes run at most 16 times faster and energy never drops below a quarter (it was 10%), unless the machine sets its own `upgrades.limits`.
 - Logic comparisons use `op` with `eq`, `ne`, `lt`, `le`, `gt` or `ge` (was `operator` with `==`, `<`…), and
