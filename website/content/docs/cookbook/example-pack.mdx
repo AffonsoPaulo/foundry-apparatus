@@ -1,10 +1,10 @@
 ---
 title: The Official Example Pack
-description: A complete pack folder that ships with the schemas, with one machine for each big feature. Read it, copy from it, run it.
+description: A complete pack folder kept with the schemas, with one machine for each big feature. Read it, copy from it, run it.
 since: 0.1.0
 ---
 
-The official example pack is a full `foundry_apparatus` folder, kept next to the schemas in the repository at [`schemas/v1/examples/foundry_apparatus`](https://github.com/AffonsoPaulo/foundry-apparatus/tree/main/schemas/v1/examples/foundry_apparatus). Every file in it is checked against the schemas, and the mod's in-game tests load it as their pack folder, so what you read there is known to load.
+The official example pack is a full `foundry_apparatus` folder, kept next to the schemas in the repository at [`schemas/v1/examples/foundry_apparatus`](https://github.com/AffonsoPaulo/foundry-apparatus/tree/main/schemas/v1/examples/foundry_apparatus). Every machine, block, item, recipe, screen, logic and creative tab file in it is checked against the schemas, and the mod's in-game tests load it as their pack folder, so what you read there is known to load.
 
 Its ids use the `example` namespace. Some files start with `//` comments that explain them: pack files may contain comments.
 
@@ -18,12 +18,12 @@ Download the folder from the repository and copy it into your instance as `found
 </Step>
 <Step>
 
-Start the game, or run `/reload` in a world that is already open.
+Start the game. Restart it if it was already running: new machines, blocks and items only register when the game starts (see [Restart or `/reload`?](/docs/getting-started/the-pack-folder#restart-or-reload)).
 
 </Step>
 <Step>
 
-Open the **Example Tools** creative tab for the tools, upgrades and item machines, or get any machine with [`/foundry give`](/docs/digging-deeper/commands#give-a-machine).
+Open the **Example Tools** creative tab for the tools, the upgrades and two of the item machines, or get any machine with [`/foundry give`](/docs/digging-deeper/commands#give-a-machine).
 
 </Step>
 </Steps>
@@ -51,7 +51,7 @@ Open the **Example Tools** creative tab for the tools, upgrades and item machine
 
 - **Items:** a speed, a batch and a capacity upgrade, the Furnace Tier Installer and the Assembly Wrench (an assembly tool with durability).
 - **Blocks:** the steel casing and the fluid input hatch the Blast Furnace is built from.
-- **Recipes:** one or more for every machine, plus [crafting recipes](/docs/cookbook/crafting-the-machine) for the Assembly Wrench and the speed upgrade.
+- **Recipes:** machine recipes for every machine except the Storm Altar, which works through logic alone, plus [crafting recipes](/docs/cookbook/crafting-the-machine) for the Assembly Wrench and the speed upgrade.
 - **Logic:** the Fluid Mixer's overheat rules and the Storm Altar's rules, each also written as a node graph.
 - **Screens:** screen layouts in `guis/`, which machine files point at by id.
 - **Creative tab:** Example Tools.
