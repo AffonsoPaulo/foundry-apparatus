@@ -64,7 +64,11 @@ public final class RuntimeConfigModel {
                 server("logic.trace_buffer_capacity", l.traceBufferCapacity(), 8, 256, "Entries kept per machine while logic tracing is on."),
                 server("logic.max_cosmetic_effects_per_machine_per_tick", l.maxCosmeticEffectsPerMachinePerTick(), 1, 64,
                         "Particle, sound and animation actions one machine may send per tick; repeats of the same one in a tick are sent once."),
-                server("multiblock.max_mismatches_per_diagnostic", l.maxMismatchesPerDiagnostic(), 8, 512, "Wrong blocks one structure diagnostic sends to the client."));
+                server("multiblock.max_mismatches_per_diagnostic", l.maxMismatchesPerDiagnostic(), 8, 512, "Wrong blocks one structure diagnostic sends to the client."),
+                server("effects.one_shot_cooldown_ticks", l.oneShotEffectCooldownTicks(), 0, 200,
+                        "Ticks before one machine plays the same event sound or state-change effect again."),
+                server("effects.max_per_machine_per_tick", l.maxEffectsPerMachinePerTick(), 1, 64,
+                        "Particle and sound effects one machine sends to players per tick, event sounds included; the rest of the tick's are dropped."));
         integrationKeys = List.of(
                 server("integrations.ars_nouveau.source_transfer_interval_ticks", 10, 1, 200,
                         "Ticks between two Source transfers from nearby Ars Nouveau jars and relays into a machine."),

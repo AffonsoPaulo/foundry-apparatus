@@ -34,14 +34,12 @@ public final class FoundryClientConfigKeys {
             "How opaque the multiblock build preview is.");
     public static final IntKey HOLOGRAM_MAX_DISTANCE = new IntKey("hologram.max_distance", 64, 16, 128,
             "The multiblock build preview is hidden farther than this many blocks.");
-    public static final IntKey ONE_SHOT_SOUND_COOLDOWN_TICKS = new IntKey("sounds.one_shot_cooldown_ticks", 4, 2, 40,
-            "Ticks before the same machine can play the same one-shot sound again.");
 
     public static final IntKey PREVIEW_CACHE_ENTRIES = new IntKey("integrations.recipe_viewer.preview_cache_entries", 16, 0, 64,
             "3D multiblock previews the recipe viewer (JEI/EMI) keeps ready; 0 builds them again every time.");
 
     public static final List<IntKey> INT_KEYS = List.of(ANIMATION_CULL_DISTANCE, PARTICLE_CULL_DISTANCE,
-            MAX_CLIENT_PARTICLES_PER_SECOND, HOLOGRAM_MAX_DISTANCE, ONE_SHOT_SOUND_COOLDOWN_TICKS, PREVIEW_CACHE_ENTRIES);
+            MAX_CLIENT_PARTICLES_PER_SECOND, HOLOGRAM_MAX_DISTANCE, PREVIEW_CACHE_ENTRIES);
     public static final List<DoubleKey> DOUBLE_KEYS = List.of(PARTICLE_DENSITY_MULTIPLIER, HOLOGRAM_OPACITY);
     public static final List<BoolKey> BOOL_KEYS = List.of(ENABLE_DECORATIVE_ANIMATIONS);
 
@@ -51,13 +49,13 @@ public final class FoundryClientConfigKeys {
     /** The values in effect on this client. */
     public record ClientSettings(int animationCullDistance, int particleCullDistance, double particleDensityMultiplier,
             int maxClientParticlesPerSecond, boolean enableDecorativeAnimations, double hologramOpacity,
-            int hologramMaxDistance, int oneShotSoundCooldownTicks, int previewCacheEntries) {
+            int hologramMaxDistance, int previewCacheEntries) {
 
         public static ClientSettings defaults() {
             return new ClientSettings(ANIMATION_CULL_DISTANCE.defaultValue(), PARTICLE_CULL_DISTANCE.defaultValue(),
                     PARTICLE_DENSITY_MULTIPLIER.defaultValue(), MAX_CLIENT_PARTICLES_PER_SECOND.defaultValue(),
                     ENABLE_DECORATIVE_ANIMATIONS.defaultValue(), HOLOGRAM_OPACITY.defaultValue(),
-                    HOLOGRAM_MAX_DISTANCE.defaultValue(), ONE_SHOT_SOUND_COOLDOWN_TICKS.defaultValue(), PREVIEW_CACHE_ENTRIES.defaultValue());
+                    HOLOGRAM_MAX_DISTANCE.defaultValue(), PREVIEW_CACHE_ENTRIES.defaultValue());
         }
     }
 }

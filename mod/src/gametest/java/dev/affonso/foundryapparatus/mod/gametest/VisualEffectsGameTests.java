@@ -2,6 +2,10 @@ package dev.affonso.foundryapparatus.mod.gametest;
 
 import dev.affonso.foundryapparatus.core.runtime.ApparatusInstance;
 import dev.affonso.foundryapparatus.core.runtime.storage.ItemResourceStorage;
+import dev.affonso.foundryapparatus.core.runtime.visual.StateEffectPlanner;
+import dev.affonso.foundryapparatus.mod.block.FormedStates;
+import dev.affonso.foundryapparatus.mod.block.MachineStatus;
+import dev.affonso.foundryapparatus.mod.block.MultiblockHostBlockEntity;
 import dev.affonso.foundryapparatus.mod.block.SingleApparatusBlockEntity;
 import dev.affonso.foundryapparatus.mod.persistence.MinecraftVariants;
 import dev.affonso.foundryapparatus.mod.visual.ApparatusEffectPayload;
@@ -23,10 +27,11 @@ import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 /**
- * Spec 003 T037 / T012a: what the server sends for machine visuals. Logic's particles and sounds and the machines' event
- * sounds leave as one {@code apparatus_effect} payload per machine per tick, to the players tracking the machine's
- * chunk only. (The GeckoLib fallback with {@code FA-COMPAT-001} is covered by {@link SkeletalVisualGameTests}, event
- * sound cooldowns and silencing by {@link MachineStateGameTests}.)
+ * Spec 003 T037 / T012a / T046: what the server sends for machine visuals. Logic's particles and sounds, the machines'
+ * event sounds and their state-change effects leave as one {@code apparatus_effect} payload per machine per tick, to the
+ * players tracking the machine's chunk only; the block state carries what the client's own effects read. (The GeckoLib
+ * fallback with {@code FA-COMPAT-001} is covered by {@link SkeletalVisualGameTests}, event sound cooldowns and silencing
+ * by {@link MachineStateGameTests}.)
  */
 @GameTestHolder(FoundryApparatusNeoForge.MOD_ID)
 @PrefixGameTestTemplate(false)
@@ -123,6 +128,241 @@ public final class VisualEffectsGameTests {
         });
     }
 
+    private static List<ApparatusEffectPayload.Effect> effects(List<ApparatusEffects.Sent> sent) {
+        List<ApparatusEffectPayload.Effect> all = new ArrayList<>();
+        List.copyOf(sent).forEach(s -> all.addAll(s.payload().effects()));
+        return all;
+    }
+
+    private static String status(net.minecraft.world.level.block.state.BlockState state) {
+        return state.getValue(MachineStatus.PROPERTY).getSerializedName();
+    }
+
+    private static boolean formed(net.minecraft.world.level.block.state.BlockState state) {
+        return state.getValue(FormedStates.FORMED);
+    }
+
+    /**
+     * Spec 003 T046: the structure forming and coming apart sends its state-change effects ({@code visual.transitions})
+     * in the controller's payload to the tracking player: the beacon sound and a burst of poofs, then the quieter
+     * deactivation.
+     */
+    @GameTest(template = "empty_3x3x3", timeoutTicks = 80)
+    public static void formingAndComingApartSendTheirTransitions(GameTestHelper helper) {
+        ServerPlayer near = trackingPlayer(helper, POS.south());
+        Recording recording = record(helper, POS);
+        helper.setBlock(POS.west(), net.minecraft.world.level.block.Blocks.COPPER_BLOCK);
+        helper.setBlock(POS, block("fatest:effect_structure"));
+        MultiblockHostBlockEntity host = (MultiblockHostBlockEntity) helper.getBlockEntity(POS);
+        boolean[] broke = {false};
+        helper.onEachTick(() -> {
+            if (!broke[0] && host.isFormed()) {
+                List<ApparatusEffectPayload.Effect> sent = effects(recording.sent());
+                if (sent.stream().anyMatch(e -> e.id().equals("minecraft:block.beacon.activate"))) {
+                    broke[0] = true;
+                    helper.assertTrue(sent.stream().anyMatch(e -> e.kind() == ApparatusEffectPayload.Kind.PARTICLES
+                            && e.id().equals("minecraft:poof") && e.count() == 12), "the burst goes with the sound: " + sent);
+                    helper.assertTrue(recording.sent().stream().allMatch(s -> s.recipients().contains(near)), "to the tracking player");
+                    helper.setBlock(POS.west(), net.minecraft.world.level.block.Blocks.AIR);
+                }
+            }
+        });
+        helper.succeedWhen(() -> {
+            helper.assertTrue(broke[0], "the structure formed with its effect");
+            List<ApparatusEffectPayload.Effect> sent = effects(recording.sent());
+            helper.assertTrue(sent.stream().anyMatch(e -> e.id().equals("minecraft:block.beacon.deactivate") && e.volume() == 0.5f),
+                    "coming apart sends its sound at its volume: " + sent);
+            recording.stop();
+        });
+    }
+
+    /**
+     * Spec 003 T037/T046: a controller with effects carries both its status and whether it is formed, in every
+     * combination, and the client's rule picks the effects from the two: the smoke only while formed, the angry
+     * villagers only for a real error of a formed machine, never for a structure waiting for its blocks.
+     */
+    @GameTest(template = "empty_3x3x3", timeoutTicks = 80)
+    public static void theBlockStateCarriesStatusAndFormed(GameTestHelper helper) {
+        Block controller = block("fatest:effect_structure");
+        for (MachineStatus s : MachineStatus.values()) {
+            for (boolean f : new boolean[] {false, true}) {
+                helper.assertTrue(controller.getStateDefinition().getPossibleStates().stream()
+                        .anyMatch(st -> st.getValue(MachineStatus.PROPERTY) == s && st.getValue(FormedStates.FORMED) == f),
+                        "a block state for " + s + " / formed=" + f);
+            }
+        }
+        var effects = dev.affonso.foundryapparatus.mod.registry.RuntimeSnapshotHolder.active().orElseThrow()
+                .machine(dev.affonso.foundryapparatus.core.api.Identifier.of("fatest", "effect_structure")).orElseThrow().visual().effects();
+        java.util.Set<String> smoke = effects.particles().stream().filter(e -> e.particle().toString().equals("minecraft:smoke")).findFirst()
+                .orElseThrow().states();
+        java.util.Set<String> angry = effects.particles().stream().filter(e -> e.particle().toString().equals("minecraft:angry_villager"))
+                .findFirst().orElseThrow().states();
+        try (var pack = dev.affonso.foundryapparatus.mod.pack.VirtualPacks.clientResources().orElseThrow().open()) {
+            String blockstate = new String(((dev.affonso.foundryapparatus.mod.pack.InMemoryPackResources) pack).files()
+                    .get("assets/fatest/blockstates/effect_structure.json"), java.nio.charset.StandardCharsets.UTF_8);
+            for (MachineStatus s : MachineStatus.values()) {
+                for (String f : List.of("false", "true")) {
+                    String key = "formed=" + f + ",status=" + s.getSerializedName() + "\"";
+                    helper.assertTrue(blockstate.contains(key), "players' games get a model for " + key + ": " + blockstate);
+                }
+            }
+        }
+        Recording placed = record(helper, POS);
+        helper.setBlock(POS, controller);
+        helper.runAfterDelay(5, () -> {
+            placed.stop();
+            helper.assertTrue(effects(placed.sent()).isEmpty(), "placing an unformed controller is not coming apart: " + effects(placed.sent()));
+            var unformed = helper.getBlockState(POS);
+            helper.assertFalse(formed(unformed), "no casing: not formed");
+            helper.assertTrue(status(unformed).equals("errored"), "waiting for its blocks: " + status(unformed));
+            helper.assertFalse(StateEffectPlanner.plays(smoke, status(unformed), formed(unformed)), "no smoke while unformed");
+            helper.assertFalse(StateEffectPlanner.plays(angry, status(unformed), formed(unformed)), "a missing casing is no real error");
+            helper.assertFalse(StateEffectPlanner.loopPlays(effects, status(unformed), formed(unformed)), "no hum while unformed");
+            helper.setBlock(POS.west(), net.minecraft.world.level.block.Blocks.COPPER_BLOCK);
+        });
+        helper.succeedWhen(() -> {
+            var now = helper.getBlockState(POS);
+            helper.assertTrue(formed(now), "the casing forms it");
+            helper.assertFalse(status(now).equals("errored"), "formed: no longer waiting: " + status(now));
+            helper.assertTrue(StateEffectPlanner.plays(smoke, status(now), formed(now)), "the smoke shows while formed");
+            helper.assertFalse(StateEffectPlanner.plays(angry, status(now), formed(now)), "no error, no villagers");
+            helper.assertTrue(StateEffectPlanner.loopPlays(effects, status(now), formed(now)), "the hum plays while formed");
+        });
+    }
+
+    /**
+     * Spec 003 T037: breaking a machine stops its loop. The client's loop sound stops itself when its block entity is
+     * removed or the block no longer has a status; breaking does both, on the same tick.
+     */
+    @GameTest(template = "empty_3x3x3", timeoutTicks = 20)
+    public static void breakingGivesTheLoopItsStopSignal(GameTestHelper helper) {
+        helper.setBlock(POS, block("fatest:chime"));
+        SingleApparatusBlockEntity entity = (SingleApparatusBlockEntity) helper.getBlockEntity(POS);
+        helper.assertTrue(entity.stateEffects().loop().isPresent(), "the chime has a loop");
+        helper.destroyBlock(POS);
+        helper.assertTrue(entity.isRemoved(), "the block entity the loop watches is removed");
+        helper.assertFalse(helper.getBlockState(POS).hasProperty(MachineStatus.PROPERTY), "and the block has no status left");
+        helper.succeed();
+    }
+
+    /**
+     * Spec 003 T046: how many effects one machine sends per tick is a server setting
+     * ({@code effects.max_per_machine_per_tick}); it applies from the next tick and the rest of the tick's are dropped.
+     */
+    @GameTest(template = "empty_3x3x3", timeoutTicks = 20, batch = "effect_cap_setting") // alone: the setting is server-wide
+    public static void theEffectCapIsAServerSetting(GameTestHelper helper) {
+        var setting = dev.affonso.foundryapparatus.platform.neoforge.config.FoundryConfig.serverLimit("effects.max_per_machine_per_tick");
+        int before = setting.getAsInt();
+        setting.set(1);
+        Recording recording = record(helper, POS);
+        var level = helper.getLevel();
+        BlockPos at = helper.absolutePos(POS);
+        boolean[] second = {true};
+        helper.runAfterDelay(2, () -> { // a tick has ended: the setting is in use
+            ApparatusEffects.queue(level, at, ApparatusEffectPayload.Effect.sound("minecraft:block.note_block.bell", 0.5f, 0.5f, 0.5f, 1, 1, 0));
+            second[0] = ApparatusEffects.queue(level, at,
+                    ApparatusEffectPayload.Effect.sound("minecraft:block.note_block.chime", 0.5f, 0.5f, 0.5f, 1, 1, 0));
+        });
+        helper.runAfterDelay(4, () -> {
+            setting.set(before);
+            recording.stop();
+            helper.assertFalse(second[0], "the second effect of the tick is refused");
+            List<ApparatusEffectPayload.Effect> sent = effects(recording.sent());
+            helper.assertTrue(sent.size() == 1 && sent.get(0).id().equals("minecraft:block.note_block.bell"), "only the first left: " + sent);
+            helper.succeed();
+        });
+    }
+
+    /**
+     * Spec 003 T046: a state-change effect waits {@code effects.one_shot_cooldown_ticks} before playing again for the same
+     * machine, and silencing upgrades quiet its sound (one muffler: half volume).
+     */
+    @GameTest(template = "empty_3x3x3", timeoutTicks = 100)
+    public static void stateChangeEffectsCoolDownAndFollowSilencing(GameTestHelper helper) {
+        helper.setBlock(POS.west(), net.minecraft.world.level.block.Blocks.COPPER_BLOCK);
+        helper.setBlock(POS, block("fatest:effect_structure"));
+        MultiblockHostBlockEntity host = (MultiblockHostBlockEntity) helper.getBlockEntity(POS);
+        ApparatusInstance[] machine = {null};
+        Recording[] recording = {null};
+        long[] start = {-1};
+        helper.onEachTick(() -> {
+            long now = helper.getTick();
+            if (start[0] < 0 && host.isFormed()) {
+                machine[0] = host.instance().orElseThrow();
+                machine[0].upgrades().orElseThrow().insert(MinecraftVariants.toVariant(new ItemStack(BuiltInRegistries.ITEM.get(
+                        ResourceLocation.parse("fatest:muffler"))), helper.getLevel().registryAccess()), 1, false);
+                start[0] = now + 10; // past the cooldown of the forming itself
+                return;
+            }
+            if (start[0] < 0) {
+                return;
+            }
+            long t = now - start[0];
+            if (t == 0) {
+                recording[0] = record(helper, POS);
+            }
+            if (t == 0 || t == 2 || t == 12) { // the structure forms again at 0, 2 (inside 4 ticks) and 12
+                machine[0].setFormed(false);
+                machine[0].setFormed(true);
+            }
+        });
+        helper.succeedWhen(() -> {
+            helper.assertTrue(start[0] >= 0 && helper.getTick() >= start[0] + 16, "waiting");
+            recording[0].stop();
+            List<ApparatusEffectPayload.Effect> activations = effects(recording[0].sent()).stream()
+                    .filter(e -> e.id().equals("minecraft:block.beacon.activate")).toList();
+            helper.assertTrue(activations.size() == 2, "at 0 and 12, not at 2: " + activations.size());
+            helper.assertTrue(activations.stream().allMatch(e -> e.volume() == 0.5f), "one muffler halves the sound: " + activations);
+        });
+    }
+
+    /**
+     * Spec 003 T046: loading a formed controller from its saved data (as when its chunk loads) is no structure change:
+     * neither the forming nor the coming-apart effect is sent again.
+     */
+    @GameTest(template = "empty_3x3x3", timeoutTicks = 80)
+    public static void loadingAFormedControllerReplaysNothing(GameTestHelper helper) {
+        helper.setBlock(POS.west(), net.minecraft.world.level.block.Blocks.COPPER_BLOCK);
+        helper.setBlock(POS, block("fatest:effect_structure"));
+        MultiblockHostBlockEntity host = (MultiblockHostBlockEntity) helper.getBlockEntity(POS);
+        Recording[] recording = {null};
+        long[] loadedAt = {-1};
+        helper.onEachTick(() -> {
+            if (loadedAt[0] < 0 && host.isFormed() && helper.getTick() > 10) {
+                var registries = helper.getLevel().registryAccess();
+                var tag = host.saveWithFullMetadata(registries);
+                BlockPos at = helper.absolutePos(POS);
+                var fresh = net.minecraft.world.level.block.entity.BlockEntity.loadStatic(at, helper.getBlockState(POS), tag, registries);
+                recording[0] = record(helper, POS);
+                helper.getLevel().setBlockEntity(fresh);
+                loadedAt[0] = helper.getTick();
+            }
+        });
+        helper.succeedWhen(() -> {
+            helper.assertTrue(loadedAt[0] >= 0 && helper.getTick() >= loadedAt[0] + 10, "waiting");
+            recording[0].stop();
+            MultiblockHostBlockEntity loaded = (MultiblockHostBlockEntity) helper.getBlockEntity(POS);
+            helper.assertTrue(loaded != host && loaded.isFormed() && loaded.instance().orElseThrow().isFormed(), "the loaded controller is formed");
+            List<ApparatusEffectPayload.Effect> sent = effects(recording[0].sent());
+            helper.assertTrue(sent.isEmpty(), "nothing replayed on load: " + sent);
+        });
+    }
+
+    /** Spec 003 T046: every ready-made effect names a simple particle and a sound the game has. */
+    @GameTest(template = "empty_3x3x3")
+    public static void everyPresetUsesParticlesAndSoundsTheGameHas(GameTestHelper helper) {
+        for (String name : dev.affonso.foundryapparatus.core.model.StateEffectPresets.names()) {
+            var preset = dev.affonso.foundryapparatus.core.model.StateEffectPresets.get(name).orElseThrow();
+            for (var e : preset.particles()) {
+                helper.assertTrue(BuiltInRegistries.PARTICLE_TYPE.get(ResourceLocation.parse(e.particle().toString()))
+                        instanceof net.minecraft.core.particles.SimpleParticleType, name + ": " + e.particle() + " is a simple particle");
+            }
+            preset.loop().ifPresent(l -> helper.assertTrue(BuiltInRegistries.SOUND_EVENT.containsKey(ResourceLocation.parse(l.sound().toString())),
+                    name + ": " + l.sound() + " is a sound"));
+        }
+        helper.succeed();
+    }
+
     /** Lifecycle event sounds take the same path: the chime's recipe sounds arrive in the machine's payload. */
     @GameTest(template = "empty_3x3x3", timeoutTicks = 60)
     public static void eventSoundsLeaveInTheMachinesPayload(GameTestHelper helper) {
@@ -142,6 +382,8 @@ public final class VisualEffectsGameTests {
             }
             helper.assertTrue(sounds.contains("minecraft:block.note_block.chime") && sounds.contains("minecraft:block.note_block.bell"),
                     "recipe_started and recipe_completed went out as apparatus_effect: " + sounds);
+            helper.assertTrue(sounds.contains("minecraft:block.piston.extend") && sounds.contains("minecraft:poof"),
+                    "the idle-to-running transition's sound and burst went out too (T046): " + sounds);
             helper.succeed();
         });
     }

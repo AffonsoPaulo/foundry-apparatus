@@ -129,8 +129,8 @@ public final class MachineStateGameTests {
             helper.assertTrue(played.contains("recipe_started"), "recipe_started played: " + played);
             helper.assertTrue(bellTicks.size() >= 2, "recipe_completed played more than once: " + bellTicks);
             for (int i = 1; i < bellTicks.size(); i++) {
-                helper.assertTrue(bellTicks.get(i) - bellTicks.get(i - 1) >= dev.affonso.foundryapparatus.mod.visual.EventSounds.COOLDOWN_TICKS,
-                        "at most once every " + dev.affonso.foundryapparatus.mod.visual.EventSounds.COOLDOWN_TICKS + " ticks: " + bellTicks);
+                helper.assertTrue(bellTicks.get(i) - bellTicks.get(i - 1) >= dev.affonso.foundryapparatus.mod.visual.EventSounds.cooldownTicks(),
+                        "at most once every " + dev.affonso.foundryapparatus.mod.visual.EventSounds.cooldownTicks() + " ticks: " + bellTicks);
             }
             java.util.List<String> broken = new java.util.ArrayList<>();
             dev.affonso.foundryapparatus.mod.visual.EventSounds.PLAYED = (at, name) -> {

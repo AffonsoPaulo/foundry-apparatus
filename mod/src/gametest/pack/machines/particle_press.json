@@ -10,6 +10,9 @@
       { "particle": "minecraft:smoke" },
       { "particle": "minecraft:dust" },
       { "particle": "minecraft:no_such_particle" }
+    ],
+    "transitions": [
+      { "to": "running", "particle": "minecraft:dust" }
     ]
   }
 }

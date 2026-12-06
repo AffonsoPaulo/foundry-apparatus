@@ -89,4 +89,28 @@ class LifecycleEventsTest {
         press.setVariable("heat", 300);
         assertEquals(2, events.size(), "removed listener hears nothing");
     }
+
+    /** A machine without logic still tells its effects listener that the structure formed or came apart (T046). */
+    @Test
+    void theEffectsListenerAloneHearsStructureChanges() {
+        ApparatusInstance press = press();
+        List<Event> events = new ArrayList<>();
+        press.setEffectsListener((m, e) -> events.add(e));
+        press.setFormed(false);
+        press.setFormed(true);
+        assertEquals(List.of(Kind.STRUCTURE_DISASSEMBLED, Kind.STRUCTURE_FORMED), events.stream().map(Event::kind).toList());
+    }
+
+    /** Putting back a saved or placed formation is no structure change: neither listener hears it, the machine knows it. */
+    @Test
+    void restoringTheFormationIsNotAnnounced() {
+        ApparatusInstance press = press();
+        List<Event> events = new ArrayList<>();
+        press.setEffectsListener((m, e) -> events.add(e));
+        press.setLifecycleListener((m, e) -> events.add(e));
+        press.restoreFormed(false);
+        assertTrue(!press.isFormed(), "the machine is unformed now");
+        press.restoreFormed(true);
+        assertEquals(List.of(), events);
+    }
 }

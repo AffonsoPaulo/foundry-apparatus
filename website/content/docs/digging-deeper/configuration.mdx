@@ -42,7 +42,7 @@ Kept inside each world's folder, and read when the world loads.
 
 ### Machine logic limits
 
-These settings keep [machine logic](/docs/the-basics/machine-logic) from slowing a server down or reaching too far.
+These settings keep [machine logic](/docs/the-basics/machine-logic) and machine effects from slowing a server down or reaching too far.
 
 ```toml
 [logic]
@@ -69,6 +69,10 @@ These settings keep [machine logic](/docs/the-basics/machine-logic) from slowing
 
 [multiblock]
 	max_mismatches_per_diagnostic = 64
+
+[effects]
+	one_shot_cooldown_ticks = 4
+	max_per_machine_per_tick = 64
 ```
 
 | Setting | Default | What it does |
@@ -90,6 +94,8 @@ These settings keep [machine logic](/docs/the-basics/machine-logic) from slowing
 | `auto_build.max_reach` | `8` | How far from the player the auto-builder may place blocks (`4` to `16`). |
 | `gui.widget_trigger_cooldown_ticks` | `4` | Shortest wait between two clicks on a logic button by the same player (`2` to `200`). |
 | `multiblock.max_mismatches_per_diagnostic` | `64` | Most wrong blocks one structure report lists (`8` to `512`). |
+| `effects.one_shot_cooldown_ticks` | `4` | Ticks before one machine sends the same [event sound](/docs/the-basics/machines#moving-parts-particles-and-sounds) or [state-change effect](/docs/the-basics/machines#effects-when-the-state-changes) again (`0` to `200`; `0` sends every one). |
+| `effects.max_per_machine_per_tick` | `64` | Particle and sound effects one machine sends to players in a tick, its logic effects and event sounds included (`1` to `64`). The same effect twice in one tick counts once; the rest of the tick's are dropped. |
 
 ### Integration settings
 
@@ -137,11 +143,8 @@ can tune it for their own computer. You can ship a default with your modpack, bu
 	opacity = 0.55
 	max_distance = 64
 
-[sounds]
-	one_shot_cooldown_ticks = 4
-
-	[integrations.recipe_viewer]
-		preview_cache_entries = 16
+[integrations.recipe_viewer]
+	preview_cache_entries = 16
 ```
 
 | Setting | Default | What it does |
@@ -153,9 +156,8 @@ can tune it for their own computer. You can ship a default with your modpack, bu
 | `visuals.decorative_animations` | `true` | Plays animations that are only decoration. Progress bars and screens are not affected. |
 | `hologram.opacity` | `0.55` | How solid the multiblock build preview looks: higher is less see-through (`0.1` to `0.95`). |
 | `hologram.max_distance` | `64` | The build preview is hidden farther than this many blocks (`16` to `128`). |
-| `sounds.one_shot_cooldown_ticks` | `4` | Ticks before one machine can play the same one-shot sound again (`2` to `40`). |
 | `integrations.recipe_viewer.preview_cache_entries` | `16` | 3D multiblock previews JEI or EMI keeps ready (`0` to `64`; `0` builds them again every time). Not read yet: JEI shows no 3D preview so far. |
 
-These settings are read by machine animations, particles, sounds and the build preview, which arrive in a later release.
-Until then, changing them has no visible effect.
+How often one machine repeats its one-shot sounds is decided by the server, not here: see
+[`effects.one_shot_cooldown_ticks`](#machine-logic-limits).
 

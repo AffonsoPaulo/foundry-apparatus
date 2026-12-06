@@ -41,11 +41,16 @@ public final class EffectBatch<K, E> {
      * tick (it is merged), false when the anchor already has {@code maxPerAnchor} effects this tick.
      */
     public boolean add(K anchor, E effect) {
+        return add(anchor, effect, maxPerAnchor);
+    }
+
+    /** As above, with this tick's cap for the anchor ({@code cap}, never above {@code maxPerAnchor}; a server setting). */
+    public boolean add(K anchor, E effect, int cap) {
         Set<E> effects = pending.computeIfAbsent(anchor, k -> new LinkedHashSet<>());
         if (effects.contains(effect)) {
             return true;
         }
-        if (effects.size() >= maxPerAnchor) {
+        if (effects.size() >= Math.min(Math.max(1, cap), maxPerAnchor)) {
             dropped++;
             return false;
         }

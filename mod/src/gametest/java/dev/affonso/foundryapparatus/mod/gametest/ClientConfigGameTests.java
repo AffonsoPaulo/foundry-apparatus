@@ -24,14 +24,14 @@ public final class ClientConfigGameTests {
         helper.assertTrue(FoundryClientConfig.paths().equals(Set.of(
                 "visuals.animation_cull_distance", "visuals.particle_cull_distance", "visuals.particle_density_multiplier",
                 "visuals.max_particles_per_second", "visuals.decorative_animations", "hologram.opacity",
-                "hologram.max_distance", "sounds.one_shot_cooldown_ticks", "integrations.recipe_viewer.preview_cache_entries")),
-                "the client config binds exactly the nine keys: "
+                "hologram.max_distance", "integrations.recipe_viewer.preview_cache_entries")),
+                "the client config binds exactly the eight keys: "
                 + FoundryClientConfig.paths());
         ClientSettings s = FoundryClientConfig.settings();
         helper.assertTrue(s.equals(ClientSettings.defaults()), "a server, which never loads the client config, sees the defaults: " + s);
         helper.assertTrue(s.animationCullDistance() == 48 && s.particleCullDistance() == 32 && s.particleDensityMultiplier() == 1.0
                 && s.maxClientParticlesPerSecond() == 200 && s.enableDecorativeAnimations() && s.hologramOpacity() == 0.55
-                && s.hologramMaxDistance() == 64 && s.oneShotSoundCooldownTicks() == 4 && s.previewCacheEntries() == 16,
+                && s.hologramMaxDistance() == 64 && s.previewCacheEntries() == 16,
                 "the defaults match the contract");
         helper.assertTrue(FoundryClientConfigKeys.PREVIEW_CACHE_ENTRIES.min() == 0 && FoundryClientConfigKeys.PREVIEW_CACHE_ENTRIES.max() == 64,
                 "the preview cache may be turned off (0) and holds at most 64");

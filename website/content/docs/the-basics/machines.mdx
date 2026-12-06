@@ -248,10 +248,71 @@ Four more fields bring a machine to life:
 - **`sounds`**: a `loop` that plays while the machine is in some `states` (default `running`, with `volume` and `pitch`, both default `1`), and one-shot sounds per event: `placed`, `broken`, `formed`, `disassembled`, `recipe_started`, `recipe_completed` and `errored`. Any sound works: the game's, another mod's, or one your pack declares in its `sounds.json`.
 - **Who makes them:**
   - Particles and the loop are made by each player's own game, from the state the block shows, so they cost no network traffic. Particles follow the player's `visuals` options: how far away they still appear, a density multiplier and a cap of particles per second. The loop stops by itself when the state changes, the machine is broken or the player walks out of hearing range.
-  - Event sounds are sent by the server, only to the players whose game has the machine's chunk loaded, in the same message as the machine's other [logic effects](/docs/the-basics/machine-logic#changing-the-world) of that tick. The same event sound plays at most once every 4 ticks per machine, so a machine finishing a recipe every tick doesn't flood players with sounds.
-  - Item machines, multiblocks without a controller, and pack blocks and items have no machine block to play from: the validator refuses `particles` and `sounds` there ([`FA-SCH-004`](/docs/errors/fa-sch-004)).
+  - Event sounds and [state-change effects](#effects-when-the-state-changes) are sent by the server, only to the players whose game has the machine's chunk loaded, in the same message as the machine's other [logic effects](/docs/the-basics/machine-logic#changing-the-world) of that tick. The same event sound or state-change effect plays at most once every 4 ticks per machine, so a machine finishing a recipe every tick doesn't flood players with sounds. Server owners can change that spacing, and how many effects one machine sends per tick, in the [server settings](/docs/digging-deeper/configuration).
+  - Item machines, multiblocks without a controller, and pack blocks and items have no machine block to play from: the validator refuses `particles`, `sounds`, `effect_presets` and `transitions` there ([`FA-SCH-004`](/docs/errors/fa-sch-004)).
 
-The validator checks the shapes and ranges, that every state is one of `idle`, `running`, `paused` or `errored`, and that a `variable` drive names a number variable of the machine ([`FA-REF-001`](/docs/errors/fa-ref-001) suggests the closest name).
+The validator checks the shapes and ranges, that every state is one of `idle`, `running`, `paused`, `errored`, `formed` or `unformed`, and that a `variable` drive names a number variable of the machine ([`FA-REF-001`](/docs/errors/fa-ref-001) suggests the closest name).
+
+### Ready-made effects
+
+For the usual looks, name ready-made effects in `effect_presets` instead of writing the emitters and the loop yourself:
+
+```json
+"visual": {
+  "effect_presets": ["furnace", "error_smoke"]
+}
+```
+
+| Preset | What it brings | Plays while |
+| --- | --- | --- |
+| `furnace` | smoke from the top, small flames at the front, and the furnace's crackle as its loop | `running` |
+| `smoke` | smoke from the top | `running` |
+| `steam` | white clouds from the top | `running` |
+| `sparks` | electric sparks all around the block | `running` |
+| `bubbles` | bubbles popping on the top | `running` |
+| `magic` | enchanting glyphs rising from the top | `running` |
+| `hum` | the beacon's hum as its loop, no particles | `running` |
+| `error_smoke` | large smoke from the top | `errored` |
+
+A preset is the same as writing its emitters and loop out: its particles turn with the machine, follow each player's `visuals` options and count toward the 16 emitters, next to the ones in `particles`. You can mix presets with your own `particles` and `sounds`. Only one looping sound plays, so the validator refuses two presets that bring a loop (`furnace` and `hum`), or such a preset next to a `sounds.loop` of your own. It also refuses an unknown name or the same name twice ([`FA-SCH-004`](/docs/errors/fa-sch-004) lists the names).
+
+### Effects while formed or unformed
+
+On a multiblock controller, `states` can also name `formed` and `unformed`, whether the structure is complete. A list naming only those plays in any operational state; a list naming both kinds plays only when both match:
+
+```json
+"particles": [
+  { "particle": "minecraft:smoke", "states": ["formed"] },
+  { "particle": "minecraft:angry_villager", "states": ["errored", "formed"] }
+],
+"sounds": {
+  "loop": { "sound": "minecraft:block.beacon.ambient", "states": ["running", "formed"] }
+}
+```
+
+Here the smoke shows whenever the structure is complete, the angry villagers only for a real error of a complete machine (a structure still waiting for its blocks shows `errored` too, but is not `formed`), and the hum plays while the complete machine runs.
+
+The controller then gets a `formed` block property next to `status`, as with a [formed look](/docs/the-basics/multiblocks), so each player's game can tell. Setting `"formed_properties": "none"` with such effects is refused, and so are `formed` and `unformed` on a single block, which never forms ([`FA-SCH-004`](/docs/errors/fa-sch-004)).
+
+### Effects when the state changes
+
+`transitions` plays a sound, a burst of particles or both once, when the machine enters a state:
+
+```json
+"transitions": [
+  { "from": "idle", "to": "running", "sound": "minecraft:block.piston.extend" },
+  { "to": "errored", "sound": "minecraft:block.anvil.land", "pitch": 0.5 },
+  { "to": "formed", "sound": "minecraft:block.beacon.activate", "particle": "minecraft:poof", "count": 12 },
+  { "to": "unformed", "sound": "minecraft:block.beacon.deactivate" }
+]
+```
+
+- **`to`** is the state entered: `idle`, `running`, `paused` or `errored`, or on a multiblock controller `formed` (the structure was completed) and `unformed` (it came apart).
+- **`from`**, optional, is the state left; without it, entering `to` from any state plays it. `formed` and `unformed` take no `from`.
+- **`sound`** plays once at the machine (`volume` from `0` to `4`, `pitch` from `0.5` to `2`, both default `1`). Silencing upgrades quiet it like the event sounds.
+- **`particle`** bursts `count` simple particles (default `8`) at `offset` (default `[0.5, 1, 0.5]`), spread `spread` blocks around it (default `0.25` each way) at `speed` (default `0.02`). The offset and spread turn with the machine's facing. A particle that can't be shown is reported when the game starts ([`FA-RT-062`](/docs/errors/fa-rt-062)) and left out.
+
+Up to 16 transitions; each needs a `sound` or a `particle`. Like the `errored` event sound, entering `errored` because a structure is still waiting for its blocks plays nothing, and placing an unformed controller or loading a formed one is not a structure change: neither plays `unformed` or `formed` again.
 
 ## Redstone, comparators and owner
 

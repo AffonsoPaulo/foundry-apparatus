@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "id": "fatest:effect_structure",
+  "display_name": "Effect Structure Test Multiblock",
+  "carrier": {
+    "type": "multiblock",
+    "mode": "controller",
+    "controller_properties": {
+      "hardness": 3
+    },
+    "pattern": {
+      "layers": [
+        [
+          "CK"
+        ]
+      ]
+    },
+    "key": {
+      "C": {
+        "block": "minecraft:copper_block"
+      },
+      "K": {
+        "controller": true
+      }
+    },
+    "allowed_rotations": [
+      "none"
+    ]
+  },
+  "upgrades": {
+    "slots": 1
+  },
+  "visual": {
+    "effect_presets": ["steam"],
+    "particles": [
+      { "particle": "minecraft:smoke", "states": ["formed"] },
+      { "particle": "minecraft:angry_villager", "states": ["errored", "formed"] }
+    ],
+    "sounds": {
+      "loop": { "sound": "minecraft:block.beacon.ambient", "states": ["formed"] }
+    },
+    "transitions": [
+      { "to": "formed", "sound": "minecraft:block.beacon.activate", "particle": "minecraft:poof", "count": 12 },
+      { "to": "unformed", "sound": "minecraft:block.beacon.deactivate", "volume": 0.5 }
+    ]
+  }
+}

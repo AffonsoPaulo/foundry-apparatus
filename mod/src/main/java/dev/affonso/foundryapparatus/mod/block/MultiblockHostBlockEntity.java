@@ -154,7 +154,7 @@ public final class MultiblockHostBlockEntity extends ApparatusHostBlockEntity {
             return;
         }
         registered = true;
-        syncInstance();
+        restoreInstance();
         MultiblockManager manager = MultiblockWorlds.of((ServerLevel) level);
         if (formed) {
             manager.restore(pos.asLong(), definitionId(), transform).ifPresent(this::apply);
@@ -173,6 +173,20 @@ public final class MultiblockHostBlockEntity extends ApparatusHostBlockEntity {
     /** The recipe engine runs an instance only while it is formed. */
     private void syncInstance() {
         instance().ifPresent(machine -> machine.setFormed(formed));
+    }
+
+    /**
+     * As {@link #syncInstance}, when the structure did not change (first tick after loading or placing, a rebuilt
+     * instance): the instance learns its formation without its logic or effects hearing of a change.
+     */
+    private void restoreInstance() {
+        instance().ifPresent(machine -> machine.restoreFormed(formed));
+    }
+
+    @Override
+    public void onBuilt(dev.affonso.foundryapparatus.core.runtime.ApparatusInstance created) {
+        created.restoreFormed(formed); // before any listener is bound
+        super.onBuilt(created);
     }
 
     /**
@@ -235,7 +249,7 @@ public final class MultiblockHostBlockEntity extends ApparatusHostBlockEntity {
     public Optional<Identifier> rebind(RuntimeSnapshotHolder.Active active, Optional<RuntimeSnapshotHolder.Active> previous,
             RuntimeDiagnosticsCollector diagnostics) {
         Optional<Identifier> cancelled = super.rebind(active, previous, diagnostics);
-        syncInstance();
+        restoreInstance();
         if (formed && level instanceof ServerLevel server) {
             Optional<MultiblockEvent> event = MultiblockWorlds.of(server).revalidate(worldPosition.asLong());
             event.ifPresent(e -> {

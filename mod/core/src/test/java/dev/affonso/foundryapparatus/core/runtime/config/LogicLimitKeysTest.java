@@ -15,7 +15,10 @@ class LogicLimitKeysTest {
     void logicLimitsComeFromThePublishedDefaults() {
         DefensiveLimits.Logic l = DefensiveLimits.defaults().runtimeDefaults().logic();
         RuntimeConfigModel model = RuntimeConfigModel.defaults();
-        assertEquals(17, model.logicKeys.size());
+        assertEquals(19, model.logicKeys.size());
+        assertEquals(l.oneShotEffectCooldownTicks(), model.logicKey("effects.one_shot_cooldown_ticks").defaultValue());
+        assertEquals(4, l.oneShotEffectCooldownTicks());
+        assertEquals(64, model.logicKey("effects.max_per_machine_per_tick").max(), "never more than one payload carries");
         assertEquals(6000, model.logicKey("logic.max_delay_ticks").defaultValue());
         assertEquals(20, model.logicKey("logic.max_delay_ticks").min());
         assertEquals(72000, model.logicKey("logic.max_delay_ticks").max());

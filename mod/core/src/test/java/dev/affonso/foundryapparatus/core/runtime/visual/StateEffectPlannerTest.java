@@ -126,4 +126,62 @@ class StateEffectPlannerTest {
         assertFalse(StateEffectPlanner.oneShotAllowed(103, 100, 4));
         assertTrue(StateEffectPlanner.oneShotAllowed(104, 100, 4));
     }
+
+    /** Operational names match the status, structure names whether the structure is formed; both kinds must hold. */
+    @Test
+    void effectStatesMatchTheStatusAndTheStructure() {
+        assertTrue(StateEffectPlanner.plays(Set.of("running"), "running", false));
+        assertTrue(StateEffectPlanner.plays(Set.of("running"), "running", true), "a list without structure names ignores it");
+        assertFalse(StateEffectPlanner.plays(Set.of("running"), "idle", true));
+        assertTrue(StateEffectPlanner.plays(Set.of("formed"), "idle", true), "a list without operational names ignores the status");
+        assertTrue(StateEffectPlanner.plays(Set.of("formed"), "errored", true));
+        assertFalse(StateEffectPlanner.plays(Set.of("formed"), "running", false));
+        assertTrue(StateEffectPlanner.plays(Set.of("unformed"), "errored", false));
+        assertTrue(StateEffectPlanner.plays(Set.of("errored", "formed"), "errored", true));
+        assertFalse(StateEffectPlanner.plays(Set.of("errored", "formed"), "errored", false), "a structure waiting for blocks is no real error");
+        assertFalse(StateEffectPlanner.plays(Set.of("errored", "formed"), "running", true));
+        assertTrue(StateEffectPlanner.plays(Set.of("idle", "running", "formed", "unformed"), "idle", false), "or within a kind");
+        assertFalse(StateEffectPlanner.plays(Set.of(), "running", true));
+        StateEffects formedSmoke = new StateEffects(List.of(new StateEffects.Emitter(Identifier.parse("minecraft:smoke"), Set.of("formed"),
+                0.5, 1, 0.5, 0, 0, 0, 0, 1, 1)), Optional.of(new StateEffects.Loop(Identifier.parse("minecraft:a"), Set.of("unformed"), 1, 1)),
+                Map.of());
+        assertEquals(1, StateEffectPlanner.bursts(formedSmoke, new StateEffectPlanner.BlockState(), "idle", true, 0, 0, 1, 0, 0).size());
+        assertEquals(0, StateEffectPlanner.bursts(formedSmoke, new StateEffectPlanner.BlockState(), "idle", false, 0, 0, 1, 0, 0).size());
+        assertTrue(StateEffectPlanner.loopPlays(formedSmoke, "running", false));
+        assertFalse(StateEffectPlanner.loopPlays(formedSmoke, "running", true));
+    }
+
+    private static StateEffects.Transition transition(String from, String to) {
+        return new StateEffects.Transition(Optional.ofNullable(from), to, Optional.of(Identifier.parse("minecraft:s")), 1, 1, Optional.empty(),
+                8, 0.5, 1, 0.5, 0.25, 0.25, 0.25, 0.02, dev.affonso.foundryapparatus.core.json.SourceSpan.file(""));
+    }
+
+    @Test
+    void lifecycleEventsPickTheirTransitions() {
+        var none = dev.affonso.foundryapparatus.core.runtime.StatusReasonCode.NONE;
+        var incomplete = dev.affonso.foundryapparatus.core.runtime.StatusReasonCode.STRUCTURE_INCOMPLETE;
+        StateEffects.Transition start = transition("idle", "running");
+        StateEffects.Transition anyRun = transition(null, "running");
+        StateEffects.Transition error = transition(null, "errored");
+        StateEffects.Transition formed = transition(null, "formed");
+        StateEffects.Transition unformed = transition(null, "unformed");
+        StateEffects effects = new StateEffects(List.of(), Optional.empty(), Map.of(), List.of(start, anyRun, error, formed, unformed));
+        assertEquals(List.of(start, anyRun), StateEffectPlanner.transitions(effects,
+                dev.affonso.foundryapparatus.core.runtime.logic.ApparatusLifecycleEvents.Event.state("IDLE", "RUNNING"), none));
+        assertEquals(List.of(anyRun), StateEffectPlanner.transitions(effects,
+                dev.affonso.foundryapparatus.core.runtime.logic.ApparatusLifecycleEvents.Event.state("PAUSED", "RUNNING"), none));
+        assertEquals(List.of(), StateEffectPlanner.transitions(effects,
+                dev.affonso.foundryapparatus.core.runtime.logic.ApparatusLifecycleEvents.Event.state("RUNNING", "IDLE"), none));
+        assertEquals(List.of(error), StateEffectPlanner.transitions(effects,
+                dev.affonso.foundryapparatus.core.runtime.logic.ApparatusLifecycleEvents.Event.state("RUNNING", "ERRORED"), none));
+        assertEquals(List.of(), StateEffectPlanner.transitions(effects,
+                dev.affonso.foundryapparatus.core.runtime.logic.ApparatusLifecycleEvents.Event.state("IDLE", "ERRORED"), incomplete),
+                "an unformed structure waiting for blocks is not an error");
+        assertEquals(List.of(formed), StateEffectPlanner.transitions(effects,
+                dev.affonso.foundryapparatus.core.runtime.logic.ApparatusLifecycleEvents.Event.structure(true), none));
+        assertEquals(List.of(unformed), StateEffectPlanner.transitions(effects,
+                dev.affonso.foundryapparatus.core.runtime.logic.ApparatusLifecycleEvents.Event.structure(false), none));
+        assertEquals(List.of(), StateEffectPlanner.transitions(effects,
+                dev.affonso.foundryapparatus.core.runtime.logic.ApparatusLifecycleEvents.Event.variable("heat"), none));
+    }
 }

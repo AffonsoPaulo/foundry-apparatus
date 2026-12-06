@@ -23,6 +23,9 @@
         "recipe_completed": "minecraft:block.note_block.bell",
         "broken": "minecraft:block.anvil.break"
       }
-    }
+    },
+    "transitions": [
+      { "from": "idle", "to": "running", "sound": "minecraft:block.piston.extend", "particle": "minecraft:poof", "count": 6 }
+    ]
   }
 }

@@ -53,6 +53,15 @@ public final class FoundryConfig {
         return all;
     }
 
+    /** The per-world value of a logic or effect limit by path, for tests that change a setting and put it back. */
+    public static ModConfigSpec.IntValue serverLimit(String path) {
+        ModConfigSpec.IntValue value = LOGIC_LIMITS.get(path);
+        if (value == null) {
+            throw new IllegalArgumentException("unknown limit " + path);
+        }
+        return value;
+    }
+
     /** Current values; defaults for a spec that is not loaded (SERVER outside a world). */
     public static RuntimeSettings settings() {
         RuntimeSettings d = RuntimeSettings.defaults();

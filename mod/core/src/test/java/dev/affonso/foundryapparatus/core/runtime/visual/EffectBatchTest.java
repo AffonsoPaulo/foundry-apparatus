@@ -39,6 +39,19 @@ class EffectBatchTest {
         assertTrue(batch.add(1L, "dust"));
     }
 
+    /** The server's setting lowers the cap per call; it never goes above the payload's own bound. */
+    @Test
+    void aConfiguredCapLowersTheBound() {
+        EffectBatch<Long, String> batch = new EffectBatch<>(3);
+        assertTrue(batch.add(1L, "smoke", 1));
+        assertFalse(batch.add(1L, "flame", 1), "the setting allows one");
+        assertTrue(batch.add(2L, "a", 10));
+        assertTrue(batch.add(2L, "b", 10));
+        assertTrue(batch.add(2L, "c", 10));
+        assertFalse(batch.add(2L, "d", 10), "never past the bound of 3");
+        assertTrue(batch.add(3L, "a", 0), "a cap below one still lets one through");
+    }
+
     @Test
     void theCapIsAtLeastOne() {
         assertThrows(IllegalArgumentException.class, () -> new EffectBatch<Long, String>(0));
