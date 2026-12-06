@@ -126,13 +126,20 @@ public final class HudInspections {
      *     own block, but not from a structure's other blocks, and never addon types
      */
     static HudInspectionSnapshot build(ApparatusInstance i, boolean formed, boolean allStorages) {
+        var rules = i.definition().inspection();
+        // on the machine's own block, an author's storage list replaces the HUD mod's own item/fluid/energy lines, so
+        // every kind is listed; on another block of a structure those lines are that block's own contents and stay
+        boolean ownBlock = !allStorages;
+        allStorages = allStorages || rules.replacesHostStorages();
         List<Resource> storages = new ArrayList<>();
         for (ResourceStorage storage : i.storages().values()) {
             resource(storage, allStorages).ifPresent(storages::add);
         }
         Map<String, String> values = new HashMap<>();
+        java.util.Set<String> wanted = new java.util.HashSet<>(rules.variables().orElse(List.of()));
+        rules.lines().forEach(l -> wanted.addAll(l.with()));
         for (VariableDefinition d : i.definition().variables()) {
-            if (d.hudVisible()) {
+            if (d.hudVisible() || wanted.contains(d.name())) {
                 MenuState.Variable v = RuntimeMenu.variable(d, i.variables().value(d.name()).orElse(null));
                 values.put(d.name(), v.unit().isEmpty() ? v.text() : v.text() + " " + v.unit());
             }
@@ -140,8 +147,9 @@ public final class HudInspections {
         int progress = i.activeRecipe().map(a -> a.elapsed()).orElse(0);
         int total = i.activeRecipe().map(a -> a.duration()).orElse(0);
         String state = i.isReadOnlyProtected() ? "PROTECTED" : i.state().name();
-        return HudSnapshotBuilder.build(i.definition().id(), formed, state, i.reasonCode().name(), progress, total, storages,
-                i.definition().variables(), values);
+        HudInspectionSnapshot s = HudSnapshotBuilder.build(i.definition().id(), formed, state, i.reasonCode().name(), progress, total,
+                storages, i.definition().variables(), values, rules);
+        return ownBlock ? s : s.withParts(new HudInspectionSnapshot.Parts(s.parts().state(), s.parts().reason(), s.parts().progress(), false));
     }
 
     private static Optional<Resource> resource(ResourceStorage storage, boolean all) {

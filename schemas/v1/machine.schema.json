@@ -628,6 +628,120 @@
         }
       },
       "additionalProperties": false
+    },
+    "inspection": {
+      "description": "What Jade shows when a player looks at the machine: a ready profile, or each part on its own. Without it, everything shows (full).",
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "full",
+            "compact",
+            "minimal",
+            "hidden"
+          ],
+          "description": "full: state, reason, progress, storages and hud_visible variables. compact: state, reason and progress. minimal: the state alone. hidden: only the block's name and mod."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "state": {
+              "type": "boolean",
+              "default": true,
+              "description": "Show the machine's state (running, paused...)."
+            },
+            "reason": {
+              "type": "boolean",
+              "default": true,
+              "description": "Show why the machine is paused or stopped."
+            },
+            "progress": {
+              "type": "boolean",
+              "default": true,
+              "description": "Show the progress of the running recipe, in percent."
+            },
+            "storages": {
+              "description": "true (the default): storages Jade can't read by itself (addon types, experience, a structure's other blocks), next to Jade's own item, fluid and energy lines. false: none. A list: exactly those storages, in this order, in place of Jade's own storage lines.",
+              "oneOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "maxItems": 8,
+                  "uniqueItems": true
+                }
+              ]
+            },
+            "variables": {
+              "description": "true (the default): every hud_visible variable. false: none. A list: those variables, in this order, hud_visible or not.",
+              "oneOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "maxItems": 8,
+                  "uniqueItems": true
+                }
+              ]
+            },
+            "lines": {
+              "description": "Extra lines, at most 4: a literal text, or a translation key filled with the current values of the variables in with.",
+              "type": "array",
+              "maxItems": 4,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64,
+                    "description": "A line shown as written."
+                  },
+                  "translate": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64,
+                    "description": "A translation key; %s in the translation are replaced by the values of the variables in with, in order."
+                  },
+                  "with": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "maxItems": 4,
+                    "description": "Variables whose current values fill the translation."
+                  }
+                },
+                "oneOf": [
+                  {
+                    "required": [
+                      "text"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "translate"
+                    ]
+                  }
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
     }
   },
   "unevaluatedProperties": false,
