@@ -24,6 +24,7 @@ public final class CapabilityRegistrar {
         register(event, ApparatusBlockEntities.single());
         register(event, ApparatusBlockEntities.multiblock());
         HatchCapabilities.register(event);
+        ItemMachineCapabilities.register(event);
         // addon resource types (spec 004 §3.3): each connector bound to a NeoForge capability answers on every face that
         // reaches storages of its type
         var connectors = dev.affonso.foundryapparatus.platform.neoforge.event.NeoForgeLifecycleHooks.bindings().connectors();

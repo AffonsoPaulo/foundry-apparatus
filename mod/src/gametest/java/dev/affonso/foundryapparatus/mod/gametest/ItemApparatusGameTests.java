@@ -383,4 +383,62 @@ public final class ItemApparatusGameTests {
         helper.assertTrue(moved + player.getInventory().getItem(1).getCount() == 4 && moved > 0, "nothing created or lost: " + moved);
         helper.succeed();
     }
+
+    /**
+     * Spec 004 T014: a "+" craft that would take an item machine past its data limit is undone as a whole: nothing moves,
+     * the player keeps every item, and the machine's own stack stays the very stack in its slot.
+     */
+    @GameTest(template = "empty_3x3x3")
+    public static void aTransferOverTheDataLimitIsUndone(GameTestHelper helper) {
+        ServerPlayer player = player(helper);
+        ItemStack heavy = new ItemStack(Items.COBBLESTONE, 3);
+        CompoundTag data = new CompoundTag();
+        data.putString("filler", "x".repeat(6_000));
+        heavy.set(DataComponents.CUSTOM_DATA, CustomData.of(data));
+        ItemStack tiny = machine("tiny_press");
+        player.getInventory().setItem(0, tiny);
+        player.getInventory().setItem(1, heavy);
+        RuntimeMenu menu = RuntimeMenu.server(78, player.getInventory(), new ItemHost(live(helper, tiny), player, 0, tiny), BlockPos.ZERO)
+                .orElseThrow();
+        player.containerMenu = menu;
+        dev.affonso.foundryapparatus.mod.network.RecipeTransferHandler.forget(player.getUUID());
+        var outcome = dev.affonso.foundryapparatus.mod.network.RecipeTransferHandler.handle(player,
+                new dev.affonso.foundryapparatus.mod.network.RecipeTransferPayload(78, ResourceLocation.parse("fatest:tiny_press"), true));
+        helper.assertTrue(outcome == dev.affonso.foundryapparatus.mod.network.RecipeTransferHandler.Outcome.NOT_POSSIBLE, "refused: " + outcome);
+        helper.assertTrue(player.getInventory().getItem(0) == tiny, "the machine's stack stays in its slot");
+        helper.assertTrue(saved(tiny, "input") == 0, "nothing reached the machine: " + saved(tiny, "input"));
+        helper.assertTrue(player.getInventory().getItem(1).getCount() == 3
+                && player.getInventory().getItem(1).has(DataComponents.CUSTOM_DATA), "the player keeps all 3, data and all");
+        helper.succeed();
+    }
+
+    /**
+     * Spec 004 T003a: other mods fill an item machine through the item capabilities. A charger reaches the exposed energy
+     * storage only (never the hidden one, never out of an input storage), a fluid filler reaches the tank, and both
+     * changes are in the stack's own saved state before the call returns.
+     */
+    @GameTest(template = "empty_3x3x3")
+    public static void otherModsFillAnItemMachineThroughItsCapabilities(GameTestHelper helper) {
+        ItemStack stack = machine("charged_pocket");
+        live(helper, stack);
+        var energy = stack.getCapability(net.neoforged.neoforge.capabilities.Capabilities.EnergyStorage.ITEM);
+        helper.assertTrue(energy != null, "an energy capability");
+        helper.assertTrue(energy.receiveEnergy(300, false) == 300, "300 FE in");
+        helper.assertTrue(energy.extractEnergy(100, false) == 0, "an input storage gives nothing out");
+        helper.assertTrue(energy.getMaxEnergyStored() == 1000, "only the exposed storage counts: " + energy.getMaxEnergyStored());
+        var fluids = stack.getCapability(net.neoforged.neoforge.capabilities.Capabilities.FluidHandler.ITEM);
+        helper.assertTrue(fluids != null, "a fluid capability");
+        int filled = fluids.fill(new net.neoforged.neoforge.fluids.FluidStack(net.minecraft.world.level.material.Fluids.WATER, 500),
+                net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction.EXECUTE);
+        helper.assertTrue(filled == 500, "500 mB in: " + filled);
+        ItemStack fresh = machine("charged_pocket");
+        fresh.set(ApparatusContentsHandler.STATE, CustomData.of(stack.get(ApparatusContentsHandler.STATE).copyTag()));
+        var reread = live(helper, fresh).instance().orElseThrow();
+        long fe = ((dev.affonso.foundryapparatus.core.runtime.storage.EnergyResourceStorage) reread.storage("power").orElseThrow()).stored();
+        long hidden = ((dev.affonso.foundryapparatus.core.runtime.storage.EnergyResourceStorage) reread.storage("hidden").orElseThrow()).stored();
+        long water = ((dev.affonso.foundryapparatus.core.runtime.storage.FluidResourceStorage) reread.storage("tank").orElseThrow()).droplets();
+        helper.assertTrue(fe == 300 && hidden == 0, "the stack's saved state has the energy: " + fe + "/" + hidden);
+        helper.assertTrue(water == 500 * 81, "and the water: " + water);
+        helper.succeed();
+    }
 }

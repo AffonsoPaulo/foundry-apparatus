@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "id": "fatest:charged_pocket",
+  "display_name": "Charged Pocket Test Item",
+  "carrier": {
+    "type": "item",
+    "operation_modes": ["in_inventory"]
+  },
+  "storages": [
+    { "id": "power", "resource_type": "foundry_apparatus:energy", "capacity": 1000, "direction": "in" },
+    { "id": "tank", "resource_type": "foundry_apparatus:fluid", "capacity": 2000, "direction": "both" },
+    { "id": "hidden", "resource_type": "foundry_apparatus:energy", "capacity": 1000, "direction": "both", "automation": { "exposed": false } }
+  ]
+}

@@ -34,6 +34,13 @@ public record ViewerLayout(List<Placed> inputs, List<Placed> outputs, List<Line>
     public record Placed(ResourceDisplayEntry entry, int x, int y, int group) {
     }
 
+    /** One grid cell: one item of {@code ref}, used when the recipe ends, into the grid storage. */
+    private static ResourceDisplayEntry cell(dev.affonso.foundryapparatus.core.model.StorageSlotSpec.ResourceRef ref, String storage) {
+        return new ResourceDisplayEntry(ResourceTypeDescriptor.ITEM, Optional.of(ref), 1, 0, 1, "1", "1", "",
+                java.util.OptionalDouble.empty(), dev.affonso.foundryapparatus.core.model.RecipeDefinition.ConsumptionTiming.END, true,
+                java.util.OptionalInt.empty(), dev.affonso.foundryapparatus.core.model.RecipeDefinition.Remainder.AUTO, Optional.of(storage));
+    }
+
     public static ViewerLayout of(MachineRecipeView recipe, ViewerLayoutRules rules) {
         List<Line> lines = new ArrayList<>();
         List<ResourceDisplayEntry> inputEntries = new ArrayList<>();
@@ -63,9 +70,27 @@ public record ViewerLayout(List<Placed> inputs, List<Placed> outputs, List<Line>
             }
         }
 
-        int inCols = Math.max(1, Math.min(rules.inputColumns(), inputEntries.size()));
+        // a grid recipe's cells come first, as the grid itself (shaped) or three to a row (shapeless): one item each
+        List<Placed> cells = new ArrayList<>();
+        int gridCols = 0;
+        int gridRows = 0;
+        if (recipe.shape().isPresent()) {
+            var shape = recipe.shape().get();
+            boolean shaped = shape.width() > 0;
+            List<Optional<dev.affonso.foundryapparatus.core.model.StorageSlotSpec.ResourceRef>> refs = shaped ? shape.cells()
+                    : shape.ingredients().stream().map(Optional::of).toList();
+            gridCols = shaped ? shape.width() : Math.min(3, refs.size());
+            gridRows = shaped ? shape.height() : rows(refs.size(), 3);
+            for (int i = 0; i < refs.size(); i++) {
+                if (refs.get(i).isPresent()) {
+                    cells.add(new Placed(cell(refs.get(i).get(), shape.storage()), (i % Math.max(1, gridCols)) * SLOT,
+                            (i / Math.max(1, gridCols)) * SLOT, -1));
+                }
+            }
+        }
+        int inCols = Math.max(1, Math.max(gridCols, Math.min(rules.inputColumns(), inputEntries.size())));
         int outCols = Math.max(1, Math.min(rules.outputColumns(), outputSlots.size()));
-        int inRows = Math.max(1, rows(inputEntries.size(), rules.inputColumns()));
+        int inRows = Math.max(1, gridRows + rows(inputEntries.size(), rules.inputColumns()));
         int outRows = Math.max(1, rows(outputSlots.size(), rules.outputColumns()));
         var arrow = rules.arrow();
         Point inputsAt;
@@ -93,9 +118,12 @@ public record ViewerLayout(List<Placed> inputs, List<Placed> outputs, List<Line>
         arrowAt = rules.arrowAt().orElse(arrowAt);
 
         List<Placed> inputs = new ArrayList<>();
+        for (Placed c : cells) {
+            inputs.add(new Placed(c.entry(), inputsAt.x() + c.x(), inputsAt.y() + c.y(), -1));
+        }
         for (int i = 0; i < inputEntries.size(); i++) {
             inputs.add(new Placed(inputEntries.get(i), inputsAt.x() + (i % rules.inputColumns()) * SLOT,
-                    inputsAt.y() + (i / rules.inputColumns()) * SLOT, -1));
+                    inputsAt.y() + (gridRows + i / rules.inputColumns()) * SLOT, -1));
         }
         List<Placed> outputs = new ArrayList<>();
         for (int i = 0; i < outputSlots.size(); i++) {
