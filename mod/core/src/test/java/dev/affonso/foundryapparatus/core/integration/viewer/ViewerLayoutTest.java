@@ -82,6 +82,7 @@ class ViewerLayoutTest {
                 Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Set.of(), 0);
         ViewerLayout l = ViewerLayout.of(recipe(3, 2, false), oneColumn);
         assertEquals(List.of(0, 18, 36), l.inputs().stream().map(ViewerLayout.Placed::y).toList(), "one input per row");
+        assertEquals(List.of(0, 0, 0), l.inputs().stream().map(ViewerLayout.Placed::x).toList(), "all in the one column");
         assertEquals(18 + 4, l.arrowX());
         assertEquals(18 + 4 + 28, l.outputs().get(0).x());
         assertEquals(18, l.outputs().get(1).y());

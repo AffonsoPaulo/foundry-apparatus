@@ -92,7 +92,7 @@ final class MachineEmiRecipe implements EmiRecipe {
 
     @Override
     public int getDisplayWidth() {
-        return layout.width();
+        return dev.affonso.foundryapparatus.mod.client.integration.ViewerDrawing.width(layout, recipe);
     }
 
     @Override
@@ -124,9 +124,7 @@ final class MachineEmiRecipe implements EmiRecipe {
             widgets.addText(ViewerIngredients.line(line), layout.textX(), y, 0xFF404040, false);
             y += ViewerLayout.LINE;
         }
-        widgets.addText(Component.translatable("foundry_apparatus.viewer.duration",
-                java.math.BigDecimal.valueOf(recipe.durationTicks()).divide(java.math.BigDecimal.valueOf(20)).stripTrailingZeros().toPlainString()),
-                layout.textX(), y, 0xFF404040, false);
+        widgets.addText(dev.affonso.foundryapparatus.mod.client.integration.ViewerDrawing.duration(recipe), layout.textX(), y, 0xFF404040, false);
     }
 
     private void tooltips(SlotWidget slot, Placed p) {

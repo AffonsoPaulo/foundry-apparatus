@@ -49,7 +49,7 @@ final class MachineRecipeCategory implements IRecipeCategory<MachineRecipeView> 
         int h = 28;
         for (MachineRecipeView recipe : view.recipes()) {
             ViewerLayout layout = ViewerLayout.of(recipe, rules);
-            w = Math.max(w, layout.width());
+            w = Math.max(w, dev.affonso.foundryapparatus.mod.client.integration.ViewerDrawing.width(layout, recipe));
             h = Math.max(h, layout.height());
         }
         this.width = w;
@@ -144,9 +144,8 @@ final class MachineRecipeCategory implements IRecipeCategory<MachineRecipeView> 
             graphics.drawString(font, ViewerIngredients.line(line), layout.textX(), y, 0xFF404040, false);
             y += ViewerLayout.LINE;
         }
-        graphics.drawString(font, Component.translatable("foundry_apparatus.viewer.duration",
-                java.math.BigDecimal.valueOf(recipe.durationTicks()).divide(java.math.BigDecimal.valueOf(20)).stripTrailingZeros().toPlainString()),
-                layout.textX(), y, 0xFF404040, false);
+        graphics.drawString(font, dev.affonso.foundryapparatus.mod.client.integration.ViewerDrawing.duration(recipe), layout.textX(), y,
+                0xFF404040, false);
     }
 
     @Override

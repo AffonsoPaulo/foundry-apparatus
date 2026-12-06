@@ -96,8 +96,7 @@
   "recipe_viewer": {
     "input_columns": 1,
     "output_columns": 1,
-    "flow": "vertical",
-    "min_width": 90
+    "flow": "vertical"
   },
   "logic_refs": [
     "example:overheat_rules"

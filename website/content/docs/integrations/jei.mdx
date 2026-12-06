@@ -62,8 +62,12 @@ recipes your way; JEI and EMI both follow it. Every field is optional:
 | `min_width` | The narrowest the recipe is drawn. | `120` |
 
 A resource shown as text can't be looked up or clicked in JEI, and the "+" button doesn't mark it as missing. Keep
-`as_text` for things players don't need to search for. The layout is read at startup, like the machine's
-[display name](/docs/the-basics/machines), so changing it needs a restart.
+`as_text` for things players don't need to search for; it only takes `foundry_apparatus:item` and
+`foundry_apparatus:fluid`, since everything else is already text. The recipe gets wider when a text line needs it.
+
+The layout is read at startup, like the machine's [display name](/docs/the-basics/machines), so changing it needs a
+restart. It is purely visual: each player's game draws it from its own copy of the pack, and a server doesn't check
+that the copies agree.
 
 ## The "+" button
 

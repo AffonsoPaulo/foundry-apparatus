@@ -12,6 +12,26 @@ public final class ViewerDrawing {
     private ViewerDrawing() {
     }
 
+    /** The duration line, in seconds. */
+    public static net.minecraft.network.chat.Component duration(
+            dev.affonso.foundryapparatus.core.integration.viewer.RecipeViewerEntrySet.MachineRecipeView recipe) {
+        return net.minecraft.network.chat.Component.translatable("foundry_apparatus.viewer.duration",
+                java.math.BigDecimal.valueOf(recipe.durationTicks()).divide(java.math.BigDecimal.valueOf(20)).stripTrailingZeros().toPlainString());
+    }
+
+    /** The layout's width, widened so every text line fits: the layout itself can't measure text. */
+    public static int width(ViewerLayout layout, dev.affonso.foundryapparatus.core.integration.viewer.RecipeViewerEntrySet.MachineRecipeView recipe) {
+        var font = net.minecraft.client.Minecraft.getInstance().font;
+        int width = layout.width();
+        if (font == null) {
+            return width;
+        }
+        for (ViewerLayout.Line line : layout.lines()) {
+            width = Math.max(width, layout.textX() + font.width(ViewerIngredients.line(line)));
+        }
+        return Math.max(width, layout.textX() + font.width(duration(recipe)));
+    }
+
     /** The background texture, from the top-left corner, if the machine sets one. */
     public static void background(GuiGraphics graphics, ViewerLayout layout) {
         layout.rules().background().ifPresent(b -> graphics.blit(ResourceLocation.fromNamespaceAndPath(b.texture().namespace(),

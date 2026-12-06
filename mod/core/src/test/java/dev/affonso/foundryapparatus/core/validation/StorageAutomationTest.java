@@ -221,8 +221,15 @@ class StorageAutomationTest {
                 .definition().viewerLayout();
         assertFalse(hidden.arrow().shown());
         validator.machine(json(base.formatted(",\"recipe_viewer\":{\"input_columns\":0,\"flow\":\"diagonal\",\"inputs_at\":{\"x\":-1,\"y\":0},"
-                + "\"background\":{\"texture\":\"mypack:x\"},\"spin\":true}")), "machines/v.json");
-        assertTrue(codes().size() >= 4, "out of range, unknown flow, negative spot, missing background size, unknown field: " + codes());
+                + "\"background\":{\"texture\":\"mypack:x\"},\"spin\":true,\"as_text\":[\"foundry_apparatus:energy\"],"
+                + "\"arrow\":\"none\",\"arrow_at\":{\"x\":1,\"y\":1}}")), "machines/v.json");
+        List<String> all = new java.util.ArrayList<>();
+        ctx.out().diagnostics().forEach(d -> all.add(d.code() + " " + d.location().fieldPath()));
+        for (String expected : List.of("/recipe_viewer/input_columns", "/recipe_viewer/flow", "/recipe_viewer/inputs_at/x",
+                "/recipe_viewer/background/width", "/recipe_viewer/background/height", "/recipe_viewer/spin", "/recipe_viewer/as_text",
+                "/recipe_viewer/arrow_at")) {
+            assertTrue(all.stream().anyMatch(s -> s.endsWith(" " + expected)), "reported: " + expected + " in " + all);
+        }
     }
 
     @Test

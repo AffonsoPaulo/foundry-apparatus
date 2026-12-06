@@ -344,8 +344,18 @@ public final class ApparatusValidator {
                     : Optional.empty();
         });
         List<Identifier> asText = v.identifiers("as_text", false);
+        for (Identifier type : asText) {
+            if (!type.equals(dev.affonso.foundryapparatus.core.api.ResourceTypeDescriptor.ITEM)
+                    && !type.equals(dev.affonso.foundryapparatus.core.api.ResourceTypeDescriptor.FLUID)) {
+                v.domain("as_text", "'" + type + "'", "only items (foundry_apparatus:item) and fluids (foundry_apparatus:fluid) are ever "
+                        + "drawn as slots; every other type is already a text line, so listing it has no effect");
+            }
+        }
         if (asText.size() > dev.affonso.foundryapparatus.core.model.ViewerLayoutRules.MAX_AS_TEXT) {
             v.domain("as_text", asText.size() + " types", "at most " + dev.affonso.foundryapparatus.core.model.ViewerLayoutRules.MAX_AS_TEXT);
+        }
+        if (!arrow.shown() && v.has("arrow_at")) {
+            v.domain("arrow_at", "'arrow_at'", "the arrow is hidden ('arrow': \"none\"), so 'arrow_at' has no effect");
         }
         var rules = new dev.affonso.foundryapparatus.core.model.ViewerLayoutRules(inputColumns, outputColumns, flow, arrow, background,
                 point(v, "inputs_at"), point(v, "outputs_at"), point(v, "arrow_at"), point(v, "text_at"),
