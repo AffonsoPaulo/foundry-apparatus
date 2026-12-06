@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "id": "fatest:hud_press",
+  "display_name": "HUD Test Machine",
+  "carrier": {
+    "type": "single_block"
+  },
+  "storages": [
+    { "id": "water", "resource_type": "foundry_apparatus:fluid", "capacity": 4000, "direction": "in" },
+    { "id": "energy", "resource_type": "foundry_apparatus:energy", "capacity": 1000, "direction": "in" },
+    { "id": "experience", "resource_type": "foundry_apparatus:xp", "capacity": 100, "direction": "out" }
+  ],
+  "variables": [
+    { "name": "heat", "type": "number", "min": 0, "max": 1000, "default": 20, "unit": "C", "hud_visible": true },
+    { "name": "secret", "type": "number", "min": 0, "max": 10, "default": 3 }
+  ]
+}

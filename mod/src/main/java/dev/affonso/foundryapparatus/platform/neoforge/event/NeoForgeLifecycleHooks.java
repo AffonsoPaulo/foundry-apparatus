@@ -61,6 +61,9 @@ public final class NeoForgeLifecycleHooks {
                 e -> dev.affonso.foundryapparatus.mod.menu.RuntimeMenu.forgetTriggers(e.getEntity().getUUID()));
         NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent.class,
                 e -> dev.affonso.foundryapparatus.mod.network.RecipeTransferHandler.forget(e.getEntity().getUUID()));
+        NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent.class,
+                e -> dev.affonso.foundryapparatus.mod.machine.HudInspections.forget(e.getEntity().getUUID()));
+        NeoForge.EVENT_BUS.addListener(ServerStoppedEvent.class, e -> dev.affonso.foundryapparatus.mod.machine.HudInspections.clear());
         NeoForge.EVENT_BUS.addListener(ServerStoppedEvent.class, e -> RuntimeSnapshotHolder.onServerStopped());
         NeoForge.EVENT_BUS.addListener(ServerStoppedEvent.class, e -> dev.affonso.foundryapparatus.mod.logic.LogicServer.stop());
         modEventBus.addListener(net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent.class, e -> {

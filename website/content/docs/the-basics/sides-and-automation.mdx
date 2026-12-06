@@ -245,6 +245,10 @@ Experience storages also get their own tab in the [side configuration](#letting-
 
 [Jade](https://www.curseforge.com/minecraft/mc-mods/jade) and [The One Probe](https://www.curseforge.com/minecraft/mc-mods/the-one-probe) show what is inside a machine when you look at it: items, fluids, energy and experience (shown as its fluid). Nothing to configure.
 
+With Jade, a machine also shows what it is doing (running and how far along, idle, or why it stopped), its
+experience and addon storages, and the [variables](/docs/the-basics/machine-logic) you mark `hud_visible`. The
+[Jade page](/docs/integrations/jade) has the details.
+
 With The One Probe's default settings, items and tanks only show while you hold the probe and sneak; energy always shows. That is The One Probe's own setting (`needsProbe` in `config/theoneprobe-common.toml`), not something Foundry Apparatus controls.
 
 Below the name, Jade shows which mod a block comes from. Your machines use your pack's namespace (`mypack:...`), which is not a mod, so they are credited to **Foundry Apparatus**, or to **My Pack · Foundry Apparatus** once you [name your pack](/docs/getting-started/the-pack-folder#naming-your-pack-packjson) in `pack.json`.

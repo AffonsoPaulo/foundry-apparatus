@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "id": "fatest:hud_press",
+  "type": "foundry_apparatus:machine_recipe",
+  "machines": ["fatest:hud_press"],
+  "duration": 20,
+  "inputs": [{ "type": "foundry_apparatus:energy", "amount": 10, "consumption": "per_tick" }],
+  "outputs": [{ "type": "foundry_apparatus:xp", "amount": 1 }]
+}

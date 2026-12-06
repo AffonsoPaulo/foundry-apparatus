@@ -313,5 +313,8 @@
   "foundry_apparatus.viewer.transfer.other_machine": "This recipe belongs to another machine",
   "foundry_apparatus.viewer.uses": "Uses %s",
   "foundry_apparatus.viewer.produces": "Produces %s",
-  "foundry_apparatus.viewer.rate_and_total": "%s/tick (%s)"
+  "foundry_apparatus.viewer.rate_and_total": "%s/tick (%s)",
+  "foundry_apparatus.hud.state_progress": "%s: %s%%",
+  "foundry_apparatus.hud.storage": "%s: %s",
+  "foundry_apparatus.hud.variable": "%s: %s"
 }

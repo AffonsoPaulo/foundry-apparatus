@@ -1100,7 +1100,7 @@ public final class RuntimeMenu extends AbstractContainerMenu {
         return list;
     }
 
-    static MenuState.Variable variable(dev.affonso.foundryapparatus.core.model.VariableDefinition def, Object saved) {
+    public static MenuState.Variable variable(dev.affonso.foundryapparatus.core.model.VariableDefinition def, Object saved) {
         return switch (def) {
             case dev.affonso.foundryapparatus.core.model.VariableDefinition.NumberVariable n -> {
                 double value = saved instanceof Number number && Double.isFinite(number.doubleValue())
