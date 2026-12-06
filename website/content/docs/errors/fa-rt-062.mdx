@@ -11,7 +11,7 @@ since: "0.1.0"
 A machine's [`visual.particles`](/docs/the-basics/machines#moving-parts-particles-and-sounds) or one of its [`visual.transitions`](/docs/the-basics/machines#effects-when-the-state-changes) names a particle that can't be shown there. The message says which particle and why:
 
 - **is not a particle the game knows:** the id is misspelled, or it belongs to a mod that isn't installed.
-- **needs extra data:** some particles need more than an id to appear, such as the colour of `minecraft:dust` or the block of `minecraft:block`. Machine particles only take an id, so these can't be used.
+- **needs extra data:** some particles need more than an id to appear, such as the block of `minecraft:block` or the item of `minecraft:item`. Machine particles can't give them that, so these can't be used. `minecraft:dust` is the exception: it takes a `color` and a `scale`.
 
 The machine still loads and works. Only that particle is skipped; the machine's other particles still play, and a state change with a `sound` next to the skipped particle still plays its sound.
 
@@ -30,7 +30,7 @@ The machine still loads and works. Only that particle is skipped; the machine's 
   "visual": {
     "particles": [
       { "particle": "minecraft:smoke" },
-      { "particle": "minecraft:dust" },
+      { "particle": "minecraft:block" },
       { "particle": "minecraft:no_such_particle" }
     ]
   }
@@ -40,7 +40,7 @@ The machine still loads and works. Only that particle is skipped; the machine's 
 The game log, when it starts:
 
 ```text
-machines/particle_press.json:11:21 /visual/particles/1/particle [FA-RT-062] Particle 'minecraft:dust' needs extra data (such as a colour or a block); it is not shown.
+machines/particle_press.json:11:21 /visual/particles/1/particle [FA-RT-062] Particle 'minecraft:block' needs extra data (such as a block or an item); it is not shown.
 machines/particle_press.json:12:21 /visual/particles/2/particle [FA-RT-062] Particle 'minecraft:no_such_particle' is not a particle the game knows; it is not shown.
 ```
 
@@ -49,12 +49,12 @@ machines/particle_press.json:12:21 /visual/particles/2/particle [FA-RT-062] Part
 ```json
 "particles": [
   { "particle": "minecraft:smoke" },
-  { "particle": "minecraft:flame" }
+  { "particle": "minecraft:dust", "color": "#33CCFF" }
 ]
 ```
 
 ## How to fix
 
 1. Check the spelling of the id, or install the mod that adds the particle.
-2. Pick a particle that needs nothing else, such as `minecraft:smoke`, `minecraft:flame`, `minecraft:bubble` or `minecraft:end_rod`.
+2. Pick a particle that needs nothing else, such as `minecraft:smoke`, `minecraft:flame`, `minecraft:bubble` or `minecraft:end_rod`, or use `minecraft:dust` with a `color` (`#RRGGBB`) and, if you like, a `scale`.
 3. Restart the game: particles are read when the game starts.

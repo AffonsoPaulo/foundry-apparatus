@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "id": "fatest:parts_pocket",
+  "display_name": "Parts Pocket Test Item",
+  "gui": "fatest:pocket_panel",
+  "carrier": {
+    "type": "item",
+    "operation_modes": [
+      "in_inventory"
+    ]
+  },
+  "visual": {
+    "model": "minecraft:item/iron_ingot",
+    "animated_parts": [
+      {
+        "id": "spin",
+        "model": "minecraft:block/end_rod",
+        "pivot": [
+          8,
+          8,
+          8
+        ],
+        "animations": [
+          {
+            "kind": "rotate",
+            "axis": "y",
+            "speed": 9,
+            "drive": {
+              "type": "state",
+              "states": [
+                "running"
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "storages": [
+    {
+      "id": "input",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "in"
+    },
+    {
+      "id": "output",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "out"
+    }
+  ],
+  "variables": [
+    {
+      "name": "charge",
+      "type": "number",
+      "min": 0,
+      "max": 10,
+      "default": 0
+    },
+    {
+      "name": "armed",
+      "type": "boolean",
+      "default": false
+    }
+  ]
+}

@@ -212,7 +212,8 @@ public final class ItemMachine implements MachineCore.Owner {
      * while the machine works; nothing for machines without a running, paused or errored look.
      */
     void showStatus(ApparatusOperationalState state) {
-        boolean looks = core.instance().map(i -> i.definition().visual().states().keySet().stream()
+        boolean looks = core.instance().map(i -> !i.definition().visual().animatedParts().isEmpty()
+                || i.definition().visual().states().keySet().stream()
                 .anyMatch(s -> s.equals("running") || s.equals("paused") || s.equals("errored"))).orElse(false);
         int wanted = !looks ? 0 : switch (state) {
             case RUNNING -> 1;

@@ -1326,7 +1326,7 @@
       "severity": "WARNING",
       "category": "runtime",
       "message": "Particle '{particle}' {detail}; it is not shown.",
-      "suggestion": "Use a simple particle the game knows, such as minecraft:smoke or minecraft:flame; particles that need extra data (dust colours, block or item particles) cannot be used here.",
+      "suggestion": "Use a simple particle the game knows, such as minecraft:smoke or minecraft:flame; for coloured dust, use minecraft:dust with 'color' and 'scale'; block and item particles cannot be used here.",
       "docs_slug": "fa-rt-062",
       "since": "0.1.0",
       "scope": "mod"

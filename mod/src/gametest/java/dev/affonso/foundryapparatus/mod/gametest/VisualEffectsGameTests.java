@@ -172,6 +172,8 @@ public final class VisualEffectsGameTests {
             List<ApparatusEffectPayload.Effect> sent = effects(recording.sent());
             helper.assertTrue(sent.stream().anyMatch(e -> e.id().equals("minecraft:block.beacon.deactivate") && e.volume() == 0.5f),
                     "coming apart sends its sound at its volume: " + sent);
+            helper.assertTrue(sent.stream().anyMatch(e -> e.kind() == ApparatusEffectPayload.Kind.PARTICLES && e.id().equals("minecraft:dust")
+                    && e.color() == 0x33CCFF && e.scale() == 2f && e.count() == 4), "and its burst of blue dust (T023b): " + sent);
             recording.stop();
         });
     }

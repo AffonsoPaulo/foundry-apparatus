@@ -13,7 +13,8 @@
       { "particle": "minecraft:dust", "color": "#33CCFF" }
     ],
     "transitions": [
-      { "to": "running", "particle": "minecraft:dust" }
+      { "to": "running", "particle": "minecraft:block" },
+      { "to": "paused", "particle": "minecraft:dust", "color": "#FF8800" }
     ]
   }
 }

@@ -1403,7 +1403,7 @@
                 "maximum": 2
               },
               "particle": {
-                "description": "A simple particle to burst once, such as 'minecraft:poof'.",
+                "description": "A particle to burst once, such as 'minecraft:poof': a simple particle, or 'minecraft:dust' with 'color' and 'scale'.",
                 "$ref": "#/$defs/identifier"
               },
               "count": {
@@ -1439,6 +1439,17 @@
                 "type": "number",
                 "minimum": 0,
                 "maximum": 10
+              },
+              "color": {
+                "description": "The colour of 'minecraft:dust' particles, as #RRGGBB (default red). Only on 'minecraft:dust'.",
+                "type": "string",
+                "pattern": "^#[0-9a-fA-F]{6}$"
+              },
+              "scale": {
+                "description": "The size of 'minecraft:dust' particles (default 1, like redstone dust). Only on 'minecraft:dust'.",
+                "type": "number",
+                "minimum": 0.01,
+                "maximum": 4
               }
             },
             "additionalProperties": false
