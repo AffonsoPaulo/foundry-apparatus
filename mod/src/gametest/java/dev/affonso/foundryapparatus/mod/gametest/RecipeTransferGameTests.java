@@ -144,6 +144,27 @@ public final class RecipeTransferGameTests {
         helper.succeed();
     }
 
+    /** An ingredient that is also an upgrade goes into an input slot, never into the upgrade slot. */
+    @GameTest(template = "empty_3x3x3")
+    public static void upgradeSlotsAreNeverFilled(GameTestHelper helper) {
+        Setup s = open(helper);
+        Item upgrade = BuiltInRegistries.ITEM.get(ResourceLocation.parse("fatest:bonus_upgrade"));
+        give(s, upgrade, 3);
+        helper.assertTrue(send(s, "fatest:transfer_upgrade_item", false) == Outcome.MOVED, "moved");
+        long installed = s.entity().instance().orElseThrow().storage(dev.affonso.foundryapparatus.core.runtime.ApparatusInstance.UPGRADES)
+                .map(st -> {
+                    ItemResourceStorage items = (ItemResourceStorage) st;
+                    long n = 0;
+                    for (int i = 0; i < items.slotCount(); i++) {
+                        n += items.slot(i).map(v -> v.count()).orElse(0L);
+                    }
+                    return n;
+                }).orElse(0L);
+        helper.assertTrue(installed == 0, "the upgrade slot stays empty: " + installed);
+        helper.assertTrue(inStorage(s, "ore") == 1 && inInventory(s, upgrade) == 2, "it went into an input slot: " + inStorage(s, "ore"));
+        helper.succeed();
+    }
+
     /** Two transfers in the same tick: the second is refused by the rate limit. */
     @GameTest(template = "empty_3x3x3")
     public static void transfersAreRateLimited(GameTestHelper helper) {

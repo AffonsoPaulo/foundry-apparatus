@@ -17,7 +17,8 @@ the ones JEI shows.
 - **Items and fluids as ingredients.** Inputs sit on the left, outputs on the right. A tag shows every item or fluid
   in it, one after the other.
 - **Everything else as text** under the slots: energy, experience and any type an addon adds (Mekanism chemicals, Ars
-  Nouveau Source). A per-tick input shows its total for the whole recipe.
+  Nouveau Source). Each line says whether the recipe uses or produces it; a per-tick input shows its rate and its
+  total for the whole recipe, such as `Uses 20 FE/tick (1,600 FE)`.
 - **Tooltips** tell what the slot alone can't: the exact amount when it is larger than a stack, the chance of an
   output, a per-tick rate, an input that is kept or only loses durability, and which outputs come from the same
   group.
@@ -54,3 +55,5 @@ On a busy server, each player can use the button once every
 
 JEI reads the recipes the server sends when you join, and again after every `/reload`. A client never reads your
 pack's recipe files, so players always see the server's recipes, even when their own copy of the pack differs.
+
+Using [EMI](/docs/integrations/emi) instead? It shows the same categories, with the same rules.

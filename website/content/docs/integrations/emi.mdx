@@ -1,0 +1,34 @@
+---
+title: EMI
+description: Your machines' recipes show up in EMI, with the machine as workstation and a "+" button that fills the machine for you.
+since: 0.1.0
+---
+
+With [EMI](https://www.curseforge.com/minecraft/mc-mods/emi) installed, every machine of your pack gets its own recipe
+category, exactly like in [JEI](/docs/integrations/jei): same layout, same tooltips, same rules for the "+" button.
+Nothing needs to be written.
+
+## What players see
+
+- **One category per machine**, named after the machine, with the machine's item as its **workstation**. Multiblocks
+  without a controller have no item, so their category has no workstation.
+- **Items and fluids as ingredients**, inputs on the left and outputs on the right; a tag cycles through everything in
+  it. Chances show on the output itself.
+- **Everything else as text** under the slots (energy, experience, addon types), each saying whether the recipe uses
+  or produces it, with the per-tick rate where there is one; then the duration in seconds. The arrow fills over the
+  recipe's duration.
+- **Tooltips** for per-tick rates, inputs that are kept or only lose durability, and outputs that come from the same
+  group.
+
+## The "+" button
+
+With a machine's screen open, "+" moves the recipe's items from your inventory into the machine, and Shift moves as
+many crafts as you have items and room for, up to 64. The server applies the same rules as clicking the items in
+yourself, and the button explains itself when it can't help: missing items, a recipe of another machine, a
+[grid recipe](/docs/the-basics/recipes), an [item machine](/docs/the-basics/item-machines), or a screen without
+your inventory. The [JEI page](/docs/integrations/jei#the--button) lists these rules in full.
+
+## With JEI and EMI together
+
+EMI can also show JEI's categories. It skips them for any mod that has its own EMI integration, as Foundry Apparatus
+does, so each recipe appears once.

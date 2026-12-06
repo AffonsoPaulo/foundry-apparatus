@@ -7,6 +7,8 @@ before 1.0.0, any release may change the pack format without a migration.
 
 ### Added
 
+- **EMI.** The same machine categories in EMI, with the machine's item as workstation, a filling arrow over the
+  recipe's duration, and the same "+" button and rules as JEI. EMI skips JEI's copies of these categories.
 - **JEI.** Every machine gets a recipe category in Just Enough Items, with its item as catalyst, items and fluids as
   ingredients, other resources as text, and tooltips for chances, per-tick rates and kept inputs. The "+" button moves
   a recipe's items from the player's inventory into the open machine; the server checks the move with the same rules

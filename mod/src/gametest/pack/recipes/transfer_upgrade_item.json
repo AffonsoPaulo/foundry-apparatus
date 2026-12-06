@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "id": "fatest:transfer_upgrade_item",
+  "type": "foundry_apparatus:machine_recipe",
+  "machines": [
+    "fatest:transfer_press"
+  ],
+  "duration": 20,
+  "inputs": [
+    {
+      "type": "foundry_apparatus:item",
+      "id": "fatest:bonus_upgrade",
+      "amount": 1
+    }
+  ],
+  "outputs": [
+    {
+      "type": "foundry_apparatus:item",
+      "id": "minecraft:stone",
+      "amount": 1
+    }
+  ]
+}
