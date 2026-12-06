@@ -67,6 +67,7 @@ public final class NeoForgeWorldEventHooks {
             } else if (e.getLevel() != null && e.getLevel().isClientSide()) {
                 StructureCells.forgetChunk(e.getChunk().getPos().toLong()); // the client forgets what it knew about it
                 dev.affonso.foundryapparatus.mod.multiblock.MultiblockCells.forgetChunk(e.getChunk().getPos().toLong());
+                dev.affonso.foundryapparatus.mod.multiblock.StructureOverlayCells.forgetChunk(e.getChunk().getPos().toLong());
             }
         });
         NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.level.ChunkWatchEvent.Sent.class,
@@ -113,6 +114,7 @@ public final class NeoForgeWorldEventHooks {
             } else if (e.getLevel().isClientSide()) {
                 StructureCells.clear();
                 dev.affonso.foundryapparatus.mod.multiblock.MultiblockCells.clear();
+                dev.affonso.foundryapparatus.mod.multiblock.StructureOverlayCells.clear();
             }
         });
         NeoForge.EVENT_BUS.addListener(ServerStoppedEvent.class, e -> MultiblockWorlds.clear());

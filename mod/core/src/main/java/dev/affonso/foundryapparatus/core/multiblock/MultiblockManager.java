@@ -129,6 +129,29 @@ public final class MultiblockManager {
         return out.stream().mapToLong(Long::longValue).toArray();
     }
 
+    /** The overlay cells (FR-049) of every formed structure that lie in this chunk, by position. */
+    public List<StructureOverlays.Cell> overlayCellsIn(long chunk) {
+        Set<Long> anchors = byChunk.get(chunk);
+        if (anchors == null) {
+            return List.of();
+        }
+        java.util.TreeMap<Long, StructureOverlays.Cell> out = new java.util.TreeMap<>();
+        for (long anchor : anchors) {
+            MultiblockAssembly assembly = formed.get(anchor);
+            if (assembly == null) {
+                continue;
+            }
+            definitions.apply(assembly.machineId()).filter(StructureOverlays::declares).ifPresent(carrier -> {
+                for (StructureOverlays.Cell cell : StructureOverlays.cells(carrier, assembly.anchor(), assembly.transform())) {
+                    if (BlockPosKey.chunkOf(cell.pos()) == chunk) {
+                        out.putIfAbsent(cell.pos(), cell); // a shared wall: the first structure's overlay
+                    }
+                }
+            });
+        }
+        return List.copyOf(out.values());
+    }
+
     public BlockOwnershipIndex index() {
         return index;
     }

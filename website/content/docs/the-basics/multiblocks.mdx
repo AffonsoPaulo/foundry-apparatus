@@ -252,10 +252,62 @@ The block then has a `formed` property and one property per side (`north`, `sout
 
 A few things to know:
 
-- Only blocks of your pack can change. Vanilla blocks and blocks of other mods in a structure always stay as they are.
+- Only blocks of your pack can change. Vanilla blocks and blocks of other mods in a structure always stay as they are;
+  draw an [overlay](#overlays-on-any-block) over them instead.
 - The switch happens once when the structure forms or comes apart, never every tick, and it does not make the structure check itself again.
 - A block keeps its formed look while any structure that uses it is formed, and switches back even if part of the structure was in an unloaded area when it came apart.
 - Changing `formed_properties` or the states needs a restart, because it changes the block itself.
+
+### Overlays on any block
+
+Stone bricks can't get a formed model, because they aren't your blocks. What you can do is draw something over them
+while the structure is formed, such as glowing runes. Add `overlay` to a symbol of the key. A texture id covers every
+face:
+
+```json
+"key": {
+    "S": {
+        "block": "minecraft:stone_bricks",
+        "overlay": "mypack:block/rune"
+    }
+}
+```
+
+The texture is `assets/mypack/textures/block/rune.png`; it must sit under `textures/block/`, where block textures go. Leave the parts you don't want to cover transparent. For
+more control, use an object:
+
+```json
+"S": {
+    "block": "minecraft:stone_bricks",
+    "overlay": {
+        "texture": "mypack:block/rune",
+        "faces": ["up", "front"],
+        "emissive": true
+    }
+}
+```
+
+| Field | What it does | Default |
+| --- | --- | --- |
+| `texture` | A block texture drawn on the faces. | |
+| `model` | A block model drawn over the whole block, turned with the structure. Use `texture` or `model`. | |
+| `faces` | The faces the texture covers: `front`, `back`, `left`, `right`, `up`, `down`. The front is the side the pattern's top row faces, as it was built. | all six |
+| `emissive` | `true` glows in the dark. `false` is lit like the block under it. | `true` |
+
+A few things to know:
+
+- **Nothing about the block changes.** The overlay exists only on players' screens: the server never places, swaps or
+  remembers anything for it, and other mods still see stone bricks.
+- **It follows the structure.** The overlay appears when the structure forms and disappears as soon as it comes apart
+  or its chunk unloads.
+- **It is drawn within your render distance only**, and a structure has at most 4096 blocks, so a large structure
+  never draws more than that.
+- **Model overlays are read at startup**, like other models, so a new `model` needs a restart. A new `texture` needs a
+  resource reload (F3+T).
+- Shader packs: the overlay is drawn with the same pass as the build guide, so whatever the build guide looks like with
+  your shaders, the overlay looks the same.
+
+The example pack's Ritual Altar draws a rune on top of each stone brick.
 
 ## Breaking, pistons and chunks
 

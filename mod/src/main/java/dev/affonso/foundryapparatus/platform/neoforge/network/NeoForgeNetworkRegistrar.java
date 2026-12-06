@@ -74,6 +74,9 @@ public final class NeoForgeNetworkRegistrar {
         registrar.playToClient(dev.affonso.foundryapparatus.mod.machine.StructureCells.Payload.TYPE,
                 dev.affonso.foundryapparatus.mod.machine.StructureCells.Payload.CODEC,
                 (payload, context) -> dev.affonso.foundryapparatus.mod.machine.StructureCells.accept(payload));
+        registrar.playToClient(dev.affonso.foundryapparatus.mod.multiblock.StructureOverlayCells.Payload.TYPE,
+                dev.affonso.foundryapparatus.mod.multiblock.StructureOverlayCells.Payload.CODEC,
+                (payload, context) -> dev.affonso.foundryapparatus.mod.multiblock.StructureOverlayCells.accept(payload));
         registrar.playToClient(dev.affonso.foundryapparatus.mod.multiblock.MultiblockCells.Payload.TYPE,
                 dev.affonso.foundryapparatus.mod.multiblock.MultiblockCells.Payload.CODEC,
                 (payload, context) -> dev.affonso.foundryapparatus.mod.multiblock.MultiblockCells.accept(payload));

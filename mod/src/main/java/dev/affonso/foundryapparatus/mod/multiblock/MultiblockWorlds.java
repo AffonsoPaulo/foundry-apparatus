@@ -100,8 +100,10 @@ public final class MultiblockWorlds {
     /** The formed-structure blocks of one chunk, to every player who has that chunk. */
     private static void sendCells(ServerLevel level, long chunk) {
         MultiblockCells.Payload payload = new MultiblockCells.Payload(chunk, of(level).formedPositionsIn(chunk));
+        StructureOverlayCells.Payload overlays = StructureOverlayCells.payload(of(level), chunk); // FR-049; empty clears
         for (net.minecraft.server.level.ServerPlayer player : level.getChunkSource().chunkMap.getPlayers(new net.minecraft.world.level.ChunkPos(chunk), false)) {
             dev.affonso.foundryapparatus.platform.PlatformServices.get().sendToPlayer(player, payload);
+            dev.affonso.foundryapparatus.platform.PlatformServices.get().sendToPlayer(player, overlays);
         }
     }
 
@@ -111,6 +113,10 @@ public final class MultiblockWorlds {
             long[] cells = manager.formedPositionsIn(chunk.toLong());
             if (cells.length > 0) {
                 dev.affonso.foundryapparatus.platform.PlatformServices.get().sendToPlayer(player, new MultiblockCells.Payload(chunk.toLong(), cells));
+                StructureOverlayCells.Payload overlays = StructureOverlayCells.payload(manager, chunk.toLong());
+                if (!overlays.cells().isEmpty()) {
+                    dev.affonso.foundryapparatus.platform.PlatformServices.get().sendToPlayer(player, overlays);
+                }
             }
         });
     }

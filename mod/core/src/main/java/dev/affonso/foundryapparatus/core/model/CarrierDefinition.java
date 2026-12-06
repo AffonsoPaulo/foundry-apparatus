@@ -71,11 +71,35 @@ public sealed interface CarrierDefinition
      * @param interact whether using a block of this symbol opens the machine's screen (controllerless mode; when no
      *     symbol sets it, every block of the structure does)
      * @param span location of the key entry
+     * @param overlay what is drawn over this symbol's blocks while the structure is formed (FR-049), if anything
      */
     record PatternKeyEntry(Optional<Identifier> block, Optional<Identifier> tag, Map<String, String> properties,
-            boolean controller, boolean interact, dev.affonso.foundryapparatus.core.json.SourceSpan span) {
+            boolean controller, boolean interact, dev.affonso.foundryapparatus.core.json.SourceSpan span, Optional<Overlay> overlay) {
         public PatternKeyEntry {
             properties = Collections.unmodifiableMap(new TreeMap<>(properties));
+        }
+
+        public PatternKeyEntry(Optional<Identifier> block, Optional<Identifier> tag, Map<String, String> properties,
+                boolean controller, boolean interact, dev.affonso.foundryapparatus.core.json.SourceSpan span) {
+            this(block, tag, properties, controller, interact, span, Optional.empty());
+        }
+    }
+
+    /**
+     * A layer drawn over the blocks of one pattern symbol while the structure is formed, only on clients (FR-049). The
+     * blocks themselves never change.
+     *
+     * @param texture a block texture drawn on the {@code faces} (easy mode), or empty
+     * @param model a block model drawn over the block, turned with the structure (advanced mode), or empty
+     * @param faces the faces the texture covers, relative to the structure's front: {@code front}, {@code back},
+     *     {@code left}, {@code right}, {@code up}, {@code down}; all six when not given
+     * @param emissive whether it is drawn at full brightness (glowing runes) or lit like the block under it
+     */
+    record Overlay(Optional<Identifier> texture, Optional<Identifier> model, java.util.Set<String> faces, boolean emissive) {
+        public static final java.util.Set<String> ALL_FACES = java.util.Set.of("front", "back", "left", "right", "up", "down");
+
+        public Overlay {
+            faces = java.util.Set.copyOf(faces);
         }
     }
 

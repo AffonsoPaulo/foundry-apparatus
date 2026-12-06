@@ -15,10 +15,18 @@
     },
     "key": {
       "C": {
-        "block": "minecraft:copper_block"
+        "block": "minecraft:copper_block",
+        "overlay": {
+          "texture": "minecraft:block/glowstone",
+          "faces": ["front", "up"]
+        }
       },
       "L": {
-        "block": "minecraft:lodestone"
+        "block": "minecraft:lodestone",
+        "overlay": {
+          "model": "minecraft:block/glass",
+          "emissive": false
+        }
       }
     },
     "allowed_rotations": [

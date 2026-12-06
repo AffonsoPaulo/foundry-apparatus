@@ -17,7 +17,11 @@
     },
     "key": {
       "S": {
-        "block": "minecraft:stone_bricks"
+        "block": "minecraft:stone_bricks",
+        "overlay": {
+          "texture": "example:block/altar_rune",
+          "faces": ["up"]
+        }
       },
       "A": {
         "block": "minecraft:lodestone",

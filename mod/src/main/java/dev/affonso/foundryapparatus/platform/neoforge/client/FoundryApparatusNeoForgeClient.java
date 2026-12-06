@@ -60,6 +60,14 @@ public final class FoundryApparatusNeoForgeClient {
         modEventBus.addListener(ModelEvent.RegisterAdditional.class, event -> dev.affonso.foundryapparatus.mod.registry.RuntimeSnapshotHolder.startup()
                 .ifPresent(snapshot -> snapshot.startupModels().machines().values().forEach(machine -> machine.visual().animatedParts()
                         .forEach(part -> event.register(dev.affonso.foundryapparatus.platform.neoforge.client.visual.ApparatusPartRenderer.partModel(part.model()))))));
+        // Overlay models of structure patterns (FR-049): extra models, like animated parts
+        modEventBus.addListener(ModelEvent.RegisterAdditional.class, event -> dev.affonso.foundryapparatus.mod.registry.RuntimeSnapshotHolder.startup()
+                .ifPresent(snapshot -> snapshot.startupModels().machines().values().forEach(machine -> {
+                    if (machine.carrier() instanceof dev.affonso.foundryapparatus.core.model.CarrierDefinition.MultiblockCarrier multiblock) {
+                        multiblock.pattern().key().values().forEach(entry -> entry.overlay().flatMap(o -> o.model()).ifPresent(model ->
+                                event.register(dev.affonso.foundryapparatus.mod.client.multiblock.StructureOverlayRenderer.model(model.toString()))));
+                    }
+                })));
         modEventBus.addListener(net.neoforged.neoforge.client.event.EntityRenderersEvent.RegisterRenderers.class, event -> {
             event.registerBlockEntityRenderer(dev.affonso.foundryapparatus.mod.block.ApparatusBlockEntities.single(),
                     dev.affonso.foundryapparatus.platform.neoforge.client.visual.ApparatusPartRenderer::new);
@@ -94,6 +102,9 @@ public final class FoundryApparatusNeoForgeClient {
                         event.getCamera().getPosition());
                 buffers.endBatch(net.minecraft.client.renderer.RenderType.lines());
                 dev.affonso.foundryapparatus.mod.client.multiblock.BuildHologram.render(event.getPoseStack(), buffers,
+                        event.getCamera().getPosition());
+                // FR-049: overlays of formed structures, through the same pass as the hologram
+                dev.affonso.foundryapparatus.mod.client.multiblock.StructureOverlayRenderer.render(event.getPoseStack(), buffers,
                         event.getCamera().getPosition());
             }
         });

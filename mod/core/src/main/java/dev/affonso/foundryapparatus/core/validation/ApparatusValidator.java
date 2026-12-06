@@ -1101,8 +1101,9 @@ public final class ApparatusValidator {
             return null;
         }
         Set<RotationMode> effective = rotations.isEmpty() ? EnumSet.of(RotationMode.HORIZONTAL) : rotations;
-        return new MultiblockCarrier(mode.get(), controllerProperties, pattern.get(), effective, mirror, tool, wallSharing,
+        MultiblockCarrier built = new MultiblockCarrier(mode.get(), controllerProperties, pattern.get(), effective, mirror, tool, wallSharing,
                 playerConfig, MultiblockCarrier.computeVariants(pattern.get(), effective, mirror), facing);
+        return built;
     }
 
     private Map<Character, PatternKeyEntry> patternKey(ObjectReader r, Optional<FormationMode> mode) {
@@ -1120,7 +1121,7 @@ public final class ApparatusValidator {
                 ctx.out().report(DiagnosticCodes.FA_SCH_002, m.value().span(), Map.of("field", m.name(), "expected", "object"));
                 continue;
             }
-            ObjectReader e = r.child(entryObject).allow("block", "tag", "properties", "controller", "interact");
+            ObjectReader e = r.child(entryObject).allow("block", "tag", "properties", "controller", "interact", "overlay");
             Optional<Identifier> block = e.identifier("block", false);
             Optional<Identifier> tag = e.identifier("tag", false);
             Map<String, String> properties = new java.util.TreeMap<>();
@@ -1135,6 +1136,7 @@ public final class ApparatusValidator {
             });
             boolean controller = e.bool("controller", false);
             boolean interact = e.bool("interact", false);
+            Optional<CarrierDefinition.Overlay> overlay = overlay(e);
             e.finish();
             SourceSpan span = m.value().span();
             if (block.isPresent() && tag.isPresent()) {
@@ -1158,9 +1160,49 @@ public final class ApparatusValidator {
                         + "(a controller multiblock opens its screen from the controller)");
                 continue;
             }
-            key.put(m.name().charAt(0), new PatternKeyEntry(block, tag, properties, controller, interact, span));
+            key.put(m.name().charAt(0), new PatternKeyEntry(block, tag, properties, controller, interact, span, overlay));
         }
         return key;
+    }
+
+    /**
+     * A key symbol's {@code overlay} (FR-049): a texture id for every face, or an object with {@code texture} (and the
+     * {@code faces} it covers) or {@code model}, and {@code emissive}.
+     */
+    private Optional<CarrierDefinition.Overlay> overlay(ObjectReader e) {
+        Optional<JsonValue> raw = e.raw("overlay");
+        if (raw.isEmpty()) {
+            return Optional.empty();
+        }
+        if (raw.get() instanceof JsonString) {
+            return e.identifier("overlay", false).map(t -> new CarrierDefinition.Overlay(Optional.of(t), Optional.empty(),
+                    CarrierDefinition.Overlay.ALL_FACES, true));
+        }
+        Optional<JsonObject> object = e.object("overlay", false);
+        if (object.isEmpty()) {
+            return Optional.empty();
+        }
+        ObjectReader o = e.child(object.get()).allow("texture", "model", "faces", "emissive");
+        Optional<Identifier> texture = o.identifier("texture", false);
+        Optional<Identifier> model = o.identifier("model", false);
+        List<String> faces = o.strings("faces", false);
+        boolean emissive = o.bool("emissive", true);
+        o.finish();
+        if (texture.isPresent() == model.isPresent()) {
+            o.domain("texture", "'overlay'", "give exactly one of 'texture' (drawn on the faces) or 'model' (drawn over the block)");
+            return Optional.empty();
+        }
+        for (String face : faces) {
+            if (!CarrierDefinition.Overlay.ALL_FACES.contains(face)) {
+                o.domain("faces", "'" + face + "'", "faces are front, back, left, right, up and down, relative to the structure's front");
+                return Optional.empty();
+            }
+        }
+        if (model.isPresent() && !faces.isEmpty()) {
+            o.domain("faces", "'faces'", "a model is drawn whole: 'faces' only applies to a 'texture'");
+        }
+        return Optional.of(new CarrierDefinition.Overlay(texture, model,
+                faces.isEmpty() ? CarrierDefinition.Overlay.ALL_FACES : new java.util.LinkedHashSet<>(faces), emissive));
     }
 
     private Optional<StructurePattern> pattern(ObjectReader r, Map<Character, PatternKeyEntry> key, Optional<FormationMode> mode) {
