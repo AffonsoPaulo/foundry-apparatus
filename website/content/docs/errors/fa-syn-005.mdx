@@ -6,8 +6,63 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-SYN-005" />
 
+## Why this happened
+
+The file has lists or objects nested inside each other more than 64 levels deep. No hand-written definition goes that deep: it is a safety limit against files built to slow down or crash the reader. When you see it, the file was usually produced by a script or a tool that went wrong, or brackets were pasted many times by mistake.
+
+## Wrong
+
+A screen with a `notes` field made of dozens of lists inside each other:
+
+```json title="foundry_apparatus/guis/smelter.json"
+{
+  "schema_version": 1,
+  "id": "mypack:smelter",
+  "width": 176,
+  "height": 166,
+  "widgets": [
+    {
+      "id": "inventory",
+      "type": "foundry_apparatus:player_inventory",
+      "x": 7,
+      "y": 83,
+      "width": 162,
+      "height": 76
+    }
+  ],
+  "notes": [[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]
+}
+```
+
+```text
+guis/smelter.json:16:75 [FA-SYN-005] JSON nesting exceeds the maximum safe depth of 64.
+```
+
+## Fixed
+
+Remove the deeply nested part (`notes` is not a screen field anyway):
+
+```json title="foundry_apparatus/guis/smelter.json"
+{
+  "schema_version": 1,
+  "id": "mypack:smelter",
+  "width": 176,
+  "height": 166,
+  "widgets": [
+    {
+      "id": "inventory",
+      "type": "foundry_apparatus:player_inventory",
+      "x": 7,
+      "y": 83,
+      "width": 162,
+      "height": 76
+    }
+  ]
+}
+```
+
 ## How to fix
 
-Flatten the structure so it is at most … levels deep.
-
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+1. Open the file at the line and column in the message: that is where the 65th level starts.
+2. Remove or flatten the nested part. If a script wrote the file, fix the script.
+3. Save and run `/reload` (or restart, for a machine, block or item).

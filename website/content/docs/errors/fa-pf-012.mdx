@@ -6,8 +6,102 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-PF-012" />
 
+## Why this happened
+
+A logic rule, action or delay node [waits](/docs/the-basics/machine-logic#waiting) longer than 6000 ticks (5 minutes). That is the longest wait a server allows by default, a limit that keeps long-running timers from piling up. Since a pack can run on any server, the validator always checks against this default.
+
+## Wrong
+
+A rule that waits 12000 ticks (10 minutes) before cooling the forge down:
+
+```json title="foundry_apparatus/machines/forge.json"
+{
+  "schema_version": 1,
+  "id": "mypack:forge",
+  "display_name": "Forge",
+  "carrier": {
+    "type": "single_block"
+  },
+  "variables": [
+    {
+      "name": "heat",
+      "type": "number",
+      "min": 0,
+      "max": 100,
+      "default": 0
+    }
+  ],
+  "logic": {
+    "rules": [
+      {
+        "id": "cool_down",
+        "trigger": {
+          "type": "foundry_apparatus:recipe_completed"
+        },
+        "actions": [
+          {
+            "type": "foundry_apparatus:set_variable",
+            "params": {
+              "variable": "heat",
+              "value": 0
+            }
+          }
+        ],
+        "delay": 12000
+      }
+    ]
+  }
+}
+```
+
+```text
+machines/forge.json:19:7 /logic/rules/0/delay [FA-PF-012] Delay of 12000 ticks exceeds the maximum of 6000 ticks.
+```
+
+## Fixed
+
+```json title="foundry_apparatus/machines/forge.json"
+{
+  "schema_version": 1,
+  "id": "mypack:forge",
+  "display_name": "Forge",
+  "carrier": {
+    "type": "single_block"
+  },
+  "variables": [
+    {
+      "name": "heat",
+      "type": "number",
+      "min": 0,
+      "max": 100,
+      "default": 0
+    }
+  ],
+  "logic": {
+    "rules": [
+      {
+        "id": "cool_down",
+        "trigger": {
+          "type": "foundry_apparatus:recipe_completed"
+        },
+        "actions": [
+          {
+            "type": "foundry_apparatus:set_variable",
+            "params": {
+              "variable": "heat",
+              "value": 0
+            }
+          }
+        ],
+        "delay": 6000
+      }
+    ]
+  }
+}
+```
+
 ## How to fix
 
-Use a delay of at most … ticks.
-
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+1. Use a `delay` of at most `6000`.
+2. For something that should happen much later, count time in a [variable](/docs/the-basics/machines#variables) instead: add to it from an interval rule, and act when it reaches the value you want.
+3. Server owners can change the limit with `logic.max_delay_ticks` in the [server configuration](/docs/digging-deeper/configuration), but the validator still reports the error, because your pack may run on servers with the default.

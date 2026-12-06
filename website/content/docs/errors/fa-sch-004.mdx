@@ -8,36 +8,71 @@ since: "0.1.0"
 
 ## Why this happened
 
-The field exists and has the right kind of value, but not one it accepts: a word that is not in its list of options, a number that is too big or too small, or a combination of fields that does not make sense together. The message says which values are allowed.
+The field exists and has the right kind of value, but not one it accepts: a word that is not in its list of options, a number that is too big or too small, or a combination of fields that does not make sense together. The part in brackets says what is allowed.
 
 ## Wrong
 
-A storage `direction` that is not one of the options:
+A [storage](/docs/the-basics/storages) `direction` that is not one of the options:
 
-```json
+```json title="foundry_apparatus/machines/iron_smelter.json"
 {
-  "id": "input",
-  "resource_type": "foundry_apparatus:item",
-  "slots": 1,
-  "direction": "inside"
+  "schema_version": 1,
+  "id": "mypack:iron_smelter",
+  "display_name": "Iron Smelter",
+  "carrier": {
+    "type": "single_block"
+  },
+  "storages": [
+    {
+      "id": "input",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "inside"
+    },
+    {
+      "id": "output",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "out"
+    }
+  ]
 }
 ```
 
 ```text
 machines/iron_smelter.json:13:20 /storages/0/direction [FA-SCH-004] Value 'inside' of 'direction' violates its allowed domain (one of in, out, both).
+recipes/smelt_iron.json:1:1 /machines/0 [FA-REF-001] Unknown machine 'mypack:iron_smelter'.
 ```
+
+The machine is skipped, so its recipe reports it as unknown too.
 
 ## Fixed
 
-```json
+```json title="foundry_apparatus/machines/iron_smelter.json"
 {
-  "id": "input",
-  "resource_type": "foundry_apparatus:item",
-  "slots": 1,
-  "direction": "in"
+  "schema_version": 1,
+  "id": "mypack:iron_smelter",
+  "display_name": "Iron Smelter",
+  "carrier": {
+    "type": "single_block"
+  },
+  "storages": [
+    {
+      "id": "input",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "in"
+    },
+    {
+      "id": "output",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "out"
+    }
+  ]
 }
 ```
 
 ## How to fix
 
-Change the value to one of those listed in the message (here, `in`, `out` or `both`). The [reference pages](/docs/reference/machine-schema) list the allowed values of every field.
+Change the value to one allowed by the message (here, `in`, `out` or `both`). The [reference pages](/docs/reference/machine-schema) list the allowed values of every field. Then save and run `/reload` (or restart, for a machine, block or item).

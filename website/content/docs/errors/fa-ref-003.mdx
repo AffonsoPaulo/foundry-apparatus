@@ -6,8 +6,116 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-REF-003" />
 
+## Why this happened
+
+A [hatch](/docs/the-basics/multiblocks#hatches-connecting-pipes) lets pipes reach one storage of a multiblock, named by its `storage` field. For this machine, the hatch cannot be connected. The message says why:
+
+- the machine has no storage with that id;
+- the storage holds a different resource type than the hatch (a fluid hatch on an item storage, for example);
+- the storage is internal (`"exposed": false`), so nothing from outside may reach it;
+- the hatch has no `storage`, and the machine has none, or more than one, storage of the hatch's type, so the mod cannot pick one for you.
+
+Pipes connected to the hatch would have nowhere to go.
+
+## Wrong
+
+The hatch points at a storage called `tank`:
+
+```json title="foundry_apparatus/blocks/water_hatch.json"
+{
+  "schema_version": 1,
+  "id": "mypack:water_hatch",
+  "display_name": "Water Hatch",
+  "kind": "hatch",
+  "hatch": {
+    "resource_type": "foundry_apparatus:fluid",
+    "storage": "tank",
+    "direction": "in"
+  }
+}
+```
+
+But the machine calls its fluid storage `water`:
+
+```json title="foundry_apparatus/machines/mini_press.json"
+{
+  "schema_version": 1,
+  "id": "mypack:mini_press",
+  "display_name": "Mini Press",
+  "carrier": {
+    "type": "multiblock",
+    "mode": "controller",
+    "controller_properties": {
+      "hardness": 3,
+      "blast_resistance": 6
+    },
+    "pattern": {
+      "layers": [
+        [
+          "HKC"
+        ]
+      ]
+    },
+    "key": {
+      "C": {
+        "block": "minecraft:iron_block"
+      },
+      "K": {
+        "controller": true
+      },
+      "H": {
+        "block": "mypack:water_hatch"
+      }
+    }
+  },
+  "storages": [
+    {
+      "id": "water",
+      "resource_type": "foundry_apparatus:fluid",
+      "capacity": 4000,
+      "direction": "in"
+    },
+    {
+      "id": "input",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "in"
+    },
+    {
+      "id": "output",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "out"
+    }
+  ]
+}
+```
+
+```text
+machines/mini_press.json:26:12 /carrier/key/H [FA-REF-003] Invalid hatch storage binding for 'mypack:water_hatch': machine 'mypack:mini_press' has no storage 'tank'.
+```
+
+## Fixed
+
+Point the hatch at the right storage:
+
+```json title="foundry_apparatus/blocks/water_hatch.json"
+{
+  "schema_version": 1,
+  "id": "mypack:water_hatch",
+  "display_name": "Water Hatch",
+  "kind": "hatch",
+  "hatch": {
+    "resource_type": "foundry_apparatus:fluid",
+    "storage": "water",
+    "direction": "in"
+  }
+}
+```
+
 ## How to fix
 
-Set 'storage' on the hatch to one storage of machine '…' with resource type '…'.
-
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+1. Look at the `storages` of the machine named in the message.
+2. Set the hatch's `storage` to the id of one of them, with the same resource type as the hatch's `resource_type`, and not internal.
+3. If the same hatch block is used by several machines, each of them needs a storage with that id.
+4. Restart the game (blocks and machines are loaded at startup).

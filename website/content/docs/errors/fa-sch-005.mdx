@@ -6,8 +6,95 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-SCH-005" />
 
+## Why this happened
+
+`load_conditions` decides whether a file is loaded at all, for example only when another mod is installed. One of its conditions is written in a way the mod does not understand. The message says what is wrong, for example:
+
+- a condition without a `type`, or with an unknown one (the known ones are `mod_loaded`, `mc_version`, `platform`, `all_of`, `any_of` and `not`);
+- `mod_loaded` without its `mod`;
+- an `mc_version` range that is not made of plain version numbers, or that no version can match.
+
+Rather than guess, the file is skipped.
+
+## Wrong
+
+A Minecraft version range written as `1.21.x`. Ranges are comparisons with plain version numbers, not wildcards:
+
+```json title="foundry_apparatus/recipes/smelt_iron.json"
+{
+  "schema_version": 1,
+  "id": "mypack:smelt_iron",
+  "type": "foundry_apparatus:machine_recipe",
+  "machines": [
+    "mypack:iron_smelter"
+  ],
+  "duration": 100,
+  "inputs": [
+    {
+      "type": "item",
+      "id": "minecraft:raw_iron",
+      "amount": 1
+    }
+  ],
+  "outputs": [
+    {
+      "type": "item",
+      "id": "minecraft:iron_ingot",
+      "amount": 1
+    }
+  ],
+  "load_conditions": [
+    {
+      "type": "mc_version",
+      "range": "1.21.x"
+    }
+  ]
+}
+```
+
+```text
+recipes/smelt_iron.json:26:16 /load_conditions/0/range [FA-SCH-005] Invalid load condition: malformed version in mc_version range '1.21.x'.
+```
+
+## Fixed
+
+Write the range with `>=` and `<`:
+
+```json title="foundry_apparatus/recipes/smelt_iron.json"
+{
+  "schema_version": 1,
+  "id": "mypack:smelt_iron",
+  "type": "foundry_apparatus:machine_recipe",
+  "machines": [
+    "mypack:iron_smelter"
+  ],
+  "duration": 100,
+  "inputs": [
+    {
+      "type": "item",
+      "id": "minecraft:raw_iron",
+      "amount": 1
+    }
+  ],
+  "outputs": [
+    {
+      "type": "item",
+      "id": "minecraft:iron_ingot",
+      "amount": 1
+    }
+  ],
+  "load_conditions": [
+    {
+      "type": "mc_version",
+      "range": ">=1.21 <1.22"
+    }
+  ]
+}
+```
+
 ## How to fix
 
-Use a valid condition such as &#123;"type": "mod_loaded", "mod": "mekanism"&#125; or a version range like "&gt;=1.21 &lt;1.22".
-
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+1. Go to the condition named in the message.
+2. Write `mc_version` ranges as comparisons separated by spaces, such as `">=1.21 <1.22"` or `">=1.21.1"`.
+3. For a mod, use `{"type": "mod_loaded", "mod": "mekanism"}`, with the mod's id. See [an example](/docs/integrations/mekanism#when-mekanism-is-not-installed).
+4. Save and run `/reload` (or restart, for a machine, block or item).

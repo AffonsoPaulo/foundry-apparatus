@@ -6,8 +6,113 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-PF-004" />
 
+## Why this happened
+
+A [multiblock](/docs/the-basics/multiblocks) with `"mode": "controller"` is formed and opened from its controller block, so its pattern must contain exactly one controller. This pattern has two (or none at all), so the game would not know which block is in charge. The structure is switched off until this is fixed.
+
+## Wrong
+
+`K` is the controller, and it appears twice in the pattern:
+
+```json title="foundry_apparatus/machines/mini_press.json"
+{
+  "schema_version": 1,
+  "id": "mypack:mini_press",
+  "display_name": "Mini Press",
+  "carrier": {
+    "type": "multiblock",
+    "mode": "controller",
+    "controller_properties": {
+      "hardness": 3,
+      "blast_resistance": 6
+    },
+    "pattern": {
+      "layers": [
+        [
+          "KCK"
+        ]
+      ]
+    },
+    "key": {
+      "C": {
+        "block": "minecraft:iron_block"
+      },
+      "K": {
+        "controller": true
+      }
+    }
+  },
+  "storages": [
+    {
+      "id": "input",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "in"
+    },
+    {
+      "id": "output",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "out"
+    }
+  ]
+}
+```
+
+```text
+machines/mini_press.json:1:1 /carrier/pattern [FA-PF-004] Controller-mode multiblock declares 2 controller symbols (exactly 1 required).
+```
+
+## Fixed
+
+```json title="foundry_apparatus/machines/mini_press.json"
+{
+  "schema_version": 1,
+  "id": "mypack:mini_press",
+  "display_name": "Mini Press",
+  "carrier": {
+    "type": "multiblock",
+    "mode": "controller",
+    "controller_properties": {
+      "hardness": 3,
+      "blast_resistance": 6
+    },
+    "pattern": {
+      "layers": [
+        [
+          "CKC"
+        ]
+      ]
+    },
+    "key": {
+      "C": {
+        "block": "minecraft:iron_block"
+      },
+      "K": {
+        "controller": true
+      }
+    }
+  },
+  "storages": [
+    {
+      "id": "input",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "in"
+    },
+    {
+      "id": "output",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "out"
+    }
+  ]
+}
+```
+
 ## How to fix
 
-Place exactly one controller symbol in the pattern.
-
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+1. Find the symbol whose `key` entry has `"controller": true`.
+2. Make it appear exactly once across all layers of the pattern.
+3. If you want a structure without a controller block, use a [multiblock without a controller](/docs/the-basics/multiblocks#multiblocks-without-a-controller) instead.
+4. Restart the game (machines are loaded at startup).

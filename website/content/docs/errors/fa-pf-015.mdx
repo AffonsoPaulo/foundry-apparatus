@@ -6,8 +6,86 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-PF-015" />
 
+## Why this happened
+
+Files were found in a folder the mod does not read, so they are ignored. Pack files have to be in one of the category folders described in [the pack folder](/docs/getting-started/the-pack-folder#what-goes-where): `machines/`, `blocks/`, `items/`, `recipes/`, `guis/`, `logic/`, `creative_tabs/` or `assets/`. Usually the folder name has a typo, like `recipe/` instead of `recipes/`, and the message suggests the right one.
+
+The same warning names a `.json` file placed directly in `foundry_apparatus/` (other than `pack.json`), even though it is a file rather than a folder. Subfolders inside a category, such as `recipes/smelting/`, are fine.
+
+## Wrong
+
+A recipe in a folder named `recipe/`:
+
+```text
+foundry_apparatus/
+  machines/
+    iron_smelter.json
+  recipe/
+    smelt_iron.json
+```
+
+```json title="foundry_apparatus/recipe/smelt_iron.json"
+{
+  "schema_version": 1,
+  "id": "mypack:smelt_iron",
+  "type": "foundry_apparatus:machine_recipe",
+  "machines": [
+    "mypack:iron_smelter"
+  ],
+  "duration": 100,
+  "inputs": [
+    {
+      "type": "item",
+      "id": "minecraft:raw_iron",
+      "amount": 1
+    }
+  ],
+  "outputs": [
+    {
+      "type": "item",
+      "id": "minecraft:iron_ingot",
+      "amount": 1
+    }
+  ]
+}
+```
+
+```text
+recipe [FA-PF-015] 'recipe/' is not a Foundry Apparatus category folder; its files were ignored.
+```
+
+The recipe is ignored, so the machine also gets the warning [`FA-PF-003`](/docs/errors/fa-pf-003) (a machine with no recipes).
+
+## Fixed
+
+Move it to `recipes/`:
+
+```json title="foundry_apparatus/recipes/smelt_iron.json"
+{
+  "schema_version": 1,
+  "id": "mypack:smelt_iron",
+  "type": "foundry_apparatus:machine_recipe",
+  "machines": [
+    "mypack:iron_smelter"
+  ],
+  "duration": 100,
+  "inputs": [
+    {
+      "type": "item",
+      "id": "minecraft:raw_iron",
+      "amount": 1
+    }
+  ],
+  "outputs": [
+    {
+      "type": "item",
+      "id": "minecraft:iron_ingot",
+      "amount": 1
+    }
+  ]
+}
+```
+
 ## How to fix
 
-Move the files into machines/, blocks/, items/, recipes/, guis/, logic/ or assets/…; subfolders inside a category are allowed.
-
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+Move the files into the right category folder (or rename the folder). Files placed directly in `foundry_apparatus/` belong in a category folder too. Then save and run `/reload` (or restart, for a machine, block or item).

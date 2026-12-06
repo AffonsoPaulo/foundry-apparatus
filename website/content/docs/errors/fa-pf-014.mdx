@@ -6,8 +6,73 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-PF-014" />
 
+## Why this happened
+
+A machine recipe in a [datapack](/docs/the-basics/recipes#recipes-from-datapacks) has an `id` field that does not match where the file is. In a datapack, a recipe's id always comes from its location: `data/mypack/recipe/smelt_iron.json` is `mypack:smelt_iron`. The `id` you wrote is ignored, which can surprise you when you look the recipe up by that id.
+
+This is a warning: the recipe still loads, under the id from its location.
+
+## Wrong
+
+```json title="data/mypack/recipe/smelt_iron.json"
+{
+  "schema_version": 1,
+  "id": "mypack:iron_smelting",
+  "type": "foundry_apparatus:machine_recipe",
+  "machines": [
+    "mypack:iron_smelter"
+  ],
+  "duration": 100,
+  "inputs": [
+    {
+      "type": "item",
+      "id": "minecraft:raw_iron",
+      "amount": 1
+    }
+  ],
+  "outputs": [
+    {
+      "type": "item",
+      "id": "minecraft:iron_ingot",
+      "amount": 1
+    }
+  ]
+}
+```
+
+```text
+datapack/data/mypack/recipe/smelt_iron.json /id [FA-PF-014] Datapack recipe declares id 'mypack:iron_smelting', but its game id is 'mypack:smelt_iron'; the game id is used.
+```
+
+## Fixed
+
+Remove the `id` field:
+
+```json title="data/mypack/recipe/smelt_iron.json"
+{
+  "schema_version": 1,
+  "type": "foundry_apparatus:machine_recipe",
+  "machines": [
+    "mypack:iron_smelter"
+  ],
+  "duration": 100,
+  "inputs": [
+    {
+      "type": "item",
+      "id": "minecraft:raw_iron",
+      "amount": 1
+    }
+  ],
+  "outputs": [
+    {
+      "type": "item",
+      "id": "minecraft:iron_ingot",
+      "amount": 1
+    }
+  ]
+}
+```
+
 ## How to fix
 
-Remove the 'id' field or rename the file to match it.
-
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+Remove the `id` field from the datapack recipe, or rename the file so that its location gives the id you want (here, `data/mypack/recipe/iron_smelting.json`).

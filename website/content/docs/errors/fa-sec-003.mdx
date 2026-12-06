@@ -6,8 +6,49 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-SEC-003" />
 
+## Why this happened
+
+Two files in the pack have the same path except for capital letters, such as `Smelter.json` and `smelter.json`. Linux sees two different files, but Windows and macOS see the same file twice, so the pack would load differently depending on the computer. To stay predictable, the mod skips **both** files and reports each one.
+
+## Wrong
+
+```text
+foundry_apparatus/
+  guis/
+    Smelter.json
+    smelter.json
+```
+
+```text
+guis/Smelter.json [FA-SEC-003] Path 'guis/Smelter.json' collides with 'guis/smelter.json' when letter case is ignored.
+guis/smelter.json [FA-SEC-003] Path 'guis/smelter.json' collides with 'guis/Smelter.json' when letter case is ignored.
+```
+
+## Fixed
+
+Keep one file, named in lowercase:
+
+```json title="foundry_apparatus/guis/smelter.json"
+{
+  "schema_version": 1,
+  "id": "mypack:smelter",
+  "width": 176,
+  "height": 166,
+  "widgets": [
+    {
+      "id": "inventory",
+      "type": "foundry_apparatus:player_inventory",
+      "x": 7,
+      "y": 83,
+      "width": 162,
+      "height": 76
+    }
+  ]
+}
+```
+
 ## How to fix
 
-Rename one of the files so the paths differ by more than letter case.
-
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+1. Decide which of the two files you want to keep, and delete or rename the other.
+2. Use lowercase names everywhere, as the [pack folder](/docs/getting-started/the-pack-folder#what-goes-where) page recommends, so this cannot happen again.
+3. Save and run `/reload` (or restart, for a machine, block or item).

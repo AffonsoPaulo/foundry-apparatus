@@ -6,8 +6,105 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-PF-005" />
 
+## Why this happened
+
+The multiblock needs an [assembly tool](/docs/the-basics/multiblocks#requiring-an-assembly-tool) from your pack, but players have no way to get it: it is either not declared in `items/`, or no crafting recipe of the pack makes it. Players in survival could never form the structure.
+
+This is a warning: the machine still loads. Tools from other mods or from Minecraft itself are not checked.
+
+## Wrong
+
+The tool exists in `items/`, but nothing crafts it:
+
+```json title="foundry_apparatus/machines/mini_press.json"
+{
+  "schema_version": 1,
+  "id": "mypack:mini_press",
+  "display_name": "Mini Press",
+  "carrier": {
+    "type": "multiblock",
+    "mode": "controller",
+    "controller_properties": {
+      "hardness": 3,
+      "blast_resistance": 6
+    },
+    "pattern": {
+      "layers": [
+        [
+          "CKC"
+        ]
+      ]
+    },
+    "key": {
+      "C": {
+        "block": "minecraft:iron_block"
+      },
+      "K": {
+        "controller": true
+      }
+    },
+    "assembly_tool": {
+      "item": "mypack:assembly_wrench"
+    }
+  },
+  "storages": [
+    {
+      "id": "input",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "in"
+    },
+    {
+      "id": "output",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "out"
+    }
+  ]
+}
+```
+
+```json title="foundry_apparatus/items/assembly_wrench.json"
+{
+  "schema_version": 1,
+  "id": "mypack:assembly_wrench",
+  "display_name": "Assembly Wrench",
+  "kind": "assembly_tool",
+  "max_stack_size": 1
+}
+```
+
+```text
+machines/mini_press.json:1:1 /carrier/assembly_tool/item [FA-PF-005] Assembly tool 'mypack:assembly_wrench' does not exist or has no known acquisition recipe.
+```
+
+## Fixed
+
+Add a [crafting recipe](/docs/the-basics/recipes#crafting-table-recipes) for the tool:
+
+```json title="foundry_apparatus/recipes/assembly_wrench.json"
+{
+  "schema_version": 1,
+  "id": "mypack:assembly_wrench",
+  "type": "foundry_apparatus:crafting_shaped",
+  "pattern": [
+    " I ",
+    " II",
+    "I  "
+  ],
+  "key": {
+    "I": {
+      "id": "minecraft:iron_ingot"
+    }
+  },
+  "result": {
+    "id": "mypack:assembly_wrench"
+  }
+}
+```
+
 ## How to fix
 
-Declare '…' in items/ and add a crafting recipe for it.
-
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+1. Check that the tool named in the message has a file in `items/`, with exactly that id.
+2. Add a crafting recipe whose result is the tool.
+3. If players get the tool another way on purpose (a quest reward, a loot chest), you can ignore this warning.

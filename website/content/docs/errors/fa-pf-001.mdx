@@ -6,8 +6,74 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-PF-001" />
 
+## Why this happened
+
+A recipe asks for more of something than the machine can ever hold. Here the recipe wants 81 iron ingots at once, but the input storage has one slot, and a slot holds at most 64 items. The ingots could never all be inside at the same time, so the recipe could never start. The check looks at the largest storage that could take the resource, for inputs and outputs alike.
+
+The recipe is switched off until this is fixed.
+
+## Wrong
+
+```json title="foundry_apparatus/recipes/compress_iron.json"
+{
+  "schema_version": 1,
+  "id": "mypack:compress_iron",
+  "type": "foundry_apparatus:machine_recipe",
+  "machines": [
+    "mypack:iron_smelter"
+  ],
+  "duration": 100,
+  "inputs": [
+    {
+      "type": "item",
+      "id": "minecraft:iron_ingot",
+      "amount": 81
+    }
+  ],
+  "outputs": [
+    {
+      "type": "item",
+      "id": "minecraft:iron_block",
+      "amount": 9
+    }
+  ]
+}
+```
+
+```text
+recipes/compress_iron.json:10:5 /inputs/0/amount [FA-PF-001] Recipe amount 81 of 'minecraft:iron_ingot' exceeds the capacity 64 of storage 'input'.
+```
+
+## Fixed
+
+Ask for an amount that fits (or make the [storage](/docs/the-basics/storages) bigger):
+
+```json title="foundry_apparatus/recipes/compress_iron.json"
+{
+  "schema_version": 1,
+  "id": "mypack:compress_iron",
+  "type": "foundry_apparatus:machine_recipe",
+  "machines": [
+    "mypack:iron_smelter"
+  ],
+  "duration": 100,
+  "inputs": [
+    {
+      "type": "item",
+      "id": "minecraft:iron_ingot",
+      "amount": 9
+    }
+  ],
+  "outputs": [
+    {
+      "type": "item",
+      "id": "minecraft:iron_block",
+      "amount": 1
+    }
+  ]
+}
+```
+
 ## How to fix
 
-Increase the capacity of '…' or reduce the recipe amount.
-
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+Either lower the `amount` in the recipe, or give the machine's storage more room: more `slots`, a larger `slot_limit` for items, or a larger `capacity` for fluids, energy and experience. See [storages](/docs/the-basics/storages#slot-limit-how-many-fit-in-one-slot). Then save and run `/reload` (or restart, if you changed the machine).

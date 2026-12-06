@@ -6,8 +6,42 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-SEC-004" />
 
+## Why this happened
+
+The part of an id before the `:` is its namespace, and a few namespaces belong to the game and its loaders: `minecraft`, `foundry_apparatus`, `c`, `neoforge` and `fabric`. Your pack may point at things in those namespaces (a recipe can use `minecraft:iron_ingot`), but it may not create new things in them, because that could clash with the game or other mods. The file is skipped.
+
+## Wrong
+
+A block declared in the `minecraft` namespace:
+
+```json title="foundry_apparatus/blocks/steel_casing.json"
+{
+  "schema_version": 1,
+  "id": "minecraft:steel_casing",
+  "display_name": "Steel Casing",
+  "kind": "casing"
+}
+```
+
+```text
+blocks/steel_casing.json:3:9 /id [FA-SEC-004] Namespace 'minecraft' is reserved and cannot be declared.
+```
+
+## Fixed
+
+Use your pack's own namespace:
+
+```json title="foundry_apparatus/blocks/steel_casing.json"
+{
+  "schema_version": 1,
+  "id": "mypack:steel_casing",
+  "display_name": "Steel Casing",
+  "kind": "casing"
+}
+```
+
 ## How to fix
 
-Use your own namespace, for example 'mypack:…'.
-
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+1. Change the namespace in `id` to your own, such as `mypack`. See [ids](/docs/getting-started/the-pack-folder#ids-how-files-find-each-other).
+2. Update every file that points at the old id.
+3. Save and restart the game (blocks, items and machines are only registered at startup).

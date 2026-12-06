@@ -8,41 +8,63 @@ since: "0.1.0"
 
 ## Why this happened
 
-The game could not even read the file, because its JSON is broken. The most common causes are a comma after the last item of a list or object, a missing comma between two items, a missing quote, or a bracket that is never closed. The message tells you the line and column where the reader got lost.
+The file could not even be read, because its JSON is broken. The most common causes are a comma after the last item of a list or object, a missing comma between two items, a missing quote, or a bracket that is never closed.
+
+The message gives the line and column where the reader got lost. Nothing else in the file is checked until this is fixed, so this error often hides others.
 
 ## Wrong
 
-A comma after the last field of an object:
+A comma after the last field of the `inventory` widget:
 
-```json
+```json title="foundry_apparatus/guis/smelter.json"
 {
-  "id": "output",
-  "resource_type": "foundry_apparatus:item",
-  "slots": 1,
-  "direction": "out",
+  "schema_version": 1,
+  "id": "mypack:smelter",
+  "width": 176,
+  "height": 166,
+  "widgets": [
+    {
+      "id": "inventory",
+      "type": "foundry_apparatus:player_inventory",
+      "x": 7,
+      "y": 83,
+      "width": 162,
+      "height": 76,
+    }
+  ]
 }
 ```
 
 ```text
-machines/iron_smelter.json:19:25 [FA-SYN-001] Malformed JSONC syntax: trailing comma before '}'.
+guis/smelter.json:13:19 [FA-SYN-001] Malformed JSONC syntax: trailing comma before '}'.
 ```
 
 ## Fixed
 
-```json
+```json title="foundry_apparatus/guis/smelter.json"
 {
-  "id": "output",
-  "resource_type": "foundry_apparatus:item",
-  "slots": 1,
-  "direction": "out"
+  "schema_version": 1,
+  "id": "mypack:smelter",
+  "width": 176,
+  "height": 166,
+  "widgets": [
+    {
+      "id": "inventory",
+      "type": "foundry_apparatus:player_inventory",
+      "x": 7,
+      "y": 83,
+      "width": 162,
+      "height": 76
+    }
+  ]
 }
 ```
 
 ## How to fix
 
 1. Open the file at the line and column in the message.
-2. Look just before that spot: the problem is usually on the previous line.
+2. Look just before that spot: the mistake is often at the end of the previous line.
 3. Remove the extra comma, or add the missing comma, quote or bracket.
 4. Save and run `/reload` (or restart, for a machine, block or item).
 
-An editor such as [VS Code](https://code.visualstudio.com/) underlines these mistakes in red as you type.
+Comments are fine, by the way: pack files [accept them](/docs/getting-started/the-pack-folder#comments-are-allowed). An editor such as [VS Code](https://code.visualstudio.com/) underlines syntax mistakes in red as you type.

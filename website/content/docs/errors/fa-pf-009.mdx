@@ -6,8 +6,62 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-PF-009" />
 
+## Why this happened
+
+An [item machine](/docs/the-basics/item-machines) that holds something (storages or variables) keeps its contents inside the item. Two such items in one stack would have to share the same contents, so they never stack: the game always treats them as one per stack, whatever `max_stack_size` says. This warning tells you the value you wrote is not the one used.
+
+## Wrong
+
+```json title="foundry_apparatus/machines/battery.json"
+{
+  "schema_version": 1,
+  "id": "mypack:battery",
+  "display_name": "Battery",
+  "carrier": {
+    "type": "item",
+    "operation_modes": [
+      "in_inventory"
+    ],
+    "max_stack_size": 16
+  },
+  "storages": [
+    {
+      "id": "energy",
+      "resource_type": "foundry_apparatus:energy",
+      "capacity": 10000
+    }
+  ]
+}
+```
+
+```text
+machines/battery.json:1:1 /carrier/max_stack_size [FA-PF-009] Stateful item apparatus declares max_stack_size 16; it will be clamped to 1.
+```
+
+## Fixed
+
+```json title="foundry_apparatus/machines/battery.json"
+{
+  "schema_version": 1,
+  "id": "mypack:battery",
+  "display_name": "Battery",
+  "carrier": {
+    "type": "item",
+    "operation_modes": [
+      "in_inventory"
+    ],
+    "max_stack_size": 1
+  },
+  "storages": [
+    {
+      "id": "energy",
+      "resource_type": "foundry_apparatus:energy",
+      "capacity": 10000
+    }
+  ]
+}
+```
+
 ## How to fix
 
-Set "max_stack_size": 1.
-
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+Set `"max_stack_size": 1` in the machine's `carrier`, or remove the field. See [safety rules](/docs/the-basics/item-machines#safety-rules).

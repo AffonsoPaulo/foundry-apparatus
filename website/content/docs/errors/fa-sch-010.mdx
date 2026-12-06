@@ -6,8 +6,55 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-SCH-010" />
 
+## Why this happened
+
+`previous_ids` lists the old ids of a definition, so things placed in the world under an [old name](/docs/digging-deeper/renaming-and-removing) become the new one. An entry in that list cannot work. The message says why:
+
+- **equal to the definition's own id**: the new id was written in the list instead of the old one;
+- **listed more than once**: the same old id appears twice;
+- **namespace '…' is reserved**: an old id like `minecraft:…` cannot be taken over;
+- **it is the id of another active definition**: another file still uses that id, so it is not an old id;
+- **it is already listed in previous_ids of '…'**: two definitions both claim the same old id.
+
+## Wrong
+
+The block's own id in its `previous_ids`:
+
+```json title="foundry_apparatus/blocks/steel_casing.json"
+{
+  "schema_version": 1,
+  "id": "mypack:steel_casing",
+  "display_name": "Steel Casing",
+  "kind": "casing",
+  "previous_ids": [
+    "mypack:steel_casing"
+  ]
+}
+```
+
+```text
+blocks/steel_casing.json:7:5 /previous_ids/0 [FA-SCH-010] Invalid previous id 'mypack:steel_casing': equal to the definition's own id.
+```
+
+## Fixed
+
+List the id the block had before the rename:
+
+```json title="foundry_apparatus/blocks/steel_casing.json"
+{
+  "schema_version": 1,
+  "id": "mypack:steel_casing",
+  "display_name": "Steel Casing",
+  "kind": "casing",
+  "previous_ids": [
+    "mypack:iron_casing"
+  ]
+}
+```
+
 ## How to fix
 
-Remove '…' from previous_ids or resolve the conflict.
-
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+1. Check what the entry named in the message should be: the id the definition **used to** have.
+2. Fix it, or remove it from the list.
+3. If another file still uses that id, decide which one should keep it.
+4. Save and restart the game (blocks, items and machines are loaded at startup).

@@ -6,8 +6,105 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-REF-002" />
 
+## Why this happened
+
+A value does not have the kind the place it goes into expects. The message describes the mismatch. The usual cases are:
+
+- a logic action writes a value of the wrong kind into a [variable](/docs/the-basics/machines#variables): text into a number variable, a number into a true/false one;
+- a logic parameter gets the wrong kind of value, such as text where an offset or a number is expected;
+- an animation is driven by a variable that is not a number;
+- a recipe names a `storage` that holds another resource type, or a recipe with a `shape` does not fit the machine's crafting grid.
+
+## Wrong
+
+`heat` is a number variable, but the rule sets it to the text `"cold"`:
+
+```json title="foundry_apparatus/machines/forge.json"
+{
+  "schema_version": 1,
+  "id": "mypack:forge",
+  "display_name": "Forge",
+  "carrier": {
+    "type": "single_block"
+  },
+  "variables": [
+    {
+      "name": "heat",
+      "type": "number",
+      "min": 0,
+      "max": 100,
+      "default": 0
+    }
+  ],
+  "logic": {
+    "rules": [
+      {
+        "id": "reset",
+        "trigger": {
+          "type": "foundry_apparatus:recipe_completed"
+        },
+        "actions": [
+          {
+            "type": "foundry_apparatus:set_variable",
+            "params": {
+              "variable": "heat",
+              "value": "cold"
+            }
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+```text
+machines/forge.json:29:24 /logic/rules/0/actions/0/params/value [FA-REF-002] Type mismatch: 'value' is a string but variable 'heat' is number.
+```
+
+## Fixed
+
+```json title="foundry_apparatus/machines/forge.json"
+{
+  "schema_version": 1,
+  "id": "mypack:forge",
+  "display_name": "Forge",
+  "carrier": {
+    "type": "single_block"
+  },
+  "variables": [
+    {
+      "name": "heat",
+      "type": "number",
+      "min": 0,
+      "max": 100,
+      "default": 0
+    }
+  ],
+  "logic": {
+    "rules": [
+      {
+        "id": "reset",
+        "trigger": {
+          "type": "foundry_apparatus:recipe_completed"
+        },
+        "actions": [
+          {
+            "type": "foundry_apparatus:set_variable",
+            "params": {
+              "variable": "heat",
+              "value": 0
+            }
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
 ## How to fix
 
-Use an operation compatible with the … type.
-
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+1. Look at the type of the variable (or storage) named in the message.
+2. Give it a value of that kind: a number without quotes for `number`, `true` or `false` for `boolean`, text in quotes for `string`.
+3. Save and run `/reload` (or restart, if you changed the machine).

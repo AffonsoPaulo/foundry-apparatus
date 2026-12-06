@@ -6,8 +6,76 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-REF-004" />
 
+## Why this happened
+
+An id points at an item, block, fluid or other game thing that does not exist in this game. Usually it is a typo, an id from another Minecraft version, or something from a mod that is not installed. The recipe, storage or other element that uses it is switched off; the rest of the file still loads.
+
+When the validator runs outside the game, it only knows Minecraft's own ids. For ids from other mods, export your modpack's catalog with [/foundry export](/docs/digging-deeper/commands#export-the-full-catalog) so it can check them too.
+
+## Wrong
+
+`grass_path` was renamed to `dirt_path` in Minecraft 1.17:
+
+```json title="foundry_apparatus/recipes/make_path.json"
+{
+  "schema_version": 1,
+  "id": "mypack:make_path",
+  "type": "foundry_apparatus:machine_recipe",
+  "machines": [
+    "mypack:iron_smelter"
+  ],
+  "duration": 40,
+  "inputs": [
+    {
+      "type": "item",
+      "id": "minecraft:dirt",
+      "amount": 1
+    }
+  ],
+  "outputs": [
+    {
+      "type": "item",
+      "id": "minecraft:grass_path",
+      "amount": 1
+    }
+  ]
+}
+```
+
+```text
+recipes/make_path.json:19:13 /outputs/0/id [FA-REF-004] External id 'minecraft:grass_path' does not exist in the game registries; the dependent element was disabled.
+```
+
+## Fixed
+
+```json title="foundry_apparatus/recipes/make_path.json"
+{
+  "schema_version": 1,
+  "id": "mypack:make_path",
+  "type": "foundry_apparatus:machine_recipe",
+  "machines": [
+    "mypack:iron_smelter"
+  ],
+  "duration": 40,
+  "inputs": [
+    {
+      "type": "item",
+      "id": "minecraft:dirt",
+      "amount": 1
+    }
+  ],
+  "outputs": [
+    {
+      "type": "item",
+      "id": "minecraft:dirt_path",
+      "amount": 1
+    }
+  ]
+}
+```
+
 ## How to fix
 
-Check the id spelling or install the mod that provides it.
-
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+1. Check the spelling of the id. In game, press `F3` + `H` to see item ids in tooltips.
+2. If the id comes from another mod, install that mod, or give the file a `mod_loaded` [load condition](/docs/integrations/mekanism#when-mekanism-is-not-installed) so it only loads when the mod is there.
+3. Save and run `/reload` (or restart, for a machine, block or item).

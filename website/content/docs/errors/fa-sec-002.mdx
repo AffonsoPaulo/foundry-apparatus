@@ -6,8 +6,55 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-SEC-002" />
 
+## Why this happened
+
+A file or folder name in the pack cannot be used safely on every computer. The mod refuses:
+
+- names that Windows reserves for devices, such as `con`, `prn`, `aux`, `nul`, `com1` to `com9` and `lpt1` to `lpt9`, even with an extension (`aux.json`);
+- the characters `\ < > : " | ? *` and invisible control characters;
+- names that end with a dot or a space.
+
+Such a file works on one computer and breaks, or cannot even be unpacked, on another, so it is skipped everywhere.
+
+## Wrong
+
+A screen saved as `aux.json` (short for "auxiliary"), which Windows reserves:
+
+```text
+foundry_apparatus/
+  guis/
+    aux.json
+```
+
+```text
+guis/aux.json [FA-SEC-002] Path 'guis/aux.json' contains invalid characters or an OS reserved name.
+```
+
+## Fixed
+
+Rename the file, and change the id to match:
+
+```json title="foundry_apparatus/guis/aux_panel.json"
+{
+  "schema_version": 1,
+  "id": "mypack:aux_panel",
+  "width": 176,
+  "height": 166,
+  "widgets": [
+    {
+      "id": "inventory",
+      "type": "foundry_apparatus:player_inventory",
+      "x": 7,
+      "y": 83,
+      "width": 162,
+      "height": 76
+    }
+  ]
+}
+```
+
 ## How to fix
 
-Rename the file or folder using only lowercase letters, digits, '_', '-' and '.'.
-
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+1. Rename the file or folder named in the message. Lowercase letters, digits, `_`, `-` and `.` are always safe, as the [pack folder](/docs/getting-started/the-pack-folder#what-goes-where) page recommends.
+2. If you renamed a definition file, change its `id` to match the new name, and update every file that points at it.
+3. Save and run `/reload` (or restart, for a machine, block or item).

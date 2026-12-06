@@ -6,8 +6,125 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-SCH-007" />
 
+## Why this happened
+
+A [multiblock](/docs/the-basics/multiblocks#drawing-the-pattern) pattern cannot be built as written. The message says what is wrong, for example:
+
+- a letter in the pattern is not declared in `key`;
+- a layer has a different number of rows, or a row a different length, than the others;
+- the structure is bigger than 32 blocks along one side, or more than 4096 blocks in total;
+- a symbol in `key` is longer than one character, or the controller symbol also names a block.
+
+The machine is skipped, so its recipes report it as unknown too.
+
+## Wrong
+
+The pattern uses `G`, but `key` only says what `C` and `K` are:
+
+```json title="foundry_apparatus/machines/mini_press.json"
+{
+  "schema_version": 1,
+  "id": "mypack:mini_press",
+  "display_name": "Mini Press",
+  "carrier": {
+    "type": "multiblock",
+    "mode": "controller",
+    "controller_properties": {
+      "hardness": 3,
+      "blast_resistance": 6
+    },
+    "pattern": {
+      "layers": [
+        [
+          "CKG"
+        ]
+      ]
+    },
+    "key": {
+      "C": {
+        "block": "minecraft:iron_block"
+      },
+      "K": {
+        "controller": true
+      }
+    }
+  },
+  "storages": [
+    {
+      "id": "input",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "in"
+    },
+    {
+      "id": "output",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "out"
+    }
+  ]
+}
+```
+
+```text
+machines/mini_press.json:15:11 /carrier/pattern/layers/0/0 [FA-SCH-007] Invalid multiblock pattern: symbol 'G' is not declared in key.
+recipes/press_iron.json:1:1 /machines/0 [FA-REF-001] Unknown machine 'mypack:mini_press'.
+```
+
+## Fixed
+
+Declare `G` in `key`:
+
+```json title="foundry_apparatus/machines/mini_press.json"
+{
+  "schema_version": 1,
+  "id": "mypack:mini_press",
+  "display_name": "Mini Press",
+  "carrier": {
+    "type": "multiblock",
+    "mode": "controller",
+    "controller_properties": {
+      "hardness": 3,
+      "blast_resistance": 6
+    },
+    "pattern": {
+      "layers": [
+        [
+          "CKG"
+        ]
+      ]
+    },
+    "key": {
+      "C": {
+        "block": "minecraft:iron_block"
+      },
+      "K": {
+        "controller": true
+      },
+      "G": {
+        "block": "minecraft:gold_block"
+      }
+    }
+  },
+  "storages": [
+    {
+      "id": "input",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "in"
+    },
+    {
+      "id": "output",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "out"
+    }
+  ]
+}
+```
+
 ## How to fix
 
-Make every layer the same size, keep each axis at most … and the volume at most …, and declare every symbol in 'key'.
-
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+1. Go to the place named in the message (the row, the layer, or the whole pattern).
+2. Declare every letter you use in `key`, keep every layer and row the same size, and stay within 32 blocks per side.
+3. Save and restart the game (machines are loaded at startup).

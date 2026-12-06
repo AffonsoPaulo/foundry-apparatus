@@ -6,8 +6,76 @@ since: "0.1.0"
 
 <DiagnosticFacts code="FA-PF-011" />
 
+## Why this happened
+
+The file name and the last part of the `id` are different. Nothing breaks, but it makes the pack hard to find your way around: when a report or another file mentions `mypack:iron_from_raw`, you would look for `iron_from_raw.json` and not find it.
+
+This is a warning: the file still loads under the id written inside it.
+
+## Wrong
+
+The file is `smelt_iron.json`, but the id says `iron_from_raw`:
+
+```json title="foundry_apparatus/recipes/smelt_iron.json"
+{
+  "schema_version": 1,
+  "id": "mypack:iron_from_raw",
+  "type": "foundry_apparatus:machine_recipe",
+  "machines": [
+    "mypack:iron_smelter"
+  ],
+  "duration": 100,
+  "inputs": [
+    {
+      "type": "item",
+      "id": "minecraft:raw_iron",
+      "amount": 1
+    }
+  ],
+  "outputs": [
+    {
+      "type": "item",
+      "id": "minecraft:iron_ingot",
+      "amount": 1
+    }
+  ]
+}
+```
+
+```text
+recipes/smelt_iron.json:3:9 /id [FA-PF-011] File name 'smelt_iron' differs from the id path 'iron_from_raw'.
+```
+
+## Fixed
+
+Rename the file to match the id:
+
+```json title="foundry_apparatus/recipes/iron_from_raw.json"
+{
+  "schema_version": 1,
+  "id": "mypack:iron_from_raw",
+  "type": "foundry_apparatus:machine_recipe",
+  "machines": [
+    "mypack:iron_smelter"
+  ],
+  "duration": 100,
+  "inputs": [
+    {
+      "type": "item",
+      "id": "minecraft:raw_iron",
+      "amount": 1
+    }
+  ],
+  "outputs": [
+    {
+      "type": "item",
+      "id": "minecraft:iron_ingot",
+      "amount": 1
+    }
+  ]
+}
+```
+
 ## How to fix
 
-Rename the file to '….json' or change the id.
-
-Then save the file and run `/reload` in game (or restart the game if you changed a machine, block or item).
+Rename the file to the last part of the id (here `iron_from_raw.json`), or change the id to match the file name. If you change the id, also change every file that points at it. See [ids](/docs/getting-started/the-pack-folder#ids-how-files-find-each-other).
