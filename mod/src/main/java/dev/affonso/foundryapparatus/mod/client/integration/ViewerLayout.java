@@ -9,7 +9,7 @@ import java.util.List;
  * Where a recipe viewer draws a machine recipe, shared by JEI and EMI: item and fluid inputs in a grid on the left, an
  * arrow, outputs on the right, and one text line for each entry viewers can't show as an ingredient, then the duration.
  */
-public record ViewerLayout(List<Placed> inputs, List<Placed> outputs, List<ResourceDisplayEntry> lines, int arrowX, int arrowY,
+public record ViewerLayout(List<Placed> inputs, List<Placed> outputs, List<Line> lines, int arrowX, int arrowY,
         int linesY, int width, int height) {
 
     public static final int SLOT = 18;
@@ -18,19 +18,23 @@ public record ViewerLayout(List<Placed> inputs, List<Placed> outputs, List<Resou
     private static final int OUTPUT_COLUMNS = 2;
     private static final int ARROW_WIDTH = 24;
 
+    /** An entry drawn as a text line; {@code output} tells a produced resource from a consumed one. */
+    public record Line(ResourceDisplayEntry entry, boolean output) {
+    }
+
     /** An entry drawn as an ingredient slot; {@code group} is its output group's index, or -1. */
     public record Placed(ResourceDisplayEntry entry, int x, int y, int group) {
     }
 
     public static ViewerLayout of(MachineRecipeView recipe) {
-        List<ResourceDisplayEntry> lines = new ArrayList<>();
+        List<Line> lines = new ArrayList<>();
         List<Placed> inputs = new ArrayList<>();
         for (ResourceDisplayEntry e : recipe.inputs()) {
             if (shownAsSlot(e)) {
                 int i = inputs.size();
                 inputs.add(new Placed(e, (i % INPUT_COLUMNS) * SLOT, (i / INPUT_COLUMNS) * SLOT, -1));
             } else {
-                lines.add(e);
+                lines.add(new Line(e, false));
             }
         }
         int inputColumns = Math.max(1, Math.min(INPUT_COLUMNS, inputs.size()));
@@ -51,7 +55,7 @@ public record ViewerLayout(List<Placed> inputs, List<Placed> outputs, List<Resou
                 int i = outputs.size();
                 outputs.add(new Placed(e, outputsX + (i % OUTPUT_COLUMNS) * SLOT, (i / OUTPUT_COLUMNS) * SLOT, groups.get(k)));
             } else {
-                lines.add(e);
+                lines.add(new Line(e, true));
             }
         }
         int rows = Math.max(1, Math.max(rows(inputs.size(), INPUT_COLUMNS), rows(outputs.size(), OUTPUT_COLUMNS)));

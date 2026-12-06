@@ -115,7 +115,7 @@ class CoreIsolationTest {
             "mezz.jei.", List.of("dev/affonso/foundryapparatus/mod/compat/jei/", "dev/affonso/foundryapparatus/compat/jei/"),
             "mekanism.", List.of("dev/affonso/foundryapparatus/compat/mekanism/"),
             "com.hollingsworth.", List.of("dev/affonso/foundryapparatus/compat/arsnouveau/"),
-            "dev.emi.", List.of("dev/affonso/foundryapparatus/compat/emi/"),
+            "dev.emi.", List.of("dev/affonso/foundryapparatus/mod/compat/emi/", "dev/affonso/foundryapparatus/compat/emi/"),
             "snownee.jade.", List.of("dev/affonso/foundryapparatus/compat/jade/"),
             "dev.latvian.mods.", List.of("dev/affonso/foundryapparatus/compat/kubejs/"),
             "com.blamejared.crafttweaker.", List.of("dev/affonso/foundryapparatus/compat/crafttweaker/"),

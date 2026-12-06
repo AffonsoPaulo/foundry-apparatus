@@ -36,5 +36,8 @@
       "slots": 1,
       "direction": "out"
     }
-  ]
+  ],
+  "upgrades": {
+    "slots": 1
+  }
 }

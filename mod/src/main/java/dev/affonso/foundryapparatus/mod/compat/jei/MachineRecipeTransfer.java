@@ -1,7 +1,6 @@
 package dev.affonso.foundryapparatus.mod.compat.jei;
 
 import dev.affonso.foundryapparatus.core.integration.viewer.RecipeViewerEntrySet.MachineRecipeView;
-import dev.affonso.foundryapparatus.core.integration.viewer.RecipeViewerEntrySet.ResourceDisplayEntry;
 import dev.affonso.foundryapparatus.core.integration.viewer.TransferEligibility;
 import dev.affonso.foundryapparatus.mod.client.integration.ViewerIngredients;
 import dev.affonso.foundryapparatus.mod.menu.MenuPayloads;
@@ -21,8 +20,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.MenuType;
-import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -77,39 +74,12 @@ final class MachineRecipeTransfer implements IRecipeTransferHandler<RuntimeMenu,
         return null;
     }
 
-    /** The input slots whose items the player doesn't carry enough of, for one craft. Fluids aren't moved, so never missing. */
     private static List<IRecipeSlotView> missing(MachineRecipeView recipe, IRecipeSlotsView slots, Player player) {
         List<IRecipeSlotView> views = slots.getSlotViews(RecipeIngredientRole.INPUT);
         List<IRecipeSlotView> out = new ArrayList<>();
-        java.util.Map<Item, Integer> carried = new java.util.HashMap<>();
-        for (ItemStack s : player.getInventory().items) {
-            if (!s.isEmpty()) {
-                carried.merge(s.getItem(), s.getCount(), Integer::sum);
-            }
-        }
-        int i = 0;
-        for (ResourceDisplayEntry e : recipe.inputs()) {
-            boolean slot = ViewerIngredients.isItem(e) || ViewerIngredients.isFluid(e);
-            if (!slot) {
-                continue;
-            }
-            IRecipeSlotView view = i < views.size() ? views.get(i) : null;
-            i++;
-            if (!ViewerIngredients.isItem(e) || e.amount() <= 0) {
-                continue;
-            }
-            long need = e.amount();
-            for (Item item : ViewerIngredients.itemsOf(e.resource().orElseThrow())) {
-                int have = carried.getOrDefault(item, 0);
-                int take = (int) Math.min(have, need);
-                carried.put(item, have - take); // one stack of items can't count for two inputs
-                need -= take;
-                if (need == 0) {
-                    break;
-                }
-            }
-            if (need > 0 && view != null) {
-                out.add(view);
+        for (int i : ViewerIngredients.missingInputs(recipe, player)) {
+            if (i < views.size()) {
+                out.add(views.get(i)); // input slots are added in the layout's order
             }
         }
         return out;

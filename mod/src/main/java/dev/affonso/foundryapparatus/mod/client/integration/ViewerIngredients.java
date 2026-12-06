@@ -72,13 +72,21 @@ public final class ViewerIngredients {
         return out;
     }
 
-    /** One line for an entry viewers can't show as an ingredient (energy, experience, chemicals, Source). */
-    public static Component line(ResourceDisplayEntry e) {
-        String what = e.resource().map(r -> (r.tag() ? "#" : "") + r.id()).orElse("");
-        Component amount = Component.literal(e.exactAmount() + (e.unit().isEmpty() ? "" : " " + e.unit()) + (what.isEmpty() ? "" : " " + what));
-        return e.chance().isPresent()
-                ? Component.translatable("foundry_apparatus.viewer.amount_with_chance", amount, percent(e.chance().getAsDouble()))
-                : amount;
+    /**
+     * One line for an entry viewers can't show as an ingredient (energy, experience, chemicals, Source): whether it is
+     * used or produced, the total for the recipe, and the rate per tick when it is consumed every tick.
+     */
+    public static Component line(ViewerLayout.Line line) {
+        ResourceDisplayEntry e = line.entry();
+        String unit = e.unit().isEmpty() ? "" : " " + e.unit();
+        String what = e.resource().map(r -> " " + (r.tag() ? "#" : "") + r.id()).orElse("");
+        Component amount = e.consumption() == dev.affonso.foundryapparatus.core.model.RecipeDefinition.ConsumptionTiming.PER_TICK
+                ? Component.translatable("foundry_apparatus.viewer.rate_and_total", e.amount() + unit, e.exactAmount() + unit + what)
+                : Component.literal(e.exactAmount() + unit + what);
+        if (e.chance().isPresent()) {
+            amount = Component.translatable("foundry_apparatus.viewer.amount_with_chance", amount, percent(e.chance().getAsDouble()));
+        }
+        return Component.translatable(line.output() ? "foundry_apparatus.viewer.produces" : "foundry_apparatus.viewer.uses", amount);
     }
 
     /** Tooltip lines for any entry: per-tick rate, chance, kept or damaged instead of consumed. */
@@ -92,6 +100,42 @@ public final class ViewerIngredients {
         if (!e.consumed()) {
             out.add(e.damage().isPresent() ? Component.translatable("foundry_apparatus.viewer.damaged", e.damage().getAsInt())
                     : Component.translatable("foundry_apparatus.viewer.not_consumed"));
+        }
+        return out;
+    }
+
+    /**
+     * Which input slots (indexes into {@link ViewerLayout#inputs()}) the player doesn't carry enough items for, for one
+     * craft. A carried stack counts for one input only; fluids aren't moved by a transfer, so they are never missing.
+     */
+    public static List<Integer> missingInputs(dev.affonso.foundryapparatus.core.integration.viewer.RecipeViewerEntrySet.MachineRecipeView recipe,
+            net.minecraft.world.entity.player.Player player) {
+        java.util.Map<Item, Integer> carried = new java.util.HashMap<>();
+        for (ItemStack s : player.getInventory().items) {
+            if (!s.isEmpty()) {
+                carried.merge(s.getItem(), s.getCount(), Integer::sum);
+            }
+        }
+        List<Integer> out = new ArrayList<>();
+        List<ViewerLayout.Placed> slots = ViewerLayout.of(recipe).inputs();
+        for (int i = 0; i < slots.size(); i++) {
+            ResourceDisplayEntry e = slots.get(i).entry();
+            if (!isItem(e) || e.amount() <= 0) {
+                continue;
+            }
+            long need = e.amount();
+            for (Item item : itemsOf(e.resource().orElseThrow())) {
+                int have = carried.getOrDefault(item, 0);
+                int take = (int) Math.min(have, need);
+                carried.put(item, have - take);
+                need -= take;
+                if (need == 0) {
+                    break;
+                }
+            }
+            if (need > 0) {
+                out.add(i);
+            }
         }
         return out;
     }

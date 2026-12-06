@@ -56,6 +56,10 @@ final class MachineRecipeCategory implements IRecipeCategory<MachineRecipeView> 
         this.height = h;
     }
 
+    /**
+     * The category's id. It must stay in the {@code foundry_apparatus} namespace: EMI skips the JEI categories of any mod
+     * with its own EMI plugin by that namespace, so the recipes don't show up twice.
+     */
     static ResourceLocation uid(MachineCategoryView view) {
         return ResourceLocation.fromNamespaceAndPath("foundry_apparatus", "machine/" + view.machineId().namespace() + "/" + view.machineId().path());
     }
@@ -100,11 +104,13 @@ final class MachineRecipeCategory implements IRecipeCategory<MachineRecipeView> 
 
     private static void slot(IRecipeSlotBuilder slot, Placed p, MachineRecipeView recipe) {
         ResourceDisplayEntry e = p.entry();
+        boolean clamped = false;
         slot.setStandardSlotBackground();
         if (ViewerIngredients.isItem(e)) {
             List<ItemStack> stacks = new ArrayList<>();
             for (ItemStack s : ViewerIngredients.items(e)) {
                 // a stack never shows more than it can hold; the exact amount is in the tooltip
+                clamped |= s.getCount() > s.getMaxStackSize();
                 stacks.add(s.copyWithCount(Math.min(s.getCount(), s.getMaxStackSize())));
             }
             slot.addItemStacks(stacks);
@@ -116,7 +122,7 @@ final class MachineRecipeCategory implements IRecipeCategory<MachineRecipeView> 
             }
         }
         List<Component> extra = new ArrayList<>(ViewerIngredients.tooltip(e, recipe.durationTicks()));
-        if (ViewerIngredients.isItem(e) && e.amount() > 64) {
+        if (clamped) {
             extra.add(0, Component.translatable("foundry_apparatus.viewer.exact_amount", e.exactAmount()));
         }
         if (p.group() >= 0) {
@@ -133,8 +139,8 @@ final class MachineRecipeCategory implements IRecipeCategory<MachineRecipeView> 
         graphics.blitSprite(ARROW, layout.arrowX(), layout.arrowY(), 24, 16);
         var font = Minecraft.getInstance().font;
         int y = layout.linesY();
-        for (ResourceDisplayEntry e : layout.lines()) {
-            graphics.drawString(font, ViewerIngredients.line(e), 0, y, 0xFF404040, false);
+        for (ViewerLayout.Line line : layout.lines()) {
+            graphics.drawString(font, ViewerIngredients.line(line), 0, y, 0xFF404040, false);
             y += ViewerLayout.LINE;
         }
         graphics.drawString(font, Component.translatable("foundry_apparatus.viewer.duration",
