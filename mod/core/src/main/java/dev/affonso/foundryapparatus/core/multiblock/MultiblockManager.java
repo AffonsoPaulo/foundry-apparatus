@@ -108,6 +108,27 @@ public final class MultiblockManager {
         } : listener;
     }
 
+    /** The blocks of every formed structure (paused ones included) that lie in this chunk, sorted. */
+    public long[] formedPositionsIn(long chunk) {
+        Set<Long> anchors = byChunk.get(chunk);
+        if (anchors == null) {
+            return new long[0];
+        }
+        java.util.TreeSet<Long> out = new java.util.TreeSet<>();
+        for (long anchor : anchors) {
+            MultiblockAssembly assembly = formed.get(anchor);
+            if (assembly == null) {
+                continue;
+            }
+            for (long p : assembly.occupied()) {
+                if (BlockPosKey.chunkOf(p) == chunk) {
+                    out.add(p);
+                }
+            }
+        }
+        return out.stream().mapToLong(Long::longValue).toArray();
+    }
+
     public BlockOwnershipIndex index() {
         return index;
     }

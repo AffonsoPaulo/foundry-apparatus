@@ -24,7 +24,8 @@ enum FoundryJadeServerProvider implements IServerDataProvider<BlockAccessor> {
     /** Runs on the client: asks only for our own blocks and for blocks the server said are part of a formed structure. */
     @Override
     public boolean shouldRequestData(BlockAccessor accessor) {
-        return accessor.getBlockEntity() instanceof ApparatusHostBlockEntity || StructureCells.isClientCell(accessor.getPosition());
+        return accessor.getBlockEntity() instanceof ApparatusHostBlockEntity || StructureCells.isClientCell(accessor.getPosition())
+                || dev.affonso.foundryapparatus.mod.multiblock.MultiblockCells.isClientCell(accessor.getPosition());
     }
 
     @Override

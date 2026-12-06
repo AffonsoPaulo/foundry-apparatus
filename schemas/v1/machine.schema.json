@@ -694,6 +694,11 @@
                 }
               ]
             },
+            "shared_walls": {
+              "type": "boolean",
+              "default": true,
+              "description": "On a block that several wall-sharing multiblocks own, name the machines that share it (Shared by: ...). Off in the compact, minimal and hidden profiles."
+            },
             "lines": {
               "description": "Extra lines, at most 4: a literal text, or a translation key filled with the current values of the variables in with.",
               "type": "array",

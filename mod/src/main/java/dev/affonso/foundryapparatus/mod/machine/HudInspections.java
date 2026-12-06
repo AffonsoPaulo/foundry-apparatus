@@ -40,7 +40,7 @@ import net.minecraft.world.level.Level;
 public final class HudInspections {
 
     /** Why a request did or didn't get data. */
-    public enum Outcome { SENT, NOT_A_MACHINE, OUT_OF_REACH, RATE_LIMITED }
+    public enum Outcome { SENT, NOT_A_MACHINE, OUT_OF_REACH, OUT_OF_SIGHT, RATE_LIMITED }
 
     public record Result(Outcome outcome, Optional<byte[]> data) {
     }
@@ -73,6 +73,9 @@ public final class HudInspections {
         if (!level.isLoaded(pos) || !player.canInteractWithBlock(pos, 2.0)) {
             return new Result(Outcome.OUT_OF_REACH, Optional.empty());
         }
+        if (!inSight(player, pos)) {
+            return new Result(Outcome.OUT_OF_SIGHT, Optional.empty());
+        }
         long now = level.getGameTime();
         long[] window = REQUESTS.computeIfAbsent(player.getUUID(), u -> new long[] {now, 0});
         if (now - window[0] >= 20 || now < window[0]) {
@@ -91,6 +94,34 @@ public final class HudInspections {
         Optional<byte[]> data = snapshot(level, pos).map(HudInspectionSnapshot::encode);
         data.ifPresentOrElse(d -> CACHE.put(key, new Cached(now, d)), () -> CACHE.remove(key));
         return new Result(data.isPresent() ? Outcome.SENT : Outcome.NOT_A_MACHINE, data);
+    }
+
+    /**
+     * Whether the player can see the block: the line from their eyes to the block's center first meets that block (by its
+     * outline, so glass and other see-through blocks still block the view, as they do for Jade's own aim).
+     */
+    /**
+     * Whether the player can see the block: from their eyes, a straight line to the block's center or to the middle of one
+     * of its faces meets that block first (by outline, so glass and other see-through blocks still block the view).
+     */
+    static boolean inSight(ServerPlayer player, BlockPos pos) {
+        net.minecraft.world.phys.Vec3 eye = player.getEyePosition();
+        net.minecraft.world.phys.Vec3 center = net.minecraft.world.phys.Vec3.atCenterOf(pos);
+        if (sees(player, eye, center, pos)) {
+            return true;
+        }
+        for (net.minecraft.core.Direction face : net.minecraft.core.Direction.values()) {
+            if (sees(player, eye, center.add(face.getStepX() * 0.49, face.getStepY() * 0.49, face.getStepZ() * 0.49), pos)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean sees(ServerPlayer player, net.minecraft.world.phys.Vec3 eye, net.minecraft.world.phys.Vec3 point, BlockPos pos) {
+        net.minecraft.world.phys.BlockHitResult hit = player.level().clip(new net.minecraft.world.level.ClipContext(eye, point,
+                net.minecraft.world.level.ClipContext.Block.OUTLINE, net.minecraft.world.level.ClipContext.Fluid.NONE, player));
+        return hit.getType() == net.minecraft.world.phys.HitResult.Type.MISS || hit.getBlockPos().equals(pos);
     }
 
     /** Forgets a player's request window (on logout). */
@@ -113,12 +144,18 @@ public final class HudInspections {
         if (structure.isPresent()) {
             return structure.get().instance().map(i -> build(i, true, true));
         }
-        for (long owner : MultiblockWorlds.of(level).index().ownersAt(pos.asLong())) {
-            if (level.getBlockEntity(BlockPos.of(owner)) instanceof MultiblockHostBlockEntity host) {
-                return host.instance().map(i -> build(i, host.isFormed(), true));
+        Optional<HudInspectionSnapshot> found = Optional.empty();
+        List<dev.affonso.foundryapparatus.core.api.Identifier> owners = new ArrayList<>();
+        for (long owner : new java.util.TreeSet<>(MultiblockWorlds.of(level).index().ownersAt(pos.asLong()))) {
+            if (level.isLoaded(BlockPos.of(owner)) && level.getBlockEntity(BlockPos.of(owner)) instanceof MultiblockHostBlockEntity host
+                    && host.instance().isPresent()) {
+                owners.add(host.instance().get().definition().id());
+                if (found.isEmpty()) {
+                    found = host.instance().map(i -> build(i, host.isFormed(), true));
+                }
             }
         }
-        return Optional.empty();
+        return found.map(s -> HudSnapshotBuilder.withSharedWith(s, owners));
     }
 
     /**
@@ -149,7 +186,8 @@ public final class HudInspections {
         String state = i.isReadOnlyProtected() ? "PROTECTED" : i.state().name();
         HudInspectionSnapshot s = HudSnapshotBuilder.build(i.definition().id(), formed, state, i.reasonCode().name(), progress, total,
                 storages, i.definition().variables(), values, rules);
-        return ownBlock ? s : s.withParts(new HudInspectionSnapshot.Parts(s.parts().state(), s.parts().reason(), s.parts().progress(), false));
+        return ownBlock ? s : s.withParts(new HudInspectionSnapshot.Parts(s.parts().state(), s.parts().reason(), s.parts().progress(), false,
+                s.parts().sharedWalls()));
     }
 
     private static Optional<Resource> resource(ResourceStorage storage, boolean all) {

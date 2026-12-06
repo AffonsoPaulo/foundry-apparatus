@@ -21,6 +21,8 @@ public final class HudSnapshotBuilder {
     public static final int MAX_TEXT = 32;
     /** Longest unit kept, in characters. */
     public static final int MAX_UNIT = 8;
+    /** Most machines a shared-wall line names. */
+    public static final int MAX_WALL_OWNERS = 4;
     /** Largest encoded response, in bytes. */
     public static final int MAX_RESPONSE_BYTES = 2048;
     public static final int MAX_LINES = dev.affonso.foundryapparatus.core.model.InspectionRules.MAX_LINES;
@@ -92,7 +94,7 @@ public final class HudSnapshotBuilder {
         HudInspectionSnapshot base = buildDefault(apparatusId, formed, state, reasonCode, progressTicks, totalDurationTicks, storages,
                 shown, values, rules.variables().isPresent());
         HudInspectionSnapshot.Parts parts = new HudInspectionSnapshot.Parts(rules.state(), rules.reason(), rules.progress(),
-                rules.replacesHostStorages());
+                rules.replacesHostStorages(), rules.sharedWalls());
         // one response stays within 2 KiB: the extra lines go first, last one first
         while (true) {
             HudInspectionSnapshot s = new HudInspectionSnapshot(base.apparatusId(), base.formed(), base.state(), base.reasonCode(),
@@ -146,5 +148,25 @@ public final class HudSnapshotBuilder {
 
     private static String cut(String text) {
         return text.length() <= MAX_TEXT ? text : text.substring(0, MAX_TEXT);
+    }
+
+    /**
+     * The snapshot of a block several wall-sharing multiblocks own, naming them (at most {@link #MAX_WALL_OWNERS}, and only
+     * if the machine shows shared walls). Still within 2 KiB: the extra lines give way first, then the last owners.
+     */
+    public static HudInspectionSnapshot withSharedWith(HudInspectionSnapshot s, List<Identifier> owners) {
+        if (!s.parts().sharedWalls() || owners.size() < 2) {
+            return s;
+        }
+        HudInspectionSnapshot out = s.withSharedWith(owners);
+        while (out.encode().length > MAX_RESPONSE_BYTES && !out.lines().isEmpty()) {
+            out = new HudInspectionSnapshot(out.apparatusId(), out.formed(), out.state(), out.reasonCode(), out.progressTicks(),
+                    out.totalDurationTicks(), out.storages(), out.variables(), out.parts(), out.lines().subList(0, out.lines().size() - 1),
+                    out.sharedWith());
+        }
+        while (out.encode().length > MAX_RESPONSE_BYTES && !out.sharedWith().isEmpty()) {
+            out = out.withSharedWith(out.sharedWith().subList(0, out.sharedWith().size() - 1));
+        }
+        return out;
     }
 }

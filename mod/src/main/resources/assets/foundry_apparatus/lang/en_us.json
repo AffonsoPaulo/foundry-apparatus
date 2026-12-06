@@ -316,6 +316,7 @@
   "foundry_apparatus.viewer.rate_and_total": "%s/tick (%s)",
   "foundry_apparatus.hud.state_progress": "%s: %s%%",
   "foundry_apparatus.hud.progress": "Progress: %s%%",
+  "foundry_apparatus.hud.shared_with": "Shared by: %s",
   "foundry_apparatus.hud.storage": "%s: %s",
   "foundry_apparatus.hud.variable": "%s: %s",
   "config.jade.plugin_foundry_apparatus.machine": "Foundry Apparatus machine info",

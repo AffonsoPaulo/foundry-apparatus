@@ -69,6 +69,17 @@ enum FoundryJadeClientProvider implements IBlockComponentProvider {
         for (HudInspectionSnapshot.Variable v : s.variables()) {
             tooltip.add(Component.translatable("foundry_apparatus.hud.variable", v.name(), v.value()));
         }
+        if (!s.sharedWith().isEmpty()) {
+            Component names = Component.empty();
+            for (int n = 0; n < s.sharedWith().size(); n++) {
+                var id = s.sharedWith().get(n);
+                if (n > 0) {
+                    names = names.copy().append(", ");
+                }
+                names = names.copy().append(Component.translatable("block." + id.namespace() + "." + id.path()));
+            }
+            tooltip.add(Component.translatable("foundry_apparatus.hud.shared_with", names).withStyle(ChatFormatting.GRAY));
+        }
         for (HudInspectionSnapshot.Line l : s.lines()) {
             tooltip.add(l.translate() ? Component.translatable(l.text(), l.args().toArray()) : Component.literal(l.text()));
         }

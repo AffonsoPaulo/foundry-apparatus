@@ -230,7 +230,7 @@ public final class ApparatusValidator {
         if (object.isEmpty()) {
             return dev.affonso.foundryapparatus.core.model.InspectionRules.FULL;
         }
-        ObjectReader in = r.child(object.get()).allow("state", "reason", "progress", "storages", "variables", "lines");
+        ObjectReader in = r.child(object.get()).allow("state", "reason", "progress", "storages", "variables", "lines", "shared_walls");
         java.util.Set<String> storageIds = new java.util.HashSet<>();
         storages.forEach(s -> storageIds.add(s.id()));
         java.util.Set<String> variableNames = new java.util.HashSet<>();
@@ -276,7 +276,7 @@ public final class ApparatusValidator {
                     with.stream().filter(variableNames::contains).limit(dev.affonso.foundryapparatus.core.model.InspectionRules.MAX_LINE_ARGS).toList()));
         }
         var rules = new dev.affonso.foundryapparatus.core.model.InspectionRules(in.bool("state", true), in.bool("reason", true),
-                in.bool("progress", true), shownStorages, shownVariables, lines);
+                in.bool("progress", true), shownStorages, shownVariables, lines, in.bool("shared_walls", true));
         in.finish();
         return rules;
     }

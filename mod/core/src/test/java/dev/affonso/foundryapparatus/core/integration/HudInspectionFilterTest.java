@@ -120,6 +120,22 @@ class HudInspectionFilterTest {
     }
 
     @Test
+    void aSharedWallNamesUpToFourMachinesAndOnlyWhenShown() {
+        HudInspectionSnapshot base = HudSnapshotBuilder.build(ID, true, "IDLE", "NONE", 0, 0, List.of(), List.of(), Map.of());
+        List<Identifier> owners = new ArrayList<>();
+        for (int i = 0; i < 6; i++) {
+            owners.add(Identifier.parse("mypack:press_" + i));
+        }
+        HudInspectionSnapshot shared = HudSnapshotBuilder.withSharedWith(base, owners);
+        assertEquals(owners.subList(0, HudSnapshotBuilder.MAX_WALL_OWNERS), shared.sharedWith());
+        assertEquals(Optional.of(shared), HudInspectionSnapshot.decode(shared.encode()));
+        assertEquals(List.of(), HudSnapshotBuilder.withSharedWith(base, owners.subList(0, 1)).sharedWith(), "one owner is no shared wall");
+        HudInspectionSnapshot off = HudSnapshotBuilder.build(ID, true, "IDLE", "NONE", 0, 0, List.of(), List.of(), Map.of(),
+                dev.affonso.foundryapparatus.core.model.InspectionRules.COMPACT);
+        assertEquals(List.of(), HudSnapshotBuilder.withSharedWith(off, owners).sharedWith(), "compact leaves shared walls out");
+    }
+
+    @Test
     void anythingElseDecodesToNothing() {
         assertEquals(Optional.empty(), HudInspectionSnapshot.decode(new byte[0]));
         assertEquals(Optional.empty(), HudInspectionSnapshot.decode(new byte[] {9, 1, 2, 3}));

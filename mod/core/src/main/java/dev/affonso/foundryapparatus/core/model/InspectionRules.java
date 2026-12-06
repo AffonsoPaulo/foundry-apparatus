@@ -13,9 +13,10 @@ import java.util.Optional;
  *     fluid and energy lines. A list (even empty) replaces the HUD mod's own storage lines on the machine's block.
  * @param variables the variables to list, in this order; empty means every {@code hud_visible} variable
  * @param lines extra lines, at most {@link #MAX_LINES}
+ * @param sharedWalls on a block that several wall-sharing multiblocks own, list which machines share it
  */
 public record InspectionRules(boolean state, boolean reason, boolean progress, Optional<List<String>> storages,
-        Optional<List<String>> variables, List<Line> lines) {
+        Optional<List<String>> variables, List<Line> lines, boolean sharedWalls) {
 
     public static final int MAX_LINES = 4;
     public static final int MAX_LINE_TEXT = 64;
@@ -24,11 +25,17 @@ public record InspectionRules(boolean state, boolean reason, boolean progress, O
     /** Everything: the default when a machine declares nothing. */
     public static final InspectionRules FULL = new InspectionRules(true, true, true, Optional.empty(), Optional.empty(), List.of());
     /** State, reason and progress; no storages and no variables. */
-    public static final InspectionRules COMPACT = new InspectionRules(true, true, true, Optional.of(List.of()), Optional.of(List.of()), List.of());
+    public static final InspectionRules COMPACT = new InspectionRules(true, true, true, Optional.of(List.of()), Optional.of(List.of()), List.of(), false);
     /** The state alone. */
-    public static final InspectionRules MINIMAL = new InspectionRules(true, false, false, Optional.of(List.of()), Optional.of(List.of()), List.of());
+    public static final InspectionRules MINIMAL = new InspectionRules(true, false, false, Optional.of(List.of()), Optional.of(List.of()), List.of(), false);
     /** Nothing beyond the block's name and mod. */
-    public static final InspectionRules HIDDEN = new InspectionRules(false, false, false, Optional.of(List.of()), Optional.of(List.of()), List.of());
+    public static final InspectionRules HIDDEN = new InspectionRules(false, false, false, Optional.of(List.of()), Optional.of(List.of()), List.of(), false);
+
+    /** Shared walls listed (the default). */
+    public InspectionRules(boolean state, boolean reason, boolean progress, Optional<List<String>> storages,
+            Optional<List<String>> variables, List<Line> lines) {
+        this(state, reason, progress, storages, variables, lines, true);
+    }
 
     public InspectionRules {
         Objects.requireNonNull(storages, "storages");
