@@ -27,7 +27,7 @@ FoundryApparatusEvents.bindHooks(event => {
 ```
 
 ```text
-[FA-COMPAT-015] KubeJS hook 'foundry_apparatus:kubejs/vent_steam': EcmaError: TypeError: Cannot read property "value" from undefined (server_scripts:machine_hooks.js#3); the hook is off until the next /reload
+[FA-COMPAT-015] KubeJS hook 'foundry_apparatus:kubejs/vent_steam': <the script's error> (server_scripts:machine_hooks.js#3); the hook is off until the next /reload
 ```
 
 ## Fixed
@@ -35,7 +35,7 @@ FoundryApparatusEvents.bindHooks(event => {
 ```js title="kubejs/server_scripts/machine_hooks.js"
 FoundryApparatusEvents.bindHooks(event => {
   event.action('vent_steam', ctx => {
-    const keep = ctx.args.keep !== undefined ? ctx.args.keep : 200
+    const keep = ctx.args.keep != null ? ctx.args.keep : 200
     ctx.setVariable('heat', keep)
   })
 })

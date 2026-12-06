@@ -23,3 +23,21 @@
 <recipetype:foundry_apparatus:machine_recipe>.removeByInput(<item:minecraft:diamond>);
 // matches nothing: FA-COMPAT-013
 <recipetype:foundry_apparatus:machine_recipe>.removeByMachine("fatest:no_such_machine");
+
+// The portal's other builder forms: a tag input, fluid, energy, JSON entries, a condition and setField().
+<recipetype:foundry_apparatus:machine_recipe>.builder("ct_everything")
+    .machine("fatest:all_resources")
+    .input(<tag:item:c:ingots/iron> * 2)
+    .inputFluid(<fluid:minecraft:water> * 250)
+    .energy(2000)
+    .output(<item:minecraft:gold_ingot>)
+    .outputJson({type: "foundry_apparatus:xp", amount: 3})
+    .setField("allow_overclock", false)
+    .build();
+<recipetype:foundry_apparatus:machine_recipe>.builder("ct_conditioned")
+    .machine("example:thermal_press")
+    .input(<item:minecraft:iron_ingot>)
+    .inputJson({type: "foundry_apparatus:energy", amount: 40, consumption: "per_tick"})
+    .output(<item:minecraft:iron_block>)
+    .condition({type: "variable_compare", params: {variable: "heat", op: "ge", value: 500}})
+    .build();

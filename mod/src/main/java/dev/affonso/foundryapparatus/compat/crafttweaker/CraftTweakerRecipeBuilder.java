@@ -32,7 +32,7 @@ import org.openzen.zencode.java.ZenCodeType;
  * </pre>
  *
  * Anything without a method of its own goes in as the recipe file's JSON: {@code inputJson}, {@code outputJson},
- * {@code condition}, {@code set}. Nothing is added until {@code build()}; a recipe Foundry refuses stops the script there,
+ * {@code condition}, {@code setField}. Nothing is added until {@code build()}; a recipe Foundry refuses stops the script there,
  * like {@code addJsonRecipe}.
  */
 @ZenRegister
@@ -60,7 +60,7 @@ public final class CraftTweakerRecipeBuilder {
         return this;
     }
 
-    /** An item input: an item ({@code <item:minecraft:raw_iron> * 2}) or a tag ({@code <tag:items:c:ores/iron> * 2}). */
+    /** An item input: an item ({@code <item:minecraft:raw_iron> * 2}) or a tag ({@code <tag:item:c:ores/iron> * 2}). */
     @ZenCodeType.Method
     public CraftTweakerRecipeBuilder input(IIngredientWithAmount input) {
         inputs.add(entry(input.ingredient(), input.amount()));
@@ -107,14 +107,7 @@ public final class CraftTweakerRecipeBuilder {
         return this;
     }
 
-    /** A fluid output, in mB. */
-    @ZenCodeType.Method
-    public CraftTweakerRecipeBuilder outputFluid(IFluidStack fluid) {
-        outputs.add(ScriptRecipeEntries.fluid(fluid.getRegistryName().toString(), fluid.getAmount()));
-        return this;
-    }
-
-    /** Any output as the recipe file's JSON (a {@code one_of} group, experience...). */
+    /** Any output as the recipe file's JSON (a fluid, a {@code one_of} group, experience...). */
     @ZenCodeType.Method
     public CraftTweakerRecipeBuilder outputJson(IData entry) {
         outputs.add(object(entry, "output"));
@@ -144,7 +137,7 @@ public final class CraftTweakerRecipeBuilder {
 
     /** Any other field of the recipe file ({@code allow_overclock}, {@code shape}...). */
     @ZenCodeType.Method
-    public CraftTweakerRecipeBuilder set(String field, IData value) {
+    public CraftTweakerRecipeBuilder setField(String field, IData value) {
         extra.add(field, IDataOps.INSTANCE.convertTo(JsonOps.INSTANCE, value));
         return this;
     }

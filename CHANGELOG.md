@@ -185,6 +185,8 @@ before 1.0.0, any release may change the pack format without a migration.
 
 ### Fixed
 
+- Machine recipes whose game id differs from the file's `id` (script recipes, datapack recipes) no longer lose `shape`,
+  `allow_overclock` and `allow_parallel` when they are indexed.
 - Loading a formed multiblock controller no longer announces its structure as newly formed, so logic rules
   on the `formed` trigger and the `formed` sound and effects don't run again each time its chunk loads.
 - The `formed` and `disassembled` event sounds now play on multiblocks without machine logic: the structure change was

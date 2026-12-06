@@ -118,4 +118,23 @@ public final class CraftTweakerGameTests {
                 "not for one that found recipes: " + reported);
         helper.succeed();
     }
+
+    /** The other builder forms the portal shows: a tag input, fluid, energy, JSON entries, a condition and set(). */
+    @GameTest(template = "empty_3x3x3")
+    public static void thePortalBuilderFormsAllWork(GameTestHelper helper) {
+        if (!GameTestProfileGameTest.profileHas("crafttweaker")) {
+            helper.succeed();
+            return;
+        }
+        SourcedMachineRecipe all = index().find(Identifier.of("crafttweaker", "ct_everything")).orElse(null);
+        helper.assertTrue(all != null && all.recipe().inputs().size() == 3 && all.recipe().outputs().size() == 2, "the recipe: " + all);
+        helper.assertTrue(all.recipe().inputs().get(0).resource().map(r -> r.tag() && r.id().toString().equals("c:ingots/iron")).orElse(false)
+                && all.recipe().inputs().get(0).amount() == 2, "<tag:item:c:ingots/iron> * 2: " + all.recipe().inputs());
+        helper.assertTrue(all.recipe().inputs().get(1).amount() == 250 && all.recipe().inputs().get(2).amount() == 2000, "fluid and energy");
+        helper.assertTrue(!all.recipe().allowOverclock(), "setField(\"allow_overclock\", false)");
+        SourcedMachineRecipe cond = index().find(Identifier.of("crafttweaker", "ct_conditioned")).orElse(null);
+        helper.assertTrue(cond != null && cond.recipe().conditions().size() == 1 && cond.recipe().inputs().size() == 2,
+                "condition() and inputJson(): " + cond);
+        helper.succeed();
+    }
 }

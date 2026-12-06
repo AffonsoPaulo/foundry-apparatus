@@ -161,8 +161,10 @@ public final class KubeJSGameTests {
             return;
         }
         SourcedMachineRecipe r = index().find(Identifier.of("fatest", "import_gold_by_hand")).orElse(null);
-        helper.assertTrue(r != null && firstInput(r).equals("minecraft:raw_copper") && r.recipe().inputs().get(0).amount() == 1,
-                "raw_gold replaced by raw_copper: " + (r == null ? null : r.recipe().inputs()));
+        helper.assertTrue(r != null && firstInput(r).equals("#c:raw_materials/copper") && r.recipe().inputs().get(0).amount() == 1,
+                "raw_gold replaced by a tag: " + (r == null ? null : r.recipe().inputs()));
+        helper.assertTrue(r.recipe().outputs().get(0).resource().map(ref -> ref.id().toString()).orElse("").equals("minecraft:copper_ingot")
+                && r.recipe().outputs().get(0).amount() == 2, "replaceOutput keeps the amount: " + r.recipe().outputs());
         helper.assertTrue(r.origin() == dev.affonso.foundryapparatus.core.api.RecipeSourceOrigin.KUBEJS, "changed by KubeJS: " + r.origin());
         helper.succeed();
     }
@@ -233,6 +235,26 @@ public final class KubeJSGameTests {
         helper.assertTrue(KubeJSLogicHooks.recentReports().stream().anyMatch(r -> r.code().equals("FA-COMPAT-014")
                 && r.hook().equals("foundry_apparatus:kubejs/never_bound")), "FA-COMPAT-014: " + KubeJSLogicHooks.recentReports());
         helper.assertTrue(KubeJSLogicHooks.active("hot_enough") && !KubeJSLogicHooks.active("never_bound"), "bound vs unbound");
+        helper.succeed();
+    }
+
+    /** The other forms the portal shows: stacks, fluids and objects in one list, .inputs/.output/.condition/.machine. */
+    @GameTest(template = "empty_3x3x3")
+    public static void thePortalFormsAllWork(GameTestHelper helper) {
+        if (!GameTestProfileGameTest.profileHas("kubejs")) {
+            helper.succeed();
+            return;
+        }
+        SourcedMachineRecipe mixed = index().find(Identifier.of("fatest", "kubejs_mixed")).orElse(null);
+        helper.assertTrue(mixed != null && mixed.recipe().inputs().size() == 3 && mixed.recipe().outputs().size() == 2,
+                "Item.of, Fluid.of and objects: " + mixed);
+        helper.assertTrue(mixed.recipe().inputs().get(1).amount() == 250 && mixed.recipe().outputs().get(0).amount() == 2,
+                "the amounts: " + mixed.recipe());
+        SourcedMachineRecipe chained = index().find(Identifier.of("fatest", "kubejs_chained")).orElse(null);
+        helper.assertTrue(chained != null && chained.recipe().inputs().size() == 2 && chained.recipe().outputs().size() == 2
+                && chained.recipe().conditions().size() == 1, ".inputs([...]), .output(), .condition(): " + chained);
+        SourcedMachineRecipe two = index().find(Identifier.of("fatest", "kubejs_two_machines")).orElse(null);
+        helper.assertTrue(two != null && two.recipe().machines().size() == 2, ".machine(): " + two);
         helper.succeed();
     }
 }

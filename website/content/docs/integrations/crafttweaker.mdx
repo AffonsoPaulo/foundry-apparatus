@@ -28,7 +28,7 @@ The arguments are, in order:
 1. The recipe's name. CraftTweaker gives it the `crafttweaker` namespace, so this one is `crafttweaker:smelt_iron`.
 2. The machines that run it.
 3. The item outputs.
-4. The item inputs: items (`<item:minecraft:raw_iron> * 2`) or tags (`<tag:items:c:ores/iron> * 2`).
+4. The item inputs: items (`<item:minecraft:raw_iron> * 2`) or tags (`<tag:item:c:ores/iron> * 2`).
 5. The duration in ticks. Leave it out and the recipe takes 200 ticks, like a furnace.
 
 ### The builder
@@ -49,7 +49,7 @@ For fluids, energy, chances, conditions or a priority, use the builder:
         type: "variable_compare",
         params: {
             variable: "heat",
-            op: "gte",
+            op: "ge",
             value: 500
         }
     })
@@ -65,12 +65,11 @@ For fluids, energy, chances, conditions or a priority, use the builder:
 | `inputJson({...})` | any input, as the recipe file's entry (experience, other mods' types) |
 | `output(item)` | an item output, always made |
 | `outputChance(item, percent)` | an item output made that percentage of the time |
-| `outputFluid(fluid)` | a fluid output, in mB |
-| `outputJson({...})` | any output, as the recipe file's entry (a `one_of` group) |
+| `outputJson({...})` | any output, as the recipe file's entry (a fluid, experience, a `one_of` group) |
 | `duration(ticks)` | how long it takes (default 200) |
 | `priority(n)` | higher runs first when several recipes fit (default 0) |
 | `condition({...})` | a condition checked when the recipe is about to start |
-| `set(field, value)` | any other field of the recipe file, such as `allow_overclock` |
+| `setField(field, value)` | any other field of the recipe file, such as `allow_overclock` |
 
 Nothing is added until `.build()`.
 
