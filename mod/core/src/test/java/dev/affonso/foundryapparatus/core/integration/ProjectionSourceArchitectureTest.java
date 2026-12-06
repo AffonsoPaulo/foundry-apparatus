@@ -54,4 +54,35 @@ class ProjectionSourceArchitectureTest {
         }
         assertTrue(violations.isEmpty(), "viewer code reading local content: " + violations);
     }
+
+    /**
+     * Spec 004 T020: inspection data reaches only a player who asks. A machine's snapshot is encoded in one place, that
+     * place answers only the Jade request, and no payload of Foundry's own carries it to clients.
+     */
+    @Test
+    void inspectionDataIsOnlySentToAPlayerWhoAsks() throws IOException {
+        Path main = repoRoot().resolve("mod/src/main/java");
+        List<String> encoders = new ArrayList<>();
+        List<String> askers = new ArrayList<>();
+        List<String> pushers = new ArrayList<>();
+        try (Stream<Path> files = Files.walk(main)) {
+            for (Path file : files.filter(p -> p.toString().endsWith(".java")).toList()) {
+                String text = Files.readString(file, StandardCharsets.UTF_8);
+                String name = file.getFileName().toString();
+                if (text.contains("HudInspectionSnapshot::encode") || text.contains("HudInspectionSnapshot.encode(")) {
+                    encoders.add(name);
+                }
+                if (text.contains("HudInspections.inspect(")) {
+                    askers.add(name);
+                }
+                if (text.contains("HudInspection") && (text.contains("playToClient") || text.contains("sendToPlayer")
+                        || text.contains("PacketDistributor"))) {
+                    pushers.add(name);
+                }
+            }
+        }
+        assertTrue(List.of("HudInspections.java").equals(encoders), "only HudInspections encodes a snapshot: " + encoders);
+        assertTrue(List.of("FoundryJadeServerProvider.java").equals(askers), "only Jade's request asks for one: " + askers);
+        assertTrue(pushers.isEmpty(), "no Foundry payload pushes inspection data: " + pushers);
+    }
 }
