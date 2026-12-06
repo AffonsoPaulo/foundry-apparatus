@@ -1,0 +1,62 @@
+---
+title: Jade
+description: What Jade shows when a player looks at one of your machines, and how to show your own variables there.
+since: 0.1.0
+---
+
+With [Jade](https://www.curseforge.com/minecraft/mc-mods/jade) installed, looking at a machine shows what it is
+doing. Nothing needs to be written for the basics.
+
+## What players see
+
+Under the machine's name:
+
+- **Its state:** `Running: 45%` while a recipe is on its way, or `Idle`, `Paused` or `Error`.
+- **Why it stopped**, when it did: `Output full`, `Not enough input`, `Disabled by redstone`,
+  `Structure incomplete`… These are the same reasons the [status light](/docs/the-basics/screens) shows on the
+  machine's screen.
+- **Its contents.** Jade already shows items, fluids and energy by itself, from the machine's block. Foundry adds what
+  Jade can't read: experience storages and every type an addon adds (Mekanism chemicals, Ars Nouveau Source), each as
+  `storage: amount / capacity`.
+- **Your variables**, the ones you mark `hud_visible` (see below).
+
+**Multiblocks.** Looking at any block of a multiblock without a controller shows the whole machine, with all of its
+storages, since there is no machine block for Jade to read. A controller multiblock answers from its controller
+block.
+
+## Showing a variable
+
+Add `"hud_visible": true` to a [variable](/docs/the-basics/machine-logic). Its value appears in Jade as the screen
+shows it, with its `unit`:
+
+```json title="foundry_apparatus/machines/forge.json"
+{
+  "variables": [
+    {
+      "name": "heat",
+      "type": "number",
+      "min": 0,
+      "max": 1000,
+      "default": 20,
+      "unit": "C",
+      "hud_visible": true
+    }
+  ]
+}
+```
+
+Jade then shows `heat: 20 C`. Variables without `hud_visible` never leave the server.
+
+Jade shows at most 8 storages and 8 variables per machine, in the order you declared them, and cuts names and values
+longer than 32 characters.
+
+## On a server
+
+Each player's Jade asks for a machine's info a few times a second, only while looking at it, and only for blocks that
+belong to a machine. Two [settings](/docs/digging-deeper/configuration) keep that cheap:
+
+- `integrations.jade.cache_ticks`: how long one answer is reused for everyone looking at the same block;
+- `integrations.jade.max_requests_per_second_per_player`: how many answers one player gets per second.
+
+Players get nothing for machines out of their reach. This info comes from the server, so Jade must be installed there
+too; a server without Jade simply sends none.

@@ -7,6 +7,11 @@ before 1.0.0, any release may change the pack format without a migration.
 
 ### Added
 
+- **Jade machine info.** Looking at a machine shows its state and progress, why it stopped, its experience and
+  addon storages, and the variables marked `hud_visible`. Any block of a multiblock without a controller answers for
+  its machine. Answers
+  are cached per block (`integrations.jade.cache_ticks`) and capped per player
+  (`integrations.jade.max_requests_per_second_per_player`), and only blocks of a machine are ever asked about.
 - **EMI.** The same machine categories in EMI, with the machine's item as workstation, a filling arrow over the
   recipe's duration, and the same "+" button and rules as JEI. EMI skips JEI's copies of these categories.
 - **JEI.** Every machine gets a recipe category in Just Enough Items, with its item as catalyst, items and fluids as

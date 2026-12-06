@@ -1,0 +1,163 @@
+package dev.affonso.foundryapparatus.mod.machine;
+
+import dev.affonso.foundryapparatus.core.api.ResourceTypeDescriptor;
+import dev.affonso.foundryapparatus.core.integration.HudInspectionSnapshot;
+import dev.affonso.foundryapparatus.core.integration.HudInspectionSnapshot.Resource;
+import dev.affonso.foundryapparatus.core.integration.HudSnapshotBuilder;
+import dev.affonso.foundryapparatus.core.model.VariableDefinition;
+import dev.affonso.foundryapparatus.core.runtime.ApparatusInstance;
+import dev.affonso.foundryapparatus.core.runtime.storage.EnergyResourceStorage;
+import dev.affonso.foundryapparatus.core.runtime.storage.ExtensionResourceStorage;
+import dev.affonso.foundryapparatus.core.runtime.storage.FluidResourceStorage;
+import dev.affonso.foundryapparatus.core.runtime.storage.FluidUnits;
+import dev.affonso.foundryapparatus.core.runtime.storage.ItemResourceStorage;
+import dev.affonso.foundryapparatus.core.runtime.storage.ResourceStorage;
+import dev.affonso.foundryapparatus.core.runtime.storage.XpResourceStorage;
+import dev.affonso.foundryapparatus.mod.block.ApparatusHostBlockEntity;
+import dev.affonso.foundryapparatus.mod.block.MultiblockHostBlockEntity;
+import dev.affonso.foundryapparatus.mod.menu.MenuState;
+import dev.affonso.foundryapparatus.mod.menu.RuntimeMenu;
+import dev.affonso.foundryapparatus.mod.multiblock.MultiblockWorlds;
+import dev.affonso.foundryapparatus.platform.PlatformServices;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.Level;
+
+/**
+ * The server side of inspection HUDs (spec 004 T019), with no HUD mod's types so it can be tested on its own: which
+ * machine a looked-at block belongs to, its {@link HudInspectionSnapshot}, a short shared cache per block and a request
+ * cap per player.
+ */
+public final class HudInspections {
+
+    /** Why a request did or didn't get data. */
+    public enum Outcome { SENT, NOT_A_MACHINE, OUT_OF_REACH, RATE_LIMITED }
+
+    public record Result(Outcome outcome, Optional<byte[]> data) {
+    }
+
+    private record Cached(long gameTime, byte[] data) {
+    }
+
+    private record Key(ResourceKey<Level> level, long pos) {
+    }
+
+    private static final int MAX_CACHED = 512;
+    private static final Map<Key, Cached> CACHE = new LinkedHashMap<>(64, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<Key, Cached> eldest) {
+            return size() > MAX_CACHED;
+        }
+    };
+    private static final Map<UUID, long[]> REQUESTS = new HashMap<>(); // {window start tick, count}
+
+    private HudInspections() {
+    }
+
+    private static int setting(String key) {
+        return PlatformServices.get().settings().integrationLimit(key);
+    }
+
+    /** The encoded snapshot of the machine that owns {@code pos}, if the player may see it now. */
+    public static synchronized Result inspect(ServerPlayer player, BlockPos pos) {
+        ServerLevel level = player.serverLevel();
+        if (!level.isLoaded(pos) || !player.canInteractWithBlock(pos, 2.0)) {
+            return new Result(Outcome.OUT_OF_REACH, Optional.empty());
+        }
+        long now = level.getGameTime();
+        long[] window = REQUESTS.computeIfAbsent(player.getUUID(), u -> new long[] {now, 0});
+        if (now - window[0] >= 20 || now < window[0]) {
+            window[0] = now;
+            window[1] = 0;
+        }
+        if (window[1] >= setting("integrations.jade.max_requests_per_second_per_player")) {
+            return new Result(Outcome.RATE_LIMITED, Optional.empty());
+        }
+        window[1]++;
+        Key key = new Key(level.dimension(), pos.asLong());
+        Cached cached = CACHE.get(key);
+        if (cached != null && now - cached.gameTime() >= 0 && now - cached.gameTime() < setting("integrations.jade.cache_ticks")) {
+            return new Result(Outcome.SENT, Optional.of(cached.data()));
+        }
+        Optional<byte[]> data = snapshot(level, pos).map(HudInspectionSnapshot::encode);
+        data.ifPresentOrElse(d -> CACHE.put(key, new Cached(now, d)), () -> CACHE.remove(key));
+        return new Result(data.isPresent() ? Outcome.SENT : Outcome.NOT_A_MACHINE, data);
+    }
+
+    /** Forgets a player's request window (on logout). */
+    public static synchronized void forget(UUID player) {
+        REQUESTS.remove(player);
+    }
+
+    /** Drops every cached snapshot (on server stop and reload). */
+    public static synchronized void clear() {
+        CACHE.clear();
+    }
+
+    /** The snapshot of the machine that owns {@code pos}: its own block, a structure it is part of, or a controller's structure. */
+    public static Optional<HudInspectionSnapshot> snapshot(ServerLevel level, BlockPos pos) {
+        if (level.getBlockEntity(pos) instanceof ApparatusHostBlockEntity host) {
+            boolean formed = !(host instanceof MultiblockHostBlockEntity multi) || multi.isFormed();
+            return host.instance().map(i -> build(i, formed, false));
+        }
+        Optional<StructureMachine> structure = StructureMachines.of(level).covering(pos.asLong());
+        if (structure.isPresent()) {
+            return structure.get().instance().map(i -> build(i, true, true));
+        }
+        for (long owner : MultiblockWorlds.of(level).index().ownersAt(pos.asLong())) {
+            if (level.getBlockEntity(BlockPos.of(owner)) instanceof MultiblockHostBlockEntity host) {
+                return host.instance().map(i -> build(i, host.isFormed(), true));
+            }
+        }
+        return Optional.empty();
+    }
+
+    /**
+     * @param allStorages whether to list every storage: HUD mods read items, fluids and energy themselves from a machine's
+     *     own block, but not from a structure's other blocks, and never addon types
+     */
+    static HudInspectionSnapshot build(ApparatusInstance i, boolean formed, boolean allStorages) {
+        List<Resource> storages = new ArrayList<>();
+        for (ResourceStorage storage : i.storages().values()) {
+            resource(storage, allStorages).ifPresent(storages::add);
+        }
+        Map<String, String> values = new HashMap<>();
+        for (VariableDefinition d : i.definition().variables()) {
+            if (d.hudVisible()) {
+                MenuState.Variable v = RuntimeMenu.variable(d, i.variables().value(d.name()).orElse(null));
+                values.put(d.name(), v.unit().isEmpty() ? v.text() : v.text() + " " + v.unit());
+            }
+        }
+        int progress = i.activeRecipe().map(a -> a.elapsed()).orElse(0);
+        int total = i.activeRecipe().map(a -> a.duration()).orElse(0);
+        String state = i.isReadOnlyProtected() ? "PROTECTED" : i.state().name();
+        return HudSnapshotBuilder.build(i.definition().id(), formed, state, i.reasonCode().name(), progress, total, storages,
+                i.definition().variables(), values);
+    }
+
+    private static Optional<Resource> resource(ResourceStorage storage, boolean all) {
+        String id = storage.storageId();
+        return switch (storage) {
+            case ExtensionResourceStorage addon -> Optional.of(new Resource(id, addon.resourceTypeId(), addon.substance(), addon.amount(),
+                    addon.capacity(), dev.affonso.foundryapparatus.platform.neoforge.event.NeoForgeLifecycleHooks.extensions().resourceTypes()
+                            .find(addon.resourceTypeId()).map(d -> d.authoringUnit()).orElse("")));
+            case XpResourceStorage xp -> Optional.of(new Resource(id, ResourceTypeDescriptor.XP, Optional.empty(), xp.points(), xp.capacity(), "xp"));
+            case FluidResourceStorage fluid when all -> Optional.of(new Resource(id, ResourceTypeDescriptor.FLUID, fluid.fluid().map(f -> f.id()),
+                    fluid.droplets() / FluidUnits.DROPLETS_PER_MB, fluid.capacityDroplets() / FluidUnits.DROPLETS_PER_MB, "mB"));
+            case EnergyResourceStorage energy when all -> Optional.of(new Resource(id, ResourceTypeDescriptor.ENERGY, Optional.empty(),
+                    energy.stored(), energy.capacity(), "FE"));
+            case ItemResourceStorage items when all -> Optional.of(new Resource(id, ResourceTypeDescriptor.ITEM, Optional.empty(),
+                    items.totalCount(), items.capacity(), ""));
+            default -> Optional.empty();
+        };
+    }
+}
