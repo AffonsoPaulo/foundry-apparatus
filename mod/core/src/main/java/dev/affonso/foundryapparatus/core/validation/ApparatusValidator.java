@@ -291,7 +291,11 @@ public final class ApparatusValidator {
             return Optional.of(List.of());
         }
         List<String> kept = new ArrayList<>();
-        for (String id : in.strings(field, false)) {
+        List<String> listed = in.strings(field, false);
+        if (listed.size() > 8) {
+            in.domain(field, listed.size() + " " + what + "s", "Jade shows at most 8 " + what + "s");
+        }
+        for (String id : listed) {
             if (!known.contains(id)) {
                 in.domain(field, "'" + id + "'", "not a " + what + " of this machine");
             } else if (!kept.contains(id)) {

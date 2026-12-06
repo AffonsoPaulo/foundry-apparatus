@@ -36,6 +36,11 @@ public record HudInspectionSnapshot(Identifier apparatusId, boolean formed, Stri
         this(apparatusId, formed, state, reasonCode, progressTicks, totalDurationTicks, storages, variables, Parts.ALL, List.of());
     }
 
+    /** The same snapshot with other parts. */
+    public HudInspectionSnapshot withParts(Parts other) {
+        return new HudInspectionSnapshot(apparatusId, formed, state, reasonCode, progressTicks, totalDurationTicks, storages, variables, other, lines);
+    }
+
     /** Which built-in lines show. */
     public record Parts(boolean state, boolean reason, boolean progress, boolean replaceHostStorages) {
         public static final Parts ALL = new Parts(true, true, true, false);

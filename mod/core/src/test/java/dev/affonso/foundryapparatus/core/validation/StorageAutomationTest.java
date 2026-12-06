@@ -219,8 +219,10 @@ class StorageAutomationTest {
         validator.machine(json(base.formatted("{\"lines\":[{\"translate\":\"k\",\"with\":[\"cold\"]}]}")), "machines/i.json");
         validator.machine(json(base.formatted("{\"lines\":[{\"text\":\"1\"},{\"text\":\"2\"},{\"text\":\"3\"},{\"text\":\"4\"},{\"text\":\"5\"}]}")),
                 "machines/i.json");
+        validator.machine(json(base.formatted("{\"variables\":[\"heat\",\"heat\",\"heat\",\"heat\",\"heat\",\"heat\",\"heat\",\"heat\",\"heat\"]}")),
+                "machines/i.json");
         assertEquals(List.of("/inspection", "/inspection/storages", "/inspection/lines/0/translate", "/inspection/lines/0/with",
-                "/inspection/lines"), pointers("FA-SCH-004"));
+                "/inspection/lines", "/inspection/variables"), pointers("FA-SCH-004"));
     }
 
     @Test

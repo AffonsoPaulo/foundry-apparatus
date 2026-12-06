@@ -124,4 +124,24 @@ public final class HudInspectionGameTests {
         helper.assertTrue(s.storages().stream().anyMatch(r -> r.storageId().equals("input")), "its item storages too: " + s.storages());
         helper.succeed();
     }
+    /**
+     * A structure machine's storage list picks what Foundry lists, but never hides Jade's own lines there: those belong to
+     * the looked-at block (a barrel's own inventory), not to the machine.
+     */
+    @GameTest(template = "empty_3x3x3")
+    public static void aStructureBlockKeepsItsOwnHudLines(GameTestHelper helper) {
+        BlockPos center = new BlockPos(1, 1, 1);
+        helper.setBlock(center, Blocks.BARREL);
+        helper.setBlock(center.west(), Blocks.AMETHYST_BLOCK);
+        helper.setBlock(center.east(), Blocks.AMETHYST_BLOCK);
+        ServerPlayer player = playerNextTo(helper, center.south());
+        HudInspections.Result result = HudInspections.inspect(player, helper.absolutePos(center));
+        helper.assertTrue(result.outcome() == Outcome.SENT, "the barrel of the structure: " + result.outcome());
+        HudInspectionSnapshot s = HudInspectionSnapshot.decode(result.data().orElseThrow()).orElseThrow();
+        helper.assertTrue(s.apparatusId().toString().equals("fatest:barrel_structure_listed"), "the structure machine: " + s.apparatusId());
+        helper.assertTrue(s.storages().stream().map(HudInspectionSnapshot.Resource::storageId).toList().equals(java.util.List.of("output")),
+                "the listed storage: " + s.storages());
+        helper.assertFalse(s.parts().replaceHostStorages(), "the barrel keeps Jade's own lines");
+        helper.succeed();
+    }
 }
