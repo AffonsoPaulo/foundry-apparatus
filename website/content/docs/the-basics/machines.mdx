@@ -502,7 +502,7 @@ To show the slots, add [upgrade slots](/docs/the-basics/screens#upgrade-slot) to
 }
 ```
 
-- **`limits`** caps what all installed upgrades can do together: `max_speed` (default `16`, so recipes never run more than 16 times faster), `min_efficiency` (default `0.25`, so energy never drops below a quarter), `max_bonus_chance` (default `50` percentage points) and `max_capacity` (default `4` times the storage). Don't mix it up with `upgrade_limits`, which caps how many of **one item** the machine holds.
+- **`limits`** caps what all installed upgrades can do together: `max_speed` (default `16`, so upgrades never make recipes more than 16 times faster; [overclock](#the-overclock-formula) multiplies on top of that), `min_efficiency` (default `0.25`, so energy never drops below a quarter), `max_bonus_chance` (default `50` percentage points) and `max_capacity` (default `4` times the storage). Don't mix it up with `upgrade_limits`, which caps how many of **one item** the machine holds.
 - **`max_parallelism`** is how many batches of one recipe the machine runs at once, from `1` to `256`. Upgrades with `parallelism` add to it. How batches work:
   - When a recipe starts, the machine runs **as many batches as it can**: up to its parallelism, as long as every input is there for all of them and every output fits for all of them (counting each chance output as if it came out). With 10 ores and parallelism 4, it runs 4, then 4, then 2.
   - Above one batch, the machine also needs **the per-tick energy (and per-tick fluid) of every batch for the whole recipe already stored**. A recipe of 100 ticks at 20 FE/t needs 2,000 FE per batch, so 5,000 FE stored allows 2 batches. This way extra batches never leave a machine stuck halfway; a single batch runs as before, on what flows in.
@@ -523,10 +523,41 @@ To show the slots, add [upgrade slots](/docs/the-basics/screens#upgrade-slot) to
   - When a recipe starts, the machine picks **the highest tier it can pay for**: either it already stores the energy for the whole (shorter) recipe at that tier, or the energy that flowed in over its last 20 working ticks covers that tier's energy per tick. Tier 0 is the recipe as written and needs nothing extra.
   - With `standard`, a recipe of 100 ticks at 20 FE/t runs in 50 ticks at 80 FE/t at tier 1, and in 25 ticks at 320 FE/t at tier 2.
   - If the energy runs short halfway, the machine **drops one tier** and keeps the share of the recipe already done: 40% done stays 40% done. Only when tier 0 runs short does the machine pause (or whatever its [interruption rule](/docs/the-basics/recipes#when-a-recipe-cannot-go-on) says).
-  - Only recipes whose per-tick inputs are all energy overclock. A recipe that also uses fluid per tick stays at tier 0, because running faster would use less of that fluid.
+  - Only recipes with at least one per-tick energy input, and whose per-tick inputs are all energy, overclock. A recipe that also uses fluid per tick stays at tier 0, because running faster would use less of that fluid; so does a recipe that takes all its energy at the start or the end.
   - Overclock and parallel batches add up: 2 batches at tier 1 use twice the energy per tick of 1 batch at tier 1.
 
 A recipe can say no to both with `"allow_overclock": false` or `"allow_parallel": false` in its [recipe file](/docs/the-basics/recipes).
+
+#### The overclock formula
+
+At tier `t`, a recipe of `duration` ticks that uses `amount` FE per tick runs with:
+
+```text
+speed  = upgrade speed  × speed_per_tier ^ t
+energy = upgrade energy × cost_per_tier  ^ t
+
+ticks         = max(1, ceil(duration / speed))
+FE per tick   = ceil(amount × energy × batches)
+```
+
+- **upgrade speed** is `1 + ` the `speed` of every installed upgrade, and **upgrade energy** is `1 - ` their `efficiency`, both already held within the machine's `limits`. With no upgrades, both are `1`.
+- The overclock is multiplied **after** the `limits`, so `max_speed` caps what upgrades do, not what overclock adds.
+- `standard` is `speed_per_tier: 2, cost_per_tier: 4`; `perfect` is `2, 2`.
+- Tier 0 is the recipe as upgrades alone make it.
+
+The example pack's [Overclocked Smelter](/docs/cookbook/example-pack) uses `"speed_per_tier": 1.5`, `"cost_per_tier": 2.5` and `"max_tiers": 4`. Its recipe takes 100 ticks at 30 FE per tick. With no upgrades installed, one batch runs like this:
+
+| Tier | Speed | Ticks | FE per tick | FE in total |
+|---|---|---|---|---|
+| 0 | 1 | 100 | 30 | 3,000 |
+| 1 | 1.5 | ceil(66.7) = 67 | 30 × 2.5 = 75 | 5,025 |
+| 2 | 2.25 | ceil(44.4) = 45 | ceil(187.5) = 188 | 8,460 |
+| 3 | 3.375 | ceil(29.6) = 30 | ceil(468.75) = 469 | 14,070 |
+| 4 | 5.0625 | ceil(19.8) = 20 | ceil(1,171.875) = 1,172 | 23,440 |
+
+With one speed upgrade of `0.25` installed, the upgrade speed is `1.25`, so tier 1 runs at `1.25 × 1.5 = 1.875` times: `ceil(100 / 1.875) = 54` ticks, still at 75 FE per tick, because that upgrade has no `efficiency`.
+
+When the energy runs short at tier 2, the machine drops to tier 1 and keeps its share of the work: 20 of 45 ticks done becomes `20 × 67 / 45`, rounded down, so 29 of 67 ticks.
 
 In an upgrade item, `bonus_chance` adds percentage points to every chance output (`0` to `100`; a `30` chance with `20` bonus becomes `50`, never above `100`, and the total bonus is capped by `max_bonus_chance`), `parallelism` adds batches (`0` to `256`), and `capacity` adds to the storage capacity the same way `speed` adds to the speed (`0.5` is half the base capacity more). Capacity in detail:
 

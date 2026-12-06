@@ -7,6 +7,10 @@ before 1.0.0, any release may change the pack format without a migration.
 
 ### Added
 
+- **Portal cookbook and gaps.** New Cookbook section: add, replace and remove a machine recipe, a recipe with a Mekanism
+  chemical, one with Ars Nouveau Source (each in JSON, KubeJS and CraftTweaker), crafting recipes for machines, and a
+  tour of the official example pack. The machines page now gives the overclock formula with a worked example, and the
+  installation page says plainly that shader packs have not been tested yet.
 - **Load findings in the report.** A machine whose saved state had storages kept aside (`FA-RT-003`), contents over a
   smaller capacity (`FA-RT-004`), a newer or unreadable save (`FA-RT-002`, `FA-RT-014`) now writes the code to the server
   log and to `/foundry report`, at the machine's file. Redstone storages and entries on item machines are reported at

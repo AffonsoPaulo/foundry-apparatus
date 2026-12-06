@@ -1,0 +1,114 @@
+---
+title: Add a Recipe
+description: Teach an existing machine one more recipe, as a JSON file, a KubeJS script or a CraftTweaker script.
+since: 0.1.0
+---
+
+You have a machine and want it to do one more thing. Here the [Iron Smelter](/docs/getting-started/your-first-machine) learns to smelt raw gold into a gold ingot in 5 seconds.
+
+<Tabs items={['JSON', 'KubeJS', 'CraftTweaker']} groupId="recipe-language" persist>
+<Tab value="JSON">
+
+```json title="foundry_apparatus/recipes/smelt_gold.json"
+{
+  "schema_version": 1,
+  "id": "mypack:smelt_gold",
+  "type": "foundry_apparatus:machine_recipe",
+  "machines": [
+    "mypack:iron_smelter"
+  ],
+  "duration": 100,
+  "inputs": [
+    {
+      "type": "foundry_apparatus:item",
+      "id": "minecraft:raw_gold",
+      "amount": 1
+    }
+  ],
+  "outputs": [
+    {
+      "type": "foundry_apparatus:item",
+      "id": "minecraft:gold_ingot",
+      "amount": 1
+    }
+  ]
+}
+```
+
+One recipe per file. No other recipe file may use the same `id`, or both are left out and the report shows [`FA-SCH-006`](/docs/errors/fa-sch-006).
+
+</Tab>
+<Tab value="KubeJS">
+
+```js title="kubejs/server_scripts/smelt_gold.js"
+ServerEvents.recipes(event => {
+  event.recipes.foundry_apparatus.machine_recipe({
+    schema_version: 1,
+    machines: [
+      'mypack:iron_smelter'
+    ],
+    duration: 100,
+    inputs: [
+      {
+        type: 'foundry_apparatus:item',
+        id: 'minecraft:raw_gold',
+        amount: 1
+      }
+    ],
+    outputs: [
+      {
+        type: 'foundry_apparatus:item',
+        id: 'minecraft:gold_ingot',
+        amount: 1
+      }
+    ]
+  }).id('mypack:smelt_gold')
+})
+```
+
+The object is the JSON file without `type` and `id`. Always give it an `.id()`, so you can [replace](/docs/cookbook/replacing-a-recipe) or [remove](/docs/cookbook/removing-a-recipe) it later by name.
+
+</Tab>
+<Tab value="CraftTweaker">
+
+```zenscript title="scripts/smelt_gold.zs"
+<recipetype:foundry_apparatus:machine_recipe>.addJsonRecipe("smelt_gold", {
+    schema_version: 1,
+    machines: [
+        "mypack:iron_smelter"
+    ],
+    duration: 100,
+    inputs: [
+        {
+            type: "foundry_apparatus:item",
+            id: "minecraft:raw_gold",
+            amount: 1
+        }
+    ],
+    outputs: [
+        {
+            type: "foundry_apparatus:item",
+            id: "minecraft:gold_ingot",
+            amount: 1
+        }
+    ]
+});
+```
+
+The map is the JSON file without `type` and `id`. CraftTweaker puts the name in its own namespace, so this recipe is `crafttweaker:smelt_gold`.
+
+</Tab>
+</Tabs>
+
+Run `/reload` and put raw gold in the smelter.
+
+## Check that it loaded
+
+- `/foundry recipes mypack:iron_smelter` lists every recipe of the machine and where it comes from: the pack folder, a datapack, `KubeJS` or `CraftTweaker`. See [Commands](/docs/digging-deeper/commands).
+- If the recipe is not there, `/foundry report` says why: an unknown machine, a missing field or a typo in a type. Script recipes go through the same checks as files.
+
+## Going further
+
+- More inputs, fluids, energy, chances and priorities: [Recipes](/docs/the-basics/recipes).
+- Every field of a recipe file: the [recipe reference](/docs/reference/recipe-schema).
+- Script details: [KubeJS](/docs/integrations/kubejs) and [CraftTweaker](/docs/integrations/crafttweaker).

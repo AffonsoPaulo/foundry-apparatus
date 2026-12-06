@@ -1,0 +1,182 @@
+---
+title: A Recipe with a Mekanism Chemical
+description: A machine recipe that takes lava and Mekanism oxygen together and makes obsidian.
+since: 0.1.0
+---
+
+<Callout type="warn">
+  This recipe needs [Mekanism](/docs/integrations/mekanism) installed. Without it, chemical storages and recipes that use chemicals are switched off and the report shows [`FA-COMPAT-001`](/docs/errors/fa-compat-001).
+</Callout>
+
+A **Chemical Infuser** takes 500 mB of lava and 100 mB of Mekanism oxygen and makes two obsidian in 4 seconds. It is the same machine the official example pack ships as `example:chemical_infuser`.
+
+## The machine
+
+The machine needs one storage per resource: a fluid tank for the lava, a chemical tank for the oxygen and an item slot for the result.
+
+```json title="foundry_apparatus/machines/chemical_infuser.json"
+{
+  "schema_version": 1,
+  "id": "mypack:chemical_infuser",
+  "display_name": "Chemical Infuser",
+  "load_conditions": [
+    {
+      "type": "mod_loaded",
+      "mod": "mekanism"
+    }
+  ],
+  "carrier": {
+    "type": "single_block"
+  },
+  "storages": [
+    {
+      "id": "lava_in",
+      "resource_type": "foundry_apparatus:fluid",
+      "capacity": 4000,
+      "direction": "in"
+    },
+    {
+      "id": "oxygen",
+      "resource_type": "foundry_apparatus:chemical",
+      "capacity": 4000,
+      "direction": "in"
+    },
+    {
+      "id": "output",
+      "resource_type": "foundry_apparatus:item",
+      "slots": 1,
+      "direction": "out"
+    }
+  ]
+}
+```
+
+The `load_conditions` keep the machine out of the game, and out of the report, when Mekanism is not installed. Mekanism's pressurized tubes fill the `oxygen` tank like any Mekanism block.
+
+## The recipe
+
+A chemical input has the type `foundry_apparatus:chemical`, the chemical's Mekanism id and an amount in millibuckets. `storage` names the tank each input comes from.
+
+<Tabs items={['JSON', 'KubeJS', 'CraftTweaker']} groupId="recipe-language" persist>
+<Tab value="JSON">
+
+```json title="foundry_apparatus/recipes/infused_obsidian.json"
+{
+  "schema_version": 1,
+  "id": "mypack:infused_obsidian",
+  "type": "foundry_apparatus:machine_recipe",
+  "load_conditions": [
+    {
+      "type": "mod_loaded",
+      "mod": "mekanism"
+    }
+  ],
+  "machines": [
+    "mypack:chemical_infuser"
+  ],
+  "duration": 80,
+  "inputs": [
+    {
+      "type": "foundry_apparatus:fluid",
+      "id": "minecraft:lava",
+      "amount": 500,
+      "storage": "lava_in"
+    },
+    {
+      "type": "foundry_apparatus:chemical",
+      "id": "mekanism:oxygen",
+      "amount": 100,
+      "storage": "oxygen"
+    }
+  ],
+  "outputs": [
+    {
+      "type": "foundry_apparatus:item",
+      "id": "minecraft:obsidian",
+      "amount": 2
+    }
+  ]
+}
+```
+
+</Tab>
+<Tab value="KubeJS">
+
+```js title="kubejs/server_scripts/infused_obsidian.js"
+ServerEvents.recipes(event => {
+  event.recipes.foundry_apparatus.machine_recipe({
+    schema_version: 1,
+    machines: [
+      'mypack:chemical_infuser'
+    ],
+    duration: 80,
+    inputs: [
+      {
+        type: 'foundry_apparatus:fluid',
+        id: 'minecraft:lava',
+        amount: 500,
+        storage: 'lava_in'
+      },
+      {
+        type: 'foundry_apparatus:chemical',
+        id: 'mekanism:oxygen',
+        amount: 100,
+        storage: 'oxygen'
+      }
+    ],
+    outputs: [
+      {
+        type: 'foundry_apparatus:item',
+        id: 'minecraft:obsidian',
+        amount: 2
+      }
+    ]
+  }).id('mypack:infused_obsidian')
+})
+```
+
+</Tab>
+<Tab value="CraftTweaker">
+
+```zenscript title="scripts/infused_obsidian.zs"
+<recipetype:foundry_apparatus:machine_recipe>.addJsonRecipe("infused_obsidian", {
+    schema_version: 1,
+    machines: [
+        "mypack:chemical_infuser"
+    ],
+    duration: 80,
+    inputs: [
+        {
+            type: "foundry_apparatus:fluid",
+            id: "minecraft:lava",
+            amount: 500,
+            storage: "lava_in"
+        },
+        {
+            type: "foundry_apparatus:chemical",
+            id: "mekanism:oxygen",
+            amount: 100,
+            storage: "oxygen"
+        }
+    ],
+    outputs: [
+        {
+            type: "foundry_apparatus:item",
+            id: "minecraft:obsidian",
+            amount: 2
+        }
+    ]
+});
+```
+
+CraftTweaker names this recipe `crafttweaker:infused_obsidian`.
+
+</Tab>
+</Tabs>
+
+The script versions leave `load_conditions` out: use them in packs that always ship Mekanism.
+
+## Going further
+
+- Any chemical works the same way, by its id: gases, and slurries from Mekanism or its addons. See [Mekanism](/docs/integrations/mekanism) for how a chemical tank behaves.
+- To add energy, a catalyst or a chance output, write them like in any [recipe](/docs/the-basics/recipes).

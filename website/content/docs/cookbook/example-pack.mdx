@@ -1,0 +1,59 @@
+---
+title: The Official Example Pack
+description: A complete pack folder that ships with the schemas, with one machine for each big feature. Read it, copy from it, run it.
+since: 0.1.0
+---
+
+The official example pack is a full `foundry_apparatus` folder, kept next to the schemas in the repository at [`schemas/v1/examples/foundry_apparatus`](https://github.com/AffonsoPaulo/foundry-apparatus/tree/main/schemas/v1/examples/foundry_apparatus). Every file in it is checked against the schemas, and the mod's in-game tests load it as their pack folder, so what you read there is known to load.
+
+Its ids use the `example` namespace. Some files start with `//` comments that explain them: pack files may contain comments.
+
+## Try it
+
+<Steps>
+<Step>
+
+Download the folder from the repository and copy it into your instance as `foundry_apparatus`, next to `mods`. Back up your own pack folder first if you have one.
+
+</Step>
+<Step>
+
+Start the game, or run `/reload` in a world that is already open.
+
+</Step>
+<Step>
+
+Open the **Example Tools** creative tab for the tools, upgrades and item machines, or get any machine with [`/foundry give`](/docs/digging-deeper/commands#give-a-machine).
+
+</Step>
+</Steps>
+
+## The machines
+
+| Machine | Shape | What to look at |
+|---|---|---|
+| `example:electric_furnace` | Single block | Energy per tick, an [import](/docs/the-basics/recipes#importing-a-whole-recipe-type) of every smelting recipe at twice the speed, and a `tier` that leads to the next machine. |
+| `example:advanced_electric_furnace` | Single block | The furnace's next tier: the Furnace Tier Installer turns an Electric Furnace into this one, keeping what it holds. |
+| `example:fluid_mixer` | Single block | Two fluid tanks, energy and experience, side configuration, contents kept when broken, typed variables, a custom model, particles and sounds, an upgrade slot that accepts two kinds of upgrade, and logic from a separate file. |
+| `example:overclocked_smelter` | Single block | Upgrade caps, parallel batches and a custom [overclock](/docs/the-basics/machines#caps-parallel-batches-and-overclock) of 1.5 times the speed for 2.5 times the energy per tier. |
+| `example:thermal_press` | Single block | Number, boolean and string variables, a recipe that waits for a variable, and screen buttons wired to logic. |
+| `example:assembly_table` | Single block | A 3 × 3 input [grid](/docs/the-basics/recipes#recipes-with-a-shape) that imports every crafting table recipe. |
+| `example:animated_turbine` | Single block | Animated parts, particles and sounds; turns water into energy. |
+| `example:storm_altar` | Single block | Logic that reacts to items thrown nearby during a thunderstorm; the same logic also ships as a node graph. |
+| `example:chemical_infuser` | Single block | Lava and a [Mekanism](/docs/integrations/mekanism) chemical in one recipe. Only loads when Mekanism is installed. |
+| `example:blast_furnace` | Multiblock with a controller | Custom casing and hatch blocks, an assembly tool, shared walls, a fluid fuel, experience, upgrades and parallel batches. |
+| `example:ritual_altar` | Multiblock without a controller | Experience as an input and a [`one_of`](/docs/the-basics/recipes#exactly-one-of-several-results) reward. |
+| `example:pocket_furnace` | Item | Smelts while it sits in the player's inventory. |
+| `example:hand_grinder` | Item | Works when the player uses it. |
+| `example:portable_charger` | Item | An energy storage shown as the item's bar, used in the inventory or on use. |
+
+## The other files
+
+- **Items:** a speed, a batch and a capacity upgrade, the Furnace Tier Installer and the Assembly Wrench (an assembly tool with durability).
+- **Blocks:** the steel casing and the fluid input hatch the Blast Furnace is built from.
+- **Recipes:** one or more for every machine, plus [crafting recipes](/docs/cookbook/crafting-the-machine) for the Assembly Wrench and the speed upgrade.
+- **Logic:** the Fluid Mixer's overheat rules and the Storm Altar's rules, each also written as a node graph.
+- **Screens:** screen layouts in `guis/`, which machine files point at by id.
+- **Creative tab:** Example Tools.
+
+To learn a feature from one of these, open the machine file, then follow the links on this page to the guide that explains it.
