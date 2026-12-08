@@ -9,7 +9,7 @@ pluginManagement {
 
 // Settings plugins cannot read the version catalog; these two versions are pinned here on purpose.
 plugins {
-    id("dev.kikugie.stonecutter") version "0.10"
+    id("dev.kikugie.stonecutter") version "0.10.1"
     id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
 }
 
