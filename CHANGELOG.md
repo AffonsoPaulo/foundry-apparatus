@@ -203,6 +203,7 @@ before 1.0.0, any release may change the pack format without a migration.
   `sounds`, all checked now and taking effect in a later release.
 
 ### Fixed
+- An item machine reached by another mod (a charger's slot) writes its changes to the stack that mod holds now and counts as used, so it is no longer dropped from memory and rebuilt after 10 seconds.
 - The build guide is one view for controller multiblocks: it outlines wrong blocks (red), wrong directions (yellow) and blocks of another structure (purple) by itself, with the right block see-through inside; no separate outlines come from the server any more (controllerless structures, which have no guide, keep them).
 - Jade and machine item tooltips never repeat the same word ("Source: 5,000 / 5,000").
 - A machine moves on to its next recipe in the tick the last one ends, so its running look (a lit furnace) no longer flickers off between recipes.

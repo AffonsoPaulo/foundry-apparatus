@@ -243,7 +243,8 @@ public final class ItemMachineCapabilities {
         if (server == null || !server.isSameThread() || !(stack.getItem() instanceof ApparatusItem item)) {
             return Optional.empty();
         }
-        Optional<ItemMachine> known = ItemMachines.peek(stack);
+        // bound to the stack the other mod holds now, so the change lands in it (and the machine counts as used)
+        Optional<ItemMachine> known = ItemMachines.peekAndBind(stack, server.overworld().getGameTime());
         return known.isPresent() ? known : ItemMachines.resolve(server.overworld(), stack, item.machineId());
     }
 

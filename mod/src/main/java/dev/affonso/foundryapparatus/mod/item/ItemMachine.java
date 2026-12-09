@@ -69,6 +69,10 @@ public final class ItemMachine implements MachineCore.Owner {
         this.lastTouched = gameTime;
     }
 
+    Level level() {
+        return level;
+    }
+
     /** The stack this machine writes to (the one last used). */
     public ItemStack stack() {
         return stack;
