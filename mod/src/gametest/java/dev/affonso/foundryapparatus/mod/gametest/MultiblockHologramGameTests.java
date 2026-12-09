@@ -106,6 +106,28 @@ public final class MultiblockHologramGameTests {
         });
     }
 
+    /** One build guide: a plain click (not sneaking) on an incomplete controller opens it too. */
+    @GameTest(template = "empty_3x3x3", timeoutTicks = 40)
+    public static void aPlainClickOnAnIncompleteControllerOpensTheGuide(GameTestHelper helper) {
+        BlockPos controller = new BlockPos(1, 1, 1);
+        helper.setBlock(controller, BuiltInRegistries.BLOCK.get(ResourceLocation.parse("fatest:mini_press")));
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        List<MultiblockHologramPayload> received = Collections.synchronizedList(new ArrayList<>());
+        helper.runAfterDelay(2, () -> {
+            java.util.function.BiConsumer<ServerPlayer, MultiblockHologramPayload> listener = (p, payload) -> {
+                if (p == player) {
+                    received.add(payload);
+                }
+            };
+            MultiblockHolograms.SENT.add(listener);
+            BlockPos at = helper.absolutePos(controller);
+            helper.getLevel().getBlockState(at).useWithoutItem(helper.getLevel(), player, new BlockHitResult(Vec3.atCenterOf(at), Direction.UP, at, false));
+            MultiblockHolograms.SENT.remove(listener);
+            helper.assertTrue(received.size() == 1 && !received.get(0).isClear(), "the guide was sent: " + received);
+            helper.succeed();
+        });
+    }
+
     /** After {@code /reload}, everyone shown a guide is told to hide it (the pattern may have changed). */
     @GameTest(template = "empty_3x3x3", timeoutTicks = 40)
     public static void reloadingHidesEveryGuide(GameTestHelper helper) {

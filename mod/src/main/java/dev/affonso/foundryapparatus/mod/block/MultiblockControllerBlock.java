@@ -73,18 +73,17 @@ public final class MultiblockControllerBlock extends SingleApparatusBlock {
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (level.getBlockEntity(pos) instanceof MultiblockHostBlockEntity host && !host.isFormed()) {
-            if (player.isSecondaryUseActive()) { // sneaking with empty hands: show or hide the build hologram
-                if (player instanceof ServerPlayer server) {
-                    dev.affonso.foundryapparatus.mod.multiblock.MultiblockHolograms.toggle(server, server.serverLevel(), pos.asLong(),
-                            host.definitionId());
-                }
-                return InteractionResult.sidedSuccess(level.isClientSide());
-            }
+            // one build guide: a click (sneaking or not) tries to form; if it can't, the guide opens or closes, showing the
+            // missing blocks see-through and outlining the wrong ones
             if (player instanceof ServerPlayer server) {
                 FormationResult attempt = host.tryForm(Optional.of(server.getUUID()), false);
                 tell(server, attempt);
-                dev.affonso.foundryapparatus.mod.multiblock.MultiblockDiagnostics.afterAttempt(server, server.serverLevel(), pos.asLong(),
-                        host.definitionId(), attempt);
+                if (!attempt.success()) {
+                    dev.affonso.foundryapparatus.mod.multiblock.MultiblockHolograms.toggle(server, server.serverLevel(), pos.asLong(),
+                            host.definitionId());
+                    dev.affonso.foundryapparatus.mod.multiblock.MultiblockDiagnostics.afterAttempt(server, server.serverLevel(), pos.asLong(),
+                            host.definitionId(), attempt);
+                }
             }
             return InteractionResult.sidedSuccess(level.isClientSide());
         }

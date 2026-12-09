@@ -104,11 +104,13 @@ public final class BuildHologram {
         if (payload.isClear() || mc.level == null) {
             if (now != null && now.anchor == payload.anchor()) {
                 shown = null;
+                MismatchHighlights.clear();
             }
             return;
         }
         if (now != null && now.anchor == payload.anchor() && now.level == mc.level) {
-            shown = null; // asked again for the guide already shown: hide it
+            shown = null; // asked again for the guide already shown: hide it, outlines too
+            MismatchHighlights.clear();
             return;
         }
         try {
@@ -116,7 +118,18 @@ public final class BuildHologram {
             shown = new Shown(payload.anchor(), payload.machine(), guide, mc.level);
             if (mc.player != null) {
                 mc.player.displayClientMessage(Component.translatableWithFallback("message.foundry_apparatus.hologram.shown",
-                        "Build guide shown: sneak-use the controller again to hide it"), true);
+                        "Build guide shown: use the controller again to hide it"), true);
+                // in chat, a button that builds it from your inventory, with or without a key bound
+                String key = BUILD.isUnbound() ? "" : " (" + BUILD.getTranslatedKeyMessage().getString() + ")";
+                mc.player.displayClientMessage(Component.literal("[Foundry Apparatus] ").withStyle(net.minecraft.ChatFormatting.GOLD)
+                        .append(Component.translatableWithFallback("message.foundry_apparatus.hologram.build_button", "[Build it for me]")
+                                .withStyle(style -> style.withColor(net.minecraft.ChatFormatting.AQUA).withUnderlined(true)
+                                        .withClickEvent(new net.minecraft.network.chat.ClickEvent(
+                                                net.minecraft.network.chat.ClickEvent.Action.RUN_COMMAND, "/foundryguide build"))
+                                        .withHoverEvent(new net.minecraft.network.chat.HoverEvent(net.minecraft.network.chat.HoverEvent.Action.SHOW_TEXT,
+                                                Component.translatableWithFallback("message.foundry_apparatus.hologram.build_hover",
+                                                        "Places the missing blocks from your inventory")))))
+                        .append(Component.literal(key).withStyle(net.minecraft.ChatFormatting.GRAY)), false);
             }
         } catch (RuntimeException bad) {
             shown = null; // a pattern the client cannot rebuild: show nothing
@@ -125,6 +138,21 @@ public final class BuildHologram {
 
     public static boolean showing() {
         return shown != null;
+    }
+
+    /** Whether the guide still shows this block as missing or wrong (fixed blocks drop out). */
+    public static boolean stillWrong(long pos) {
+        Shown now = shown;
+        return now != null && now.missing.stream().anyMatch(g -> g.pos().asLong() == pos);
+    }
+
+    /** Asks the server to build the shown structure from the player's inventory ("Build it for me"). */
+    public static void requestBuild() {
+        Shown now = shown;
+        if (now != null) {
+            dev.affonso.foundryapparatus.mod.multiblock.AutoBuildPayloads.Request.send(
+                    new dev.affonso.foundryapparatus.mod.multiblock.AutoBuildPayloads.Request(now.anchor, now.guide.variantIndex()));
+        }
     }
 
     /**

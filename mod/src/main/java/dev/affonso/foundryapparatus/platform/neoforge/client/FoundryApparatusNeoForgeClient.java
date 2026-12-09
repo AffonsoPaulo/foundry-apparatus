@@ -60,6 +60,13 @@ public final class FoundryApparatusNeoForgeClient {
         modEventBus.addListener(ModelEvent.RegisterAdditional.class, event -> dev.affonso.foundryapparatus.mod.registry.RuntimeSnapshotHolder.startup()
                 .ifPresent(snapshot -> snapshot.startupModels().machines().values().forEach(machine -> machine.visual().animatedParts()
                         .forEach(part -> event.register(dev.affonso.foundryapparatus.platform.neoforge.client.visual.ApparatusPartRenderer.partModel(part.model()))))));
+        // "/foundryguide build": what the build guide's chat button runs (works with no key bound)
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.client.event.RegisterClientCommandsEvent.class,
+                event -> event.getDispatcher().register(net.minecraft.commands.Commands.literal("foundryguide")
+                        .then(net.minecraft.commands.Commands.literal("build").executes(c -> {
+                            dev.affonso.foundryapparatus.mod.client.multiblock.BuildHologram.requestBuild();
+                            return 1;
+                        }))));
         // Overlays of formed structures (FR-049) go into the chunk mesh, so Sodium and Iris draw them with the terrain
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.client.event.AddSectionGeometryEvent.class, event -> {
             var renderer = dev.affonso.foundryapparatus.mod.client.multiblock.StructureOverlayRenderer.forSection(event.getSectionOrigin());

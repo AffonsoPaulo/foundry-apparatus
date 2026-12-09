@@ -152,27 +152,30 @@ A structure is checked only when something happens. Nothing scans the world ever
 - **Using the controller** while the structure is incomplete tells the player, on the action bar, exactly what is missing: which block was expected, where, and what was found instead.
 - **Once formed,** using the controller opens its screen.
 
-### Seeing what is wrong
-
-When a player tries to form a structure and it fails, every wrong block is **outlined in the world** for 10 seconds, or until the structure forms, only for that player. The outline colour says what is wrong:
-
-| Colour | Meaning |
-| --- | --- |
-| Blue | Nothing there: a block is missing |
-| Red | A different block from the one the pattern wants |
-| Yellow | The right block, turned the wrong way (wrong `facing`, `axis`...) |
-| Purple | The right block, but it already belongs to another structure it cannot be [shared](#sharing-walls) with |
-
-The action bar still names the first wrong block, with what was expected and what was found. The outlines are sent when the player uses the controller, uses the [assembly tool](#requiring-an-assembly-tool), or runs [`/foundry structure check`](/docs/digging-deeper/commands) while looking at the controller. A structure forming by itself never sends them. Up to 64 blocks are outlined at once; the command's chat list counts all of them.
-
-On a dedicated server, the outlines come from the server's pattern, datapack changes included, never from the player's own files.
-
 ### The build guide
 
-Players don't have to read your JSON to build the structure. **Sneaking and using the controller with empty hands** shows a see-through guide of every block still missing, right where each one goes. Doing it again hides it.
+Players don't have to read your JSON to build the structure. **Using an incomplete controller with empty hands**
+(sneaking or not) tries to form it and, when something is still wrong, opens the **build guide**, only for that
+player. Using it again closes it.
 
+- **Missing blocks** are drawn see-through, right where each one goes.
+- **Wrong blocks** are outlined, with the right block drawn see-through inside:
+
+  | Colour | Meaning |
+  | --- | --- |
+  | Red | A different block from the one the pattern wants |
+  | Yellow | The right block, turned the wrong way (wrong `facing`, `axis`...) |
+  | Purple | The right block, but it already belongs to another structure it cannot be [shared](#sharing-walls) with |
+
+- As the player fixes the structure, the fixed blocks drop out of the guide. The action bar names the first wrong
+  block, with what was expected and what was found.
+- [`/foundry structure check`](/docs/digging-deeper/commands), looking at the controller, opens the same guide and lists
+  every wrong block in chat. A failed try with the [assembly tool](#requiring-an-assembly-tool) outlines the wrong blocks
+  for 10 seconds.
 - The guide starts in the orientation the player has already begun building, or the first one allowed.
-- It disappears by itself when the structure forms, after a `/reload`, in another dimension, or when the player walks farther than the [`hologram.max_distance`](/docs/digging-deeper/configuration) client setting.
+- It closes by itself when the structure forms, after a `/reload`, in another dimension, or when the player walks
+  farther than the [`hologram.max_distance`](/docs/digging-deeper/configuration) client setting.
+- It is part of the world's terrain, so it shows with shader packs too.
 - A tag in the pattern shows the first block of that tag.
 - Players can move through it with key bindings (*Options → Controls → Foundry Apparatus*):
 
@@ -183,9 +186,15 @@ Players don't have to read your JSON to build the structure. **Sneaking and usin
 | Rotate | not bound | Shows the next allowed orientation |
 | Build it for me | not bound | Places the missing blocks shown, from the player's inventory |
 
+When the guide opens, the chat shows a **[Build it for me]** button that does the same as the key, so players can use
+it without binding anything.
+
+On a dedicated server, the guide comes from the server's pattern, datapack changes included, never from the player's
+own files.
+
 #### Building it for you
 
-With the guide shown, the **Build it for me** key places every missing block of the orientation on screen, a few per tick:
+With the guide shown, the **Build it for me** key or chat button places every missing block of the orientation on screen, a few per tick:
 
 - **Survival:** each block takes one matching item from the player's inventory, only once the block is really placed. Whatever the player lacks is listed in chat when it finishes.
 - **Creative:** everything is placed, nothing is taken.
@@ -195,7 +204,8 @@ With the guide shown, the **Build it for me** key places every missing block of 
 - Doors, beds and other two-block blocks are not placed.
 - The player must be within `auto_build.max_reach` blocks of the controller (8 by default). One build runs per player, and it stops if the player leaves, dies or changes dimension, if the controller is broken, or on `/reload`. The speed is the `auto_build.max_blocks_per_tick` server setting (16 by default).
 
-The guide shows your server's pattern, datapack changes included, never the player's own files. It is only for multiblocks with a controller: a controllerless structure has no block to sneak-use, so it has no guide yet.
+The guide is only for multiblocks with a controller: a controllerless structure has no controller to use, so it has no
+guide yet.
 
 ### Requiring an assembly tool
 

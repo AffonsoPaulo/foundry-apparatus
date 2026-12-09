@@ -568,6 +568,9 @@ public final class UtilityCommands {
         }
         var report = manager.report(pos.get().asLong(), host.definitionId(), dev.affonso.foundryapparatus.core.multiblock.MismatchReport.MAX_SHOWN);
         dev.affonso.foundryapparatus.mod.multiblock.MultiblockDiagnostics.afterCheck(player, level, pos.get().asLong(), host.definitionId(), report);
+        if (!report.shown().isEmpty()) { // the same build guide as a click on the controller
+            dev.affonso.foundryapparatus.mod.multiblock.MultiblockHolograms.toggle(player, level, pos.get().asLong(), host.definitionId());
+        }
         List<dev.affonso.foundryapparatus.core.multiblock.FormationFailure> problems = report.shown();
         MutableComponent header = title(tr("structure.title", "Structure of %s", host.definitionId().toString()));
         if (problems.isEmpty()) {
