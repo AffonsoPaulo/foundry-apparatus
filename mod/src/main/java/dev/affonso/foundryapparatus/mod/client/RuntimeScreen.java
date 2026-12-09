@@ -462,6 +462,14 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
 
     private boolean click(MenuLayout.Widget w, double x, double y, int button) {
         switch (w.kind()) {
+            case PROGRESS_BAR -> {
+                // like most tech mods: the progress bar opens the machine's recipes in JEI or EMI
+                if (button != 0 || w.target() != 1 || !dev.affonso.foundryapparatus.mod.client.integration.RecipeViewers.show(menu.machineId())) {
+                    return false;
+                }
+                sound();
+                return true;
+            }
             case REDSTONE_BUTTON -> {
                 if (menu.status().redstone().isEmpty()) {
                     return false;
@@ -1247,7 +1255,7 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
         for (MenuLayout.Widget w : widgetsAt(mouseX, mouseY)) {
             List<Component> lines = switch (w.kind()) {
                 case RESOURCE_GAUGE -> gaugeTooltip(w.storage());
-                case PROGRESS_BAR -> progressTooltip();
+                case PROGRESS_BAR -> progressTooltip(w);
                 case VARIABLE_BAR -> menu.variable(w.storage()).<List<Component>>map(v -> List.of(Component.literal(variableName(v.name())),
                         Component.literal(variableText("{value} / {max} {unit}", v)).withStyle(ChatFormatting.GRAY))).orElse(List.of());
                 case STATUS_INDICATOR -> statusTooltip();
@@ -1395,12 +1403,15 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
         };
     }
 
-    private List<Component> progressTooltip() {
+    private List<Component> progressTooltip(MenuLayout.Widget w) {
         MenuState.Progress p = menu.progress();
-        if (p.duration() <= 0) {
-            return List.of(Component.translatable("gui.foundry_apparatus.progress.idle"));
+        List<Component> lines = new ArrayList<>();
+        lines.add(p.duration() <= 0 ? Component.translatable("gui.foundry_apparatus.progress.idle")
+                : Component.translatable("gui.foundry_apparatus.progress", (int) (100L * p.elapsed() / p.duration())));
+        if (w.target() == 1 && dev.affonso.foundryapparatus.mod.client.integration.RecipeViewers.available()) {
+            lines.add(Component.translatable("gui.foundry_apparatus.progress.recipes").withStyle(ChatFormatting.GRAY));
         }
-        return List.of(Component.translatable("gui.foundry_apparatus.progress", (int) (100L * p.elapsed() / p.duration())));
+        return lines;
     }
 
     private List<Component> statusTooltip() {

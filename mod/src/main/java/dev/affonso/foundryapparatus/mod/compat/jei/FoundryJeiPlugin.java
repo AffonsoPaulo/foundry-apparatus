@@ -41,6 +41,37 @@ public final class FoundryJeiPlugin implements IModPlugin {
     private record Registered(MachineCategoryView view, RecipeType<MachineRecipeView> type) {
     }
 
+    /** JEI's runtime once it is ready, for opening a machine's recipes from its progress bar. */
+    private static volatile mezz.jei.api.runtime.IJeiRuntime runtime;
+    private static volatile List<Registered> current = List.of();
+    private static final java.util.concurrent.atomic.AtomicBoolean SHOWER = new java.util.concurrent.atomic.AtomicBoolean();
+
+    @Override
+    public void onRuntimeAvailable(mezz.jei.api.runtime.IJeiRuntime jeiRuntime) {
+        runtime = jeiRuntime;
+        current = registered;
+        if (SHOWER.compareAndSet(false, true)) {
+            dev.affonso.foundryapparatus.mod.client.integration.RecipeViewers.register(machine -> {
+                var jei = runtime;
+                if (jei == null) {
+                    return false;
+                }
+                for (Registered r : current) {
+                    if (r.view().machineId().equals(machine)) {
+                        jei.getRecipesGui().showTypes(List.of(r.type()));
+                        return true;
+                    }
+                }
+                return false;
+            });
+        }
+    }
+
+    @Override
+    public void onRuntimeUnavailable() {
+        runtime = null;
+    }
+
     @Override
     public ResourceLocation getPluginUid() {
         return UID;

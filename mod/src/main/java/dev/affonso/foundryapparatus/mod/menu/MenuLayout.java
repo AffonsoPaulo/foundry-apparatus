@@ -377,7 +377,9 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
                                     layer, actions, "", ""));
                         }
                     }
-                    case "progress_bar" -> widgets.add(new Widget(Kind.PROGRESS_BAR, x, y, w.width(), w.height(), "", direction, 0, 0, layer, -1, "", ""));
+                    // the target field says whether a click shows the machine's recipes in JEI or EMI (1, the default) or not (0)
+                    case "progress_bar" -> widgets.add(new Widget(Kind.PROGRESS_BAR, x, y, w.width(), w.height(), "", direction, 0, 0, layer,
+                            bool(w.params(), "show_recipes").orElse(true) ? 1 : 0, "", ""));
                     // a variable widget keeps the variable's name in the storage field (the validator checks it exists)
                     case "variable_bar" -> {
                         if (definition.variable(binding).isPresent()) {
@@ -534,6 +536,10 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
 
     private static Optional<String> string(JsonValue.JsonObject params, String key) {
         return params.get(key).filter(v -> v instanceof JsonValue.JsonString).map(v -> ((JsonValue.JsonString) v).value());
+    }
+
+    private static Optional<Boolean> bool(JsonValue.JsonObject params, String key) {
+        return params.get(key).filter(v -> v instanceof JsonValue.JsonBoolean).map(v -> ((JsonValue.JsonBoolean) v).value());
     }
 
     private static Optional<Integer> integer(JsonValue.JsonObject params, String key) {

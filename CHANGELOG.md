@@ -6,6 +6,7 @@ before 1.0.0, any release may change the pack format without a migration.
 ## [Unreleased]
 
 ### Added
+- Clicking a machine's progress arrow opens its recipes in JEI or EMI; `"show_recipes": false` in the arrow's `params` turns it off.
 - While a multiblock is formed, its blocks stop answering clicks of their own (no lodestone compass, no lever, no axe stripping); `"block_interaction": "kept"` on a pattern symbol keeps a block working as usual.
 - A GeckoLib machine without its own `shape` takes its hitbox from the model's cubes.
 - `overlay` on a multiblock pattern symbol draws a texture or model over its blocks while the structure is formed, even over vanilla blocks, on clients only.

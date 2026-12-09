@@ -181,6 +181,7 @@
   "gui.foundry_apparatus.gauge.xp_hint_in": "Left-click: put in %1$s level(s) · Shift: %2$s",
   "gui.foundry_apparatus.gauge.xp_hint_out": "Right-click: take out %1$s level(s) · Shift: %2$s",
   "gui.foundry_apparatus.progress": "Progress: %s%%",
+  "gui.foundry_apparatus.progress.recipes": "Click to show recipes",
   "gui.foundry_apparatus.progress.idle": "Not processing",
   "gui.foundry_apparatus.reason.component_disabled": "Disabled by the pack",
   "gui.foundry_apparatus.reason.envelope_unreadable": "Saved data unreadable",
