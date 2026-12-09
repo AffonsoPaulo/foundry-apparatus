@@ -567,8 +567,7 @@ public final class UtilityCommands {
                     "Look at the controller of a multiblock, or at any block of a formed structure.");
         }
         var report = manager.report(pos.get().asLong(), host.definitionId(), dev.affonso.foundryapparatus.core.multiblock.MismatchReport.MAX_SHOWN);
-        dev.affonso.foundryapparatus.mod.multiblock.MultiblockDiagnostics.afterCheck(player, level, pos.get().asLong(), host.definitionId(), report);
-        if (!report.shown().isEmpty()) { // the same build guide as a click on the controller
+        if (!report.shown().isEmpty()) { // the same build guide as a click on the controller (it outlines the wrong blocks)
             dev.affonso.foundryapparatus.mod.multiblock.MultiblockHolograms.toggle(player, level, pos.get().asLong(), host.definitionId());
         }
         List<dev.affonso.foundryapparatus.core.multiblock.FormationFailure> problems = report.shown();

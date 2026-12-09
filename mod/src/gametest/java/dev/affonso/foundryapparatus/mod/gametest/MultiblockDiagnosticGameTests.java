@@ -48,94 +48,83 @@ public final class MultiblockDiagnosticGameTests {
                 new BlockHitResult(Vec3.atCenterOf(at), Direction.UP, at, false));
     }
 
-    /** Using the controller of an incomplete structure sends every wrong block, with what is wrong, to that player only. */
+    private static final dev.affonso.foundryapparatus.core.api.Identifier WIDE = dev.affonso.foundryapparatus.core.api.Identifier.parse("fatest:wide_press");
+
+    /**
+     * Using the controller of an incomplete structure opens the build guide for that player only, and sends no loose
+     * outlines: the guide outlines the wrong blocks itself. The server's report still names every wrong block (for the
+     * chat of {@code /foundry structure check}).
+     */
     @GameTest(template = "empty_12x3x12", timeoutTicks = 60)
-    public static void aFailedFormationSendsEveryWrongBlock(GameTestHelper helper) {
+    public static void aClickOpensTheGuideAndTheReportNamesEveryWrongBlock(GameTestHelper helper) {
         BlockPos controller = wideController(helper);
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
-        ServerPlayer bystander = helper.makeMockServerPlayerInLevel();
-        List<MultiblockDiagnosticPayload> received = Collections.synchronizedList(new ArrayList<>());
-        List<ServerPlayer> to = Collections.synchronizedList(new ArrayList<>());
+        List<MultiblockDiagnosticPayload> outlines = Collections.synchronizedList(new ArrayList<>());
+        List<ServerPlayer> guides = Collections.synchronizedList(new ArrayList<>());
         helper.runAfterDelay(2, () -> {
-            java.util.function.BiConsumer<ServerPlayer, MultiblockDiagnosticPayload> listener = (p, payload) -> {
-                if (p == player || p == bystander) {
-                    to.add(p);
-                    received.add(payload);
-                }
-            };
+            java.util.function.BiConsumer<ServerPlayer, MultiblockDiagnosticPayload> listener = (p, payload) -> outlines.add(payload);
+            java.util.function.BiConsumer<ServerPlayer, dev.affonso.foundryapparatus.mod.multiblock.MultiblockHologramPayload> guide =
+                    (p, payload) -> guides.add(p);
             MultiblockDiagnostics.SENT.add(listener);
+            dev.affonso.foundryapparatus.mod.multiblock.MultiblockHolograms.SENT.add(guide);
             use(helper, player, controller);
-            use(helper, player, controller); // again at once: the cooldown keeps it to one
             MultiblockDiagnostics.SENT.remove(listener);
-            helper.assertTrue(received.size() == 1, "one diagnostic, got " + received.size());
-            helper.assertTrue(to.get(0) == player && to.get(0) != bystander, "only to the player who tried");
-            MultiblockDiagnosticPayload d = received.get(0);
-            helper.assertTrue(d.total() == 10 && d.entries().size() == 10, "10 wrong blocks: " + d.total() + "/" + d.entries().size());
-            long wrong = d.entries().stream().filter(e -> e.kind() == MismatchKind.WRONG_BLOCK).count();
-            long missing = d.entries().stream().filter(e -> e.kind() == MismatchKind.MISSING).count();
+            dev.affonso.foundryapparatus.mod.multiblock.MultiblockHolograms.SENT.remove(guide);
+            helper.assertTrue(guides.size() == 1 && guides.get(0) == player, "the guide went to the player: " + guides);
+            helper.assertTrue(outlines.isEmpty(), "no loose outlines: " + outlines);
+            var report = dev.affonso.foundryapparatus.mod.multiblock.MultiblockWorlds.of(helper.getLevel())
+                    .report(helper.absolutePos(controller).asLong(), WIDE, dev.affonso.foundryapparatus.core.multiblock.MismatchReport.MAX_SHOWN);
+            helper.assertTrue(report.total() == 10, "10 wrong blocks: " + report.total());
+            long wrong = report.shown().stream().filter(f -> f.kind() == MismatchKind.WRONG_BLOCK).count();
+            long missing = report.shown().stream().filter(f -> f.kind() == MismatchKind.MISSING).count();
             helper.assertTrue(wrong == 1 && missing == 9, "1 wrong block and 9 missing: " + wrong + "/" + missing);
-            var stone = d.entries().stream().filter(e -> e.kind() == MismatchKind.WRONG_BLOCK).findFirst().orElseThrow();
+            var stone = report.shown().stream().filter(f -> f.kind() == MismatchKind.WRONG_BLOCK).findFirst().orElseThrow();
             helper.assertTrue(stone.pos() == helper.absolutePos(controller.west(5)).asLong(), "at the stone");
             helper.assertTrue(stone.expected().equals("minecraft:iron_block") && stone.found().equals("minecraft:stone"),
                     "expected and found: " + stone);
-            helper.assertTrue(d.machine().equals("fatest:wide_press"), "names the machine");
             helper.succeed();
         });
     }
 
-    /** {@code /foundry structure check} also sends the outlines to the player who ran it. */
+    /** {@code /foundry structure check} opens the same build guide for the player who ran it. */
     @GameTest(template = "empty_12x3x12", timeoutTicks = 60)
-    public static void theStructureCheckSendsTheOutlines(GameTestHelper helper) {
+    public static void theStructureCheckOpensTheGuide(GameTestHelper helper) {
         BlockPos controller = wideController(helper);
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
         BlockPos eye = helper.absolutePos(controller.north(1));
         player.moveTo(eye.getX() + 0.5, eye.getY() - player.getEyeHeight() + 0.5, eye.getZ() + 0.5, 0f, 0f); // looking south at it
-        List<MultiblockDiagnosticPayload> received = Collections.synchronizedList(new ArrayList<>());
+        List<ServerPlayer> guides = Collections.synchronizedList(new ArrayList<>());
         helper.runAfterDelay(2, () -> {
-            java.util.function.BiConsumer<ServerPlayer, MultiblockDiagnosticPayload> listener = (p, payload) -> {
-                if (p == player) {
-                    received.add(payload);
-                }
-            };
-            MultiblockDiagnostics.SENT.add(listener);
-            int[] result = {-1};
-            var hit = player.pick(8, 1.0f, false);
+            java.util.function.BiConsumer<ServerPlayer, dev.affonso.foundryapparatus.mod.multiblock.MultiblockHologramPayload> guide =
+                    (p, payload) -> guides.add(p);
+            dev.affonso.foundryapparatus.mod.multiblock.MultiblockHolograms.SENT.add(guide);
             helper.getLevel().getServer().getCommands().performPrefixedCommand(player.createCommandSourceStack().withPermission(4)
-                    .withSuppressedOutput().withCallback((success, value) -> result[0] = value), "foundry structure check");
-            MultiblockDiagnostics.SENT.remove(listener);
-            helper.assertTrue(received.size() == 1 && received.get(0).total() == 10, "the check sent the 10 blocks: " + received
-                    + " result " + result[0] + " hit " + hit.getType() + " " + hit.getLocation() + " player " + player.position()
-                    + " controller " + helper.absolutePos(controller));
+                    .withSuppressedOutput(), "foundry structure check");
+            dev.affonso.foundryapparatus.mod.multiblock.MultiblockHolograms.SENT.remove(guide);
+            helper.assertTrue(guides.size() == 1 && guides.get(0) == player, "the check opened the guide: " + guides);
             helper.succeed();
         });
     }
 
-    /** A block owned by another structure reaches the client as "owned by another multiblock" (purple). */
+    /** A block owned by another structure is reported as "owned by another multiblock" (the guide outlines it purple). */
     @GameTest(template = "empty_3x3x3", timeoutTicks = 60)
-    public static void aBlockOfAnotherStructureIsSentAsOwned(GameTestHelper helper) {
+    public static void aBlockOfAnotherStructureIsReportedAsOwned(GameTestHelper helper) {
         var press = BuiltInRegistries.BLOCK.get(ResourceLocation.parse("fatest:mini_press"));
         BlockPos first = new BlockPos(1, 1, 0); // iron, controller, iron along X
         helper.setBlock(first.west(), Blocks.IRON_BLOCK);
         helper.setBlock(first, press);
         helper.setBlock(first.east(), Blocks.IRON_BLOCK);
         BlockPos second = new BlockPos(2, 1, 1); // along Z: shares the iron at (2,1,0)
-        ServerPlayer player = helper.makeMockServerPlayerInLevel();
-        List<MultiblockDiagnosticPayload> received = Collections.synchronizedList(new ArrayList<>());
         helper.runAfterDelay(2, () -> {
             helper.setBlock(second, press);
             helper.setBlock(second.south(), Blocks.IRON_BLOCK);
         });
         helper.runAfterDelay(4, () -> {
-            java.util.function.BiConsumer<ServerPlayer, MultiblockDiagnosticPayload> listener = (p, payload) -> {
-                if (p == player) {
-                    received.add(payload);
-                }
-            };
-            MultiblockDiagnostics.SENT.add(listener);
-            use(helper, player, second);
-            MultiblockDiagnostics.SENT.remove(listener);
-            helper.assertTrue(received.size() == 1 && received.get(0).entries().size() == 1, "one block: " + received);
-            var e = received.get(0).entries().get(0);
+            var report = dev.affonso.foundryapparatus.mod.multiblock.MultiblockWorlds.of(helper.getLevel()).report(
+                    helper.absolutePos(second).asLong(), dev.affonso.foundryapparatus.core.api.Identifier.parse("fatest:mini_press"),
+                    dev.affonso.foundryapparatus.core.multiblock.MismatchReport.MAX_SHOWN);
+            helper.assertTrue(report.shown().size() == 1, "one block: " + report.shown());
+            var e = report.shown().get(0);
             helper.assertTrue(e.kind() == MismatchKind.OWNED_BY_OTHER_MULTIBLOCK && e.pos() == helper.absolutePos(first.east()).asLong(),
                     "the shared iron, owned: " + e);
             helper.succeed();

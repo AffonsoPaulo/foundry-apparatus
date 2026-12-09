@@ -72,7 +72,7 @@ public final class ApparatusBlockItem extends BlockItem {
         CompoundTag storages = envelope.getCompound("storages");
         for (String id : storages.getAllKeys().stream().sorted().toList()) {
             CompoundTag payload = storages.getCompound(id);
-            Optional<Component> amount = amount(payload);
+            Optional<Component> amount = amount(payload, pretty(id));
             amount.ifPresent(value -> lines.add(Component.literal("  " + pretty(id) + ": ").append(value).withStyle(ChatFormatting.DARK_GRAY)));
         }
         if (envelope.contains("active_recipe")) {
@@ -80,9 +80,9 @@ public final class ApparatusBlockItem extends BlockItem {
         }
     }
 
-    private static Optional<Component> amount(CompoundTag payload) {
+    private static Optional<Component> amount(CompoundTag payload, String label) {
         if (payload.contains(dev.affonso.foundryapparatus.core.runtime.storage.ExtensionResourceStorage.TYPE_KEY)) {
-            return addonAmount(payload);
+            return addonAmount(payload, label);
         }
         if (payload.contains("fe")) {
             long fe = payload.getLong("fe");
@@ -113,18 +113,21 @@ public final class ApparatusBlockItem extends BlockItem {
      * A storage of a resource type an integration adds (a Mekanism chemical, Ars Source): its amount, unit and the
      * substance's own name, read from the saved {@code {"kind", "amount"}} contents.
      */
-    private static Optional<Component> addonAmount(CompoundTag payload) {
+    private static Optional<Component> addonAmount(CompoundTag payload, String label) {
         CompoundTag contents = payload.getCompound(dev.affonso.foundryapparatus.core.runtime.storage.ExtensionResourceStorage.CONTENTS_KEY);
         long amount = contents.getLong("amount");
         if (amount <= 0) {
             return Optional.empty();
         }
         String type = payload.getString(dev.affonso.foundryapparatus.core.runtime.storage.ExtensionResourceStorage.TYPE_KEY);
-        String unit = type.endsWith(":chemical") ? " mB" : type.endsWith(":source") ? " Source" : "";
-        MutableComponent line = Component.literal(number(amount) + unit);
+        String unit = type.endsWith(":chemical") ? "mB" : type.endsWith(":source") ? "Source" : "";
+        MutableComponent line = Component.literal(number(amount) + (unit.isEmpty() || unit.equalsIgnoreCase(label) ? "" : " " + unit));
         String kind = contents.getString("kind");
         if (!kind.isEmpty()) {
-            line.append(" ").append(substanceName(kind));
+            Component name = substanceName(kind);
+            if (!name.getString().equalsIgnoreCase(label) && !name.getString().equalsIgnoreCase(unit)) {
+                line.append(" ").append(name); // never the same word twice
+            }
         }
         return Optional.of(line);
     }

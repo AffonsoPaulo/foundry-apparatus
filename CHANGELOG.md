@@ -203,6 +203,8 @@ before 1.0.0, any release may change the pack format without a migration.
   `sounds`, all checked now and taking effect in a later release.
 
 ### Fixed
+- The build guide is one view for controller multiblocks: it outlines wrong blocks (red), wrong directions (yellow) and blocks of another structure (purple) by itself, with the right block see-through inside; no separate outlines come from the server any more (controllerless structures, which have no guide, keep them).
+- Jade and machine item tooltips never repeat the same word ("Source: 5,000 / 5,000").
 - A machine moves on to its next recipe in the tick the last one ends, so its running look (a lit furnace) no longer flickers off between recipes.
 - One build guide: using an incomplete controller (sneaking or not) opens or closes it; it draws the missing blocks see-through and outlines the wrong ones until each is fixed (the outlines no longer stay 10 seconds after a second click). Its chat message has a [Build it for me] button.
 - The build guide (hologram) is built into the chunk mesh, so it shows with Iris shader packs too.

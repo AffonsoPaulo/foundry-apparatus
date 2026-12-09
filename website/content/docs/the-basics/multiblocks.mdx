@@ -170,8 +170,10 @@ player. Using it again closes it.
 - As the player fixes the structure, the fixed blocks drop out of the guide. The action bar names the first wrong
   block, with what was expected and what was found.
 - [`/foundry structure check`](/docs/digging-deeper/commands), looking at the controller, opens the same guide and lists
-  every wrong block in chat. A failed try with the [assembly tool](#requiring-an-assembly-tool) outlines the wrong blocks
-  for 10 seconds.
+  every wrong block in chat. A failed try with the [assembly tool](#requiring-an-assembly-tool) says what is wrong in the
+  action bar; use the controller with empty hands to see it.
+- Structures [without a controller](#multiblocks-without-a-controller) have no guide yet: a failed try with their tool
+  outlines the wrong blocks for 10 seconds instead.
 - The guide starts in the orientation the player has already begun building, or the first one allowed.
 - It closes by itself when the structure forms, after a `/reload`, in another dimension, or when the player walks
   farther than the [`hologram.max_distance`](/docs/digging-deeper/configuration) client setting.

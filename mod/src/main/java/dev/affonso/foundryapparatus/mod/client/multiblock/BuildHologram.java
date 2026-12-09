@@ -64,8 +64,10 @@ public final class BuildHologram {
         final ClientLevel level;
         /** Every visible cell of the current view, resolved once per rotation, mode or layer change. */
         List<Ghost> cells = List.of();
-        /** The cells still missing in the world, recomputed every tick (never per frame). */
+        /** The cells still missing or wrong in the world, recomputed every tick (never per frame): each gets a see-through block. */
         volatile List<Ghost> missing = List.of();
+        /** The wrong ones among them, outlined. */
+        volatile List<Outline> outlines = List.of();
 
         Shown(long anchor, String machine, HologramGuide guide, ClientLevel level) {
             this.anchor = anchor;
@@ -140,10 +142,14 @@ public final class BuildHologram {
         return shown != null;
     }
 
-    /** Whether the guide still shows this block as missing or wrong (fixed blocks drop out). */
-    public static boolean stillWrong(long pos) {
+    /** One outlined block of the guide: a wrong block (red), the right block turned wrong (yellow), or owned elsewhere (purple). */
+    public record Outline(BlockPos pos, dev.affonso.foundryapparatus.core.multiblock.MismatchKind kind) {
+    }
+
+    /** The guide's outlines right now (empty when no guide is shown), recomputed every tick with the missing blocks. */
+    public static List<Outline> outlines() {
         Shown now = shown;
-        return now != null && now.missing.stream().anyMatch(g -> g.pos().asLong() == pos);
+        return now == null || Minecraft.getInstance().level != now.level ? List.of() : now.outlines;
     }
 
     /** Asks the server to build the shown structure from the player's inventory ("Build it for me"). */
@@ -274,13 +280,35 @@ public final class BuildHologram {
                     new dev.affonso.foundryapparatus.mod.multiblock.AutoBuildPayloads.Request(now.anchor, guide.variantIndex()));
         }
         List<Ghost> missing = new java.util.ArrayList<>();
+        List<Outline> outlines = new java.util.ArrayList<>();
         for (Ghost g : now.cells) {
-            if (!satisfied(g.entry(), mc.level.getBlockState(g.pos()))) {
+            BlockState world = mc.level.getBlockState(g.pos());
+            if (world.isAir()) {
+                missing.add(g); // nothing there: the see-through block says it all
+            } else if (!satisfied(g.entry(), world)) {
                 missing.add(g);
+                outlines.add(new Outline(g.pos(), dev.affonso.foundryapparatus.core.multiblock.MismatchKind.WRONG_BLOCK));
+            } else if (!sameProperties(g, world)) {
+                missing.add(g); // the right block, turned wrong: the see-through block shows it the right way
+                outlines.add(new Outline(g.pos(), dev.affonso.foundryapparatus.core.multiblock.MismatchKind.WRONG_STATE));
+            } else if (dev.affonso.foundryapparatus.mod.multiblock.MultiblockCells.isClientCell(g.pos())) {
+                outlines.add(new Outline(g.pos(), dev.affonso.foundryapparatus.core.multiblock.MismatchKind.OWNED_BY_OTHER_MULTIBLOCK));
             }
         }
         now.missing = List.copyOf(missing);
+        now.outlines = List.copyOf(outlines);
         publish(now.missing);
+    }
+
+    /** Whether the world block has every property value the pattern asks for (turned with the structure). */
+    static boolean sameProperties(Ghost g, BlockState world) {
+        for (String name : g.entry().properties().keySet()) {
+            var expected = g.state().getBlock().getStateDefinition().getProperty(name);
+            if (expected != null && world.hasProperty(expected) && !world.getValue(expected).equals(g.state().getValue(expected))) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** The block (or a block of the tag) is already there: nothing to draw. Properties are not compared here. */

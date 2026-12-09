@@ -52,8 +52,7 @@ public final class MismatchHighlights {
      */
     public static boolean showing() {
         Minecraft mc = Minecraft.getInstance();
-        return !active.isEmpty() && mc.level != null && mc.level == level
-                && (BuildHologram.showing() || mc.level.getGameTime() < expiresAt);
+        return !active.isEmpty() && mc.level != null && mc.level == level && mc.level.getGameTime() < expiresAt;
     }
 
     /**
@@ -61,13 +60,7 @@ public final class MismatchHighlights {
      * and a fixed one stops being outlined); otherwise everything the diagnostic listed.
      */
     public static List<MultiblockDiagnosticPayload.Entry> active() {
-        if (!showing()) {
-            return List.of();
-        }
-        if (!BuildHologram.showing()) {
-            return active;
-        }
-        return active.stream().filter(e -> e.kind() != MismatchKind.MISSING && BuildHologram.stillWrong(e.pos())).toList();
+        return showing() ? active : List.of();
     }
 
     /** The build guide closed: its outlines go with it. */
@@ -77,6 +70,18 @@ public final class MismatchHighlights {
 
     /** Draws the outlines, translated by the camera position. */
     public static void render(PoseStack pose, MultiBufferSource buffers, Vec3 camera) {
+        // the build guide's own outlines (controller multiblocks): one view with its see-through blocks
+        List<BuildHologram.Outline> guide = BuildHologram.outlines();
+        if (!guide.isEmpty()) {
+            VertexConsumer lines = buffers.getBuffer(RenderType.lines());
+            pose.pushPose();
+            pose.translate(-camera.x, -camera.y, -camera.z);
+            for (BuildHologram.Outline o : guide) {
+                float[] c = colour(o.kind());
+                LevelRenderer.renderLineBox(pose, lines, new AABB(o.pos()).inflate(0.002), c[0], c[1], c[2], 1f);
+            }
+            pose.popPose();
+        }
         if (!showing()) {
             if (!active.isEmpty() && Minecraft.getInstance().level != level) {
                 active = List.of(); // another level: forget it

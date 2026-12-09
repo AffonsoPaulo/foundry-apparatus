@@ -87,13 +87,15 @@ enum FoundryJadeClientProvider implements IBlockComponentProvider {
             if (shownByOwner(r)) {
                 continue; // the integration's own mod already shows it (Mekanism draws chemicals): never twice
             }
-            String unit = r.unit().isEmpty() ? "" : " " + r.unit();
+            String label = humanize(r.storageId());
+            // never the same word twice: "Source: 5,000 / 5,000", not "Source: 5,000 / 5,000 source Source"
+            String unit = r.unit().isEmpty() || r.unit().equalsIgnoreCase(label) ? "" : " " + r.unit();
             Component amounts = Component.literal(String.format(Locale.ROOT, "%,d", r.amount()) + " / "
                     + String.format(Locale.ROOT, "%,d", r.capacity()) + unit);
-            Component line = r.substance().isPresent()
-                    ? Component.empty().append(amounts).append(" ").append(substanceName(r.substance().get()).copy().withStyle(ChatFormatting.WHITE))
-                    : amounts;
-            tooltip.add(Component.translatable("foundry_apparatus.hud.storage", humanize(r.storageId()), line));
+            Component substance = r.substance().map(FoundryJadeClientProvider::substanceName).orElse(null);
+            boolean repeats = substance == null || substance.getString().equalsIgnoreCase(label) || substance.getString().equalsIgnoreCase(r.unit());
+            Component line = repeats ? amounts : Component.empty().append(amounts).append(" ").append(substance.copy().withStyle(ChatFormatting.WHITE));
+            tooltip.add(Component.translatable("foundry_apparatus.hud.storage", label, line));
         }
         for (HudInspectionSnapshot.Variable v : s.variables()) {
             tooltip.add(Component.translatable("foundry_apparatus.hud.variable", v.name(), v.value()));

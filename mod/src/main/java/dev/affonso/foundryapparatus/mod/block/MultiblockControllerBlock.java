@@ -63,9 +63,7 @@ public final class MultiblockControllerBlock extends SingleApparatusBlock {
             if (result.success()) {
                 wear(tool.get(), stack, server, hand);
             }
-            tell(server, result);
-            dev.affonso.foundryapparatus.mod.multiblock.MultiblockDiagnostics.afterAttempt(server, server.serverLevel(), pos.asLong(),
-                    host.definitionId(), result);
+            tell(server, result); // what is wrong: the action bar now, the build guide on a click with empty hands
         }
         return ItemInteractionResult.sidedSuccess(level.isClientSide());
     }
@@ -78,11 +76,9 @@ public final class MultiblockControllerBlock extends SingleApparatusBlock {
             if (player instanceof ServerPlayer server) {
                 FormationResult attempt = host.tryForm(Optional.of(server.getUUID()), false);
                 tell(server, attempt);
-                if (!attempt.success()) {
+                if (!attempt.success()) { // the guide shows what is missing and outlines what is wrong, all by itself
                     dev.affonso.foundryapparatus.mod.multiblock.MultiblockHolograms.toggle(server, server.serverLevel(), pos.asLong(),
                             host.definitionId());
-                    dev.affonso.foundryapparatus.mod.multiblock.MultiblockDiagnostics.afterAttempt(server, server.serverLevel(), pos.asLong(),
-                            host.definitionId(), attempt);
                 }
             }
             return InteractionResult.sidedSuccess(level.isClientSide());
