@@ -119,6 +119,34 @@ public final class StructureMachineGameTests {
         helper.succeed();
     }
 
+    /**
+     * A formed structure takes clicks away from its blocks (the lodestone), except a symbol marked
+     * {@code "block_interaction": "kept"} (the copper); a compass is refused, a block can still be placed against it,
+     * and everything comes back once the structure comes apart.
+     */
+    @GameTest(template = "empty_3x3x3")
+    public static void aFormedStructureTakesClicksAwayFromItsBlocks(GameTestHelper helper) {
+        BlockPos center = new BlockPos(1, 1, 1);
+        buildPress(helper, center, false);
+        helper.assertTrue(formedAt(helper, center).isPresent(), "formed");
+        var manager = dev.affonso.foundryapparatus.mod.multiblock.MultiblockWorlds.existingManager(helper.getLevel()).orElseThrow();
+        helper.assertTrue(manager.locksInteraction(helper.absolutePos(center).asLong()), "the lodestone is locked");
+        helper.assertTrue(!manager.locksInteraction(helper.absolutePos(center.east()).asLong()), "the copper keeps its clicks");
+        net.minecraft.world.entity.player.Player player = helper.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+        player.setShiftKeyDown(true); // with an item in hand, sneaking skips the screen: the lock decides
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Items.COMPASS));
+        BlockPos at = helper.absolutePos(center);
+        var hit = new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(at), net.minecraft.core.Direction.UP, at, false);
+        var compass = net.neoforged.neoforge.common.CommonHooks.onRightClickBlock(player, net.minecraft.world.InteractionHand.MAIN_HAND, at, hit);
+        helper.assertTrue(compass.getUseBlock().isFalse() && compass.getUseItem().isFalse(), "a compass does nothing on the lodestone");
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Items.STONE));
+        var placing = net.neoforged.neoforge.common.CommonHooks.onRightClickBlock(player, net.minecraft.world.InteractionHand.MAIN_HAND, at, hit);
+        helper.assertTrue(placing.getUseBlock().isFalse() && !placing.getUseItem().isFalse(), "a block can still be placed against it");
+        helper.setBlock(center.east(), Blocks.AIR);
+        helper.assertTrue(!manager.locksInteraction(at.asLong()), "back to normal once it comes apart");
+        helper.succeed();
+    }
+
     private static dev.affonso.foundryapparatus.mod.multiblock.StructureOverlayCells.Payload roundTrip(
             dev.affonso.foundryapparatus.mod.multiblock.StructureOverlayCells.Payload payload) {
         var buf = new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());

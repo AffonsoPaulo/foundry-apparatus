@@ -1206,7 +1206,14 @@
                   "description": "The faces the texture covers, relative to the structure's front. All six when left out.",
                   "type": "array",
                   "items": {
-                    "enum": ["front", "back", "left", "right", "up", "down"]
+                    "enum": [
+                      "front",
+                      "back",
+                      "left",
+                      "right",
+                      "up",
+                      "down"
+                    ]
                   },
                   "uniqueItems": true
                 },
@@ -1219,6 +1226,15 @@
               "additionalProperties": false
             }
           ]
+        },
+        "block_interaction": {
+          "type": "string",
+          "enum": [
+            "blocked",
+            "kept"
+          ],
+          "default": "blocked",
+          "description": "While the structure is formed, whether this block keeps its own clicks. blocked (the default) takes them away: the block's own use and items other than blocks used on it (a compass on a lodestone, an axe on a log) do nothing, while placing a block against it still works. kept leaves the block working as usual, such as a lever. The controller always keeps its own."
         }
       },
       "anyOf": [

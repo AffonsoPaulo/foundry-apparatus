@@ -6,6 +6,7 @@ before 1.0.0, any release may change the pack format without a migration.
 ## [Unreleased]
 
 ### Added
+- While a multiblock is formed, its blocks stop answering clicks of their own (no lodestone compass, no lever, no axe stripping); `"block_interaction": "kept"` on a pattern symbol keeps a block working as usual.
 - A GeckoLib machine without its own `shape` takes its hitbox from the model's cubes.
 - `overlay` on a multiblock pattern symbol draws a texture or model over its blocks while the structure is formed, even over vanilla blocks, on clients only.
 - `recipe_import` reads Create's processing recipes (crushing, milling, pressing, cutting, washing, haunting, polishing, compacting, mixing) when their result is certain, and Immersive Engineering's crusher when it has no secondary outputs.

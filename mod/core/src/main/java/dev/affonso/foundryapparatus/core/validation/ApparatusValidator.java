@@ -1121,7 +1121,7 @@ public final class ApparatusValidator {
                 ctx.out().report(DiagnosticCodes.FA_SCH_002, m.value().span(), Map.of("field", m.name(), "expected", "object"));
                 continue;
             }
-            ObjectReader e = r.child(entryObject).allow("block", "tag", "properties", "controller", "interact", "overlay");
+            ObjectReader e = r.child(entryObject).allow("block", "tag", "properties", "controller", "interact", "overlay", "block_interaction");
             Optional<Identifier> block = e.identifier("block", false);
             Optional<Identifier> tag = e.identifier("tag", false);
             Map<String, String> properties = new java.util.TreeMap<>();
@@ -1137,6 +1137,11 @@ public final class ApparatusValidator {
             boolean controller = e.bool("controller", false);
             boolean interact = e.bool("interact", false);
             Optional<CarrierDefinition.Overlay> overlay = overlay(e);
+            Optional<String> interaction = e.string("block_interaction", false);
+            boolean kept = interaction.map("kept"::equals).orElse(false);
+            if (interaction.isPresent() && !interaction.get().equals("kept") && !interaction.get().equals("blocked")) {
+                e.domain("block_interaction", "'" + interaction.get() + "'", "one of blocked, kept");
+            }
             e.finish();
             SourceSpan span = m.value().span();
             if (block.isPresent() && tag.isPresent()) {
@@ -1160,7 +1165,7 @@ public final class ApparatusValidator {
                         + "(a controller multiblock opens its screen from the controller)");
                 continue;
             }
-            key.put(m.name().charAt(0), new PatternKeyEntry(block, tag, properties, controller, interact, span, overlay));
+            key.put(m.name().charAt(0), new PatternKeyEntry(block, tag, properties, controller, interact, span, overlay, kept));
         }
         return key;
     }

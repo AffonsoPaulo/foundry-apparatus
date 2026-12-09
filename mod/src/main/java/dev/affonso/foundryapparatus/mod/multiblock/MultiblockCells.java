@@ -21,14 +21,25 @@ public final class MultiblockCells {
     /** The most blocks one chunk can hold (16 x 16 x the tallest world). */
     static final int MAX_CELLS = 16 * 16 * 4096;
 
-    /** The formed-structure blocks of one chunk (none: the chunk has no such blocks any more). */
-    public record Payload(long chunk, long[] cells) implements CustomPacketPayload {
+    /**
+     * The formed-structure blocks of one chunk (none: the chunk has no such blocks any more), and those of them that
+     * take clicks away from the block ({@code locked}), so the client decides a click the same way as the server.
+     */
+    public record Payload(long chunk, long[] cells, long[] locked) implements CustomPacketPayload {
+        public Payload(long chunk, long[] cells) {
+            this(chunk, cells, new long[0]);
+        }
+
         public static final Type<Payload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath("foundry_apparatus", "multiblock_cells"));
         public static final StreamCodec<FriendlyByteBuf, Payload> CODEC = StreamCodec.of(
                 (buf, p) -> {
                     buf.writeVarLong(p.chunk());
                     buf.writeVarInt(p.cells().length);
                     for (long cell : p.cells()) {
+                        buf.writeLong(cell);
+                    }
+                    buf.writeVarInt(p.locked().length);
+                    for (long cell : p.locked()) {
                         buf.writeLong(cell);
                     }
                 },
@@ -42,7 +53,15 @@ public final class MultiblockCells {
                     for (int i = 0; i < count; i++) {
                         cells[i] = buf.readLong();
                     }
-                    return new Payload(chunk, cells);
+                    int lockedCount = buf.readVarInt();
+                    if (lockedCount < 0 || lockedCount > count) {
+                        throw new IllegalArgumentException("too many locked multiblock cells: " + lockedCount);
+                    }
+                    long[] locked = new long[lockedCount];
+                    for (int i = 0; i < lockedCount; i++) {
+                        locked[i] = buf.readLong();
+                    }
+                    return new Payload(chunk, cells, locked);
                 });
 
         @Override
@@ -52,6 +71,7 @@ public final class MultiblockCells {
     }
 
     private static final Map<Long, long[]> CLIENT = new HashMap<>();
+    private static final Map<Long, long[]> LOCKED = new HashMap<>();
 
     private MultiblockCells() {
     }
@@ -66,16 +86,30 @@ public final class MultiblockCells {
         } else {
             CLIENT.put(payload.chunk(), inChunk);
         }
+        long[] locked = Arrays.stream(payload.locked()).filter(c -> Arrays.binarySearch(inChunk, c) >= 0).sorted().distinct().toArray();
+        if (locked.length == 0) {
+            LOCKED.remove(payload.chunk());
+        } else {
+            LOCKED.put(payload.chunk(), locked);
+        }
     }
 
     /** Client: the chunk unloaded. */
     public static synchronized void forgetChunk(long chunk) {
         CLIENT.remove(chunk);
+        LOCKED.remove(chunk);
     }
 
     /** Client: left the world or changed dimension. */
     public static synchronized void clear() {
         CLIENT.clear();
+        LOCKED.clear();
+    }
+
+    /** Client: whether clicks on this block are taken from it while its structure is formed. */
+    public static synchronized boolean isClientLocked(BlockPos pos) {
+        long[] cells = LOCKED.get(ChunkPos.asLong(pos.getX() >> 4, pos.getZ() >> 4));
+        return cells != null && Arrays.binarySearch(cells, pos.asLong()) >= 0;
     }
 
     /** Client: whether this block is part of a formed multiblock. */

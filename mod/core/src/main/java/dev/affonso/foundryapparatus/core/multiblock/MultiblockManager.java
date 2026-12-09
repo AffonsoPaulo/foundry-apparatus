@@ -129,6 +129,42 @@ public final class MultiblockManager {
         return out.stream().mapToLong(Long::longValue).toArray();
     }
 
+    /**
+     * The blocks of formed structures in this chunk that take clicks away from the block (its own use and items other
+     * than blocks used on it), sorted: every formed block except the controller and symbols marked
+     * {@code "block_interaction": "kept"}. A block shared by two structures is locked when either locks it.
+     */
+    public long[] lockedPositionsIn(long chunk) {
+        Set<Long> anchors = byChunk.get(chunk);
+        if (anchors == null) {
+            return new long[0];
+        }
+        java.util.TreeSet<Long> out = new java.util.TreeSet<>();
+        for (long anchor : anchors) {
+            MultiblockAssembly assembly = formed.get(anchor);
+            if (assembly == null) {
+                continue;
+            }
+            definitions.apply(assembly.machineId()).ifPresent(carrier -> carrier.variants().stream()
+                    .filter(v -> v.rotation().equals(assembly.transform().matrix()) && v.mirrored() == assembly.transform().mirrored())
+                    .findFirst().ifPresent(variant -> {
+                        for (var o : variant.offsets()) {
+                            var entry = carrier.pattern().key().get(o.symbol());
+                            long p = BlockPosKey.offset(assembly.anchor(), o.dx(), o.dy(), o.dz());
+                            if (entry != null && entry.locksInteraction() && BlockPosKey.chunkOf(p) == chunk) {
+                                out.add(p);
+                            }
+                        }
+                    }));
+        }
+        return out.stream().mapToLong(Long::longValue).toArray();
+    }
+
+    /** Whether clicks on this block are taken from it (see {@link #lockedPositionsIn}). */
+    public boolean locksInteraction(long pos) {
+        return java.util.Arrays.binarySearch(lockedPositionsIn(BlockPosKey.chunkOf(pos)), pos) >= 0;
+    }
+
     /** The overlay cells (FR-049) of every formed structure that lie in this chunk, by position. */
     public List<StructureOverlays.Cell> overlayCellsIn(long chunk) {
         Set<Long> anchors = byChunk.get(chunk);

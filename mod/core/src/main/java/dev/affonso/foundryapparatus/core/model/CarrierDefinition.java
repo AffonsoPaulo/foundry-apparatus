@@ -74,14 +74,29 @@ public sealed interface CarrierDefinition
      * @param overlay what is drawn over this symbol's blocks while the structure is formed (FR-049), if anything
      */
     record PatternKeyEntry(Optional<Identifier> block, Optional<Identifier> tag, Map<String, String> properties,
-            boolean controller, boolean interact, dev.affonso.foundryapparatus.core.json.SourceSpan span, Optional<Overlay> overlay) {
+            boolean controller, boolean interact, dev.affonso.foundryapparatus.core.json.SourceSpan span, Optional<Overlay> overlay,
+            boolean keepsBlockInteraction) {
         public PatternKeyEntry {
             properties = Collections.unmodifiableMap(new TreeMap<>(properties));
         }
 
         public PatternKeyEntry(Optional<Identifier> block, Optional<Identifier> tag, Map<String, String> properties,
+                boolean controller, boolean interact, dev.affonso.foundryapparatus.core.json.SourceSpan span, Optional<Overlay> overlay) {
+            this(block, tag, properties, controller, interact, span, overlay, false);
+        }
+
+        public PatternKeyEntry(Optional<Identifier> block, Optional<Identifier> tag, Map<String, String> properties,
                 boolean controller, boolean interact, dev.affonso.foundryapparatus.core.json.SourceSpan span) {
-            this(block, tag, properties, controller, interact, span, Optional.empty());
+            this(block, tag, properties, controller, interact, span, Optional.empty(), false);
+        }
+
+        /**
+         * Whether clicks on this block, while its structure is formed, are taken from the block: its own use and the use
+         * of items other than blocks on it (a compass on a lodestone, an axe on a log). The controller always keeps
+         * its own; {@code "block_interaction": "kept"} keeps a block's normal behaviour (a working lever).
+         */
+        public boolean locksInteraction() {
+            return !controller && !keepsBlockInteraction;
         }
     }
 

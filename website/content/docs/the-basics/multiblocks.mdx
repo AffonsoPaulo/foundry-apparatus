@@ -408,13 +408,37 @@ stays a real lodestone, the bricks stay bricks, and the machine lives in the wor
 ### Opening its screen
 
 By default, using **any block** of a formed structure opens the machine's [screen](/docs/the-basics/screens). To open it
-only from some blocks, mark their symbols with `"interact": true`. In the altar above, only the lodestone opens it, and
-the bricks keep doing what bricks do.
+only from some blocks, mark their symbols with `"interact": true`. In the altar above, only the lodestone opens it.
 
 - Sneaking with an item in your hand uses the item instead, exactly like on a chest, so you can still place blocks
   against the structure.
-- A machine without a screen never takes a click: its blocks behave as usual.
 - The screen stays open while you are near the block you used, however large the structure is.
+
+### Clicking the other blocks
+
+While a structure is formed, its blocks stop answering clicks of their own. The lodestone no longer links a compass, a
+lever no longer flips, an axe no longer strips a log of the structure. Placing a block against the structure still
+works, and everything comes back as soon as the structure comes apart.
+
+To keep a block working as usual, such as a lever that should stay a lever, mark its symbol:
+
+```json
+"L": {
+    "block": "minecraft:lever",
+    "block_interaction": "kept"
+}
+```
+
+| `block_interaction` | While formed |
+| --- | --- |
+| `blocked` | The default. The block's own use, and items other than blocks used on it, do nothing. |
+| `kept` | The block works as usual. |
+
+This applies to structures with and without a controller; the controller always keeps its own clicks.
+
+Only clicks are taken away. What a block does by itself keeps going: a furnace in the structure keeps smelting, a hopper
+keeps moving items, and pipes of other mods can still reach a barrel. Avoid blocks like these in a pattern unless you
+want that.
 
 ### Where the contents go
 
