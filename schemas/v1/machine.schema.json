@@ -1539,6 +1539,19 @@
             }
           },
           "additionalProperties": false
+        },
+        "source": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Ars Nouveau Source storages only: how the machine takes Source from jars and relays.",
+          "properties": {
+            "radius": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 16,
+              "description": "How far, in blocks, the machine looks for jars and relays; 0 takes only from those touching it. Never past the server's integrations.ars_nouveau.source_provider_radius, which is the default."
+            }
+          }
         }
       },
       "if": {

@@ -693,7 +693,7 @@ public final class ApparatusValidator {
         Map<String, ObjectReader> links = new java.util.LinkedHashMap<>();
         for (ObjectReader s : r.objects("storages", false)) {
             s.allow("id", "resource_type", "capacity", "slots", "slot_limit", "direction", "filter", "accept", "on_break", "fluid", "automation",
-                    "experience", "grid");
+                    "experience", "grid", "source");
             Optional<String> id = s.localName("id", true);
             Optional<Identifier> type = s.vocabularyType("resource_type", true);
             boolean items = type.filter(ResourceTypeDescriptor.ITEM::equals).isPresent();
@@ -769,7 +769,7 @@ public final class ApparatusValidator {
                         .withGridWidth(gridWidth));
             } else if (id.isPresent() && type.isPresent() && capacity.isPresent()) {
                 result.add(StorageSlotSpec.of(id.get(), type.get(), capacity.getAsLong(), direction, filter, s.object().span())
-                        .withXpFluid(xpFluid).withAutomation(automation));
+                        .withXpFluid(xpFluid).withAutomation(automation).withSourceRadius(sourceRadius(s, type.get())));
             }
         }
         // An output's experience must come from an experience storage of the same machine.
@@ -787,6 +787,26 @@ public final class ApparatusValidator {
             }
         }
         return checked;
+    }
+
+    /**
+     * An Ars Source storage's {@code source} ({@code {"radius": 0..16}}): how far it looks for jars and relays, 0 for
+     * only the blocks touching the machine. Only Source storages take it.
+     */
+    private java.util.OptionalInt sourceRadius(ObjectReader s, Identifier type) {
+        Optional<JsonObject> raw = s.object("source", false);
+        if (raw.isEmpty()) {
+            return java.util.OptionalInt.empty();
+        }
+        if (!type.equals(Identifier.of("foundry_apparatus", "source"))) {
+            s.domain("source", "'source'", "a foundry_apparatus:source storage (it sets how far the machine looks for Ars jars)");
+            return java.util.OptionalInt.empty();
+        }
+        ObjectReader o = s.child(raw.get());
+        o.allow("radius");
+        OptionalLong radius = o.integer("radius", false, 0, 16);
+        o.finish();
+        return radius.isPresent() ? java.util.OptionalInt.of((int) radius.getAsLong()) : java.util.OptionalInt.empty();
     }
 
     /**

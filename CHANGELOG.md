@@ -6,6 +6,7 @@ before 1.0.0, any release may change the pack format without a migration.
 ## [Unreleased]
 
 ### Added
+- `source.radius` on an Ars Source storage sets how far that machine looks for jars and relays (0: only touching ones), capped by the server's radius.
 - `controller_io` on a controller multiblock chooses whether pipes reach the controller itself; by default they do only when the pattern has no hatch.
 - `/foundry hand` and `/foundry fluid` show copy buttons: the id, the JSON entry, the JSON entry for one, and the KubeJS and CraftTweaker forms.
 - Clicking a machine's progress arrow opens its recipes in JEI or EMI; `"show_recipes": false` in the arrow's `params` turns it off.
