@@ -200,10 +200,15 @@ public final class ApparatusValidator {
         }
         if (carrier.isPresent() && (carrier.get() instanceof ItemCarrier || carrier.get() instanceof CarrierDefinition.MultiblockCarrier mb
                 && mb.mode() == CarrierDefinition.FormationMode.CONTROLLERLESS)) {
+            boolean item = carrier.get() instanceof ItemCarrier;
             for (StorageSlotSpec spec : storages) {
-                if (spec.automation().autoEject() || spec.automation().autoPull()) {
-                    r.domain("storages", "'" + spec.id() + "'", "item machines and controllerless multiblocks have no faces to eject or pull"
-                            + " through: 'auto_eject' and 'auto_pull' have no effect");
+                // an item machine's energy storage with auto_eject charges the holder's other items (a portable charger)
+                boolean charges = item && spec.automation().autoEject() && spec.resourceType().equals(ResourceTypeDescriptor.ENERGY)
+                        && spec.direction() != StorageSlotSpec.Direction.IN && !spec.automation().autoPull();
+                if (!charges && (spec.automation().autoEject() || spec.automation().autoPull())) {
+                    r.domain("storages", "'" + spec.id() + "'", item
+                            ? "on an item machine only an energy storage that can give energy out takes 'auto_eject' (it charges the holder's other items); 'auto_pull' has no effect"
+                            : "controllerless multiblocks have no faces to eject or pull through: 'auto_eject' and 'auto_pull' have no effect");
                 }
             }
         }

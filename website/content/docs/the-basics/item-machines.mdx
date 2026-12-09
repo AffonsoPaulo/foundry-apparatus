@@ -221,6 +221,33 @@ Other mods see an item machine like any item that holds energy or fluid: a charg
 
 Items and resource types from integrations (such as Mekanism chemicals) can't be moved this way yet.
 
+## Charging the items you carry
+
+An item machine can be a portable charger, like the ones of Mekanism and Thermal: give its energy storage
+`"auto_eject": true` and, while it runs in the inventory, it charges the other items the player carries.
+
+```json
+{
+    "id": "energy",
+    "resource_type": "foundry_apparatus:energy",
+    "capacity": 100000,
+    "direction": "both",
+    "automation": {
+        "auto_eject": true,
+        "max_output_per_tick": 1000
+    }
+}
+```
+
+- **Order:** the items in the hands first, then the armour, then the rest of the inventory.
+- **Speed:** at most `max_output_per_tick` FE per tick, all items together; without it, a 200th of the capacity.
+- **Only what they take:** a full item or an item that holds no energy takes nothing, and with nothing to charge the
+  charger spends nothing.
+- **Never itself or another charger,** so two chargers don't pass energy back and forth.
+- It works only while the machine runs: give it the `in_inventory` mode (or `in_hand` to charge only while held).
+
+The example pack's Portable Charger works this way.
+
 ## What it does not do (yet)
 
 - The colour of the bar is fixed per resource type (energy yellow, fluid blue, experience green, items grey).

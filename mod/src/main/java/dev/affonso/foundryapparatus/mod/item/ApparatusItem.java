@@ -100,7 +100,10 @@ public final class ApparatusItem extends Item {
             }
             return;
         }
-        ItemMachines.resolve(server, stack, machineId).ifPresent(machine -> machine.tick(player.blockPosition()));
+        ItemMachines.resolve(server, stack, machineId).ifPresent(machine -> {
+            machine.tick(player.blockPosition());
+            ItemCharging.chargeHolder(machine, player, stack, server.getGameTime());
+        });
     }
 
     // ------------------------------------------------------------------------------------------ use

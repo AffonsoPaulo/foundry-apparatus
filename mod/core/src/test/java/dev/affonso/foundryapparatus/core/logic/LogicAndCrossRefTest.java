@@ -118,10 +118,9 @@ class LogicAndCrossRefTest {
         CrossReferenceValidator.Result result = crossRef(machines, recipes, guis, logics);
         List<ValidationDiagnostic> notInfo = ctx.out().diagnostics().stream().filter(d -> d.severity() != DiagnosticSeverity.INFO).toList();
         assertTrue(notInfo.isEmpty(), () -> "unexpected: " + notInfo);
-        assertEquals(15, recipes.size()); // 16 files; the Mekanism recipe is skipped by its load condition
+        assertEquals(14, recipes.size()); // 15 files; the Mekanism recipe is skipped by its load condition
         assertTrue(result.disabledElements().isEmpty(), result.disabledElements()::toString);
         assertTrue(result.plans().containsKey(Identifier.parse("example:fluid_mixer")));
-        assertTrue(result.plans().containsKey(Identifier.parse("example:portable_charger")));
         // heat is variable 0 of the fluid mixer
         var plan = result.plans().get(Identifier.parse("example:fluid_mixer"));
         var completed = plan.stepsByTrigger().get(Identifier.parse("foundry_apparatus:recipe_completed")).get(0);

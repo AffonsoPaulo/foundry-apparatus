@@ -73,6 +73,17 @@ public final class ItemMachine implements MachineCore.Owner {
         return level;
     }
 
+    private long lastCharge = Long.MIN_VALUE;
+
+    /** True once per game tick: whether the charger may charge its holder's items now. */
+    boolean chargeDue(long gameTime) {
+        if (gameTime == lastCharge) {
+            return false;
+        }
+        lastCharge = gameTime;
+        return true;
+    }
+
     /** The stack this machine writes to (the one last used). */
     public ItemStack stack() {
         return stack;

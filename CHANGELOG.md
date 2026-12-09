@@ -6,6 +6,7 @@ before 1.0.0, any release may change the pack format without a migration.
 ## [Unreleased]
 
 ### Added
+- An item machine whose energy storage has `auto_eject` is a portable charger: it charges the holder's other items (hands, armour, inventory), at most `max_output_per_tick` per tick, and spends nothing with nothing to charge. The example Portable Charger now does this (its demo recipe that only burned energy is gone).
 - `recipe_import` brings a source recipe's extra and chance outputs along (Create milling, Immersive Engineering crusher byproducts); `"secondary_outputs": "drop"` keeps only the main result, and a recipe with more different outputs than the machines' output slots is left out with the reason.
 - `source.radius` on an Ars Source storage sets how far that machine looks for jars and relays (0: only touching ones), capped by the server's radius.
 - `controller_io` on a controller multiblock chooses whether pipes reach the controller itself; by default they do only when the pattern has no hatch.

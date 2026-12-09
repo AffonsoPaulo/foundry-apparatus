@@ -486,4 +486,36 @@ public final class ItemApparatusGameTests {
             helper.succeed();
         });
     }
+
+    private static long savedFe(ItemStack stack, String storage) {
+        CustomData state = stack.get(ApparatusContentsHandler.STATE);
+        return state == null ? 0 : state.copyTag().getCompound("storages").getCompound(storage).getLong("fe");
+    }
+
+    /**
+     * The example Portable Charger (energy with auto_eject) charges the holder's other items, a 200th of its capacity per
+     * tick at most and only what they take, and spends nothing with nothing to charge.
+     */
+    @GameTest(template = "empty_3x3x3", timeoutTicks = 60)
+    public static void aChargerChargesTheHoldersOtherItemsAndSpendsNothingAlone(GameTestHelper helper) {
+        ServerPlayer player = player(helper);
+        ItemStack charger = new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.parse("example:portable_charger")));
+        player.getInventory().setItem(10, charger);
+        ItemMachine live = live(helper, charger);
+        ((dev.affonso.foundryapparatus.core.runtime.storage.EnergyResourceStorage) live.instance().orElseThrow().storage("energy").orElseThrow())
+                .insert(50_000, false);
+        live.flush();
+        tickInventory(helper, player, 5, () -> {
+            helper.assertTrue(savedFe(charger, "energy") == 50_000, "alone, the charger spends nothing: " + savedFe(charger, "energy"));
+            ItemStack pocket = machine("charged_pocket"); // takes up to 400 FE a tick into its "power"
+            player.getInventory().setItem(11, pocket);
+            tickInventory(helper, player, 5, () -> {
+                long gotten = savedFe(pocket, "power");
+                long left = savedFe(charger, "energy");
+                helper.assertTrue(gotten > 0 && gotten <= 5 * 500, "the other item was charged, a little each tick: " + gotten);
+                helper.assertTrue(left == 50_000 - gotten, "the charger gave exactly that: " + left + " + " + gotten);
+                helper.succeed();
+            });
+        });
+    }
 }
