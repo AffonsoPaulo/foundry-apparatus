@@ -57,7 +57,7 @@ public final class AuthoringCommandGameTests {
         helper.assertTrue(UtilityCommandGameTests.run(helper, player, 0, denied, "foundry report") <= 0, "level 0 cannot read the report");
         UtilityCommandGameTests.Capture report = new UtilityCommandGameTests.Capture();
         UtilityCommandGameTests.run(helper, player, 2, report, "foundry report");
-        helper.assertTrue(report.text().contains("Diagnostics") && report.text().contains("errors"), report.text());
+        helper.assertTrue(report.text().contains("Diagnostics") && report.text().contains("error"), report.text());
         UtilityCommandGameTests.Capture validate = new UtilityCommandGameTests.Capture();
         UtilityCommandGameTests.run(helper, player, 2, validate, "foundry validate");
         helper.succeedWhen(() -> helper.assertTrue(validate.text().contains("Validation finished") && validate.text().contains("Nothing was applied"),

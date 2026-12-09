@@ -29,6 +29,18 @@ public record BlockShapes(VoxelShape[] outline, VoxelShape[] collision) {
         return Optional.of(new BlockShapes(outline, collision));
     }
 
+    /** Shapes from outline boxes (front facing north) and the optional collision boxes, as {@code shape}/{@code collision}. */
+    public static Optional<BlockShapes> of(List<Box> outlineBoxes, Optional<List<Box>> collisionBoxes) {
+        VoxelShape[] outline = new VoxelShape[6];
+        VoxelShape[] collision = new VoxelShape[6];
+        for (Direction front : Direction.values()) {
+            outline[front.ordinal()] = shape(outlineBoxes, front);
+            collision[front.ordinal()] = collisionBoxes.map(boxes -> boxes.isEmpty() ? Shapes.empty() : shape(boxes, front))
+                    .orElse(outline[front.ordinal()]);
+        }
+        return Optional.of(new BlockShapes(outline, collision));
+    }
+
     public VoxelShape outline(Direction front) {
         return outline[front.ordinal()];
     }

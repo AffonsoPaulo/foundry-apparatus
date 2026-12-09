@@ -153,9 +153,15 @@ public final class UtilityCommands {
         MutableComponent out = header.copy();
         rows.subList((current - 1) * PAGE, Math.min(rows.size(), current * PAGE)).forEach(out::append);
         if (pages > 1) {
-            out.append(Component.literal("\n  ").append(tr("page", "Page %s of %s", current, pages).withStyle(ChatFormatting.GRAY)));
+            // its own line: [◀ previous]  Page 1 of 2  [next ▶]
+            out.append(Component.literal("\n "));
+            if (current > 1) {
+                out.append(ChatText.action(tr("page.previous", "\u25c0 previous"), ClickEvent.Action.RUN_COMMAND, command + " " + (current - 1),
+                        tr("page.previous.hover", "Show the previous page"))).append(Component.literal("  "));
+            }
+            out.append(tr("page", "Page %s of %s", current, pages).withStyle(ChatFormatting.GRAY));
             if (current < pages) {
-                out.append(Component.literal(" ")).append(ChatText.action(tr("page.next", "next"), ClickEvent.Action.RUN_COMMAND,
+                out.append(Component.literal("  ")).append(ChatText.action(tr("page.next", "next \u25b6"), ClickEvent.Action.RUN_COMMAND,
                         command + " " + (current + 1), tr("page.next.hover", "Show the next page")));
             }
         }

@@ -6,11 +6,12 @@ import com.mojang.math.Axis;
 import dev.affonso.foundryapparatus.core.multiblock.StructureOverlays;
 import dev.affonso.foundryapparatus.mod.multiblock.StructureOverlayCells;
 import dev.affonso.foundryapparatus.mod.multiblock.StructureOverlayCells.ClientCell;
+import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LevelRenderer;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.Sheets;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.resources.model.BakedModel;
@@ -18,18 +19,19 @@ import net.minecraft.client.resources.model.ModelResourceLocation;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.inventory.InventoryMenu;
-import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.level.BlockAndTintGetter;
 
 /**
- * Draws the overlays of formed structures (FR-049) over their blocks, on this client only. A texture is drawn on the
- * covered faces just outside the block; a model is drawn over the block, turned with the structure. Only cells within
- * the render distance are drawn, nothing at all when no overlay is known, and the blocks themselves are never touched.
+ * Builds the overlays of formed structures (FR-049) into the chunk mesh, through the loader's extra section geometry,
+ * so they are drawn with the blocks: by the vanilla renderer and by Sodium (which builds the same extra geometry), and
+ * shaded by Iris like any terrain. A texture covers the chosen faces in the same plane as the block's face, in the
+ * cutout layer, the way vanilla draws the grass side overlay; a model is drawn over the block, turned with the
+ * structure. The blocks themselves are never touched. When the overlays of a chunk change, its sections are rebuilt.
  */
 public final class StructureOverlayRenderer {
 
-    /** Just outside the block, so the overlay never fights with the face under it. */
-    private static final float LIFT = 0.002f;
     private static final int FULL_BRIGHT = 0xF000F0;
 
     private StructureOverlayRenderer() {
@@ -40,80 +42,96 @@ public final class StructureOverlayRenderer {
         return ModelResourceLocation.standalone(ResourceLocation.parse(id));
     }
 
-    public static void render(PoseStack pose, MultiBufferSource.BufferSource buffers, Vec3 camera) {
-        if (StructureOverlayCells.isEmpty()) {
-            return;
+    /** One overlay cell ready for the rebuild thread: everything looked up on the main thread first. */
+    private record Prepared(BlockPos pos, ClientCell cell, TextureAtlasSprite sprite, BakedModel model) {
+    }
+
+    /**
+     * Main thread, when a section is queued for rebuilding: if it holds overlay cells, a renderer that adds them is
+     * handed to the loader. Sprites and models are resolved here; the renderer itself runs on the rebuild thread.
+     */
+    public static AdditionalRenderer forSection(BlockPos sectionOrigin) {
+        List<ClientCell> cells = StructureOverlayCells.inSection(sectionOrigin.getX() >> 4, sectionOrigin.getY() >> 4, sectionOrigin.getZ() >> 4);
+        if (cells.isEmpty()) {
+            return null;
         }
         Minecraft mc = Minecraft.getInstance();
-        if (mc.level == null) {
-            return;
-        }
-        double maxDistance = mc.options.getEffectiveRenderDistance() * 16.0;
-        double maxSq = maxDistance * maxDistance;
-        List<ClientCell> cells = StructureOverlayCells.all();
-        VertexConsumer sheet = buffers.getBuffer(Sheets.translucentCullBlockSheet());
+        List<Prepared> prepared = new ArrayList<>(cells.size());
         for (ClientCell cell : cells) {
-            BlockPos pos = BlockPos.of(cell.pos());
-            if (camera.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) > maxSq || !mc.level.isLoaded(pos)) {
-                continue;
-            }
-            pose.pushPose();
-            pose.translate(pos.getX() - camera.x, pos.getY() - camera.y, pos.getZ() - camera.z);
             if (!cell.look().model().isEmpty()) {
-                drawModel(mc, pose, sheet, cell, pos);
+                BakedModel model = mc.getModelManager().getModel(model(cell.look().model()));
+                if (model != mc.getModelManager().getMissingModel()) {
+                    prepared.add(new Prepared(BlockPos.of(cell.pos()), cell, null, model));
+                }
             } else {
-                drawTexture(mc, pose, sheet, cell, pos);
+                TextureAtlasSprite sprite = mc.getTextureAtlas(InventoryMenu.BLOCK_ATLAS).apply(ResourceLocation.parse(cell.look().texture()));
+                prepared.add(new Prepared(BlockPos.of(cell.pos()), cell, sprite, null));
             }
-            pose.popPose();
         }
-        buffers.endBatch(Sheets.translucentCullBlockSheet());
+        return prepared.isEmpty() ? null : (region, pose, layer) -> {
+            VertexConsumer out = layer.apply(RenderType.cutout());
+            RandomSource random = RandomSource.create(42L);
+            for (Prepared p : prepared) {
+                pose.pushPose();
+                pose.translate(p.pos().getX() & 15, p.pos().getY() & 15, p.pos().getZ() & 15);
+                if (p.model() != null) {
+                    drawModel(region, pose, out, p, random);
+                } else {
+                    drawTexture(region, pose, out, p);
+                }
+                pose.popPose();
+            }
+        };
     }
 
-    private static int light(Minecraft mc, ClientCell cell, BlockPos at) {
-        return cell.look().emissive() ? FULL_BRIGHT : LevelRenderer.getLightColor(mc.level, at);
+    /** What the loader-specific glue calls on the rebuild thread. */
+    @FunctionalInterface
+    public interface AdditionalRenderer {
+        void render(BlockAndTintGetter region, PoseStack pose, java.util.function.Function<RenderType, VertexConsumer> layer);
     }
 
-    private static void drawModel(Minecraft mc, PoseStack pose, VertexConsumer sheet, ClientCell cell, BlockPos pos) {
-        BakedModel model = mc.getModelManager().getModel(model(cell.look().model()));
-        if (model == mc.getModelManager().getMissingModel()) {
-            return;
-        }
+    private static int light(BlockAndTintGetter region, ClientCell cell, BlockPos at) {
+        return cell.look().emissive() ? FULL_BRIGHT : LevelRenderer.getLightColor(region, at);
+    }
+
+    private static void drawModel(BlockAndTintGetter region, PoseStack pose, VertexConsumer out, Prepared p, RandomSource random) {
         pose.pushPose();
         pose.translate(0.5, 0.5, 0.5);
-        pose.mulPose(Axis.YP.rotationDegrees(-90f * cell.front()));
-        pose.scale(1 + LIFT * 2, 1 + LIFT * 2, 1 + LIFT * 2);
+        pose.mulPose(Axis.YP.rotationDegrees(-90f * p.cell().front()));
         pose.translate(-0.5, -0.5, -0.5);
-        mc.getBlockRenderer().getModelRenderer().renderModel(pose.last(), sheet, null, model, 1, 1, 1, light(mc, cell, pos.above()),
-                OverlayTexture.NO_OVERLAY);
+        int light = light(region, p.cell(), p.pos().above());
+        List<Direction> sides = new ArrayList<>(List.of(Direction.values()));
+        sides.add(null);
+        for (Direction side : sides) {
+            random.setSeed(42L);
+            for (BakedQuad quad : p.model().getQuads(null, side, random)) {
+                out.putBulkData(pose.last(), quad, 1f, 1f, 1f, 1f, light, OverlayTexture.NO_OVERLAY, false);
+            }
+        }
         pose.popPose();
     }
 
-    private static void drawTexture(Minecraft mc, PoseStack pose, VertexConsumer sheet, ClientCell cell, BlockPos pos) {
-        // looked up every frame (a map lookup): a resource reload (F3+T) swaps the atlas, so nothing is kept
-        TextureAtlasSprite sprite = mc.getTextureAtlas(InventoryMenu.BLOCK_ATLAS).apply(ResourceLocation.parse(cell.look().texture()));
+    private static void drawTexture(BlockAndTintGetter region, PoseStack pose, VertexConsumer out, Prepared p) {
         for (String face : StructureOverlayCells.FACES) {
-            if (!cell.look().covers(face)) {
+            if (!p.cell().look().covers(face)) {
                 continue;
             }
-            Direction dir = Direction.byName(StructureOverlays.worldFace(face, cell.front()));
-            if (dir == null) {
-                continue;
+            Direction dir = Direction.byName(StructureOverlays.worldFace(face, p.cell().front()));
+            if (dir != null) {
+                quad(pose, out, p.sprite(), dir, light(region, p.cell(), p.pos().relative(dir)));
             }
-            quad(pose, sheet, sprite, dir, light(mc, cell, pos.relative(dir)));
         }
     }
 
-    /** One face of the unit cube, pushed out by {@link #LIFT}, facing {@code dir}. */
+    /** One face of the unit cube facing {@code dir}, in the face's own plane (drawn after the block, like grass sides). */
     private static void quad(PoseStack pose, VertexConsumer out, TextureAtlasSprite sprite, Direction dir, int light) {
-        float lo = -LIFT;
-        float hi = 1 + LIFT;
         float[][] corners = switch (dir) {
-            case UP -> new float[][] {{0, hi, 0}, {0, hi, 1}, {1, hi, 1}, {1, hi, 0}};
-            case DOWN -> new float[][] {{0, lo, 1}, {0, lo, 0}, {1, lo, 0}, {1, lo, 1}};
-            case NORTH -> new float[][] {{1, 1, lo}, {1, 0, lo}, {0, 0, lo}, {0, 1, lo}};
-            case SOUTH -> new float[][] {{0, 1, hi}, {0, 0, hi}, {1, 0, hi}, {1, 1, hi}};
-            case WEST -> new float[][] {{lo, 1, 0}, {lo, 0, 0}, {lo, 0, 1}, {lo, 1, 1}};
-            case EAST -> new float[][] {{hi, 1, 1}, {hi, 0, 1}, {hi, 0, 0}, {hi, 1, 0}};
+            case UP -> new float[][] {{0, 1, 0}, {0, 1, 1}, {1, 1, 1}, {1, 1, 0}};
+            case DOWN -> new float[][] {{0, 0, 1}, {0, 0, 0}, {1, 0, 0}, {1, 0, 1}};
+            case NORTH -> new float[][] {{1, 1, 0}, {1, 0, 0}, {0, 0, 0}, {0, 1, 0}};
+            case SOUTH -> new float[][] {{0, 1, 1}, {0, 0, 1}, {1, 0, 1}, {1, 1, 1}};
+            case WEST -> new float[][] {{0, 1, 0}, {0, 0, 0}, {0, 0, 1}, {0, 1, 1}};
+            case EAST -> new float[][] {{1, 1, 1}, {1, 0, 1}, {1, 0, 0}, {1, 1, 0}};
         };
         float[][] uv = {{sprite.getU0(), sprite.getV0()}, {sprite.getU0(), sprite.getV1()}, {sprite.getU1(), sprite.getV1()},
                 {sprite.getU1(), sprite.getV0()}};

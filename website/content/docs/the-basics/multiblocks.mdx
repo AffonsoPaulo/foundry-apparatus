@@ -305,8 +305,10 @@ A few things to know:
 - **Model overlays are read at startup**, like other models, so a new `model` needs a restart. A new `texture` needs a
   resource reload (F3+T). After a `/reload` that changes an overlay, a structure that is already formed shows the new
   overlay once it is rebuilt or its chunk loads again.
-- Shader packs: the overlay is drawn with the same pass as the build guide, so whatever the build guide looks like with
-  your shaders, the overlay looks the same.
+- **It is part of the world's terrain.** The overlay is built into the chunk with the blocks, the way vanilla draws
+  the grass side, so it stays put when you move, works with Sodium, and shader packs (Iris) shade it like terrain.
+  Without a shader pack, `emissive` makes it glow in the dark; with one, the shader pack decides what glows, so the
+  overlay shows but may not glow.
 
 The example pack's Ritual Altar draws a rune on top of each stone brick.
 

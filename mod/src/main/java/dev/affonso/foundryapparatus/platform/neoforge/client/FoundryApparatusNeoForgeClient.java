@@ -60,6 +60,21 @@ public final class FoundryApparatusNeoForgeClient {
         modEventBus.addListener(ModelEvent.RegisterAdditional.class, event -> dev.affonso.foundryapparatus.mod.registry.RuntimeSnapshotHolder.startup()
                 .ifPresent(snapshot -> snapshot.startupModels().machines().values().forEach(machine -> machine.visual().animatedParts()
                         .forEach(part -> event.register(dev.affonso.foundryapparatus.platform.neoforge.client.visual.ApparatusPartRenderer.partModel(part.model()))))));
+        // Overlays of formed structures (FR-049) go into the chunk mesh, so Sodium and Iris draw them with the terrain
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.client.event.AddSectionGeometryEvent.class, event -> {
+            var renderer = dev.affonso.foundryapparatus.mod.client.multiblock.StructureOverlayRenderer.forSection(event.getSectionOrigin());
+            if (renderer != null) {
+                event.addRenderer(context -> renderer.render(context.getRegion(), context.getPoseStack(), context::getOrCreateChunkBuffer));
+            }
+        });
+        dev.affonso.foundryapparatus.mod.multiblock.StructureOverlayCells.sectionRebuilder = sections -> net.minecraft.client.Minecraft.getInstance()
+                .execute(() -> {
+                    var mc = net.minecraft.client.Minecraft.getInstance();
+                    if (mc.levelRenderer != null && mc.level != null) {
+                        sections.forEach(s -> mc.levelRenderer.setSectionDirty(net.minecraft.core.SectionPos.x(s), net.minecraft.core.SectionPos.y(s),
+                                net.minecraft.core.SectionPos.z(s)));
+                    }
+                });
         // Overlay models of structure patterns (FR-049): extra models, like animated parts
         modEventBus.addListener(ModelEvent.RegisterAdditional.class, event -> dev.affonso.foundryapparatus.mod.registry.RuntimeSnapshotHolder.startup()
                 .ifPresent(snapshot -> snapshot.startupModels().machines().values().forEach(machine -> {
@@ -102,9 +117,6 @@ public final class FoundryApparatusNeoForgeClient {
                         event.getCamera().getPosition());
                 buffers.endBatch(net.minecraft.client.renderer.RenderType.lines());
                 dev.affonso.foundryapparatus.mod.client.multiblock.BuildHologram.render(event.getPoseStack(), buffers,
-                        event.getCamera().getPosition());
-                // FR-049: overlays of formed structures, through the same pass as the hologram
-                dev.affonso.foundryapparatus.mod.client.multiblock.StructureOverlayRenderer.render(event.getPoseStack(), buffers,
                         event.getCamera().getPosition());
             }
         });

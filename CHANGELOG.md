@@ -6,6 +6,7 @@ before 1.0.0, any release may change the pack format without a migration.
 ## [Unreleased]
 
 ### Added
+- A GeckoLib machine without its own `shape` takes its hitbox from the model's cubes.
 - `overlay` on a multiblock pattern symbol draws a texture or model over its blocks while the structure is formed, even over vanilla blocks, on clients only.
 - `recipe_import` reads Create's processing recipes (crushing, milling, pressing, cutting, washing, haunting, polishing, compacting, mixing) when their result is certain, and Immersive Engineering's crusher when it has no secondary outputs.
 - JEI and EMI show every multiblock's structure (layers, blocks needed, assembly tool) and the world interactions of machine logic.
@@ -196,6 +197,10 @@ before 1.0.0, any release may change the pack format without a migration.
   `sounds`, all checked now and taking effect in a later release.
 
 ### Fixed
+- Structure overlays are built into the chunk mesh: they no longer flicker when the camera moves and show with Iris shader packs.
+- GeckoLib models stand on the block's floor (they were drawn half a block up), are no longer black, and no longer open a see-through hole in the block below.
+- The JEI and EMI structure preview draws a GeckoLib controller with its block model instead of leaving its cell empty.
+- Diagnostics in chat fit on short lines (the whole text is on hover), repeated notices of one file share an entry, counts say "1 error", and pages have previous and next buttons.
 
 - Machine recipes whose game id differs from the file's `id` (script recipes, datapack recipes) no longer lose `shape`,
   `allow_overclock` and `allow_parallel` when they are indexed.
