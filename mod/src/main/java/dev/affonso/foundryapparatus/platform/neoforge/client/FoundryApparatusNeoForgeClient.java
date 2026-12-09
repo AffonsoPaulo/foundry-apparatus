@@ -66,6 +66,10 @@ public final class FoundryApparatusNeoForgeClient {
             if (renderer != null) {
                 event.addRenderer(context -> renderer.render(context.getRegion(), context.getPoseStack(), context::getOrCreateChunkBuffer));
             }
+            var ghosts = dev.affonso.foundryapparatus.mod.client.multiblock.BuildHologram.forSection(event.getSectionOrigin());
+            if (ghosts != null) { // the build guide, in the mesh too, so shaders draw it
+                event.addRenderer(context -> ghosts.render(context.getRegion(), context.getPoseStack(), context::getOrCreateChunkBuffer));
+            }
         });
         dev.affonso.foundryapparatus.mod.multiblock.StructureOverlayCells.sectionRebuilder = sections -> net.minecraft.client.Minecraft.getInstance()
                 .execute(() -> {
@@ -116,8 +120,6 @@ public final class FoundryApparatusNeoForgeClient {
                 dev.affonso.foundryapparatus.mod.client.multiblock.MismatchHighlights.render(event.getPoseStack(), buffers,
                         event.getCamera().getPosition());
                 buffers.endBatch(net.minecraft.client.renderer.RenderType.lines());
-                dev.affonso.foundryapparatus.mod.client.multiblock.BuildHologram.render(event.getPoseStack(), buffers,
-                        event.getCamera().getPosition());
             }
         });
         dev.affonso.foundryapparatus.mod.client.visual.ClientVisualSettings.install(

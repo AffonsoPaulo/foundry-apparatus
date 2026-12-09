@@ -127,11 +127,80 @@ public final class BuildHologram {
         return shown != null;
     }
 
+    /**
+     * The ghosts built into the chunk meshes right now (so Sodium and Iris draw them with the terrain, shaders on or off),
+     * by position; the sections they touch are rebuilt whenever this changes.
+     */
+    private static List<Ghost> meshed = List.of();
+
+    /** Rebuilds the meshes when the missing blocks changed (or the guide went away). */
+    private static void publish(List<Ghost> now) {
+        if (now.equals(meshed)) {
+            return;
+        }
+        java.util.Set<Long> sections = new java.util.HashSet<>();
+        for (List<Ghost> list : List.of(meshed, now)) {
+            for (Ghost g : list) {
+                sections.add(net.minecraft.core.SectionPos.asLong(g.pos()));
+            }
+        }
+        meshed = now;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.levelRenderer != null && mc.level != null) {
+            sections.forEach(s -> mc.levelRenderer.setSectionDirty(net.minecraft.core.SectionPos.x(s), net.minecraft.core.SectionPos.y(s),
+                    net.minecraft.core.SectionPos.z(s)));
+        }
+    }
+
+    /**
+     * Main thread, when a section is queued for rebuilding: the ghosts inside it, drawn see-through and shrunk a little,
+     * full bright, into the translucent layer; the drawing itself runs on the rebuild thread. Null when there are none.
+     */
+    public static StructureOverlayRenderer.AdditionalRenderer forSection(BlockPos origin) {
+        List<Ghost> inside = new java.util.ArrayList<>();
+        for (Ghost g : meshed) {
+            if (g.pos().getX() >> 4 == origin.getX() >> 4 && g.pos().getY() >> 4 == origin.getY() >> 4 && g.pos().getZ() >> 4 == origin.getZ() >> 4) {
+                inside.add(g);
+            }
+        }
+        if (inside.isEmpty()) {
+            return null;
+        }
+        Minecraft mc = Minecraft.getInstance();
+        float alpha = (float) ClientVisualSettings.get().hologramOpacity();
+        List<java.util.Map.Entry<BlockPos, net.minecraft.client.resources.model.BakedModel>> models = new java.util.ArrayList<>();
+        List<BlockState> states = new java.util.ArrayList<>();
+        for (Ghost g : inside) {
+            models.add(java.util.Map.entry(g.pos(), mc.getBlockRenderer().getBlockModel(g.state())));
+            states.add(g.state());
+        }
+        return (region, pose, layer) -> {
+            VertexConsumer out = layer.apply(net.minecraft.client.renderer.RenderType.translucent());
+            net.minecraft.util.RandomSource random = net.minecraft.util.RandomSource.create(42L);
+            List<net.minecraft.core.Direction> sides = new java.util.ArrayList<>(List.of(net.minecraft.core.Direction.values()));
+            sides.add(null);
+            for (int i = 0; i < models.size(); i++) {
+                BlockPos at = models.get(i).getKey();
+                pose.pushPose();
+                pose.translate((at.getX() & 15) + 0.1, (at.getY() & 15) + 0.1, (at.getZ() & 15) + 0.1);
+                pose.scale(0.8f, 0.8f, 0.8f);
+                for (net.minecraft.core.Direction side : sides) {
+                    random.setSeed(42L);
+                    for (var quad : models.get(i).getValue().getQuads(states.get(i), side, random)) {
+                        out.putBulkData(pose.last(), quad, 1f, 1f, 1f, alpha, 0xF000F0, OverlayTexture.NO_OVERLAY, false);
+                    }
+                }
+                pose.popPose();
+            }
+        };
+    }
+
     /** Every client tick: hide when out of reach or in another level, then apply the keys. */
     public static void tick() {
         Shown now = shown;
         Minecraft mc = Minecraft.getInstance();
         if (now == null) {
+            publish(List.of());
             KEYS.forEach(k -> {
                 while (k.consumeClick()) {
                     // nothing to drive
@@ -183,27 +252,7 @@ public final class BuildHologram {
             }
         }
         now.missing = List.copyOf(missing);
-    }
-
-    /** Draws the missing blocks, see-through, camera-relative. */
-    public static void render(PoseStack pose, MultiBufferSource.BufferSource buffers, Vec3 camera) {
-        Shown now = shown;
-        Minecraft mc = Minecraft.getInstance();
-        if (now == null || mc.level != now.level || now.missing.isEmpty()) {
-            return;
-        }
-        float alpha = (float) ClientVisualSettings.get().hologramOpacity();
-        VertexConsumer translucent = new AlphaConsumer(buffers.getBuffer(Sheets.translucentCullBlockSheet()), alpha);
-        MultiBufferSource ghost = type -> translucent;
-        for (Ghost g : now.missing) {
-            BlockPos at = g.pos();
-            pose.pushPose();
-            pose.translate(at.getX() - camera.x + 0.1, at.getY() - camera.y + 0.1, at.getZ() - camera.z + 0.1);
-            pose.scale(0.8f, 0.8f, 0.8f);
-            mc.getBlockRenderer().renderSingleBlock(g.state(), pose, ghost, 0xF000F0, OverlayTexture.NO_OVERLAY);
-            pose.popPose();
-        }
-        buffers.endBatch(Sheets.translucentCullBlockSheet());
+        publish(now.missing);
     }
 
     /** The block (or a block of the tag) is already there: nothing to draw. Properties are not compared here. */
