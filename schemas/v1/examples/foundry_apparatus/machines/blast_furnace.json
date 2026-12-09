@@ -2,6 +2,9 @@
   "schema_version": 1,
   "id": "example:blast_furnace",
   "display_name": "Blast Furnace",
+  "visual": {
+    "model": "minecraft:block/dropper"
+  },
   "gui": "example:blast_furnace",
   "carrier": {
     "type": "multiblock",

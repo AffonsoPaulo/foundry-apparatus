@@ -2,6 +2,9 @@
   "schema_version": 1,
   "id": "example:assembly_table",
   "display_name": "Assembly Table",
+  "visual": {
+    "model": "minecraft:block/crafting_table"
+  },
   "carrier": {
     "type": "single_block"
   },

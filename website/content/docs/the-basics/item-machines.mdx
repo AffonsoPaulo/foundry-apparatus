@@ -195,6 +195,23 @@ Other mods see an item machine like any item that holds energy or fluid: a charg
 
 - Only storages with `automation.exposed` (true by default) are offered, each in its own `direction`: an `in` storage
   can be charged but not drained.
+- **It fills gradually.** A storage takes at most its `automation.max_input_per_tick` per tick and gives at most its
+  `max_output_per_tick`. An energy storage without them moves a 200th of its capacity per tick, so a charger fills an
+  empty one in about ten seconds, like other mods' batteries. Set the limits to change that:
+
+  ```json
+  {
+      "id": "battery",
+      "resource_type": "foundry_apparatus:energy",
+      "capacity": 100000,
+      "direction": "both",
+      "automation": {
+          "max_input_per_tick": 2000,
+          "max_output_per_tick": 2000
+      }
+  }
+  ```
+
 - Every change is written into the item before the other mod's call returns, so moving the item right after loses
   nothing.
 - A change that would take the machine past its [data limit](#safety-rules) is refused, and the other mod is told that

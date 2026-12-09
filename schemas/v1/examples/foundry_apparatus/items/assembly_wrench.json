@@ -5,6 +5,9 @@
     "example:builder_wrench"
   ],
   "display_name": "Assembly Wrench",
+  "visual": {
+    "texture": "minecraft:item/iron_hoe"
+  },
   "tooltip": "Use it on a controller to form the structure.",
   "name_color": "#F0A030",
   "kind": "assembly_tool",

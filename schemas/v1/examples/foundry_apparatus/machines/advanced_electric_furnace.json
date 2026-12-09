@@ -30,8 +30,10 @@
   ],
   "gui": "example:electric_furnace",
   "visual": {
+    "model": "minecraft:block/blast_furnace",
     "states": {
       "running": {
+        "model": "minecraft:block/blast_furnace_on",
         "light_level": 15
       }
     }

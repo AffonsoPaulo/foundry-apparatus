@@ -2,6 +2,9 @@
   "schema_version": 1,
   "id": "example:portable_charger",
   "display_name": "Portable Charger",
+  "visual": {
+    "model": "minecraft:block/redstone_lamp_on"
+  },
   "carrier": {
     "type": "item",
     "operation_modes": [

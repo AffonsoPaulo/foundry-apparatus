@@ -26,8 +26,9 @@
     }
   },
   "visual": {
+    "model": "minecraft:block/smoker",
     "states": {
-      "running": { "light_level": 13 }
+      "running": { "model": "minecraft:block/smoker_on", "light_level": 13 }
     }
   }
 }

@@ -200,6 +200,8 @@ before 1.0.0, any release may change the pack format without a migration.
   `sounds`, all checked now and taking effect in a later release.
 
 ### Fixed
+- Other mods' chargers fill an item machine gradually: its storages follow `max_input_per_tick` and `max_output_per_tick`, and energy without them moves at most a 200th of its capacity per tick (it filled at once before).
+- The example pack's machines, blocks and items each have their own look (vanilla models and textures), and the furnaces light up while running.
 - Structure overlays are built into the chunk mesh: they no longer flicker when the camera moves and show with Iris shader packs.
 - GeckoLib models stand on the block's floor (they were drawn half a block up), are no longer black, and no longer open a see-through hole in the block below.
 - The JEI and EMI structure preview draws a GeckoLib controller with its block model instead of leaving its cell empty.

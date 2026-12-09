@@ -72,6 +72,7 @@
     ]
   },
   "visual": {
+    "texture": "minecraft:block/cut_copper",
     "states": {
       "running": {
         "light_level": 6

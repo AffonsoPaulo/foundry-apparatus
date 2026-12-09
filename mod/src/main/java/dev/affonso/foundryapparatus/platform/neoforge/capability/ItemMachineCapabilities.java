@@ -259,11 +259,34 @@ public final class ItemMachineCapabilities {
                 boolean insert = storage.direction() != StorageSlotSpec.Direction.OUT;
                 boolean extract = storage.direction() != StorageSlotSpec.Direction.IN;
                 if (insert || extract) {
-                    out.add(new FaceAccess.Entry(storage, insert, extract));
+                    out.add(new FaceAccess.Entry(storage, insert, extract, limit(storage, spec)));
                 }
             }
         }
         return out;
+    }
+
+    /** Ticks a charger takes to fill an empty energy storage of an item machine when the pack sets no rate. */
+    static final long DEFAULT_CHARGE_TICKS = 200;
+
+    /**
+     * How fast other mods may fill or drain an item machine's storage per tick: the storage's {@code max_input_per_tick}
+     * and {@code max_output_per_tick}; energy without them moves at most a 200th of its capacity per tick, so a charger
+     * fills it over ten seconds like other mods' items instead of at once.
+     */
+    static dev.affonso.foundryapparatus.mod.block.TransferLimit limit(ResourceStorage storage, StorageSlotSpec spec) {
+        MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
+        if (server == null) {
+            return dev.affonso.foundryapparatus.mod.block.TransferLimit.NONE;
+        }
+        java.util.OptionalLong in = spec.automation().maxInputPerTick();
+        java.util.OptionalLong out = spec.automation().maxOutputPerTick();
+        if (storage instanceof EnergyResourceStorage && spec.capacity() > 0) {
+            long rate = Math.max(1, spec.capacity() / DEFAULT_CHARGE_TICKS);
+            in = in.isPresent() ? in : java.util.OptionalLong.of(rate);
+            out = out.isPresent() ? out : java.util.OptionalLong.of(rate);
+        }
+        return dev.affonso.foundryapparatus.mod.block.StorageBudgets.of(server.overworld(), storage, in, out);
     }
 
     private record Energy(IEnergyStorage inner, ItemMachine machine) implements IEnergyStorage {

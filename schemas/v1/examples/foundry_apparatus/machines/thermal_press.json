@@ -38,6 +38,7 @@
     ]
   },
   "visual": {
+    "model": "minecraft:block/smithing_table",
     "states": {
       "running": { "light_level": 10 }
     }

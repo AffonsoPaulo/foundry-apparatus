@@ -177,10 +177,12 @@ public final class VirtualPackGameTests {
     public static void resourcePackHasAssetsModelsAndNames(GameTestHelper helper) {
         try (PackResources pack = VirtualPacks.clientResources().orElseThrow().open()) {
             SortedMap<String, byte[]> files = ((InMemoryPackResources) pack).files();
-            helper.assertTrue(text(files, "assets/example/blockstates/electric_furnace.json").contains("foundry_apparatus:block/apparatus_fallback"),
+            helper.assertTrue(text(files, "assets/fatest/blockstates/automation_press.json").contains("foundry_apparatus:block/apparatus_fallback"),
                     "a machine without visual.model uses the fallback model");
             helper.assertTrue(text(files, "assets/example/blockstates/fluid_mixer.json").contains("example:block/fluid_mixer"),
                     "visual.model is used for the blockstate");
+            helper.assertTrue(text(files, "assets/example/blockstates/electric_furnace.json").contains("minecraft:block/furnace_on"),
+                    "a running state can show a vanilla model (the lit furnace)");
             helper.assertTrue(files.containsKey("assets/example/models/block/fluid_mixer.json"), "author assets are served verbatim");
             helper.assertTrue(files.containsKey("assets/example/models/item/speed_upgrade.json"), "auxiliary items get an item model");
             helper.assertTrue(files.containsKey("assets/example/blockstates/blast_furnace.json"), "a multiblock controller gets a blockstate");

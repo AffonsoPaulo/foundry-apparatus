@@ -29,10 +29,7 @@
   "gui": "example:electric_furnace",
   "tier": { "next": "example:advanced_electric_furnace" },
   "visual": {
-    "states": {
-      "running": {
-        "light_level": 13
-      }
-    }
+    "model": "minecraft:block/furnace",
+    "states": { "running": { "model": "minecraft:block/furnace_on", "light_level": 13 } }
   }
 }

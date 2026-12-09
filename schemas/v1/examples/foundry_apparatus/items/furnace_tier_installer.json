@@ -2,6 +2,9 @@
   "schema_version": 1,
   "id": "example:furnace_tier_installer",
   "display_name": "Furnace Tier Installer",
+  "visual": {
+    "texture": "minecraft:item/netherite_upgrade_smithing_template"
+  },
   "kind": "tier_upgrade",
   "max_stack_size": 16,
   "tooltip": ["Use on an Electric Furnace to make it Advanced."],
