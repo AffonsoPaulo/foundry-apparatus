@@ -243,6 +243,20 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
         return hears && definition.processing().redstone().choosable();
     }
 
+    /**
+     * The side-panel kind of a resource type an integration adds (Mekanism chemicals, Ars Source, an addon's own), so
+     * pipes of those mods can be given sides too; redstone has no sides.
+     */
+    static String addonKind(Identifier type) {
+        if (ResourceTypeDescriptor.REDSTONE.equals(type)) {
+            return "";
+        }
+        if ("foundry_apparatus".equals(type.namespace()) && (type.path().equals("chemical") || type.path().equals("source"))) {
+            return type.path();
+        }
+        return "addon";
+    }
+
     public static MenuLayout of(GuiLayoutDefinition source, ApparatusDefinition definition) {
         Map<String, Identifier> storageTypes = new HashMap<>();
         Map<String, StorageSlotSpec> specs = new HashMap<>();
@@ -253,13 +267,15 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
         boolean editable = definition.carrier() instanceof dev.affonso.foundryapparatus.core.model.CarrierDefinition.SingleBlockCarrier single
                 ? single.allowPlayerSideConfig()
                 : definition.carrier() instanceof dev.affonso.foundryapparatus.core.model.CarrierDefinition.MultiblockCarrier multiblock
-                        && multiblock.allowPlayerSideConfig();
+                        && multiblock.allowPlayerSideConfig()
+                        && !dev.affonso.foundryapparatus.mod.block.ApparatusHostBlockEntity.controllerSealed(definition); // hatches are the ports
         List<StorageInfo> storages = new ArrayList<>();
         for (StorageSlotSpec spec : definition.storages()) {
             String kind = ResourceTypeDescriptor.ITEM.equals(spec.resourceType()) ? "item"
                     : ResourceTypeDescriptor.FLUID.equals(spec.resourceType()) ? "fluid"
                     : ResourceTypeDescriptor.ENERGY.equals(spec.resourceType()) ? "energy"
-                    : ResourceTypeDescriptor.XP.equals(spec.resourceType()) && spec.xpFluid().exposed() ? "xp" : "";
+                    : ResourceTypeDescriptor.XP.equals(spec.resourceType()) ? (spec.xpFluid().exposed() ? "xp" : "")
+                    : addonKind(spec.resourceType());
             if (!kind.isEmpty() && spec.automation().exposed() && storages.size() < MAX_STORAGES) { // what pipes and cables can reach
                 GuiLayoutDefinition.StorageStyle style = source.storageStyles().get(spec.id());
                 String name = style == null ? "" : truncate(style.name().orElse(""), MAX_STRING);

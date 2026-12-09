@@ -508,6 +508,21 @@ How it behaves in the world:
   or one in a structure that came apart, exposes nothing.
 - When the structure forms or comes apart, pipes next to its hatches are told right away, so they connect and disconnect
   without being replaced.
+- **With hatches, the controller is no port.** Once a pattern has a hatch, pipes reach the structure only through its
+  hatches, like in other multiblock mods: the controller's own faces expose nothing, and its screen has no side
+  configuration. A pattern without hatches keeps the controller as its port. Set `"controller_io"` in the
+  `carrier` to choose yourself:
+
+  ```json
+  "carrier": {
+      "type": "multiblock",
+      "mode": "controller",
+      "controller_io": true
+  }
+  ```
+
+  `true` lets pipes reach the controller too (then `exclusive` on a hatch hides a storage from it); `false` closes the
+  controller even without hatches.
 - The validator checks every hatch used in a pattern against that machine's storages and reports
   [`FA-REF-003`](/docs/errors/fa-ref-003) when the storage does not exist, holds another resource type, or cannot be
   guessed.

@@ -79,6 +79,7 @@ public final class HatchGameTests {
             IItemHandler in = items(helper, controller.west());
             IItemHandler out = items(helper, controller.east());
             helper.assertTrue(in != null && out != null, "both hatches expose items");
+
             ItemStack rest = in.insertItem(0, new ItemStack(Items.COBBLESTONE, 10), false);
             helper.assertTrue(rest.getCount() == 6, "4 per tick through the input hatch, rest " + rest.getCount());
             helper.assertTrue(count(press(helper, controller), "input") == 4, "they reached the machine input");
@@ -175,6 +176,29 @@ public final class HatchGameTests {
             IItemHandler faces = items(helper, controller);
             helper.assertTrue(faces != null && faces.getSlots() == 1,
                     "the controller exposes only the output: the exclusive input hatch owns the input, slots " + (faces == null ? -1 : faces.getSlots()));
+            helper.succeed();
+        });
+    }
+
+    /**
+     * A structure with hatches has them as its only ports: pipes never reach the controller itself, unless the pack sets
+     * {@code controller_io} (the hatch press does, for the tests above).
+     */
+    @GameTest(template = "empty_3x3x3", timeoutTicks = 100)
+    public static void withHatchesTheControllerIsNoPort(GameTestHelper helper) {
+        BlockPos controller = new BlockPos(1, 1, 1);
+        helper.setBlock(controller.west(), block("fatest:in_hatch"));
+        helper.setBlock(controller.above(), block("fatest:energy_hatch"));
+        helper.setBlock(controller, block("fatest:sealed_press"));
+        helper.setBlock(controller.east(), block("fatest:out_hatch"));
+        helper.runAfterDelay(2, () -> {
+            helper.assertTrue(((MultiblockHostBlockEntity) helper.getBlockEntity(controller)).isFormed(), "formed");
+            helper.assertTrue(items(helper, controller.west()) != null, "the input hatch is a port");
+            for (Direction d : Direction.values()) {
+                helper.assertTrue(helper.getLevel().getCapability(Capabilities.ItemHandler.BLOCK, helper.absolutePos(controller), d) == null
+                        && helper.getLevel().getCapability(Capabilities.EnergyStorage.BLOCK, helper.absolutePos(controller), d) == null,
+                        "the controller is no port (" + d + ")");
+            }
             helper.succeed();
         });
     }

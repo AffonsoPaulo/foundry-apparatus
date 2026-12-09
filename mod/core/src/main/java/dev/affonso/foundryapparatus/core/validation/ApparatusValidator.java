@@ -1034,7 +1034,7 @@ public final class ApparatusValidator {
 
     private MultiblockCarrier multiblock(ObjectReader r) {
         r.allow("mode", "controller_properties", "pattern", "key", "allowed_rotations", "allow_mirror", "assembly_tool",
-                "wall_sharing", "allow_player_side_config", "placement_facing");
+                "wall_sharing", "allow_player_side_config", "placement_facing", "controller_io");
         Optional<FormationMode> mode = r.enumValue("mode", true, List.of("controller", "controllerless"))
                 .map(m -> FormationMode.valueOf(m.toUpperCase(Locale.ROOT)));
         Optional<BlockPhysicalProperties> controllerProperties = Optional.empty();
@@ -1101,8 +1101,12 @@ public final class ApparatusValidator {
             return null;
         }
         Set<RotationMode> effective = rotations.isEmpty() ? EnumSet.of(RotationMode.HORIZONTAL) : rotations;
+        Optional<Boolean> controllerIo = r.has("controller_io") ? Optional.of(r.bool("controller_io", false)) : Optional.empty();
+        if (controllerIo.isPresent() && mode.get() == FormationMode.CONTROLLERLESS) {
+            r.domain("controller_io", "'controller_io'", "a controllerless multiblock has no controller: connect pipes through hatches");
+        }
         MultiblockCarrier built = new MultiblockCarrier(mode.get(), controllerProperties, pattern.get(), effective, mirror, tool, wallSharing,
-                playerConfig, MultiblockCarrier.computeVariants(pattern.get(), effective, mirror), facing);
+                playerConfig, MultiblockCarrier.computeVariants(pattern.get(), effective, mirror), facing, controllerIo);
         return built;
     }
 

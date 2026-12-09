@@ -36,7 +36,8 @@
     },
     "allowed_rotations": [
       "horizontal"
-    ]
+    ],
+    "controller_io": true
   },
   "storages": [
     {

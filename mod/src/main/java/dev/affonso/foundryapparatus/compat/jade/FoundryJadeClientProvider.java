@@ -44,6 +44,29 @@ enum FoundryJadeClientProvider implements IBlockComponentProvider {
                 });
     }
 
+    /** A chemical with Mekanism present: Mekanism's own Jade line shows it already. */
+    static boolean shownByOwner(HudInspectionSnapshot.Resource r) {
+        return "foundry_apparatus".equals(r.type().namespace()) && "chemical".equals(r.type().path())
+                && dev.affonso.foundryapparatus.platform.PlatformServices.get().isModLoaded("mekanism");
+    }
+
+    /** A storage id as people read it: {@code lava_in} becomes "Lava in". */
+    static String humanize(String id) {
+        String spaced = id.replace('_', ' ').trim();
+        return spaced.isEmpty() ? id : Character.toUpperCase(spaced.charAt(0)) + spaced.substring(1);
+    }
+
+    /** The substance's own name, from the owning mod's translations (chemical, fluid, block, item), else its id made readable. */
+    static Component substanceName(dev.affonso.foundryapparatus.core.api.Identifier id) {
+        for (String prefix : new String[] {"chemical", "fluid_type", "fluid", "block", "item"}) {
+            String key = prefix + "." + id.namespace() + "." + id.path().replace('/', '.');
+            if (net.minecraft.locale.Language.getInstance().has(key)) {
+                return Component.translatable(key);
+            }
+        }
+        return Component.literal(humanize(id.path().substring(id.path().lastIndexOf('/') + 1)));
+    }
+
     private static void draw(ITooltip tooltip, HudInspectionSnapshot s) {
         HudInspectionSnapshot.Parts parts = s.parts();
         Component state = Component.translatable("gui.foundry_apparatus.state." + s.state().toLowerCase(Locale.ROOT));
@@ -61,10 +84,16 @@ enum FoundryJadeClientProvider implements IBlockComponentProvider {
                     .withStyle(ChatFormatting.GRAY));
         }
         for (HudInspectionSnapshot.Resource r : s.storages()) {
-            String what = r.substance().map(id -> " " + id).orElse("");
+            if (shownByOwner(r)) {
+                continue; // the integration's own mod already shows it (Mekanism draws chemicals): never twice
+            }
             String unit = r.unit().isEmpty() ? "" : " " + r.unit();
-            tooltip.add(Component.translatable("foundry_apparatus.hud.storage", r.storageId(),
-                    String.format(Locale.ROOT, "%,d", r.amount()) + " / " + String.format(Locale.ROOT, "%,d", r.capacity()) + unit + what));
+            Component amounts = Component.literal(String.format(Locale.ROOT, "%,d", r.amount()) + " / "
+                    + String.format(Locale.ROOT, "%,d", r.capacity()) + unit);
+            Component line = r.substance().isPresent()
+                    ? Component.empty().append(amounts).append(" ").append(substanceName(r.substance().get()).copy().withStyle(ChatFormatting.WHITE))
+                    : amounts;
+            tooltip.add(Component.translatable("foundry_apparatus.hud.storage", humanize(r.storageId()), line));
         }
         for (HudInspectionSnapshot.Variable v : s.variables()) {
             tooltip.add(Component.translatable("foundry_apparatus.hud.variable", v.name(), v.value()));

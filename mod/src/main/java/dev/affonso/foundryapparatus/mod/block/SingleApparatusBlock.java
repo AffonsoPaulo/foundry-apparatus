@@ -397,6 +397,11 @@ public class SingleApparatusBlock extends BaseEntityBlock implements MachineBloc
             dev.affonso.foundryapparatus.platform.PlatformServices.get().setDynamicLight(server, pos, 0); // the light leaves with the block
         }
         super.onRemove(state, level, pos, newState, movedByPiston);
+        if (!state.is(newState.getBlock()) && level instanceof net.minecraft.server.level.ServerLevel server) {
+            // pipes and cables drop the machine's handlers at once and never stay joined to the empty spot
+            dev.affonso.foundryapparatus.platform.PlatformServices.get().invalidateCapabilities(server, pos);
+            server.updateNeighborsAt(pos, newState.getBlock());
+        }
     }
 
     /** Opens the machine's GUI; a machine without a {@code gui} does nothing on use. */

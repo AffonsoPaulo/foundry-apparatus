@@ -26,7 +26,8 @@ final class SidePanel {
     private static final int[][] CELLS = {{1, 1}, {2, 2}, {0, 1}, {2, 1}, {1, 0}, {1, 2}};
     static final String[] MODES = {"IN", "OUT", "BOTH", "NONE"};
     private static final int PITCH = 18;
-    private static final int CELL = 16;
+    /** A face is as big as a slot (18 px) and the faces touch, like Mekanism's side configuration. */
+    private static final int CELL = 18;
     private static final int GRID = 3 * PITCH;
     /** The storage name is drawn this far above the widget. */
     static final int HEADING = 10;
@@ -94,8 +95,14 @@ final class SidePanel {
         }
     }
 
-    /** What a face draws inside its coloured cell: a sprite from the block atlas, with a tint (white for none). */
-    record FacePicture(TextureAtlasSprite sprite, int tint) {
+    /**
+     * What a face draws inside its coloured cell: the neighbouring block as it looks in the inventory ({@code item}), or
+     * a sprite from the block atlas with a tint (the machine's own face). A face with neither shows only its arrow.
+     */
+    record FacePicture(TextureAtlasSprite sprite, int tint, net.minecraft.world.item.ItemStack item) {
+        FacePicture(TextureAtlasSprite sprite, int tint) {
+            this(sprite, tint, net.minecraft.world.item.ItemStack.EMPTY);
+        }
     }
 
     private static int gridX(int x, int width, Options o) {
@@ -146,9 +153,10 @@ final class SidePanel {
         int gy = gridY(y, height, options);
         ResourceLocation face = sprites.apply("face", "");
         for (int i = 0; i < FACES.length && i < faces.size(); i++) {
-            int cx = gx + options.cells()[i][0] + 1;
-            int cy = gy + options.cells()[i][1] + 1;
+            int cx = gx + options.cells()[i][0];
+            int cy = gy + options.cells()[i][1];
             Face f = faces.get(i);
+            boolean pictured = false;
             int tint = f.color();
             graphics.setColor(((tint >> 16) & 0xFF) / 255f, ((tint >> 8) & 0xFF) / 255f, (tint & 0xFF) / 255f, 1f);
             graphics.blitSprite(face, cx, cy, CELL, CELL);
@@ -156,11 +164,15 @@ final class SidePanel {
             switch (options.content()) {
                 case "neighbor", "machine_face" -> {
                     FacePicture picture = pictures.apply(i);
-                    if (picture != null) {
+                    if (picture != null && !picture.item().isEmpty()) {
+                        graphics.renderItem(picture.item(), cx + 1, cy + 1); // as it looks in the inventory, like Mekanism
+                        pictured = true;
+                    } else if (picture != null && picture.sprite() != null) {
                         int t = picture.tint();
                         graphics.setColor(((t >> 16) & 0xFF) / 255f, ((t >> 8) & 0xFF) / 255f, (t & 0xFF) / 255f, 1f);
-                        graphics.blit(cx + 2, cy + 2, 0, CELL - 4, CELL - 4, picture.sprite());
+                        graphics.blit(cx + 3, cy + 3, 0, CELL - 6, CELL - 6, picture.sprite());
                         graphics.setColor(1f, 1f, 1f, 1f);
+                        pictured = true;
                     }
                 }
                 case "icon" -> {
@@ -178,7 +190,7 @@ final class SidePanel {
                 default -> {
                 }
             }
-            if (!f.glyph().equals("NONE")) {
+            if (!f.glyph().equals("NONE") && !pictured) { // with a block shown, the colour alone tells the mode
                 ResourceLocation glyph = sprites.apply("mode_" + f.glyph().toLowerCase(Locale.ROOT), "");
                 TextureAtlasSprite atlas = Minecraft.getInstance().getGuiSprites().getSprite(glyph);
                 int gw = atlas.contents().width();
@@ -197,8 +209,8 @@ final class SidePanel {
         int gx = gridX(x, width, options);
         int gy = gridY(y, height, options);
         for (int i = 0; i < FACES.length; i++) {
-            int cx = gx + options.cells()[i][0] + 1;
-            int cy = gy + options.cells()[i][1] + 1;
+            int cx = gx + options.cells()[i][0];
+            int cy = gy + options.cells()[i][1];
             if (mx >= cx && my >= cy && mx < cx + CELL && my < cy + CELL) {
                 return i;
             }

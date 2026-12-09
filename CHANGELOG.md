@@ -6,6 +6,7 @@ before 1.0.0, any release may change the pack format without a migration.
 ## [Unreleased]
 
 ### Added
+- `controller_io` on a controller multiblock chooses whether pipes reach the controller itself; by default they do only when the pattern has no hatch.
 - `/foundry hand` and `/foundry fluid` show copy buttons: the id, the JSON entry, the JSON entry for one, and the KubeJS and CraftTweaker forms.
 - Clicking a machine's progress arrow opens its recipes in JEI or EMI; `"show_recipes": false` in the arrow's `params` turns it off.
 - While a multiblock is formed, its blocks stop answering clicks of their own (no lodestone compass, no lever, no axe stripping); `"block_interaction": "kept"` on a pattern symbol keeps a block working as usual.
@@ -200,6 +201,12 @@ before 1.0.0, any release may change the pack format without a migration.
   `sounds`, all checked now and taking effect in a later release.
 
 ### Fixed
+- With hatches in a pattern, pipes no longer connect to the controller and fill it directly: the hatches are the ports.
+- Breaking a hatch or a machine tells pipes at once, so they never stay joined to the empty spot.
+- Side configuration has tabs for resource types of integrations (Mekanism chemicals, Ars Source).
+- Jade shows a storage's readable name and its substance's name, and no longer repeats a chemical Mekanism already shows.
+- A machine item's tooltip lists integration contents too (such as "Gas: 10,000 mB Oxygen").
+- Side configuration faces are as big as slots, show the neighbouring block as it looks in the inventory, and the Eject and Pull buttons are small icon buttons with room around them.
 - Other mods' chargers fill an item machine gradually: its storages follow `max_input_per_tick` and `max_output_per_tick`, and energy without them moves at most a 200th of its capacity per tick (it filled at once before).
 - The example pack's machines, blocks and items each have their own look (vanilla models and textures), and the furnaces light up while running.
 - Structure overlays are built into the chunk mesh: they no longer flicker when the camera moves and show with Iris shader packs.

@@ -184,7 +184,23 @@ public sealed interface CarrierDefinition
             boolean wallSharing,
             boolean allowPlayerSideConfig,
             List<TransformedPatternVariant> variants,
-            PlacementFacing placementFacing) implements CarrierDefinition {
+            PlacementFacing placementFacing,
+            Optional<Boolean> controllerIo) implements CarrierDefinition {
+
+        /**
+         * Whether pipes reach the controller's own storages: {@code controller_io} when set, else only when the pattern
+         * has no hatch ({@code hasHatch}), since hatches are then the structure's ports, as in other multiblock mods.
+         */
+        public boolean controllerExposed(boolean hasHatch) {
+            return controllerIo.orElse(!hasHatch);
+        }
+
+        public MultiblockCarrier(FormationMode mode, Optional<BlockPhysicalProperties> controllerProperties, StructurePattern pattern,
+                Set<RotationMode> allowedRotations, boolean allowMirror, Optional<AssemblyToolRequirement> assemblyTool,
+                boolean wallSharing, boolean allowPlayerSideConfig, List<TransformedPatternVariant> variants, PlacementFacing placementFacing) {
+            this(mode, controllerProperties, pattern, allowedRotations, allowMirror, assemblyTool, wallSharing, allowPlayerSideConfig,
+                    variants, placementFacing, Optional.empty());
+        }
 
         public MultiblockCarrier(FormationMode mode, Optional<BlockPhysicalProperties> controllerProperties, StructurePattern pattern,
                 Set<RotationMode> allowedRotations, boolean allowMirror, Optional<AssemblyToolRequirement> assemblyTool,

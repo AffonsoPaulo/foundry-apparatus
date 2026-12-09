@@ -1154,6 +1154,10 @@
             "fixed"
           ],
           "default": "player"
+        },
+        "controller_io": {
+          "type": "boolean",
+          "description": "Whether pipes and cables reach the controller's own storages. By default they do only when the pattern has no hatch: with hatches, the hatches are the structure's ports, like in other multiblock mods. Controller mode only."
         }
       },
       "additionalProperties": false
