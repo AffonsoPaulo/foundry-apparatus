@@ -88,7 +88,11 @@ public final class StructureMachineGameTests {
         long chunk = new net.minecraft.world.level.ChunkPos(helper.absolutePos(center)).toLong();
         var manager = dev.affonso.foundryapparatus.mod.multiblock.MultiblockWorlds.of(helper.getLevel());
         var payload = dev.affonso.foundryapparatus.mod.multiblock.StructureOverlayCells.payload(manager, chunk);
-        var mine = payload.cells().stream().filter(c -> Math.abs(BlockPos.of(c.pos()).getX() - helper.absolutePos(center).getX()) <= 1
+        // the structure may straddle a chunk border: each of its chunks carries its own part
+        java.util.List<dev.affonso.foundryapparatus.mod.multiblock.StructureOverlayCells.ClientCell> all = new java.util.ArrayList<>();
+        java.util.stream.Stream.of(center.west(), center, center.east()).map(b -> new net.minecraft.world.level.ChunkPos(helper.absolutePos(b)).toLong())
+                .distinct().forEach(c -> all.addAll(dev.affonso.foundryapparatus.mod.multiblock.StructureOverlayCells.payload(manager, c).cells()));
+        var mine = all.stream().filter(c -> Math.abs(BlockPos.of(c.pos()).getX() - helper.absolutePos(center).getX()) <= 1
                 && BlockPos.of(c.pos()).getZ() == helper.absolutePos(center).getZ() && BlockPos.of(c.pos()).getY() == helper.absolutePos(center).getY()).toList();
         helper.assertTrue(mine.size() == 3, "both copper blocks and the lodestone: " + mine);
         var lodestone = mine.stream().filter(c -> c.pos() == helper.absolutePos(center).asLong()).findFirst().orElseThrow();
