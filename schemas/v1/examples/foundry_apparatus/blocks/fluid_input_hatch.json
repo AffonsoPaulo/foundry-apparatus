@@ -3,7 +3,7 @@
   "id": "example:fluid_input_hatch",
   "display_name": "Fluid Input Hatch",
   "visual": {
-    "texture": "minecraft:block/copper_grate"
+    "texture": "minecraft:block/oxidized_cut_copper"
   },
   "kind": "hatch",
   "properties": {
