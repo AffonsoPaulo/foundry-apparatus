@@ -216,8 +216,9 @@ public final class ApparatusRuntimeEngine {
         if (instance.hasLifecycleListener()) {
             instance.publish(dev.affonso.foundryapparatus.core.runtime.logic.ApparatusLifecycleEvents.Event.recipe(dev.affonso.foundryapparatus.core.runtime.logic.ApparatusLifecycleEvents.Kind.RECIPE_COMPLETED, recipe.get().id()));
         }
-        // Re-evaluate on the next tick without waiting for an event.
-        instance.setStatus(ApparatusOperationalState.IDLE, StatusReasonCode.NONE, Optional.empty());
+        // The next recipe starts in the same tick, like a vanilla furnace moving on to the next item: the machine stays
+        // "running" in between, so its look (a lit model, a light, a loop) never flickers off for one tick.
+        evaluate(instance, index);
     }
 
     /**

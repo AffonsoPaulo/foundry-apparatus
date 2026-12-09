@@ -203,6 +203,7 @@ before 1.0.0, any release may change the pack format without a migration.
   `sounds`, all checked now and taking effect in a later release.
 
 ### Fixed
+- A machine moves on to its next recipe in the tick the last one ends, so its running look (a lit furnace) no longer flickers off between recipes.
 - One build guide: using an incomplete controller (sneaking or not) opens or closes it; it draws the missing blocks see-through and outlines the wrong ones until each is fixed (the outlines no longer stay 10 seconds after a second click). Its chat message has a [Build it for me] button.
 - The build guide (hologram) is built into the chunk mesh, so it shows with Iris shader packs too.
 - An idle multiblock controller says its structure is incomplete as soon as a block of it is gone (it kept its old idle reason, such as "No matching recipe").
