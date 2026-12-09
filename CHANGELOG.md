@@ -202,6 +202,7 @@ before 1.0.0, any release may change the pack format without a migration.
   `sounds`, all checked now and taking effect in a later release.
 
 ### Fixed
+- An idle multiblock controller says its structure is incomplete as soon as a block of it is gone (it kept its old idle reason, such as "No matching recipe").
 - With hatches in a pattern, pipes no longer connect to the controller and fill it directly: the hatches are the ports.
 - Breaking a hatch or a machine tells pipes at once, so they never stay joined to the empty spot.
 - Side configuration has tabs for resource types of integrations (Mekanism chemicals, Ars Source).

@@ -339,6 +339,10 @@ public final class ApparatusInstance {
             return false;
         }
         formed = newFormed;
+        if (!newFormed && definition.carrier() instanceof dev.affonso.foundryapparatus.core.model.CarrierDefinition.MultiblockCarrier) {
+            // said at once: an idle or stopped host does not tick the engine, which would otherwise keep the old reason
+            setStatus(ApparatusOperationalState.ERRORED, StatusReasonCode.STRUCTURE_INCOMPLETE, Optional.empty());
+        }
         wake();
         callbacks.onVisualStateChanged(state, formed);
         syncTracker.markDirty("formed");

@@ -203,6 +203,30 @@ public final class HatchGameTests {
         });
     }
 
+    /**
+     * A formed controller sitting idle (no recipe) shows "structure incomplete" once a block of its structure is gone,
+     * not its old idle reason, in Jade and on its screen.
+     */
+    @GameTest(template = "empty_3x3x3", timeoutTicks = 100)
+    public static void anIdleControllerSaysItsStructureIsIncompleteOnceBroken(GameTestHelper helper) {
+        BlockPos controller = new BlockPos(1, 1, 1);
+        helper.setBlock(controller.west(), block("fatest:in_hatch"));
+        helper.setBlock(controller.above(), block("fatest:energy_hatch"));
+        helper.setBlock(controller, block("fatest:sealed_press"));
+        helper.setBlock(controller.east(), block("fatest:out_hatch"));
+        helper.runAfterDelay(10, () -> {
+            helper.assertTrue(((MultiblockHostBlockEntity) helper.getBlockEntity(controller)).isFormed(), "formed");
+            helper.setBlock(controller.east(), net.minecraft.world.level.block.Blocks.AIR);
+            helper.runAfterDelay(5, () -> {
+                var machine = press(helper, controller);
+                helper.assertTrue(!machine.isFormed(), "no longer formed");
+                helper.assertTrue(machine.reasonCode() == dev.affonso.foundryapparatus.core.runtime.StatusReasonCode.STRUCTURE_INCOMPLETE,
+                        "says the structure is incomplete: " + machine.reasonCode());
+                helper.succeed();
+            });
+        });
+    }
+
     /** A pipe that cached a hatch's handler still reaches the machine after its storages were rebuilt (loaded again). */
     @GameTest(template = "empty_3x3x3")
     public static void aCachedHatchHandlerFollowsRebuiltStorages(GameTestHelper helper) {
