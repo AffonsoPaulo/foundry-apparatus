@@ -16,7 +16,7 @@
     {
       "id": "output",
       "resource_type": "foundry_apparatus:item",
-      "slots": 1,
+      "slots": 3,
       "direction": "out"
     }
   ]

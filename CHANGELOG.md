@@ -6,6 +6,7 @@ before 1.0.0, any release may change the pack format without a migration.
 ## [Unreleased]
 
 ### Added
+- `recipe_import` brings a source recipe's extra and chance outputs along (Create milling, Immersive Engineering crusher byproducts); `"secondary_outputs": "drop"` keeps only the main result, and a recipe with more different outputs than the machines' output slots is left out with the reason.
 - `source.radius` on an Ars Source storage sets how far that machine looks for jars and relays (0: only touching ones), capped by the server's radius.
 - `controller_io` on a controller multiblock chooses whether pipes reach the controller itself; by default they do only when the pattern has no hatch.
 - `/foundry hand` and `/foundry fluid` show copy buttons: the id, the JSON entry, the JSON entry for one, and the KubeJS and CraftTweaker forms.

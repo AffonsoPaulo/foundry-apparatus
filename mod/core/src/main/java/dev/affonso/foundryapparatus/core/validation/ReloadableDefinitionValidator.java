@@ -227,7 +227,7 @@ public final class ReloadableDefinitionValidator {
 
     /** {@code foundry_apparatus:recipe_import}: which recipe type to read, for which machines, and how to adjust it. */
     private RecipeBody importBody(ObjectReader r) {
-        r.allow("source", "machines", "duration", "inputs", "experience", "include", "exclude", "priority", "limit");
+        r.allow("source", "machines", "duration", "inputs", "experience", "include", "exclude", "priority", "limit", "secondary_outputs");
         Optional<Identifier> source = r.identifier("source", true);
         List<Identifier> machines = r.identifiers("machines", true);
         if (r.raw("machines").orElse(null) instanceof JsonValue.JsonArray a && a.elements().isEmpty()) {
@@ -264,10 +264,11 @@ public final class ReloadableDefinitionValidator {
         List<String> exclude = filters(r, "exclude");
         int priority = (int) r.integer("priority", false, Integer.MIN_VALUE, Integer.MAX_VALUE).orElse(RecipeDefinition.RecipeImport.DEFAULT_PRIORITY);
         int limit = (int) r.integer("limit", false, 1, RecipeDefinition.RecipeImport.MAX_LIMIT).orElse(2000);
+        boolean keepSecondary = !r.enumValue("secondary_outputs", false, List.of("keep", "drop")).filter("drop"::equals).isPresent();
         java.util.OptionalInt fixedTicks = ticks;
         OptionalDouble mult = multiplier;
         return (header, enabled) -> new RecipeDefinition.RecipeImport(header, enabled, source.orElseThrow(), machines, fixedTicks, mult,
-                extra, extraJson, experience, include, exclude, priority, limit);
+                extra, extraJson, experience, include, exclude, priority, limit, keepSecondary);
     }
 
     /** Recipe ids, {@code @namespace} or {@code #result_tag}. */

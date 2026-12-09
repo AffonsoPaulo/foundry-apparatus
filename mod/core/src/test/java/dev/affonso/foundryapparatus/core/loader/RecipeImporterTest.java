@@ -138,6 +138,26 @@ class RecipeImporterTest {
     }
 
     @Test
+    void secondaryOutputsComeAlongAsChancesUnlessDropped() throws IOException {
+        SourceRecipe crusher = new SourceRecipe(Identifier.parse("immersiveengineering:crusher/ore_iron"), List.of(List.of(item("a:ore"))), false,
+                java.util.Optional.of(Identifier.parse("a:dust")), 2, false, java.util.OptionalInt.empty(), java.util.OptionalDouble.empty())
+                .withExtraOutputs(List.of(new RecipeImporter.ExtraOutput(Identifier.parse("a:gravel"), 1, 33.33),
+                        new RecipeImporter.ExtraOutput(Identifier.parse("a:sulfur"), 1, 100)));
+        RecipeImport keep = imp("\"source\": \"immersiveengineering:crusher\", \"machines\": [\"mypack:oven\"], \"duration\": 20");
+        String json = convert(keep, crusher).recipes().get(0).json();
+        assertTrue(json.contains("\"id\":\"a:dust\",\"amount\":2}"), json);
+        assertTrue(json.contains("\"id\":\"a:gravel\",\"amount\":1,\"chance\":33.33}"), json);
+        assertTrue(json.contains("\"id\":\"a:sulfur\",\"amount\":1}"), "a certain extra output has no chance: " + json);
+        RecipeImport drop = imp("\"source\": \"immersiveengineering:crusher\", \"machines\": [\"mypack:oven\"], \"duration\": 20, \"secondary_outputs\": \"drop\"");
+        String dropped = convert(drop, crusher).recipes().get(0).json();
+        assertTrue(dropped.contains("a:dust") && !dropped.contains("a:gravel") && !dropped.contains("a:sulfur"), dropped);
+        Outcome cramped = RecipeImporter.convert(keep, List.of(crusher), (x, t) -> false,
+                new MachineShape(2, true, java.util.Optional.empty(), 1));
+        assertTrue(cramped.recipes().isEmpty(), "three different outputs never fit one output slot");
+        assertTrue(cramped.leftOut().keySet().stream().anyMatch(k -> k.startsWith("more different outputs")), cramped.leftOut().toString());
+    }
+
+    @Test
     void includeExcludeLimitAndFixedDuration() throws IOException {
         RecipeImport imp = imp("""
                 "source": "minecraft:smelting", "machines": ["mypack:oven"], "duration": 40, "limit": 1,

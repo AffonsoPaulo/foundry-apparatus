@@ -34,16 +34,16 @@ public final class ImmersiveEngineeringGameTests {
         var out = bone.recipe().outputs().get(0);
         helper.assertTrue(out.resource().orElseThrow().id().equals(Identifier.of("minecraft", "bone_meal")) && out.amount() == 6,
                 "6 bone meal out: " + out);
-        helper.assertTrue(index.find(Identifier.of("fatest", "import_ie_crusher/immersiveengineering/crusher/ore_iron")).isEmpty(),
-                "secondary chances are left out");
+        var ore = index.find(Identifier.of("fatest", "import_ie_crusher/immersiveengineering/crusher/ore_iron"))
+                .orElseThrow(() -> new AssertionError("ore crushing imported with its secondary outputs"));
+        helper.assertTrue(ore.recipe().outputs().size() > 1 && ore.recipe().outputs().stream().skip(1).anyMatch(o -> o.chance().isPresent()),
+                "the secondary outputs come along as chances: " + ore.recipe().outputs());
         // a tag result becomes the item IE gives for it: coal coke crushes into IE's coke dust
         var coke = index.find(Identifier.of("fatest", "import_ie_crusher/immersiveengineering/crusher/coke"))
                 .orElseThrow(() -> new AssertionError("coke crushing not imported"));
         var dust = coke.recipe().outputs().get(0);
         helper.assertTrue(dust.resource().orElseThrow().id().equals(Identifier.of("immersiveengineering", "dust_coke")) && !dust.resource().get().tag(),
                 "IE's coke dust: " + dust);
-        helper.assertTrue(dev.affonso.foundryapparatus.mod.registry.RuntimeSnapshotHolder.active().orElseThrow().snapshot().diagnostics().stream()
-                .anyMatch(d -> d.code().equals("FA-RT-061") && d.message().contains("secondary outputs")), "the left-out ones say why");
         helper.succeed();
     }
 }
