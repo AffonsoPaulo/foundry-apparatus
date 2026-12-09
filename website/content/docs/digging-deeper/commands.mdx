@@ -30,6 +30,16 @@ The chat shows the item and its count. **Click the line** and the game copies a 
 
 Every line with data works the same way: hover it to see what it copies, click it to copy.
 
+`/foundry hand` and `/foundry fluid` also show a row of copy buttons under the line:
+
+| Button | What it copies | Example |
+| :--- | :--- | :--- |
+| `[ID]` | Only the id | `minecraft:mossy_cobblestone` |
+| `[JSON]` | The entry with the held amount | `{"type":"foundry_apparatus:item","id":"minecraft:mossy_cobblestone","amount":64}` |
+| `[JSON ×1]` | The entry for one item (or one bucket of fluid) | `{"type":"foundry_apparatus:item","id":"minecraft:mossy_cobblestone","amount":1}` |
+| `[KubeJS]` | The [KubeJS](/docs/integrations/kubejs) form | `'64x minecraft:mossy_cobblestone'` |
+| `[CraftTweaker]` | The [CraftTweaker](/docs/integrations/crafttweaker) form | `<item:minecraft:mossy_cobblestone> * 64` |
+
 ### Commands every player can use
 
 | Command | What it shows | What a click copies |

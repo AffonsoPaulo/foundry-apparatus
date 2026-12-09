@@ -6,6 +6,7 @@ before 1.0.0, any release may change the pack format without a migration.
 ## [Unreleased]
 
 ### Added
+- `/foundry hand` and `/foundry fluid` show copy buttons: the id, the JSON entry, the JSON entry for one, and the KubeJS and CraftTweaker forms.
 - Clicking a machine's progress arrow opens its recipes in JEI or EMI; `"show_recipes": false` in the arrow's `params` turns it off.
 - While a multiblock is formed, its blocks stop answering clicks of their own (no lodestone compass, no lever, no axe stripping); `"block_interaction": "kept"` on a pattern symbol keeps a block working as usual.
 - A GeckoLib machine without its own `shape` takes its hitbox from the model's cubes.
