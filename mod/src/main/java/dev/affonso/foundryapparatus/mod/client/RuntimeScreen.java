@@ -155,7 +155,7 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
     private List<MenuLayout.Widget> widgets() {
         if (placedWidgets == null) {
             List<MenuLayout.Widget> moved = new ArrayList<>();
-            for (MenuLayout.Widget w : widgets()) {
+            for (MenuLayout.Widget w : menu.layout().widgets()) { // the layout's own positions, never this method itself
                 int[] o = w.layer() >= 0 ? panels.offset(w.layer()) : new int[] {0, 0};
                 moved.add(o[0] == 0 && o[1] == 0 ? w : new MenuLayout.Widget(w.kind(), w.x() + o[0], w.y() + o[1], w.width(), w.height(),
                         w.storage(), w.direction(), w.slot(), w.limit(), w.layer(), w.target(), w.icon(), w.tooltip(), w.style()));
