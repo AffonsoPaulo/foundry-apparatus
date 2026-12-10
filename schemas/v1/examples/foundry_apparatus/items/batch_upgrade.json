@@ -3,7 +3,7 @@
   "id": "example:batch_upgrade",
   "display_name": "Batch Upgrade",
   "visual": {
-    "texture": "minecraft:item/bundle"
+    "texture": "example:item/batch_upgrade"
   },
   "tooltip": [
     "Runs 2 more batches of a recipe at once",

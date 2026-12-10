@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "side": "example:block/assembly_table_side",
+    "top": "example:block/assembly_table_top",
+    "bottom": "example:block/casing_bottom"
+  }
+}

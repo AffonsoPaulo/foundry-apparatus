@@ -3,7 +3,7 @@
   "id": "example:blast_furnace",
   "display_name": "Blast Furnace",
   "visual": {
-    "model": "minecraft:block/dropper"
+    "model": "example:block/blast_controller"
   },
   "gui": "example:blast_furnace",
   "carrier": {

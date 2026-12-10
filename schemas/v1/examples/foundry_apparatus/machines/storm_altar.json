@@ -3,7 +3,7 @@
   "id": "example:storm_altar",
   "display_name": "Storm Altar",
   "visual": {
-    "texture": "minecraft:block/chiseled_copper"
+    "texture": "example:block/storm_altar"
   },
   "carrier": {
     "type": "single_block"

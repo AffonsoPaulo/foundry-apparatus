@@ -3,7 +3,7 @@
   "id": "example:capacity_upgrade",
   "display_name": "Capacity Upgrade",
   "visual": {
-    "texture": "minecraft:item/shulker_shell"
+    "texture": "example:item/capacity_upgrade"
   },
   "tooltip": [
     "Doubles a machine's tanks, energy and experience",

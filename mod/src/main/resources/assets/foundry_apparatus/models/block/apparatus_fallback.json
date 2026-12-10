@@ -1,8 +1,8 @@
 {
   "parent": "minecraft:block/cube_bottom_top",
   "textures": {
-    "side": "minecraft:block/blast_furnace_side",
-    "top": "minecraft:block/blast_furnace_top",
-    "bottom": "minecraft:block/blast_furnace_top"
+    "side": "foundry_apparatus:block/apparatus_fallback_side",
+    "top": "foundry_apparatus:block/apparatus_fallback_top",
+    "bottom": "foundry_apparatus:block/apparatus_fallback_top"
   }
 }

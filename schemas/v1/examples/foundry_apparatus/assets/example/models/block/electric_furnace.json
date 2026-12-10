@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/orientable",
+  "textures": {
+    "front": "example:block/electric_furnace_front",
+    "side": "example:block/casing_side",
+    "top": "example:block/casing_top"
+  }
+}

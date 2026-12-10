@@ -26,9 +26,9 @@
     }
   },
   "visual": {
-    "model": "minecraft:block/smoker",
+    "model": "example:block/overclocked_smelter",
     "states": {
-      "running": { "model": "minecraft:block/smoker_on", "light_level": 13 }
+      "running": { "model": "example:block/overclocked_smelter_on", "light_level": 13 }
     }
   }
 }

@@ -3,7 +3,7 @@
   "id": "example:assembly_table",
   "display_name": "Assembly Table",
   "visual": {
-    "model": "minecraft:block/crafting_table"
+    "model": "example:block/assembly_table"
   },
   "carrier": {
     "type": "single_block"

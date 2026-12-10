@@ -3,7 +3,7 @@
   "id": "example:furnace_tier_installer",
   "display_name": "Furnace Tier Installer",
   "visual": {
-    "texture": "minecraft:item/netherite_upgrade_smithing_template"
+    "texture": "example:item/furnace_tier_installer"
   },
   "kind": "tier_upgrade",
   "max_stack_size": 16,

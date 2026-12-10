@@ -3,7 +3,7 @@
   "id": "example:speed_upgrade",
   "display_name": "Speed Upgrade",
   "visual": {
-    "texture": "minecraft:item/sugar"
+    "texture": "example:item/speed_upgrade"
   },
   "tooltip": [
     "Makes recipes 25% faster.",

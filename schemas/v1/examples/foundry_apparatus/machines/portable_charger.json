@@ -3,7 +3,7 @@
   "id": "example:portable_charger",
   "display_name": "Portable Charger",
   "visual": {
-    "model": "minecraft:block/redstone_lamp_on"
+    "model": "example:block/portable_charger"
   },
   "carrier": {
     "type": "item",

@@ -22,7 +22,7 @@
       "height": 14,
       "params": {
         "panel": "power",
-        "icon": "minecraft:item/redstone",
+        "icon": "example:item/icon_power",
         "tooltip": "Energy"
       }
     }

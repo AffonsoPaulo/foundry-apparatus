@@ -10,7 +10,7 @@
   ],
   "display_name": "Chemical Infuser",
   "visual": {
-    "texture": "minecraft:block/prismarine_bricks"
+    "texture": "example:block/chemical_infuser"
   },
   "carrier": {
     "type": "single_block"
