@@ -1082,7 +1082,7 @@ public final class ApparatusValidator {
 
     private MultiblockCarrier multiblock(ObjectReader r) {
         r.allow("mode", "controller_properties", "pattern", "key", "allowed_rotations", "allow_mirror", "assembly_tool",
-                "wall_sharing", "allow_player_side_config", "placement_facing", "controller_io");
+                "wall_sharing", "allow_player_side_config", "placement_facing", "controller_io", "preview");
         Optional<FormationMode> mode = r.enumValue("mode", true, List.of("controller", "controllerless"))
                 .map(m -> FormationMode.valueOf(m.toUpperCase(Locale.ROOT)));
         Optional<BlockPhysicalProperties> controllerProperties = Optional.empty();
@@ -1153,8 +1153,27 @@ public final class ApparatusValidator {
         if (controllerIo.isPresent() && mode.get() == FormationMode.CONTROLLERLESS) {
             r.domain("controller_io", "'controller_io'", "a controllerless multiblock has no controller: connect pipes through hatches");
         }
+        dev.affonso.foundryapparatus.core.model.PreviewSettings preview = r.object("preview", false).map(raw -> {
+            ObjectReader pv = r.child(raw);
+            pv.allow("yaw", "pitch", "spin_speed", "paused");
+            var d = dev.affonso.foundryapparatus.core.model.PreviewSettings.DEFAULT;
+            double yaw = pv.number("yaw", false).orElse(d.yaw());
+            double pitch = pv.number("pitch", false).orElse(d.pitch());
+            double speed = pv.number("spin_speed", false).orElse(d.spinSpeed());
+            if (Math.abs(pitch) > dev.affonso.foundryapparatus.core.model.PreviewSettings.MAX_PITCH) {
+                pv.domain("pitch", String.valueOf(pitch), "a tilt between -89 and 89 degrees");
+                pitch = d.pitch();
+            }
+            if (speed < 0 || speed > dev.affonso.foundryapparatus.core.model.PreviewSettings.MAX_SPIN_SPEED) {
+                pv.domain("spin_speed", String.valueOf(speed), "0 to 360 degrees per second");
+                speed = d.spinSpeed();
+            }
+            boolean paused = pv.bool("paused", d.paused());
+            pv.finish();
+            return new dev.affonso.foundryapparatus.core.model.PreviewSettings(yaw, pitch, speed, paused);
+        }).orElse(dev.affonso.foundryapparatus.core.model.PreviewSettings.DEFAULT);
         MultiblockCarrier built = new MultiblockCarrier(mode.get(), controllerProperties, pattern.get(), effective, mirror, tool, wallSharing,
-                playerConfig, MultiblockCarrier.computeVariants(pattern.get(), effective, mirror), facing, controllerIo);
+                playerConfig, MultiblockCarrier.computeVariants(pattern.get(), effective, mirror), facing, controllerIo, preview);
         return built;
     }
 

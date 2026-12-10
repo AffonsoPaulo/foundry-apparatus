@@ -111,4 +111,17 @@ class BlockPropertiesTest {
         new ApparatusValidator(other).machine((JsonObject) JsoncParser.parse("machines/x.json", m, 64).value().orElseThrow(), "machines/x.json");
         assertEquals(List.of("FA-SCH-011"), other.out().diagnostics().stream().map(ValidationDiagnostic::code).toList());
     }
+
+    /** Spec 004 T048: the 3D preview's starting angle, spin and pause, checked like any other field. */
+    @Test
+    void aPreviewOutOfRangeIsReportedAndFallsBack() {
+        String m = "{\"schema_version\": 1, \"id\": \"mypack:s\", \"display_name\": \"S\", \"carrier\": {\"type\": \"multiblock\", "
+                + "\"mode\": \"controllerless\", \"preview\": {\"pitch\": 120, \"spin_speed\": -1, \"paused\": true}, "
+                + "\"pattern\": {\"layers\": [[\"aa\"]]}, \"key\": {\"a\": {\"block\": \"minecraft:stone\"}}}}";
+        JsonObject json = (JsonObject) JsoncParser.parse("machines/s.json", m, 64).value().orElseThrow();
+        new ApparatusValidator(ctx).machine(json, "machines/s.json");
+        List<ValidationDiagnostic> errors = ctx.out().diagnostics();
+        assertTrue(errors.stream().anyMatch(d -> (d.message() + d.location()).contains("pitch")), errors.toString());
+        assertTrue(errors.stream().anyMatch(d -> (d.message() + d.location()).contains("spin_speed")), errors.toString());
+    }
 }

@@ -15,8 +15,6 @@ import mezz.jei.api.recipe.category.IRecipeCategory;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import org.jetbrains.annotations.Nullable;
 
 /** What machine logic does when a player acts on the world near it (spec 004 T015, from spec 003's interactions). */
@@ -29,7 +27,8 @@ final class InteractionCategory implements IRecipeCategory<WorldInteractionDescr
     private final int height;
 
     InteractionCategory(IGuiHelper gui, List<WorldInteractionDescriptor> interactions) {
-        this.icon = gui.createDrawableItemStack(new ItemStack(Items.LIGHTNING_ROD));
+        this.icon = gui.drawableBuilder(dev.affonso.foundryapparatus.mod.client.integration.ViewerExtras.icon("world_interactions"), 0, 0, 16, 16)
+                .setTextureSize(16, 16).build();
         this.height = interactions.stream().mapToInt(d -> InteractionLayout.of(d).height()).max().orElse(30);
     }
 

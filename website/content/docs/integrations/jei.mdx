@@ -34,7 +34,14 @@ Disabled recipes (`"enabled": false`) never show up, and neither do recipes of m
 Two more categories show what isn't a recipe:
 
 - **Multiblock Structures:** one page per [multiblock](/docs/the-basics/multiblocks).
-  - The page shows its size and block count, then its layers from the bottom up, one at a time. The layer changes every 2 seconds.
+  - The page shows its size and block count, then the structure in 3D, building up layer by layer every 2 seconds.
+  - The 3D view responds to the mouse. Drag it to turn and tilt it, and use the wheel or + / − to zoom. The play
+    button pauses or resumes the turning, ▲ ▼ step through the layers (or back to all of them), and a right-click
+    resets the view.
+  - Hover a block to see its name, tag and properties, outlined in place. Click it to open its recipes.
+  - The view stays where you left it while the viewer is open. How it starts is up to the pack: see
+    [the preview](/docs/the-basics/multiblocks#the-preview-in-jei-and-emi).
+  - A structure too large to draw in 3D shows its layers as a flat grid instead.
   - Below the layers, every block it takes appears as a slot with the count needed. A tag cycles through its blocks, and the controller shows as the machine's item.
   - The [assembly tool](/docs/the-basics/multiblocks), if there is one, sits on a row of its own.
   - Looking up the uses of a block lists the structures that need it.

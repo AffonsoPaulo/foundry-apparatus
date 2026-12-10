@@ -13,6 +13,25 @@ import java.util.function.Predicate;
 public final class RecipeViewers {
 
     private static final List<Predicate<Identifier>> SHOWERS = new CopyOnWriteArrayList<>();
+    private static final List<Predicate<net.minecraft.world.item.ItemStack>> STACK_SHOWERS = new CopyOnWriteArrayList<>();
+
+    /** A viewer's way to open the recipes of an item (a block of a structure preview); false when it cannot. */
+    public static void registerStackShower(Predicate<net.minecraft.world.item.ItemStack> shower) {
+        STACK_SHOWERS.add(shower);
+    }
+
+    /** Opens the recipes that make an item in the first viewer that can; false when none does. */
+    public static boolean showRecipesOf(net.minecraft.world.item.ItemStack stack) {
+        if (stack.isEmpty()) {
+            return false;
+        }
+        for (Predicate<net.minecraft.world.item.ItemStack> shower : STACK_SHOWERS) {
+            if (shower.test(stack)) {
+                return true;
+            }
+        }
+        return false;
+    }
 
     private RecipeViewers() {
     }

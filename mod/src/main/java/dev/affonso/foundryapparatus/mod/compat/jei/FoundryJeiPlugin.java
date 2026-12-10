@@ -64,6 +64,15 @@ public final class FoundryJeiPlugin implements IModPlugin {
                 }
                 return false;
             });
+            dev.affonso.foundryapparatus.mod.client.integration.RecipeViewers.registerStackShower(stack -> {
+                var jei = runtime;
+                if (jei == null) {
+                    return false;
+                }
+                jei.getRecipesGui().show(jei.getJeiHelpers().getFocusFactory().createFocus(mezz.jei.api.recipe.RecipeIngredientRole.OUTPUT,
+                        mezz.jei.api.constants.VanillaTypes.ITEM_STACK, stack));
+                return true;
+            });
         }
     }
 

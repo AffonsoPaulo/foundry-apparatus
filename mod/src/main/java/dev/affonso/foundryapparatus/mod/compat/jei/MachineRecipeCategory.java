@@ -22,7 +22,6 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.level.material.Fluid;
 import org.jetbrains.annotations.Nullable;
 
@@ -44,7 +43,9 @@ final class MachineRecipeCategory implements IRecipeCategory<MachineRecipeView> 
         String path = view.machineId().path();
         this.title = Component.translatableWithFallback("block." + ns + "." + path, view.titleKey());
         this.rules = view.layout();
-        this.icon = gui.createDrawableItemStack(FoundryJeiPlugin.catalystStack(view).orElse(new ItemStack(Items.STRUCTURE_BLOCK)));
+        this.icon = FoundryJeiPlugin.catalystStack(view).<mezz.jei.api.gui.drawable.IDrawable>map(gui::createDrawableItemStack)
+                .orElseGet(() -> gui.drawableBuilder(dev.affonso.foundryapparatus.mod.client.integration.ViewerExtras.icon("machine"), 0, 0, 16, 16)
+                        .setTextureSize(16, 16).build());
         int w = 0;
         int h = 28;
         for (MachineRecipeView recipe : view.recipes()) {

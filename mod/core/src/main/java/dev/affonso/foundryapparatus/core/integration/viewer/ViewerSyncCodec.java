@@ -115,6 +115,11 @@ public final class ViewerSyncCodec {
         out.append(']');
         v.assemblyTool().ifPresent(t -> out.append(",\"tool\":{\"item\":").append(opt(t.item())).append(",\"tag\":").append(opt(t.tag()))
                 .append(",\"consumes\":").append(t.consumesDurability()).append(",\"damage\":").append(t.damage()).append('}'));
+        var p = v.preview();
+        if (!p.equals(dev.affonso.foundryapparatus.core.model.PreviewSettings.DEFAULT)) {
+            out.append(",\"preview\":[").append(p.yaw()).append(',').append(p.pitch()).append(',').append(p.spinSpeed()).append(',')
+                    .append(p.paused()).append(']');
+        }
         return out.append('}').toString();
     }
 
@@ -212,8 +217,14 @@ public final class ViewerSyncCodec {
             JsonObject to = (JsonObject) t;
             return new AssemblyToolDisplay(id(to, "item"), id(to, "tag"), bool(to, "consumes"), integer(to.get("damage").orElseThrow()));
         });
+        var preview = o.get("preview").map(raw -> {
+            List<JsonValue> pv = ((JsonArray) raw).elements();
+            return new dev.affonso.foundryapparatus.core.model.PreviewSettings(((JsonValue.JsonNumber) pv.get(0)).value().doubleValue(),
+                    ((JsonValue.JsonNumber) pv.get(1)).value().doubleValue(), ((JsonValue.JsonNumber) pv.get(2)).value().doubleValue(),
+                    ((JsonValue.JsonBoolean) pv.get(3)).value());
+        }).orElse(dev.affonso.foundryapparatus.core.model.PreviewSettings.DEFAULT);
         return new MultiblockStructureView(Identifier.parse(string(o, "machine")), string(o, "title"), bool(o, "controller"),
-                integer(size.get(0)), integer(size.get(1)), integer(size.get(2)), layers, materials, tool);
+                integer(size.get(0)), integer(size.get(1)), integer(size.get(2)), layers, materials, tool, preview);
     }
 
     private static List<String> strings(JsonObject o, String name) {

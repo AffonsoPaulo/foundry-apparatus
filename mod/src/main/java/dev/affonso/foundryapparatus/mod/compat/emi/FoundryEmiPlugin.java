@@ -41,6 +41,10 @@ public final class FoundryEmiPlugin implements EmiPlugin {
                 dev.emi.emi.api.EmiApi.displayRecipeCategory(category);
                 return true;
             });
+            dev.affonso.foundryapparatus.mod.client.integration.RecipeViewers.registerStackShower(stack -> {
+                dev.emi.emi.api.EmiApi.displayRecipes(dev.emi.emi.api.stack.EmiStack.of(stack));
+                return true;
+            });
         }
         java.util.Map<dev.affonso.foundryapparatus.core.api.Identifier, EmiRecipeCategory> byMachine = new java.util.HashMap<>();
         java.util.Set<ResourceLocation> seen = new java.util.HashSet<>();
@@ -49,7 +53,10 @@ public final class FoundryEmiPlugin implements EmiPlugin {
             String path = view.machineId().path();
             Item item = view.catalyst().map(id -> BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath(id.namespace(), id.path())))
                     .orElse(Items.AIR);
-            EmiStack icon = EmiStack.of(item == Items.AIR ? Items.STRUCTURE_BLOCK : item);
+            dev.emi.emi.api.render.EmiRenderable icon = item == Items.AIR
+                    ? new dev.emi.emi.api.render.EmiTexture(dev.affonso.foundryapparatus.mod.client.integration.ViewerExtras.icon("machine"),
+                            0, 0, 16, 16, 16, 16, 16, 16)
+                    : EmiStack.of(item);
             Component name = Component.translatableWithFallback("block." + ns + "." + path, view.titleKey());
             EmiRecipeCategory category = new EmiRecipeCategory(
                     ResourceLocation.fromNamespaceAndPath("foundry_apparatus", "machine/" + ns + "/" + path), icon) {

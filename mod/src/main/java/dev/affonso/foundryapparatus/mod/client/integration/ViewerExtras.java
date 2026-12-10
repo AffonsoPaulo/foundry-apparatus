@@ -41,7 +41,7 @@ public final class ViewerExtras {
 
     public static ItemStack machineStack(Identifier machine) {
         Item item = BuiltInRegistries.ITEM.get(rl(machine));
-        return new ItemStack(item == Items.AIR ? Items.STRUCTURE_BLOCK : item);
+        return item == Items.AIR ? ItemStack.EMPTY : new ItemStack(item); // a controllerless structure has no item
     }
 
     /** What a material is shown as: the block's item, every block of the tag, or the machine for the controller. */
@@ -61,9 +61,7 @@ public final class ViewerExtras {
                 }
             }));
         }
-        if (out.isEmpty()) {
-            out.add(new ItemStack(Items.BARRIER)); // a block with no item: still a cell the player must fill
-        }
+        // a block with no item leaves an empty slot: its name is still in the slot's tooltip and the material list
         int count = Math.max(1, m.count());
         return out.stream().map(s -> s.copyWithCount(Math.min(count, s.getMaxStackSize()))).toList();
     }
@@ -89,15 +87,22 @@ public final class ViewerExtras {
     /** Height of the 3D preview. */
     static final int PREVIEW_3D = 110;
 
+    /** The viewer categories' own icons (16x16). */
+    public static ResourceLocation icon(String name) {
+        return ResourceLocation.fromNamespaceAndPath("foundry_apparatus", "textures/gui/viewer/" + name + ".png");
+    }
+    /** Where the preview (3D or grid) starts, under the size and layer lines. */
+    public static final int PREVIEW_TOP = LINE * 2 + 2;
+
     /** A block of the 3D preview, resolved once and kept in {@link #PREVIEWS}. */
-    private record Cell(int x, int y, int z, net.minecraft.world.level.block.state.BlockState state) {
+    record Cell(int x, int y, int z, net.minecraft.world.level.block.state.BlockState state, char symbol) {
     }
 
     private static final dev.affonso.foundryapparatus.core.integration.viewer.PreviewCache<String, List<Cell>> PREVIEWS =
             new dev.affonso.foundryapparatus.core.integration.viewer.PreviewCache<>(
                     () -> dev.affonso.foundryapparatus.mod.client.visual.ClientVisualSettings.get().previewCacheEntries());
 
-    static boolean threeD(MultiblockStructureView v) {
+    public static boolean threeD(MultiblockStructureView v) {
         return v.totalBlocks() <= MAX_3D_BLOCKS;
     }
 
@@ -139,7 +144,7 @@ public final class ViewerExtras {
         return property == null ? state : property.getValue(value).map(v -> state.setValue(property, v)).orElse(state);
     }
 
-    private static List<Cell> cells(MultiblockStructureView v) {
+    static List<Cell> cells(MultiblockStructureView v) {
         String key = v.machineId() + "@" + dev.affonso.foundryapparatus.mod.integration.ViewerSyncPayload.received();
         return PREVIEWS.get(key, () -> {
             List<Cell> out = new ArrayList<>();
@@ -154,7 +159,7 @@ public final class ViewerExtras {
                         if (m.isPresent()) {
                             var state = states.computeIfAbsent(c, k -> state(m.get(), v.machineId()));
                             if (!state.isAir()) {
-                                out.add(new Cell(x, y, z, state));
+                                out.add(new Cell(x, y, z, state, c));
                             }
                         }
                     }
@@ -162,46 +167,6 @@ public final class ViewerExtras {
             }
             return List.copyOf(out);
         });
-    }
-
-    /** The layers up to {@code upTo} in 3D, turning slowly, fitted into the preview box. */
-    private static void draw3D(GuiGraphics g, MultiblockStructureView v, int top, int upTo) {
-        var mc = Minecraft.getInstance();
-        var blocks = mc.getBlockRenderer();
-        float across = (float) Math.sqrt(v.sizeX() * v.sizeX() + v.sizeZ() * v.sizeZ());
-        float size = Math.max(1, Math.max(across, v.sizeY() * 1.2f));
-        float scale = (PREVIEW_3D - 10) / size;
-        float angle = (System.currentTimeMillis() % 20000L) / 20000f * 360f;
-        var pose = g.pose();
-        pose.pushPose();
-        pose.translate(WIDTH / 2f, top + PREVIEW_3D / 2f, 150);
-        pose.scale(scale, -scale, scale);
-        pose.mulPose(com.mojang.math.Axis.XP.rotationDegrees(25));
-        pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(angle));
-        pose.translate(-v.sizeX() / 2f, -v.sizeY() / 2f, -v.sizeZ() / 2f);
-        com.mojang.blaze3d.platform.Lighting.setupFor3DItems();
-        var buffers = g.bufferSource();
-        for (Cell c : cells(v)) {
-            if (c.y() > upTo) {
-                continue;
-            }
-            pose.pushPose();
-            pose.translate(c.x(), c.y(), c.z());
-            if (c.state().getRenderShape() == net.minecraft.world.level.block.RenderShape.MODEL) {
-                blocks.renderSingleBlock(c.state(), pose, buffers, net.minecraft.client.renderer.LightTexture.FULL_BRIGHT,
-                        net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY);
-            } else {
-                // a block drawn by its block entity (a GeckoLib machine, a chest) shows its plain block model here
-                blocks.getModelRenderer().renderModel(pose.last(),
-                        buffers.getBuffer(net.minecraft.client.renderer.ItemBlockRenderTypes.getRenderType(c.state(), false)), c.state(),
-                        blocks.getBlockModel(c.state()), 1f, 1f, 1f, net.minecraft.client.renderer.LightTexture.FULL_BRIGHT,
-                        net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY);
-            }
-            pose.popPose();
-        }
-        g.flush();
-        pose.popPose();
-        com.mojang.blaze3d.platform.Lighting.setupForFlatItems();
     }
 
     public static int structureHeight(MultiblockStructureView v) {
@@ -230,17 +195,17 @@ public final class ViewerExtras {
     }
 
     /** The size line, the current layer and its grid of items. */
-    public static void drawStructure(GuiGraphics g, MultiblockStructureView v) {
+    public static void drawStructure(GuiGraphics g, MultiblockStructureView v, double mouseX, double mouseY) {
         var font = Minecraft.getInstance().font;
         g.drawString(font, Component.translatable("foundry_apparatus.viewer.structure.size", v.sizeX(), v.sizeY(), v.sizeZ(), v.totalBlocks()),
                 0, 0, 0xFF404040, false);
-        int layer = (int) ((System.currentTimeMillis() / LAYER_MILLIS) % Math.max(1, v.sizeY()));
-        g.drawString(font, Component.translatable("foundry_apparatus.viewer.structure.layer", layer + 1, v.sizeY()), 0, LINE, 0xFF404040, false);
-        int top = LINE * 2 + 2;
+        int top = PREVIEW_TOP;
         if (threeD(v)) {
-            draw3D(g, v, top, layer); // builds up layer by layer
+            StructurePreview.draw(g, v, top, mouseX, mouseY);
             return;
         }
+        int layer = (int) ((System.currentTimeMillis() / LAYER_MILLIS) % Math.max(1, v.sizeY()));
+        g.drawString(font, Component.translatable("foundry_apparatus.viewer.structure.layer", layer + 1, v.sizeY()), 0, LINE, 0xFF404040, false);
         int cell = cell(v);
         List<String> rows = v.layers().get(layer).rows();
         float scale = cell / 16f;

@@ -16,20 +16,19 @@ import java.util.List;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 
 /** Multiblock structures and world interactions in EMI, drawn the way JEI draws them (spec 004 T016). */
 final class ExtraEmiRecipes {
 
     static final EmiRecipeCategory STRUCTURES = new EmiRecipeCategory(ResourceLocation.fromNamespaceAndPath("foundry_apparatus", "structures"),
-            EmiStack.of(Items.STRUCTURE_BLOCK)) {
+            new dev.emi.emi.api.render.EmiTexture(ViewerExtras.icon("structures"), 0, 0, 16, 16, 16, 16, 16, 16)) {
         @Override
         public Component getName() {
             return Component.translatable("foundry_apparatus.viewer.structure.category");
         }
     };
     static final EmiRecipeCategory INTERACTIONS = new EmiRecipeCategory(
-            ResourceLocation.fromNamespaceAndPath("foundry_apparatus", "world_interactions"), EmiStack.of(Items.LIGHTNING_ROD)) {
+            ResourceLocation.fromNamespaceAndPath("foundry_apparatus", "world_interactions"), new dev.emi.emi.api.render.EmiTexture(ViewerExtras.icon("world_interactions"), 0, 0, 16, 16, 16, 16, 16, 16)) {
         @Override
         public Component getName() {
             return Component.translatable("foundry_apparatus.viewer.interaction.category");
@@ -96,7 +95,32 @@ final class ExtraEmiRecipes {
         @Override
         public void addWidgets(WidgetHolder widgets) {
             widgets.addDrawable(0, 0, ViewerExtras.WIDTH, ViewerExtras.structureHeight(view),
-                    (graphics, mouseX, mouseY, delta) -> ViewerExtras.drawStructure(graphics, view));
+                    (graphics, mouseX, mouseY, delta) -> ViewerExtras.drawStructure(graphics, view, mouseX, mouseY));
+            if (ViewerExtras.threeD(view)) {
+                int top = ViewerExtras.PREVIEW_TOP;
+                widgets.add(new dev.emi.emi.api.widget.Widget() {
+                    @Override
+                    public dev.emi.emi.api.widget.Bounds getBounds() {
+                        return new dev.emi.emi.api.widget.Bounds(0, top, ViewerExtras.WIDTH, 110);
+                    }
+
+                    @Override
+                    public void render(net.minecraft.client.gui.GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+                    }
+
+                    @Override
+                    public boolean mouseClicked(int mouseX, int mouseY, int button) {
+                        return dev.affonso.foundryapparatus.mod.client.integration.StructurePreview.click(view, top, mouseX, mouseY, button);
+                    }
+
+                    @Override
+                    public List<net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent> getTooltip(int mouseX, int mouseY) {
+                        return dev.affonso.foundryapparatus.mod.client.integration.StructurePreview.tooltip(view, top, mouseX, mouseY).stream()
+                                .map(c -> net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent.create(c.getVisualOrderText()))
+                                .toList();
+                    }
+                });
+            }
             widgets.addSlot(outputs.get(0), ViewerExtras.WIDTH - 18, 0).recipeContext(this);
             for (int i = 0; i < view.materials().size(); i++) {
                 int[] at = ViewerExtras.materialSlot(view, i);

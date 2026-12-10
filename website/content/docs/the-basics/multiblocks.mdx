@@ -223,6 +223,32 @@ To make players finish the structure on purpose, require a tool:
 
 Now the structure forms only when a player uses the controller **with that tool**. Each successful assembly costs the tool `damage_amount` durability (not in creative mode). Use `"tag"` instead of `"item"` to accept any tool of a tag. The player who assembles the structure becomes its owner.
 
+### The preview in JEI and EMI
+
+[JEI and EMI](/docs/integrations/jei#structures-and-world-interactions) show every multiblock in 3D, turning slowly.
+Players can drag, zoom and pause it. Add `preview` to the carrier to choose how it starts:
+
+```json
+{
+    "carrier": {
+        "type": "multiblock",
+        "preview": {
+            "yaw": 30,
+            "pitch": 35,
+            "spin_speed": 12,
+            "paused": false
+        }
+    }
+}
+```
+
+| Field | Default | Meaning |
+| --- | --- | --- |
+| `yaw` | `45` | The starting turn, in degrees |
+| `pitch` | `25` | The starting tilt, from `-89` to `89`; positive looks down on the structure |
+| `spin_speed` | `18` | Degrees per second it turns by itself, up to `360`; `0` keeps it still |
+| `paused` | `false` | Starts still; the player can start it with the play button |
+
 ## Blocks that look formed
 
 A structure can change how its blocks look while it is formed, like a reactor whose casings join into one big frame. Nothing changes unless you ask for it. Give a casing of your pack a `formed` look in its [visual](/docs/the-basics/machines#how-it-looks-while-it-works):

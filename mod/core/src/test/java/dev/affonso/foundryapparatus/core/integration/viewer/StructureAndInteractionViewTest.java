@@ -168,4 +168,17 @@ class StructureAndInteractionViewTest {
         WorldInteractionDescriptor hidden = ViewerSyncCodec.decode(ViewerSyncCodec.encode(List.of(), List.of(offeringHidden()))).interactions().get(0);
         assertTrue(hidden.viewer().hidden());
     }
+
+    @Test
+    void thePackChoosesHowThePreviewStartsAndTheSyncKeepsIt() {
+        MultiblockStructureView altar = StructureViewProjector.project(EXAMPLES.startupModels().machines().get(Identifier.parse("example:ritual_altar")))
+                .orElseThrow();
+        assertEquals(new dev.affonso.foundryapparatus.core.model.PreviewSettings(30, 35, 12, false), altar.preview());
+        MultiblockStructureView furnace = StructureViewProjector.project(EXAMPLES.startupModels().machines().get(Identifier.parse("example:blast_furnace")))
+                .orElseThrow();
+        assertEquals(dev.affonso.foundryapparatus.core.model.PreviewSettings.DEFAULT, furnace.preview(), "unset: the default turn");
+        List<MultiblockStructureView> back = ViewerSyncCodec.decode(ViewerSyncCodec.encode(List.of(altar, furnace), List.of())).structures();
+        assertEquals(altar.preview(), back.get(0).preview());
+        assertEquals(furnace.preview(), back.get(1).preview());
+    }
 }

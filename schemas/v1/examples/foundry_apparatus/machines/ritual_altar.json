@@ -6,6 +6,11 @@
   "carrier": {
     "type": "multiblock",
     "mode": "controllerless",
+    "preview": {
+      "yaw": 30,
+      "pitch": 35,
+      "spin_speed": 12
+    },
     "pattern": {
       "layers": [
         [

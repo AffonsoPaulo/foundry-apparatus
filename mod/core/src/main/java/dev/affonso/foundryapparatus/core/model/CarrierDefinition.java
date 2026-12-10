@@ -185,7 +185,16 @@ public sealed interface CarrierDefinition
             boolean allowPlayerSideConfig,
             List<TransformedPatternVariant> variants,
             PlacementFacing placementFacing,
-            Optional<Boolean> controllerIo) implements CarrierDefinition {
+            Optional<Boolean> controllerIo,
+            PreviewSettings preview) implements CarrierDefinition {
+
+        public MultiblockCarrier(FormationMode mode, Optional<BlockPhysicalProperties> controllerProperties, StructurePattern pattern,
+                Set<RotationMode> allowedRotations, boolean allowMirror, Optional<AssemblyToolRequirement> assemblyTool,
+                boolean wallSharing, boolean allowPlayerSideConfig, List<TransformedPatternVariant> variants, PlacementFacing placementFacing,
+                Optional<Boolean> controllerIo) {
+            this(mode, controllerProperties, pattern, allowedRotations, allowMirror, assemblyTool, wallSharing, allowPlayerSideConfig,
+                    variants, placementFacing, controllerIo, PreviewSettings.DEFAULT);
+        }
 
         /**
          * Whether pipes reach the controller's own storages: {@code controller_io} when set, else only when the pattern
