@@ -49,7 +49,7 @@ final class MachineRecipeCategory implements IRecipeCategory<MachineRecipeView> 
         int w = 0;
         int h = 28;
         for (MachineRecipeView recipe : view.recipes()) {
-            ViewerLayout layout = ViewerLayout.of(recipe, rules);
+            ViewerLayout layout = ViewerLayout.of(recipe, rules, JeiSubstances.slotTypes());
             w = Math.max(w, dev.affonso.foundryapparatus.mod.client.integration.ViewerDrawing.width(layout, recipe));
             h = Math.max(h, layout.height());
         }
@@ -92,7 +92,7 @@ final class MachineRecipeCategory implements IRecipeCategory<MachineRecipeView> 
 
     @Override
     public void setRecipe(IRecipeLayoutBuilder builder, MachineRecipeView recipe, IFocusGroup focuses) {
-        ViewerLayout layout = ViewerLayout.of(recipe, rules);
+        ViewerLayout layout = ViewerLayout.of(recipe, rules, JeiSubstances.slotTypes());
         for (Placed p : layout.inputs()) {
             slot(builder.addSlot(RecipeIngredientRole.INPUT, p.x() + 1, p.y() + 1), p, recipe);
         }
@@ -115,12 +115,14 @@ final class MachineRecipeCategory implements IRecipeCategory<MachineRecipeView> 
                 stacks.add(s.copyWithCount(Math.min(s.getCount(), s.getMaxStackSize())));
             }
             slot.addItemStacks(stacks);
-        } else {
+        } else if (ViewerIngredients.isFluid(e)) {
             long amount = Math.max(1, e.amount());
             slot.setFluidRenderer(amount, false, 16, 16);
             for (Fluid f : ViewerIngredients.fluids(e)) {
                 slot.addFluidStack(f, amount);
             }
+        } else {
+            JeiSubstances.add(slot, e); // a chemical, as the addon's own JEI ingredient
         }
         List<Component> extra = new ArrayList<>(ViewerIngredients.tooltip(e, recipe.durationTicks()));
         if (clamped) {
@@ -136,7 +138,7 @@ final class MachineRecipeCategory implements IRecipeCategory<MachineRecipeView> 
 
     @Override
     public void draw(MachineRecipeView recipe, IRecipeSlotsView slots, GuiGraphics graphics, double mouseX, double mouseY) {
-        ViewerLayout layout = ViewerLayout.of(recipe, rules);
+        ViewerLayout layout = ViewerLayout.of(recipe, rules, JeiSubstances.slotTypes());
         dev.affonso.foundryapparatus.mod.client.integration.ViewerDrawing.background(graphics, layout);
         dev.affonso.foundryapparatus.mod.client.integration.ViewerDrawing.arrow(graphics, layout);
         var font = Minecraft.getInstance().font;

@@ -149,4 +149,24 @@ class ViewerLayoutTest {
         assertEquals(4, s.inputs().size());
         assertEquals(18, s.inputs().get(3).y(), "three to a row");
     }
+
+    /** Spec 004 T048: a chemical is a slot only in a viewer that knows chemicals as ingredients, and only a named one. */
+    @Test
+    void aViewerThatKnowsChemicalsShowsThemAsSlots() {
+        Identifier chemical = Identifier.parse("foundry_apparatus:chemical");
+        List<ResourceDisplayEntry> in = List.of(entry(ResourceTypeDescriptor.ITEM, "minecraft:iron_ingot"), entry(chemical, "mekanism:oxygen"));
+        List<ResourceDisplayEntry> out = List.of(entry(chemical, "mekanism:hydrogen"));
+        MachineRecipeView r = new MachineRecipeView(Identifier.parse("t:r"), Identifier.parse("t:m"), 100, 0, in, out, List.of(), Optional.empty(),
+                List.of(), RecipeSourceOrigin.PACK_FOLDER);
+        ViewerLayout plain = ViewerLayout.of(r, ViewerLayoutRules.DEFAULT);
+        assertEquals(1, plain.inputs().size());
+        assertEquals(2, plain.lines().size(), "without the viewer's support, chemicals are lines");
+        ViewerLayout known = ViewerLayout.of(r, ViewerLayoutRules.DEFAULT, Set.of(chemical));
+        assertEquals(2, known.inputs().size());
+        assertEquals(1, known.outputs().size());
+        assertTrue(known.lines().isEmpty());
+        ViewerLayoutRules chemicalsAsText = new ViewerLayoutRules(3, 2, ViewerLayoutRules.Flow.HORIZONTAL, ViewerLayoutRules.Arrow.DEFAULT,
+                Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Set.of(chemical), 120);
+        assertEquals(2, ViewerLayout.of(r, chemicalsAsText, Set.of(chemical)).lines().size(), "as_text still wins");
+    }
 }

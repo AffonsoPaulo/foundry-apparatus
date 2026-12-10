@@ -167,10 +167,39 @@ registrar.bindConnector(MyIds.MANA, NeoForgeConnectorBindings.forCapability(Mana
 
 Foundry's own [Mekanism integration](/docs/integrations/mekanism) works this way.
 
+A presentation binding can also say how a gauge fills with your type. Implement `ResourcePresentationAdapter` instead
+of passing a lambda:
+
+```java
+registrar.bindPresentation(MyIds.MANA, new ResourcePresentationAdapter() {
+    @Override
+    public Component name(Optional<Identifier> substance) {
+        return Component.translatable("mymod.resource.mana");
+    }
+
+    @Override
+    public Optional<Identifier> texture(Optional<Identifier> substance) {
+        return Optional.of(Identifier.of("mymod", "block/mana_still")); // a block texture, tiled like a fluid
+    }
+
+    @Override
+    public int tint(Optional<Identifier> substance) {
+        return 0xFF7FD0FF;
+    }
+});
+```
+
+- `texture` is a block-atlas texture tiled across the fill. Animated textures stay animated.
+- `fillSprite` is a GUI sprite stretched over the fill. It is used when `texture` is empty.
+- `tint` colours either one. On its own, it gives a flat colour.
+
+Packs can still choose another look per storage or per substance
+([What a gauge fills with](/docs/digging-deeper/styles-and-themes#what-a-gauge-fills-with)).
+
 <Callout type="warn">
   Connectors work on single-block machines and controller multiblocks; hatches and item machines don't offer them yet.
-  Recipe viewers read a presentation binding's `name` for the text lines of a recipe; screens and Jade start reading
-  bindings in later versions.
+  Recipe viewers read a presentation binding's `name` for the text lines of a recipe, and screens read its look for
+  gauges; Jade starts reading bindings in a later version.
 </Callout>
 
 It runs right after the extensions above. You may bind only types your own mod registered, once each

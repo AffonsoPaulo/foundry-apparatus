@@ -37,6 +37,7 @@ public final class ArsSourceBridge implements FoundryMcExtension {
     public void register(McExtensionRegistrar registrar) {
         registrar.bindConnector(ArsSourceType.ID, NeoForgeConnectorBindings.forCapability(CapabilityRegistry.SOURCE_CAPABILITY, Handler::new));
         MachineFeeders.register(ArsSourceBridge::pullFromJars);
+        registrar.bindPresentation(ArsSourceType.ID, new ArsSourcePresentation()); // Source's own texture in gauges
     }
 
     static int setting(String key) {

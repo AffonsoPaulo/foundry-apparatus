@@ -37,7 +37,15 @@ public record MenuState(List<Gauge> gauges, Optional<Progress> progress, Optiona
     /**
      * One storage's fill. Fluid amounts are droplets (81 per mB); {@code fluid} names the stored fluid (fluids only).
      */
-    public record Gauge(String storage, GaugeKind kind, Optional<ResourceLocation> fluid, long amount, long capacity) {
+    /**
+     * One storage's level: {@code fluid} is what it holds (the fluid, or an addon's substance), and {@code resourceType}
+     * the addon resource type of an {@link GaugeKind#ADDON} gauge, so the client finds the addon's look.
+     */
+    public record Gauge(String storage, GaugeKind kind, Optional<ResourceLocation> fluid, long amount, long capacity,
+            Optional<ResourceLocation> resourceType) {
+        public Gauge(String storage, GaugeKind kind, Optional<ResourceLocation> fluid, long amount, long capacity) {
+            this(storage, kind, fluid, amount, capacity, Optional.empty());
+        }
     }
 
     public record Progress(int elapsed, int duration) {
@@ -87,6 +95,7 @@ public record MenuState(List<Gauge> gauges, Optional<Progress> progress, Optiona
             buf.writeOptional(g.fluid(), FriendlyByteBuf::writeResourceLocation);
             buf.writeVarLong(g.amount());
             buf.writeVarLong(g.capacity());
+            buf.writeOptional(g.resourceType(), FriendlyByteBuf::writeResourceLocation);
         }
         buf.writeOptional(state.progress, (b, p) -> {
             b.writeVarInt(p.elapsed());
@@ -125,7 +134,7 @@ public record MenuState(List<Gauge> gauges, Optional<Progress> progress, Optiona
         List<Gauge> gauges = new ArrayList<>(count);
         for (int i = 0; i < count; i++) {
             gauges.add(new Gauge(buf.readUtf(MAX_STRING), buf.readEnum(GaugeKind.class), buf.readOptional(FriendlyByteBuf::readResourceLocation),
-                    buf.readVarLong(), buf.readVarLong()));
+                    buf.readVarLong(), buf.readVarLong(), buf.readOptional(FriendlyByteBuf::readResourceLocation)));
         }
         Optional<Progress> progress = buf.readOptional(b -> new Progress(b.readVarInt(), b.readVarInt()));
         Optional<Status> status = buf.readOptional(b -> new Status(b.readUtf(MAX_STRING), b.readUtf(MAX_STRING), b.readUtf(MAX_STRING)));

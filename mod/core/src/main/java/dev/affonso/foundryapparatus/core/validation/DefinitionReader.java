@@ -1381,7 +1381,8 @@ public final class DefinitionReader {
      */
     private WidgetStyle widgetStyle(JsonObject object, String kind) {
         ObjectReader s = ctx.reader(object);
-        s.allow("highlight", "sprite", "hover_sprite", "selected_sprite", "fill_sprite", "variant", "frame", "marks", "depth");
+        s.allow("highlight", "sprite", "hover_sprite", "selected_sprite", "fill_sprite", "variant", "frame", "marks", "depth", "fill_texture",
+                "fill_color", "substance_fills");
         Optional<WidgetStyle.Highlight> highlight = s.enumValue("highlight", false, List.of("outline", "tint", "none"))
                 .map(v -> WidgetStyle.Highlight.valueOf(v.toUpperCase(Locale.ROOT)));
         Optional<Identifier> sprite = s.identifier("sprite", false);
@@ -1405,8 +1406,58 @@ public final class DefinitionReader {
         noEffect(s, "frame", !panel, "only panels have 'frame'");
         noEffect(s, "depth", !panel, "only panels have 'depth'");
         noEffect(s, "marks", !kind.equals("foundry_apparatus:resource_gauge"), "only resource_gauge widgets have 'marks'");
+        boolean gauge = kind.equals("foundry_apparatus:resource_gauge");
+        Optional<Identifier> fillTexture = s.identifier("fill_texture", false);
+        OptionalInt fillColor = fillColor(s, "fill_color");
+        Map<Identifier, dev.affonso.foundryapparatus.core.model.SubstanceFill> substanceFills = new LinkedHashMap<>();
+        s.object("substance_fills", false).ifPresent(raw -> {
+            ObjectReader fills = ctx.reader(raw);
+            for (JsonObject.Member member : raw.members().values()) {
+                fills.allow(member.name());
+                Optional<Identifier> substance = Identifier.tryParse(member.name());
+                if (substance.isEmpty()) {
+                    fills.domain(member.name(), "'" + member.name() + "'", "a substance id such as minecraft:water or mekanism:hydrogen");
+                    continue;
+                }
+                if (substanceFills.size() >= WidgetStyle.MAX_SUBSTANCE_FILLS) {
+                    fills.domain(member.name(), "'" + member.name() + "'", "at most " + WidgetStyle.MAX_SUBSTANCE_FILLS + " substances");
+                    continue;
+                }
+                fills.object(member.name(), false).ifPresent(entry -> {
+                    ObjectReader e = ctx.reader(entry);
+                    e.allow("texture", "sprite", "color");
+                    var look = new dev.affonso.foundryapparatus.core.model.SubstanceFill(e.identifier("texture", false), e.identifier("sprite", false),
+                            fillColor(e, "color"));
+                    if (look.isEmpty()) {
+                        e.domain("texture", "nothing", "a 'texture', a 'sprite' or a 'color'");
+                    }
+                    e.finish();
+                    substanceFills.put(substance.get(), look);
+                });
+            }
+            fills.finish();
+        });
+        noEffect(s, "fill_texture", !gauge, "only resource_gauge widgets have 'fill_texture'");
+        noEffect(s, "fill_color", !gauge, "only resource_gauge widgets have 'fill_color'");
+        noEffect(s, "substance_fills", !gauge, "only resource_gauge widgets have 'substance_fills'");
         s.finish();
-        return new WidgetStyle(highlight, sprite, hover, selected, fill, variant, frame, marks, depth);
+        return new WidgetStyle(highlight, sprite, hover, selected, fill, variant, frame, marks, depth, fillTexture, fillColor, substanceFills);
+    }
+
+    /** A colour written as #RRGGBB or #AARRGGBB; #RRGGBB is opaque. */
+    private static OptionalInt fillColor(ObjectReader r, String field) {
+        Optional<String> hex = r.string(field, false);
+        if (hex.isEmpty()) {
+            return OptionalInt.empty();
+        }
+        if (hex.get().matches("#[0-9a-fA-F]{6}")) {
+            return OptionalInt.of(0xFF000000 | Integer.parseInt(hex.get().substring(1), 16));
+        }
+        if (hex.get().matches("#[0-9a-fA-F]{8}")) {
+            return OptionalInt.of((int) Long.parseLong(hex.get().substring(1), 16));
+        }
+        r.domain(field, "'" + hex.get() + "'", "a colour written as #RRGGBB or #AARRGGBB");
+        return OptionalInt.empty();
     }
 
     private static void noEffect(ObjectReader s, String field, boolean condition, String constraint) {

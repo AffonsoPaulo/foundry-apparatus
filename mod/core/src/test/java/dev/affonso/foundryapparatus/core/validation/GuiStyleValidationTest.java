@@ -186,4 +186,27 @@ class GuiStyleValidationTest {
         LoadSnapshot s = load(gui("", SLOT), "assets/mypack/textures/gui/sprites/energy.png", "png");
         assertEquals(List.of("/panels/0/widgets/0/style/sprite"), pointers(s, "FA-COMPAT-002"), "the tab sprite is not in the pack");
     }
+
+    /** Spec 004 T048: a gauge's fill per storage (easy) and per substance (advanced); a bad colour is reported. */
+    @Test
+    void aGaugeFillIsChosenPerStorageAndPerSubstance() throws IOException {
+        String widgets = """
+                {"id": "in", "type": "foundry_apparatus:item_slot", "x": 55, "y": 34, "width": 18, "height": 18, "target_binding": "input"},
+                {"id": "power", "type": "foundry_apparatus:resource_gauge", "x": 152, "y": 16, "width": 16, "height": 54,
+                 "target_binding": "energy", "style": {"fill_color": "#3366FF", "fill_texture": "minecraft:block/water_still",
+                 "substance_fills": {"mekanism:oxygen": {"color": "#80FF0000"}, "minecraft:lava": {"sprite": "mypack:energy"}}}},
+                {"id": "inventory", "type": "foundry_apparatus:player_inventory", "x": 7, "y": 83, "width": 162, "height": 76}""";
+        LoadSnapshot s = load(gui("", widgets), SPRITES);
+        WidgetStyle gauge = s.reloadable().guis().get(Identifier.parse("mypack:mixer")).widgets().get(1).style().orElseThrow();
+        assertEquals(java.util.OptionalInt.of(0xFF3366FF), gauge.fillColor(), "#RRGGBB is opaque");
+        assertEquals(Optional.of(Identifier.parse("minecraft:block/water_still")), gauge.fillTexture());
+        assertEquals(java.util.OptionalInt.of(0x80FF0000), gauge.substanceFills().get(Identifier.parse("mekanism:oxygen")).color());
+        assertEquals(Optional.of(Identifier.parse("mypack:energy")), gauge.substanceFills().get(Identifier.parse("minecraft:lava")).sprite());
+        assertTrue(pointers(s, "FA-SCH-004").isEmpty(), () -> s.diagnostics().toString());
+
+        String bad = widgets.replace("\"#3366FF\"", "\"blue\"").replace("{\"color\": \"#80FF0000\"}", "{}");
+        LoadSnapshot b = load(gui("", bad), SPRITES);
+        assertTrue(pointers(b, "FA-SCH-004").contains("/widgets/1/style/fill_color"), () -> b.diagnostics().toString());
+        assertTrue(pointers(b, "FA-SCH-004").stream().anyMatch(p -> p.startsWith("/widgets/1/style/substance_fills")), () -> b.diagnostics().toString());
+    }
 }

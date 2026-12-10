@@ -461,5 +461,7 @@
   "foundry_apparatus.viewer.preview.reset": "Reset the view (or right-click)",
   "foundry_apparatus.viewer.preview.layer_down": "Previous layer",
   "foundry_apparatus.viewer.preview.layer_up": "Next layer",
-  "foundry_apparatus.viewer.preview.click_block": "Click to see its recipes"
+  "foundry_apparatus.viewer.preview.click_block": "Click to see its recipes",
+  "foundry_apparatus.resource.chemical": "Chemical",
+  "foundry_apparatus.resource.source": "Source"
 }

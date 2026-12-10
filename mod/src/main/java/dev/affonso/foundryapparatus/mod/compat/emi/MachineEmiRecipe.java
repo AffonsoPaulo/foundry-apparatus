@@ -35,7 +35,7 @@ final class MachineEmiRecipe implements EmiRecipe {
         this.id = id;
         this.category = category;
         this.recipe = recipe;
-        this.layout = ViewerLayout.of(recipe, rules);
+        this.layout = ViewerLayout.of(recipe, rules, EmiSubstances.slotTypes());
         for (Placed p : layout.inputs()) {
             inputs.add(ingredient(p.entry()));
         }
@@ -55,10 +55,12 @@ final class MachineEmiRecipe implements EmiRecipe {
             for (ItemStack s : ViewerIngredients.items(e)) {
                 stacks.add(EmiStack.of(s.copyWithCount(1), Math.max(1, e.amount())));
             }
-        } else {
+        } else if (ViewerIngredients.isFluid(e)) {
             for (Fluid f : ViewerIngredients.fluids(e)) {
                 stacks.add(EmiStack.of(f, Math.max(1, e.amount())));
             }
+        } else {
+            EmiSubstances.stack(e).ifPresent(stacks::add); // a chemical, as the addon's own EMI stack
         }
         EmiIngredient ingredient = stacks.size() == 1 ? stacks.get(0) : EmiIngredient.of(stacks, Math.max(1, e.amount()));
         e.chance().ifPresent(c -> ingredient.setChance((float) (c / 100.0)));

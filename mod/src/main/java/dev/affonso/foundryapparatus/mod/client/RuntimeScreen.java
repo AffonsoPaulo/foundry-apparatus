@@ -25,9 +25,7 @@ import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.player.Inventory;
-import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
 
@@ -1183,25 +1181,16 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
             int[] box = fillBox(x + 1, y + 1, w.width() - 2, w.height() - 2, (double) g.amount() / g.capacity(), w.direction(), "up");
             graphics.enableScissor(box[0], box[1], box[2], box[3]);
             switch (g.kind()) {
-                case FLUID -> {
-                    Fluid fluid = g.fluid().map(BuiltInRegistries.FLUID::get).orElse(Fluids.EMPTY);
-                    FluidLook.Look look = FluidLook.of(fluid);
-                    TextureAtlasSprite sprite = Minecraft.getInstance().getTextureAtlas(InventoryMenu.BLOCK_ATLAS).apply(look.sprite());
-                    float r = ((look.tint() >> 16) & 0xFF) / 255f;
-                    float gr = ((look.tint() >> 8) & 0xFF) / 255f;
-                    float b = (look.tint() & 0xFF) / 255f;
-                    for (int ty = y + 1; ty < y + w.height() - 1; ty += 16) {
-                        for (int tx = x + 1; tx < x + w.width() - 1; tx += 16) {
-                            graphics.blit(tx, ty, 0, 16, 16, sprite, r, gr, b, 1f);
-                        }
+                // fluids and addon substances: the pack's look, else the substance's own, else the generic bar
+                case FLUID, ADDON -> {
+                    if (!SubstanceLooks.draw(graphics, SubstanceLooks.of(g, style), x + 1, y + 1, w.width() - 2, w.height() - 2)) {
+                        graphics.blitSprite(sprite("item_bar", ""), x + 1, y + 1, w.width() - 2, w.height() - 2);
                     }
                 }
                 // tiled from the gauge's corner, so the pattern stays still while the level moves
                 case ENERGY -> graphics.blitSprite(sprite("energy", style.fillSprite()), x + 1, y + 1, w.width() - 2, w.height() - 2);
                 case ITEM -> graphics.blitSprite(sprite("item_bar", style.fillSprite()), x + 1, y + 1, w.width() - 2, w.height() - 2);
                 case XP -> graphics.blitSprite(sprite("xp_bar", style.fillSprite()), x + 1, y + 1, w.width() - 2, w.height() - 2);
-                // addon contents: the generic bar, which the layout's fill_sprite can replace with the addon's look
-                case ADDON -> graphics.blitSprite(sprite("item_bar", style.fillSprite()), x + 1, y + 1, w.width() - 2, w.height() - 2);
             }
             graphics.disableScissor();
         }

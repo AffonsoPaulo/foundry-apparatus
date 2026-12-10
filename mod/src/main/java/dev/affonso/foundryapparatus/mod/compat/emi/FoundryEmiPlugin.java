@@ -32,6 +32,7 @@ public final class FoundryEmiPlugin implements EmiPlugin {
 
     @Override
     public void register(EmiRegistry registry) {
+        EmiSubstances.refresh(); // which addon substances EMI shows as ingredients (serializers are registered by now)
         if (SHOWER.compareAndSet(false, true)) {
             dev.affonso.foundryapparatus.mod.client.integration.RecipeViewers.register(machine -> {
                 EmiRecipeCategory category = categories.get(machine);

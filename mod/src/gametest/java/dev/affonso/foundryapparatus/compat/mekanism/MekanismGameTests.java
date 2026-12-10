@@ -260,4 +260,22 @@ public final class MekanismGameTests {
             helper.succeed();
         });
     }
+
+    /** Spec 004 T048: a chemical looks like itself in gauges and viewers: its name, Mekanism's icon and its tint. */
+    @GameTest(template = "empty_3x3x3")
+    public static void aChemicalLooksLikeItself(GameTestHelper helper) {
+        if (skip(helper)) {
+            return;
+        }
+        var presentation = dev.affonso.foundryapparatus.platform.neoforge.event.NeoForgeLifecycleHooks.bindings().presentation(MekanismChemicalType.ID)
+                .orElseThrow(() -> new IllegalStateException("no presentation bound for foundry_apparatus:chemical"));
+        helper.assertTrue(presentation.texture(OXYGEN).isPresent(), "oxygen has Mekanism's icon: " + presentation.texture(OXYGEN));
+        helper.assertTrue((presentation.tint(OXYGEN) >>> 24) == 0xFF, "the tint is opaque: " + Integer.toHexString(presentation.tint(OXYGEN)));
+        helper.assertTrue(presentation.tint(OXYGEN) != 0xFFFFFFFF, "oxygen has its own colour");
+        String name = presentation.name(OXYGEN).getString();
+        helper.assertTrue(!name.contains(":"), "the chemical's name, not its id: " + name);
+        var look = dev.affonso.foundryapparatus.mod.registry.PresentationLooks.fill(presentation, OXYGEN);
+        helper.assertTrue(look.texture().equals(presentation.texture(OXYGEN)), "the gauge tiles the icon: " + look);
+        helper.succeed();
+    }
 }

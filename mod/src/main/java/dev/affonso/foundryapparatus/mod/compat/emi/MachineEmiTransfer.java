@@ -42,7 +42,7 @@ final class MachineEmiTransfer implements EmiRecipeHandler<RuntimeMenu> {
     public boolean canCraft(EmiRecipe recipe, EmiCraftContext<RuntimeMenu> context) {
         var player = Minecraft.getInstance().player;
         return player != null && eligibility(recipe, context.getScreenHandler()) == TransferEligibility.Result.OFFERED
-                && ViewerIngredients.missingInputs(((MachineEmiRecipe) recipe).view(), player).isEmpty();
+                && ViewerIngredients.missingInputs(((MachineEmiRecipe) recipe).view(), player, EmiSubstances.slotTypes()).isEmpty();
     }
 
     @Override

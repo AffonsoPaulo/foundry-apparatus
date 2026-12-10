@@ -52,7 +52,16 @@ public interface ResourcePresentationAdapter {
         return Optional.empty();
     }
 
-    /** ARGB tint applied to the gauge fill, e.g. the chemical's color. */
+    /**
+     * The block-atlas texture a gauge tiles across its fill, the way it draws a fluid (e.g. a chemical's icon,
+     * {@code mekanism:liquid/liquid}); animated textures stay animated. Wins over {@link #fillSprite}. Empty for none.
+     * A pack can still choose its own look per storage or per substance.
+     */
+    default Optional<Identifier> texture(Optional<Identifier> substance) {
+        return Optional.empty();
+    }
+
+    /** ARGB tint applied to the gauge fill, e.g. the chemical's color. An RGB value with no alpha is drawn opaque. */
     default int tint(Optional<Identifier> substance) {
         return 0xFFFFFFFF;
     }

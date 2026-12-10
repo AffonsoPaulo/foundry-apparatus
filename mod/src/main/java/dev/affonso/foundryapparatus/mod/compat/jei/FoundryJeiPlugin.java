@@ -98,6 +98,7 @@ public final class FoundryJeiPlugin implements IModPlugin {
 
     @Override
     public void registerCategories(IRecipeCategoryRegistration registration) {
+        JeiSubstances.use(registration.getJeiHelpers().getIngredientManager());
         List<Registered> out = new ArrayList<>();
         for (MachineCategoryView view : projection().categories()) {
             RecipeType<MachineRecipeView> type = new RecipeType<>(MachineRecipeCategory.uid(view), MachineRecipeView.class);
