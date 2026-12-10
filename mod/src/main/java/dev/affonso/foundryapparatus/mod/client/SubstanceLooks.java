@@ -47,7 +47,8 @@ public final class SubstanceLooks {
             case FLUID -> {
                 Fluid fluid = gauge.fluid().map(BuiltInRegistries.FLUID::get).orElse(Fluids.EMPTY);
                 FluidLook.Look look = FluidLook.of(fluid);
-                yield new SubstanceFill(Optional.of(id(look.sprite())), Optional.empty(), OptionalInt.of(look.tint()));
+                // fluids were always drawn opaque
+                yield new SubstanceFill(Optional.of(id(look.sprite())), Optional.empty(), OptionalInt.of(0xFF000000 | look.tint()));
             }
             case ADDON -> gauge.resourceType().map(SubstanceLooks::id).flatMap(SubstanceLooks::presentation)
                     .map(p -> dev.affonso.foundryapparatus.mod.registry.PresentationLooks.fill(p, gauge.fluid().map(SubstanceLooks::id))).orElse(SubstanceFill.NONE);
@@ -65,7 +66,8 @@ public final class SubstanceLooks {
      * corner, so it stays still while the level moves, a sprite stretched, or a flat colour. False when the look says
      * nothing, so the caller draws its generic bar.
      */
-    public static boolean draw(GuiGraphics graphics, SubstanceFill look, int x, int y, int width, int height) {
+    public static boolean draw(GuiGraphics graphics, SubstanceFill look, int x, int y, int width, int height,
+            java.util.function.Function<Identifier, ResourceLocation> sprites) {
         int argb = look.argb();
         float a = ((argb >>> 24) & 0xFF) / 255f;
         float r = ((argb >> 16) & 0xFF) / 255f;
@@ -82,7 +84,7 @@ public final class SubstanceLooks {
         }
         if (look.sprite().isPresent()) {
             graphics.setColor(r, g, b, a);
-            graphics.blitSprite(rl(look.sprite().get()), x, y, width, height);
+            graphics.blitSprite(sprites.apply(look.sprite().get()), x, y, width, height); // a missing sprite falls back to the theme's
             graphics.setColor(1f, 1f, 1f, 1f);
             return true;
         }

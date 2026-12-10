@@ -29,7 +29,7 @@ public final class StructurePreview {
 
     static final int BUTTON = 10;
     /** A camera not drawn for this long is dropped (the viewer was closed or moved on). */
-    static final long FORGET_MILLIS = 30_000;
+    static final long FORGET_MILLIS = 10_000;
     /** Pixels the mouse may move between press and release and still count as a click on the block. */
     static final double CLICK_SLOP = 3;
 
@@ -51,7 +51,10 @@ public final class StructurePreview {
         Optional<ViewerExtras.Cell> hovered = Optional.empty();
         Optional<Control> hoveredControl = Optional.empty();
 
+        final dev.affonso.foundryapparatus.core.model.PreviewSettings settings;
+
         State(MultiblockStructureView v, long now) {
+            settings = v.preview();
             camera = new PreviewCamera(v.preview(), now);
         }
     }
@@ -62,7 +65,11 @@ public final class StructurePreview {
 
     private static synchronized State state(MultiblockStructureView v, long now) {
         STATES.values().removeIf(s -> now - s.camera.lastSeen() > FORGET_MILLIS && s.camera.lastSeen() != 0);
-        State s = STATES.computeIfAbsent(v.machineId().toString(), k -> new State(v, now));
+        State s = STATES.get(v.machineId().toString());
+        if (s == null || !s.settings.equals(v.preview())) { // new, or the pack changed it (a /reload): start from the new settings
+            s = new State(v, now);
+            STATES.put(v.machineId().toString(), s);
+        }
         s.previousSeen = s.camera.lastSeen();
         s.camera.seen(now);
         return s;

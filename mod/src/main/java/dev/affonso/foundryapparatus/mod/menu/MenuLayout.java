@@ -506,8 +506,8 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
     }
 
     private static void writeFill(FriendlyByteBuf buf, dev.affonso.foundryapparatus.core.model.SubstanceFill fill) {
-        buf.writeUtf(fill.texture().map(Identifier::toString).orElse(""), MAX_STRING);
-        buf.writeUtf(fill.sprite().map(Identifier::toString).orElse(""), MAX_STRING);
+        buf.writeUtf(truncate(fill.texture().map(Identifier::toString).orElse(""), MAX_STRING), MAX_STRING);
+        buf.writeUtf(truncate(fill.sprite().map(Identifier::toString).orElse(""), MAX_STRING), MAX_STRING);
         buf.writeBoolean(fill.color().isPresent());
         if (fill.color().isPresent()) {
             buf.writeInt(fill.color().getAsInt());
@@ -621,7 +621,7 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
             writeFill(buf, st.storageFill());
             buf.writeVarInt(st.substanceFills().size());
             st.substanceFills().forEach((substance, fill) -> {
-                buf.writeUtf(substance.toString(), MAX_STRING);
+                buf.writeUtf(truncate(substance.toString(), MAX_STRING), MAX_STRING);
                 writeFill(buf, fill);
             });
         }

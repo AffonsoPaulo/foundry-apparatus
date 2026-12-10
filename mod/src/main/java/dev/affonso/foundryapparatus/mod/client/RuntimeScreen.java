@@ -1183,19 +1183,30 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
             switch (g.kind()) {
                 // fluids and addon substances: the pack's look, else the substance's own, else the generic bar
                 case FLUID, ADDON -> {
-                    if (!SubstanceLooks.draw(graphics, SubstanceLooks.of(g, style), x + 1, y + 1, w.width() - 2, w.height() - 2)) {
+                    if (!SubstanceLooks.draw(graphics, SubstanceLooks.of(g, style), x + 1, y + 1, w.width() - 2, w.height() - 2,
+                            id -> sprite("item_bar", id.toString()))) {
                         graphics.blitSprite(sprite("item_bar", ""), x + 1, y + 1, w.width() - 2, w.height() - 2);
                     }
                 }
-                // tiled from the gauge's corner, so the pattern stays still while the level moves
-                case ENERGY -> graphics.blitSprite(sprite("energy", style.fillSprite()), x + 1, y + 1, w.width() - 2, w.height() - 2);
-                case ITEM -> graphics.blitSprite(sprite("item_bar", style.fillSprite()), x + 1, y + 1, w.width() - 2, w.height() - 2);
-                case XP -> graphics.blitSprite(sprite("xp_bar", style.fillSprite()), x + 1, y + 1, w.width() - 2, w.height() - 2);
+                // energy, items and experience: the theme's bar, unless the style gives a texture or a colour
+                case ENERGY -> plainFill(graphics, style, "energy", x, y, w);
+                case ITEM -> plainFill(graphics, style, "item_bar", x, y, w);
+                case XP -> plainFill(graphics, style, "xp_bar", x, y, w);
             }
             graphics.disableScissor();
         }
         ticks(graphics, w, style.marks(), x, y);
         highlight(graphics, w.storage(), style, x, y, w.width(), w.height());
+    }
+
+    /** A gauge of something with no look of its own: the style's texture or colour when it has one, else the theme's bar. */
+    private void plainFill(GuiGraphics graphics, MenuLayout.Style style, String element, int x, int y, MenuLayout.Widget w) {
+        var fill = style.storageFill();
+        boolean own = (fill.texture().isPresent() || fill.color().isPresent())
+                && SubstanceLooks.draw(graphics, fill, x + 1, y + 1, w.width() - 2, w.height() - 2, id -> sprite(element, id.toString()));
+        if (!own) {
+            graphics.blitSprite(sprite(element, style.fillSprite()), x + 1, y + 1, w.width() - 2, w.height() - 2);
+        }
     }
 
     /** Level marks along the gauge's long side: {@code marks} of them (3 by default, at the quarters), the middle one longer. */
