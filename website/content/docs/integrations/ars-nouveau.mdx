@@ -69,6 +69,23 @@ tune this:
 | `integrations.ars_nouveau.source_transfer_interval_ticks` | `10` | How often a machine takes Source from jars, in ticks. |
 | `integrations.ars_nouveau.source_provider_radius` | `6` | How far, in blocks, a machine looks for jars. |
 
+To change how far one machine looks, give its Source storage a `source.radius`, from `0` to `16`. `0` takes only from a
+jar or relay touching the machine:
+
+```json
+{
+    "id": "source",
+    "resource_type": "foundry_apparatus:source",
+    "capacity": 5000,
+    "direction": "in",
+    "source": {
+        "radius": 0
+    }
+}
+```
+
+A storage's radius never goes past the server's `source_provider_radius`, so server owners keep the last word.
+
 A machine takes at most 1,000 Source per transfer, and only what fits. A storage with `max_input_per_tick` takes at most
 that much per transfer, and a storage with `"exposed": false` or `"direction": "out"` is never fed by jars. Machines
 don't all look for jars on the same tick, so many machines next to each other don't slow the server down at once.

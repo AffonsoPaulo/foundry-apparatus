@@ -61,11 +61,33 @@ public final class RecipeImporter {
      * @param declined why an adapter that read the recipe can't import it (chance outputs, fluids…), reported as the reason
      *        it is left out
      */
+    /**
+     * An output a source recipe gives besides its main result.
+     *
+     * @param chance in percent, 1 to 100 (100: always)
+     */
+    public record ExtraOutput(Identifier item, int count, double chance) {
+    }
+
     public record SourceRecipe(Identifier id, List<List<Choice>> ingredients, boolean customIngredient, Optional<Identifier> result,
             int resultCount, boolean resultHasComponents, OptionalInt cookTicks, OptionalDouble experience, int gridWidth,
-            Optional<String> declined) {
+            Optional<String> declined, List<ExtraOutput> extraOutputs) {
         public SourceRecipe {
             ingredients = ingredients.stream().map(List::copyOf).toList();
+            extraOutputs = List.copyOf(extraOutputs);
+        }
+
+        public SourceRecipe(Identifier id, List<List<Choice>> ingredients, boolean customIngredient, Optional<Identifier> result,
+                int resultCount, boolean resultHasComponents, OptionalInt cookTicks, OptionalDouble experience, int gridWidth,
+                Optional<String> declined) {
+            this(id, ingredients, customIngredient, result, resultCount, resultHasComponents, cookTicks, experience, gridWidth, declined,
+                    List.of());
+        }
+
+        /** The same recipe with the outputs that come besides its main result (an IE crusher's chance byproducts). */
+        public SourceRecipe withExtraOutputs(List<ExtraOutput> outputs) {
+            return new SourceRecipe(id, ingredients, customIngredient, result, resultCount, resultHasComponents, cookTicks, experience,
+                    gridWidth, declined, outputs);
         }
 
         public SourceRecipe(Identifier id, List<List<Choice>> ingredients, boolean customIngredient, Optional<Identifier> result,
@@ -91,7 +113,11 @@ public final class RecipeImporter {
     }
 
     /** What the target machines can hold: every generated recipe must fit all of them. */
-    public record MachineShape(int itemInputSlots, boolean experienceOutput, Optional<Grid> grid) {
+    public record MachineShape(int itemInputSlots, boolean experienceOutput, Optional<Grid> grid, int itemOutputSlots) {
+
+        public MachineShape(int itemInputSlots, boolean experienceOutput, Optional<Grid> grid) {
+            this(itemInputSlots, experienceOutput, grid, Integer.MAX_VALUE);
+        }
 
         public MachineShape(int itemInputSlots, boolean experienceOutput) {
             this(itemInputSlots, experienceOutput, Optional.empty());
@@ -100,6 +126,7 @@ public final class RecipeImporter {
         /** The smallest common shape of the given machines. */
         public static MachineShape of(Collection<ApparatusDefinition> machines) {
             int slots = Integer.MAX_VALUE;
+            int outSlots = Integer.MAX_VALUE;
             boolean xp = !machines.isEmpty();
             Optional<Grid> grid = Optional.empty();
             boolean gridShared = !machines.isEmpty();
@@ -114,20 +141,26 @@ public final class RecipeImporter {
                             .orElse(new Grid(g.id(), g.gridWidth(), g.gridHeight())));
                 }
                 int in = 0;
+                int itemOut = 0;
                 boolean out = false;
                 for (StorageSlotSpec s : m.storages()) {
                     boolean input = s.direction() != StorageSlotSpec.Direction.OUT;
                     if (s.resourceType().equals(ITEM) && input) {
                         in += Math.max(1, s.slots());
                     }
+                    if (s.resourceType().equals(ITEM) && s.direction() != StorageSlotSpec.Direction.IN) {
+                        itemOut += Math.max(1, s.slots());
+                    }
                     if (s.resourceType().equals(XP) && s.direction() != StorageSlotSpec.Direction.IN) {
                         out = true;
                     }
                 }
                 slots = Math.min(slots, in);
+                outSlots = Math.min(outSlots, itemOut);
                 xp &= out;
             }
-            return new MachineShape(machines.isEmpty() ? 0 : slots, xp, gridShared ? grid : Optional.empty());
+            return new MachineShape(machines.isEmpty() ? 0 : slots, xp, gridShared ? grid : Optional.empty(),
+                    machines.isEmpty() ? 0 : outSlots);
         }
     }
 
@@ -395,6 +428,15 @@ public final class RecipeImporter {
         if (imp.durationTicks().isEmpty() && source.cookTicks().isEmpty()) {
             return Optional.of("no cooking time (set the import's 'duration' in ticks)");
         }
+        if (imp.keepSecondaryOutputs() && !source.extraOutputs().isEmpty()) {
+            java.util.Set<Identifier> outputs = new java.util.HashSet<>();
+            source.result().ifPresent(outputs::add);
+            source.extraOutputs().forEach(e -> outputs.add(e.item()));
+            if (outputs.size() > shape.itemOutputSlots()) {
+                return Optional.of("more different outputs than the machines' " + shape.itemOutputSlots()
+                        + " item output slot(s) (add slots, or set 'secondary_outputs' to 'drop')");
+            }
+        }
         long distinct = source.ingredients().stream().filter(i -> !i.isEmpty()).distinct().count();
         if (!shaped && distinct > shape.itemInputSlots()) {
             return Optional.of("more different inputs than the machines' " + shape.itemInputSlots() + " item input slot(s)");
@@ -433,6 +475,18 @@ public final class RecipeImporter {
         b.append(",\"inputs\":[").append(String.join(",", inputs)).append("],\"outputs\":[");
         b.append("{\"type\":\"foundry_apparatus:item\",\"id\":\"").append(source.result().orElseThrow()).append("\",\"amount\":")
                 .append(source.resultCount()).append('}');
+        if (imp.keepSecondaryOutputs()) {
+            for (ExtraOutput extra : source.extraOutputs()) {
+                b.append(",{\"type\":\"foundry_apparatus:item\",\"id\":\"").append(extra.item()).append("\",\"amount\":")
+                        .append(Math.max(1, extra.count()));
+                double chance = Math.max(0, Math.min(100, extra.chance()));
+                if (chance < 100) {
+                    BigDecimal pct = BigDecimal.valueOf(chance).setScale(2, RoundingMode.HALF_UP).stripTrailingZeros();
+                    b.append(",\"chance\":").append(pct.signum() > 0 ? pct.toPlainString() : "0.01");
+                }
+                b.append('}');
+            }
+        }
         double xp = source.experience().orElse(0);
         if (imp.experience() && shape.experienceOutput() && xp > 0) {
             BigDecimal points = BigDecimal.valueOf(xp).setScale(3, RoundingMode.HALF_UP).stripTrailingZeros();

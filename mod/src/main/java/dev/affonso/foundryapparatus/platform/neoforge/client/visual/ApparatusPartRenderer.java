@@ -69,6 +69,18 @@ public final class ApparatusPartRenderer<T extends ApparatusHostBlockEntity> imp
         }
     }
 
+    /** The packed light of the brightest of {@code pos} and its six neighbours, per channel (block and sky). */
+    static int brightestAround(net.minecraft.world.level.Level level, net.minecraft.core.BlockPos pos, int own) {
+        int block = net.minecraft.client.renderer.LightTexture.block(own);
+        int sky = net.minecraft.client.renderer.LightTexture.sky(own);
+        for (Direction d : Direction.values()) {
+            int around = net.minecraft.client.renderer.LevelRenderer.getLightColor(level, pos.relative(d));
+            block = Math.max(block, net.minecraft.client.renderer.LightTexture.block(around));
+            sky = Math.max(sky, net.minecraft.client.renderer.LightTexture.sky(around));
+        }
+        return net.minecraft.client.renderer.LightTexture.pack(block, sky);
+    }
+
     @Override
     public void render(T entity, float partialTick, PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
         if (entity.getLevel() == null) {
@@ -88,7 +100,10 @@ public final class ApparatusPartRenderer<T extends ApparatusHostBlockEntity> imp
                 // The player's options hold GeckoLib models still too: animations off, or the machine past the cull distance.
                 boolean animate = settings.enableDecorativeAnimations() && Vec3.atCenterOf(entity.getBlockPos())
                         .closerThan(Minecraft.getInstance().gameRenderer.getMainCamera().getPosition(), settings.animationCullDistance());
-                if (bridge.get().render(entity, skeletal.get(), status, animate ? events : Set.of(), facing, animate, pose, buffers, light,
+                // A model that is not a full cube is lit like the air around it: the brightest of its own cell and the cells
+                // around it. The cell alone can hold stale darkness (light saved while an opaque block stood there).
+                int lit = brightestAround(entity.getLevel(), entity.getBlockPos(), light);
+                if (bridge.get().render(entity, skeletal.get(), status, animate ? events : Set.of(), facing, animate, pose, buffers, lit,
                         overlay, partialTick)) {
                     return; // drawn by the provider: no parts on top
                 }

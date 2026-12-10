@@ -9,6 +9,9 @@
     }
   ],
   "display_name": "Chemical Infuser",
+  "visual": {
+    "texture": "example:block/chemical_infuser"
+  },
   "carrier": {
     "type": "single_block"
   },

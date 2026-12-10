@@ -26,7 +26,8 @@ public final class CreateGameTests {
 
     /**
      * A recipe with one certain output is imported with its tag input and its result (iron ingots pressed into a sheet);
-     * one with chance outputs (wheat milled into flour and maybe seeds) is left out, and FA-RT-061 counts it.
+     * one whose outputs don't fit the machine's output slots (wheat milled into flour and maybe seeds) is left out, and
+     * FA-RT-061 counts it.
      */
     @GameTest(template = "empty_3x3x3")
     public static void createProcessingRecipesCanBeImported(GameTestHelper helper) {
@@ -43,9 +44,9 @@ public final class CreateGameTests {
         helper.assertTrue(out.resource().orElseThrow().id().equals(Identifier.of("create", "iron_sheet")) && out.amount() == 1,
                 "an iron sheet out: " + out);
         helper.assertTrue(active.index().find(Identifier.of("fatest", "import_create_milling/create/milling/wheat")).isEmpty(),
-                "chance outputs are left out");
+                "flour and its chance outputs never fit the press's one output slot");
         helper.assertTrue(active.snapshot().diagnostics().stream().anyMatch(d -> d.code().equals("FA-RT-061")
-                && d.message().contains("fatest:import_create_milling") && d.message().contains("chance outputs")), "and counted, saying why");
+                && d.message().contains("fatest:import_create_milling") && d.message().contains("more different outputs")), "and counted, saying why");
         // without a 'duration', Create's own processing time is the recipe's: bamboo planks cut in 20 ticks
         var mosaic = active.index().find(Identifier.of("fatest", "import_create_cutting/create/cutting/bamboo_planks"))
                 .orElseThrow(() -> new AssertionError("bamboo planks cutting not imported"));

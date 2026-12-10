@@ -134,7 +134,7 @@ described above:
 | `max_output_per_tick` | The same for taking out. |
 | `default_sides` | This storage's own starting modes, written like the machine's [`default_sides`](#default-sides). They win over the machine's. |
 | `side_modes` | The modes a side may take for this storage. Players only cycle through these, and the server refuses any other. |
-| `auto_eject`, `auto_pull`, `auto_interval` | Move things to and from the neighbours without pipes. See [Automatic eject and pull](#automatic-eject-and-pull). |
+| `auto_eject`, `auto_pull`, `auto_interval`, `active_while` | Move things to and from the neighbours without pipes. See [Automatic eject and pull](#automatic-eject-and-pull). |
 
 A few rules keep these honest, and the validator reports [`FA-SCH-004`](/docs/errors/fa-sch-004) when one is broken:
 
@@ -184,12 +184,27 @@ nothing could move (the neighbour is full, or there is nothing to take), it wait
 }
 ```
 
+### Switching it on and off
+
+`active_while` names a boolean [variable](/docs/the-basics/machines#variables) of the machine. Automatic eject and pull run only
+while it is `true`. Your logic, a button on the screen or an item [toggle](/docs/the-basics/item-machines#switching-it-on-and-off)
+can flip it:
+
+```json
+"automation": {
+    "auto_eject": true,
+    "active_while": "ejecting"
+}
+```
+
 Automatic eject and pull move items, fluids and energy. Experience never moves by itself: use pipes for it (see the next
-section). Item machines and machines without a controller have no faces to move through.
+section). Machines without a controller have no faces to move through. On an item machine, `auto_eject` on an energy
+storage [charges the items its holder carries](/docs/the-basics/item-machines#charging-the-items-you-carry).
 
 The validator reports [`FA-SCH-004`](/docs/errors/fa-sch-004) for `auto_eject` on an input storage, `auto_pull` on an
-output storage, either on an internal storage or an experience storage, and either on an item machine or a machine
-without a controller.
+output storage, either on an internal storage or an experience storage, either on a machine without a controller,
+anything but energy `auto_eject` on an item machine, and an `active_while` that names no boolean variable or sits on a
+storage with neither `auto_eject` nor `auto_pull`.
 
 ## Experience in pipes
 

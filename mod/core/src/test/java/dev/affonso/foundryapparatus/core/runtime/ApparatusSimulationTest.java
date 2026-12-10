@@ -69,6 +69,23 @@ class ApparatusSimulationTest {
     }
 
     /** Taking the input out while it smelts cancels the recipe, like a vanilla furnace: no ingot, progress lost. */
+    /** With more to smelt, the next recipe starts in the tick the last one ends: the furnace never shows idle in between. */
+    @Test
+    void theNextRecipeStartsInTheSameTickSoTheMachineNeverFlickersIdle() {
+        ApparatusRuntimeEngine engine = engine();
+        ApparatusInstance furnace = furnace();
+        MachineRecipeIndex index = exampleIndex();
+        items(furnace, "input").insert(ItemVariant.of("minecraft:raw_iron"), 3, false);
+        ((EnergyResourceStorage) furnace.storage("energy").orElseThrow()).insert(10_000, false);
+        for (int t = 0; t < 250; t++) {
+            engine.tick(furnace, index, ENV, true);
+            if (items(furnace, "output").totalCount() < 3) {
+                assertEquals(ApparatusOperationalState.RUNNING, furnace.state(), "tick " + t + ", " + items(furnace, "output").totalCount() + " ingots");
+            }
+        }
+        assertEquals(2, items(furnace, "output").totalCount(), "two ingots in 250 ticks, 100 each, back to back");
+    }
+
     @Test
     void takingTheInputOutCancelsTheRecipe() {
         ApparatusRuntimeEngine engine = engine();

@@ -217,4 +217,47 @@ public final class MekanismGameTests {
             helper.succeed();
         });
     }
+
+    /**
+     * A real Mekanism Energy Cube charges an item machine put in its charge slot from the first ticks, a little each tick
+     * (the example Portable Charger takes at most a 200th of its capacity per tick), never all at once.
+     */
+    @GameTest(template = "empty_3x3x3", timeoutTicks = 100)
+    public static void anEnergyCubeChargesAnItemMachineAtOnceAndGradually(GameTestHelper helper) {
+        if (skip(helper)) {
+            return;
+        }
+        BlockPos at = new BlockPos(1, 1, 1);
+        helper.setBlock(at, BuiltInRegistries.BLOCK.get(ResourceLocation.parse("mekanism:basic_energy_cube")));
+        var be = helper.getBlockEntity(at);
+        var energyContainer = ((mekanism.api.energy.IMekanismStrictEnergyHandler) be).getEnergyContainers(null).get(0);
+        energyContainer.setEnergy(energyContainer.getMaxEnergy());
+        ItemStack inHand = new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.parse("example:portable_charger")));
+        // the way a player does it: the charger was used before (its machine lives, bound to the stack in hand), then a
+        // copy of that stack goes into the cube's slot; the changes must land in the slot's stack, not the old one
+        inHand.getCapability(net.neoforged.neoforge.capabilities.Capabilities.EnergyStorage.ITEM).receiveEnergy(1, false);
+        var slots = ((mekanism.api.inventory.IMekanismInventory) be).getInventorySlots(null);
+        slots.get(1).setStack(inHand.copy()); // the charge slot (0 drains items into the cube)
+        long[] seen = new long[40];
+        for (int t = 1; t <= 30; t++) {
+            int tick = t;
+            helper.runAfterDelay(t, () -> {
+                // what the slot's own stack holds (what a client sees in the tooltip), not the live machine
+                var state = slots.get(1).getStack().get(dev.affonso.foundryapparatus.mod.block.ApparatusContentsHandler.STATE);
+                seen[tick] = state == null ? 0 : state.copyTag().getCompound("storages").getCompound("energy").getLong("fe");
+            });
+        }
+        helper.runAfterDelay(32, () -> {
+            int first = -1;
+            for (int t = 1; t <= 30; t++) {
+                if (seen[t] > 0) {
+                    first = t;
+                    break;
+                }
+            }
+            helper.assertTrue(first > 0 && first <= 5, "charging starts within a few ticks, at tick " + first + ": " + java.util.Arrays.toString(seen));
+            helper.assertTrue(seen[30] > seen[first] && seen[30] < 100_000, "a little each tick, not all at once: " + java.util.Arrays.toString(seen));
+            helper.succeed();
+        });
+    }
 }

@@ -26,8 +26,9 @@
     }
   },
   "visual": {
+    "model": "example:block/overclocked_smelter",
     "states": {
-      "running": { "light_level": 13 }
+      "running": { "model": "example:block/overclocked_smelter_on", "light_level": 13 }
     }
   }
 }

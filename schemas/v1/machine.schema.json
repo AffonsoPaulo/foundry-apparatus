@@ -1154,6 +1154,10 @@
             "fixed"
           ],
           "default": "player"
+        },
+        "controller_io": {
+          "type": "boolean",
+          "description": "Whether pipes and cables reach the controller's own storages. By default they do only when the pattern has no hatch: with hatches, the hatches are the structure's ports, like in other multiblock mods. Controller mode only."
         }
       },
       "additionalProperties": false
@@ -1206,7 +1210,14 @@
                   "description": "The faces the texture covers, relative to the structure's front. All six when left out.",
                   "type": "array",
                   "items": {
-                    "enum": ["front", "back", "left", "right", "up", "down"]
+                    "enum": [
+                      "front",
+                      "back",
+                      "left",
+                      "right",
+                      "up",
+                      "down"
+                    ]
                   },
                   "uniqueItems": true
                 },
@@ -1219,6 +1230,15 @@
               "additionalProperties": false
             }
           ]
+        },
+        "block_interaction": {
+          "type": "string",
+          "enum": [
+            "blocked",
+            "kept"
+          ],
+          "default": "blocked",
+          "description": "While the structure is formed, whether this block keeps its own clicks. blocked (the default) takes them away: the block's own use and items other than blocks used on it (a compass on a lodestone, an axe on a log) do nothing, while placing a block against it still works. kept leaves the block working as usual, such as a lever. The controller always keeps its own."
         }
       },
       "anyOf": [
@@ -1299,6 +1319,38 @@
           "type": "integer",
           "minimum": 4096,
           "maximum": 1048576
+        },
+        "toggle": {
+          "description": "Using the item switches one of its boolean variables on and off, saved in the item. Use the variable anywhere: 'active_while' on a storage (a charger that charges only while on), recipe conditions, logic, widgets.",
+          "type": "object",
+          "required": [
+            "variable"
+          ],
+          "properties": {
+            "variable": {
+              "type": "string",
+              "description": "A boolean variable of this machine."
+            },
+            "trigger": {
+              "enum": [
+                "sneak_use",
+                "use"
+              ],
+              "default": "sneak_use",
+              "description": "'sneak_use': sneak + right-click in the air; 'use': right-click. Must differ from 'open_screen'."
+            },
+            "glint": {
+              "type": "boolean",
+              "default": true,
+              "description": "Whether the item shines like an enchanted one while the variable is on."
+            },
+            "message": {
+              "type": "boolean",
+              "default": true,
+              "description": "Whether the action bar says the new state."
+            }
+          },
+          "additionalProperties": false
         }
       },
       "additionalProperties": false
@@ -1495,6 +1547,10 @@
               "maximum": 1200,
               "default": 20,
               "description": "Ticks between tries while nothing can move (a full neighbour, an empty source). While things move, it tries every tick."
+            },
+            "active_while": {
+              "type": "string",
+              "description": "A boolean variable of this machine: 'auto_eject' and 'auto_pull' (and an item machine's charging) run only while it is true. Needs 'auto_eject' or 'auto_pull'."
             }
           },
           "additionalProperties": false
@@ -1519,6 +1575,19 @@
             }
           },
           "additionalProperties": false
+        },
+        "source": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Ars Nouveau Source storages only: how the machine takes Source from jars and relays.",
+          "properties": {
+            "radius": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 16,
+              "description": "How far, in blocks, the machine looks for jars and relays; 0 takes only from those touching it. Never past the server's integrations.ars_nouveau.source_provider_radius, which is the default."
+            }
+          }
         }
       },
       "if": {

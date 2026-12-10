@@ -26,8 +26,23 @@ import net.minecraft.world.item.Items;
 @EmiEntrypoint
 public final class FoundryEmiPlugin implements EmiPlugin {
 
+    /** Each machine's category, for opening its recipes from the machine's progress bar. */
+    private static volatile java.util.Map<dev.affonso.foundryapparatus.core.api.Identifier, EmiRecipeCategory> categories = java.util.Map.of();
+    private static final java.util.concurrent.atomic.AtomicBoolean SHOWER = new java.util.concurrent.atomic.AtomicBoolean();
+
     @Override
     public void register(EmiRegistry registry) {
+        if (SHOWER.compareAndSet(false, true)) {
+            dev.affonso.foundryapparatus.mod.client.integration.RecipeViewers.register(machine -> {
+                EmiRecipeCategory category = categories.get(machine);
+                if (category == null) {
+                    return false;
+                }
+                dev.emi.emi.api.EmiApi.displayRecipeCategory(category);
+                return true;
+            });
+        }
+        java.util.Map<dev.affonso.foundryapparatus.core.api.Identifier, EmiRecipeCategory> byMachine = new java.util.HashMap<>();
         java.util.Set<ResourceLocation> seen = new java.util.HashSet<>();
         for (MachineCategoryView view : ClientRecipeViewerSource.current(registry.getRecipeManager()).categories()) {
             String ns = view.machineId().namespace();
@@ -44,6 +59,7 @@ public final class FoundryEmiPlugin implements EmiPlugin {
                 }
             };
             registry.addCategory(category);
+            byMachine.put(view.machineId(), category);
             if (item != Items.AIR) {
                 registry.addWorkstation(category, EmiStack.of(item));
             }
@@ -57,6 +73,7 @@ public final class FoundryEmiPlugin implements EmiPlugin {
                 registry.addRecipe(new MachineEmiRecipe(category, recipe, id, view.layout()));
             }
         }
+        categories = java.util.Map.copyOf(byMachine);
         var extras = dev.affonso.foundryapparatus.mod.integration.ViewerSyncPayload.current();
         if (!extras.structures().isEmpty()) {
             registry.addCategory(ExtraEmiRecipes.STRUCTURES);

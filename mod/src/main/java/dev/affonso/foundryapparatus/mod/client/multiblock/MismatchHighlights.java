@@ -46,18 +46,42 @@ public final class MismatchHighlights {
         expiresAt = mc.level.getGameTime() + TTL_TICKS;
     }
 
-    /** Whether something is outlined now (for tests and the renderer's early exit). */
+    /**
+     * Whether something is outlined now (for tests and the renderer's early exit). With the build guide open the outlines
+     * stay as long as the guide (no time limit); without it, for {@link #TTL_TICKS}.
+     */
     public static boolean showing() {
         Minecraft mc = Minecraft.getInstance();
         return !active.isEmpty() && mc.level != null && mc.level == level && mc.level.getGameTime() < expiresAt;
     }
 
+    /**
+     * What is outlined: with the build guide open, only blocks still wrong (a missing block is already drawn see-through,
+     * and a fixed one stops being outlined); otherwise everything the diagnostic listed.
+     */
     public static List<MultiblockDiagnosticPayload.Entry> active() {
         return showing() ? active : List.of();
     }
 
+    /** The build guide closed: its outlines go with it. */
+    public static void clear() {
+        active = List.of();
+    }
+
     /** Draws the outlines, translated by the camera position. */
     public static void render(PoseStack pose, MultiBufferSource buffers, Vec3 camera) {
+        // the build guide's own outlines (controller multiblocks): one view with its see-through blocks
+        List<BuildHologram.Outline> guide = BuildHologram.outlines();
+        if (!guide.isEmpty()) {
+            VertexConsumer lines = buffers.getBuffer(RenderType.lines());
+            pose.pushPose();
+            pose.translate(-camera.x, -camera.y, -camera.z);
+            for (BuildHologram.Outline o : guide) {
+                float[] c = colour(o.kind());
+                LevelRenderer.renderLineBox(pose, lines, new AABB(o.pos()).inflate(0.002), c[0], c[1], c[2], 1f);
+            }
+            pose.popPose();
+        }
         if (!showing()) {
             if (!active.isEmpty() && Minecraft.getInstance().level != level) {
                 active = List.of(); // another level: forget it
@@ -67,7 +91,7 @@ public final class MismatchHighlights {
         VertexConsumer lines = buffers.getBuffer(RenderType.lines());
         pose.pushPose();
         pose.translate(-camera.x, -camera.y, -camera.z);
-        for (MultiblockDiagnosticPayload.Entry e : active) {
+        for (MultiblockDiagnosticPayload.Entry e : active()) {
             BlockPos at = BlockPos.of(e.pos());
             if (camera.distanceToSqr(Vec3.atCenterOf(at)) > MAX_DISTANCE * MAX_DISTANCE) {
                 continue;

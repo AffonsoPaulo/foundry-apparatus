@@ -424,13 +424,15 @@ public final class ItemApparatusGameTests {
         var energy = stack.getCapability(net.neoforged.neoforge.capabilities.Capabilities.EnergyStorage.ITEM);
         helper.assertTrue(energy != null, "an energy capability");
         helper.assertTrue(energy.receiveEnergy(300, false) == 300, "300 FE in");
+        int more = energy.receiveEnergy(300, false);
+        helper.assertTrue(more == 100, "max_input_per_tick (400) caps the rest of this tick: " + more);
         helper.assertTrue(energy.extractEnergy(100, false) == 0, "an input storage gives nothing out");
         helper.assertTrue(energy.getMaxEnergyStored() == 1000, "only the exposed storage counts: " + energy.getMaxEnergyStored());
         ItemStack afterCharge = machine("charged_pocket");
         afterCharge.set(ApparatusContentsHandler.STATE, CustomData.of(stack.get(ApparatusContentsHandler.STATE).copyTag()));
         long charged = ((dev.affonso.foundryapparatus.core.runtime.storage.EnergyResourceStorage) live(helper, afterCharge).instance().orElseThrow()
                 .storage("power").orElseThrow()).stored();
-        helper.assertTrue(charged == 300, "the charge is in the stack before anything else happens: " + charged);
+        helper.assertTrue(charged == 400, "the charge is in the stack before anything else happens: " + charged);
         var fluids = stack.getCapability(net.neoforged.neoforge.capabilities.Capabilities.FluidHandler.ITEM);
         helper.assertTrue(fluids != null, "a fluid capability");
         int filled = fluids.fill(new net.neoforged.neoforge.fluids.FluidStack(net.minecraft.world.level.material.Fluids.WATER, 500),
@@ -442,7 +444,7 @@ public final class ItemApparatusGameTests {
         long fe = ((dev.affonso.foundryapparatus.core.runtime.storage.EnergyResourceStorage) reread.storage("power").orElseThrow()).stored();
         long hidden = ((dev.affonso.foundryapparatus.core.runtime.storage.EnergyResourceStorage) reread.storage("hidden").orElseThrow()).stored();
         long water = ((dev.affonso.foundryapparatus.core.runtime.storage.FluidResourceStorage) reread.storage("tank").orElseThrow()).droplets();
-        helper.assertTrue(fe == 300 && hidden == 0, "the stack's saved state has the energy: " + fe + "/" + hidden);
+        helper.assertTrue(fe == 400 && hidden == 0, "the stack's saved state has the energy: " + fe + "/" + hidden);
         helper.assertTrue(water == 500 * 81, "and the water: " + water);
         // off the server thread (as on a client, where a charger's slot checks the item before taking it): a read-only view
         ItemStack copy = fresh.copy();
@@ -461,7 +463,71 @@ public final class ItemApparatusGameTests {
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
         }
-        helper.assertTrue("300/1000 sim 100 real 0 water 500 fill 0".equals(seen[0]), "a client sees the stack, changing nothing: " + seen[0]);
+        helper.assertTrue("400/1000 sim 100 real 0 water 500 fill 0".equals(seen[0]), "a client sees the stack, changing nothing: " + seen[0]);
         helper.succeed();
+    }
+
+    /**
+     * An item machine whose energy storage sets no rate charges gradually, a 200th of its capacity per tick (the example
+     * Portable Charger, 100,000 FE: 500 FE per tick), so a charger fills it over ten seconds rather than at once.
+     */
+    @GameTest(template = "empty_3x3x3")
+    public static void anItemMachineChargesGraduallyByDefault(GameTestHelper helper) {
+        ItemStack stack = new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.parse("example:portable_charger")));
+        live(helper, stack);
+        var energy = stack.getCapability(net.neoforged.neoforge.capabilities.Capabilities.EnergyStorage.ITEM);
+        helper.assertTrue(energy != null, "an energy capability");
+        int first = energy.receiveEnergy(100_000, false);
+        int again = energy.receiveEnergy(100_000, false);
+        helper.assertTrue(first == 500 && again == 0, "500 FE this tick, then nothing more: " + first + ", " + again);
+        helper.runAfterDelay(1, () -> {
+            int next = energy.receiveEnergy(100_000, false);
+            helper.assertTrue(next == 500, "500 FE on the next tick: " + next);
+            helper.succeed();
+        });
+    }
+
+    private static long savedFe(ItemStack stack, String storage) {
+        CustomData state = stack.get(ApparatusContentsHandler.STATE);
+        return state == null ? 0 : state.copyTag().getCompound("storages").getCompound(storage).getLong("fe");
+    }
+
+    /**
+     * The example Portable Charger (energy with auto_eject) charges the holder's other items, a 200th of its capacity per
+     * tick at most and only what they take, and spends nothing with nothing to charge.
+     */
+    @GameTest(template = "empty_3x3x3", timeoutTicks = 80)
+    public static void aChargerChargesTheHoldersOtherItemsAndSpendsNothingAlone(GameTestHelper helper) {
+        ServerPlayer player = player(helper);
+        ItemStack charger = new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.parse("example:portable_charger")));
+        player.getInventory().setItem(10, charger);
+        ItemMachine live = live(helper, charger);
+        ((dev.affonso.foundryapparatus.core.runtime.storage.EnergyResourceStorage) live.instance().orElseThrow().storage("energy").orElseThrow())
+                .insert(50_000, false);
+        live.flush();
+        tickInventory(helper, player, 5, () -> {
+            helper.assertTrue(savedFe(charger, "energy") == 50_000, "alone, the charger spends nothing: " + savedFe(charger, "energy"));
+            ItemStack pocket = machine("charged_pocket"); // takes up to 400 FE a tick into its "power"
+            player.getInventory().setItem(11, pocket);
+            tickInventory(helper, player, 5, () -> {
+                long gotten = savedFe(pocket, "power");
+                long left = savedFe(charger, "energy");
+                helper.assertTrue(gotten > 0 && gotten <= 5 * 500, "the other item was charged, a little each tick: " + gotten);
+                helper.assertTrue(left == 50_000 - gotten, "the charger gave exactly that: " + left + " + " + gotten);
+                // sneak + use switches its "charging" variable off (toggle + active_while): it stops charging
+                player.getInventory().selected = 0;
+                player.getInventory().setItem(0, charger);
+                player.getInventory().setItem(10, ItemStack.EMPTY);
+                player.setShiftKeyDown(true);
+                charger.getItem().use(helper.getLevel(), player, net.minecraft.world.InteractionHand.MAIN_HAND);
+                player.setShiftKeyDown(false);
+                long paused = savedFe(pocket, "power");
+                tickInventory(helper, player, 5, () -> {
+                    helper.assertTrue(savedFe(pocket, "power") == paused, "switched off, it charges nothing: " + savedFe(pocket, "power") + " vs " + paused);
+                    helper.assertTrue(charger.getItem().isFoil(charger) == false, "no glint while off");
+                    helper.succeed();
+                });
+            });
+        });
     }
 }

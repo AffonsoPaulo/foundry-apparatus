@@ -24,7 +24,18 @@ import java.util.OptionalLong;
  */
 public record StorageSlotSpec(String id, Identifier resourceType, long capacity, int slots, OptionalLong slotLimit, Direction direction,
         List<ResourceRef> filter, boolean acceptAnyItem, XpFluidSpec xpFluid, AutomationSpec automation, java.util.Optional<String> experience,
-        int gridWidth, SourceSpan span) {
+        int gridWidth, SourceSpan span, java.util.OptionalInt sourceRadius) {
+
+    /**
+     * As before the Source radius existed. {@code sourceRadius}: how far, in blocks, an Ars Source storage looks for jars
+     * and relays (0: only the blocks touching the machine); empty: the server's setting.
+     */
+    public StorageSlotSpec(String id, Identifier resourceType, long capacity, int slots, OptionalLong slotLimit, Direction direction,
+            List<ResourceRef> filter, boolean acceptAnyItem, XpFluidSpec xpFluid, AutomationSpec automation, java.util.Optional<String> experience,
+            int gridWidth, SourceSpan span) {
+        this(id, resourceType, capacity, slots, slotLimit, direction, filter, acceptAnyItem, xpFluid, automation, experience, gridWidth, span,
+                java.util.OptionalInt.empty());
+    }
 
     public StorageSlotSpec(String id, Identifier resourceType, long capacity, int slots, OptionalLong slotLimit, Direction direction,
             List<ResourceRef> filter, boolean acceptAnyItem, XpFluidSpec xpFluid, AutomationSpec automation, SourceSpan span) {
@@ -44,7 +55,7 @@ public record StorageSlotSpec(String id, Identifier resourceType, long capacity,
 
     /** The same storage laid out as a grid {@code width} slots wide. */
     public StorageSlotSpec withGridWidth(int width) {
-        return new StorageSlotSpec(id, resourceType, capacity, slots, slotLimit, direction, filter, acceptAnyItem, xpFluid, automation, experience, width, span);
+        return new StorageSlotSpec(id, resourceType, capacity, slots, slotLimit, direction, filter, acceptAnyItem, xpFluid, automation, experience, width, span, sourceRadius);
     }
 
     /** Items one slot holds when the definition declares no limit, for estimates (the vanilla stack size). */
@@ -65,17 +76,23 @@ public record StorageSlotSpec(String id, Identifier resourceType, long capacity,
 
     /** The same storage with another experience-fluid setting. */
     public StorageSlotSpec withXpFluid(XpFluidSpec spec) {
-        return new StorageSlotSpec(id, resourceType, capacity, slots, slotLimit, direction, filter, acceptAnyItem, spec, automation, experience, gridWidth, span);
+        return new StorageSlotSpec(id, resourceType, capacity, slots, slotLimit, direction, filter, acceptAnyItem, spec, automation, experience, gridWidth, span, sourceRadius);
     }
 
     /** The same storage with other automation rules. */
     public StorageSlotSpec withAutomation(AutomationSpec spec) {
-        return new StorageSlotSpec(id, resourceType, capacity, slots, slotLimit, direction, filter, acceptAnyItem, xpFluid, spec, experience, gridWidth, span);
+        return new StorageSlotSpec(id, resourceType, capacity, slots, slotLimit, direction, filter, acceptAnyItem, xpFluid, spec, experience, gridWidth, span, sourceRadius);
     }
 
     /** The same storage handing out the points of another storage when emptied by hand. */
     public StorageSlotSpec withExperience(java.util.Optional<String> storage) {
-        return new StorageSlotSpec(id, resourceType, capacity, slots, slotLimit, direction, filter, acceptAnyItem, xpFluid, automation, storage, gridWidth, span);
+        return new StorageSlotSpec(id, resourceType, capacity, slots, slotLimit, direction, filter, acceptAnyItem, xpFluid, automation, storage, gridWidth, span, sourceRadius);
+    }
+
+    /** The same storage with its own Source radius. */
+    public StorageSlotSpec withSourceRadius(java.util.OptionalInt radius) {
+        return new StorageSlotSpec(id, resourceType, capacity, slots, slotLimit, direction, filter, acceptAnyItem, xpFluid, automation, experience,
+                gridWidth, span, radius);
     }
 
     public enum Direction { IN, OUT, BOTH }

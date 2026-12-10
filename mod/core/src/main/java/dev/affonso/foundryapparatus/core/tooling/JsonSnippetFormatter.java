@@ -51,6 +51,26 @@ public final class JsonSnippetFormatter {
         return out.append('}').toString();
     }
 
+    /** The item as a KubeJS item string: {@code '64x minecraft:stone'}, or {@code 'minecraft:stone'} for one. */
+    public static String kubeJsItem(Identifier id, long count) {
+        return count > 1 ? "'" + count + "x " + id + "'" : "'" + id + "'";
+    }
+
+    /** The item as a CraftTweaker bracket: {@code <item:minecraft:stone> * 64}, or without the count for one. */
+    public static String craftTweakerItem(Identifier id, long count) {
+        return count > 1 ? "<item:" + id + "> * " + count : "<item:" + id + ">";
+    }
+
+    /** The fluid for KubeJS: {@code Fluid.of('minecraft:water', 1000)}. */
+    public static String kubeJsFluid(Identifier id, long millibuckets) {
+        return "Fluid.of('" + id + "', " + Math.max(1, millibuckets) + ")";
+    }
+
+    /** The fluid as a CraftTweaker bracket: {@code <fluid:minecraft:water> * 1000}. */
+    public static String craftTweakerFluid(Identifier id, long millibuckets) {
+        return "<fluid:" + id + "> * " + Math.max(1, millibuckets);
+    }
+
     /** {@code {"type": "<type>", "tag": "...", "amount": n}}: any item (or fluid) of a tag. */
     public static String tag(String type, Identifier tag, long amount) {
         StringBuilder out = new StringBuilder("{");

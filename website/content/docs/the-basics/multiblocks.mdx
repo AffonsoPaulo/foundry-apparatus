@@ -152,27 +152,32 @@ A structure is checked only when something happens. Nothing scans the world ever
 - **Using the controller** while the structure is incomplete tells the player, on the action bar, exactly what is missing: which block was expected, where, and what was found instead.
 - **Once formed,** using the controller opens its screen.
 
-### Seeing what is wrong
-
-When a player tries to form a structure and it fails, every wrong block is **outlined in the world** for 10 seconds, or until the structure forms, only for that player. The outline colour says what is wrong:
-
-| Colour | Meaning |
-| --- | --- |
-| Blue | Nothing there: a block is missing |
-| Red | A different block from the one the pattern wants |
-| Yellow | The right block, turned the wrong way (wrong `facing`, `axis`...) |
-| Purple | The right block, but it already belongs to another structure it cannot be [shared](#sharing-walls) with |
-
-The action bar still names the first wrong block, with what was expected and what was found. The outlines are sent when the player uses the controller, uses the [assembly tool](#requiring-an-assembly-tool), or runs [`/foundry structure check`](/docs/digging-deeper/commands) while looking at the controller. A structure forming by itself never sends them. Up to 64 blocks are outlined at once; the command's chat list counts all of them.
-
-On a dedicated server, the outlines come from the server's pattern, datapack changes included, never from the player's own files.
-
 ### The build guide
 
-Players don't have to read your JSON to build the structure. **Sneaking and using the controller with empty hands** shows a see-through guide of every block still missing, right where each one goes. Doing it again hides it.
+Players don't have to read your JSON to build the structure. **Using an incomplete controller with empty hands**
+(sneaking or not) tries to form it and, when something is still wrong, opens the **build guide**, only for that
+player. Using it again closes it.
 
+- **Missing blocks** are drawn see-through, right where each one goes.
+- **Wrong blocks** are outlined, with the right block drawn see-through inside:
+
+  | Colour | Meaning |
+  | --- | --- |
+  | Red | A different block from the one the pattern wants |
+  | Yellow | The right block, turned the wrong way (wrong `facing`, `axis`...) |
+  | Purple | The right block, but it already belongs to another structure it cannot be [shared](#sharing-walls) with |
+
+- As the player fixes the structure, the fixed blocks drop out of the guide. The action bar names the first wrong
+  block, with what was expected and what was found.
+- [`/foundry structure check`](/docs/digging-deeper/commands), looking at the controller, opens the same guide and lists
+  every wrong block in chat. A failed try with the [assembly tool](#requiring-an-assembly-tool) says what is wrong in the
+  action bar; use the controller with empty hands to see it.
+- Structures [without a controller](#multiblocks-without-a-controller) have no guide yet: a failed try with their tool
+  outlines the wrong blocks for 10 seconds instead.
 - The guide starts in the orientation the player has already begun building, or the first one allowed.
-- It disappears by itself when the structure forms, after a `/reload`, in another dimension, or when the player walks farther than the [`hologram.max_distance`](/docs/digging-deeper/configuration) client setting.
+- It closes by itself when the structure forms, after a `/reload`, in another dimension, or when the player walks
+  farther than the [`hologram.max_distance`](/docs/digging-deeper/configuration) client setting.
+- It is part of the world's terrain, so it shows with shader packs too.
 - A tag in the pattern shows the first block of that tag.
 - Players can move through it with key bindings (*Options → Controls → Foundry Apparatus*):
 
@@ -183,9 +188,15 @@ Players don't have to read your JSON to build the structure. **Sneaking and usin
 | Rotate | not bound | Shows the next allowed orientation |
 | Build it for me | not bound | Places the missing blocks shown, from the player's inventory |
 
+When the guide opens, the chat shows a **[Build it for me]** button that does the same as the key, so players can use
+it without binding anything.
+
+On a dedicated server, the guide comes from the server's pattern, datapack changes included, never from the player's
+own files.
+
 #### Building it for you
 
-With the guide shown, the **Build it for me** key places every missing block of the orientation on screen, a few per tick:
+With the guide shown, the **Build it for me** key or chat button places every missing block of the orientation on screen, a few per tick:
 
 - **Survival:** each block takes one matching item from the player's inventory, only once the block is really placed. Whatever the player lacks is listed in chat when it finishes.
 - **Creative:** everything is placed, nothing is taken.
@@ -195,7 +206,8 @@ With the guide shown, the **Build it for me** key places every missing block of 
 - Doors, beds and other two-block blocks are not placed.
 - The player must be within `auto_build.max_reach` blocks of the controller (8 by default). One build runs per player, and it stops if the player leaves, dies or changes dimension, if the controller is broken, or on `/reload`. The speed is the `auto_build.max_blocks_per_tick` server setting (16 by default).
 
-The guide shows your server's pattern, datapack changes included, never the player's own files. It is only for multiblocks with a controller: a controllerless structure has no block to sneak-use, so it has no guide yet.
+The guide is only for multiblocks with a controller: a controllerless structure has no controller to use, so it has no
+guide yet.
 
 ### Requiring an assembly tool
 
@@ -305,8 +317,10 @@ A few things to know:
 - **Model overlays are read at startup**, like other models, so a new `model` needs a restart. A new `texture` needs a
   resource reload (F3+T). After a `/reload` that changes an overlay, a structure that is already formed shows the new
   overlay once it is rebuilt or its chunk loads again.
-- Shader packs: the overlay is drawn with the same pass as the build guide, so whatever the build guide looks like with
-  your shaders, the overlay looks the same.
+- **It is part of the world's terrain.** The overlay is built into the chunk with the blocks, the way vanilla draws
+  the grass side, so it stays put when you move, works with Sodium, and shader packs (Iris) shade it like terrain.
+  Without a shader pack, `emissive` makes it glow in the dark; with one, the shader pack decides what glows, so the
+  overlay shows but may not glow.
 
 The example pack's Ritual Altar draws a rune on top of each stone brick.
 
@@ -406,13 +420,37 @@ stays a real lodestone, the bricks stay bricks, and the machine lives in the wor
 ### Opening its screen
 
 By default, using **any block** of a formed structure opens the machine's [screen](/docs/the-basics/screens). To open it
-only from some blocks, mark their symbols with `"interact": true`. In the altar above, only the lodestone opens it, and
-the bricks keep doing what bricks do.
+only from some blocks, mark their symbols with `"interact": true`. In the altar above, only the lodestone opens it.
 
 - Sneaking with an item in your hand uses the item instead, exactly like on a chest, so you can still place blocks
   against the structure.
-- A machine without a screen never takes a click: its blocks behave as usual.
 - The screen stays open while you are near the block you used, however large the structure is.
+
+### Clicking the other blocks
+
+While a structure is formed, its blocks stop answering clicks of their own. The lodestone no longer links a compass, a
+lever no longer flips, an axe no longer strips a log of the structure. Placing a block against the structure still
+works, and everything comes back as soon as the structure comes apart.
+
+To keep a block working as usual, such as a lever that should stay a lever, mark its symbol:
+
+```json
+"L": {
+    "block": "minecraft:lever",
+    "block_interaction": "kept"
+}
+```
+
+| `block_interaction` | While formed |
+| --- | --- |
+| `blocked` | The default. The block's own use, and items other than blocks used on it, do nothing. |
+| `kept` | The block works as usual. |
+
+This applies to structures with and without a controller; the controller always keeps its own clicks.
+
+Only clicks are taken away. What a block does by itself keeps going: a furnace in the structure keeps smelting, a hopper
+keeps moving items, and pipes of other mods can still reach a barrel. Avoid blocks like these in a pattern unless you
+want that.
 
 ### Where the contents go
 
@@ -482,6 +520,21 @@ How it behaves in the world:
   or one in a structure that came apart, exposes nothing.
 - When the structure forms or comes apart, pipes next to its hatches are told right away, so they connect and disconnect
   without being replaced.
+- **With hatches, the controller is no port.** Once a pattern has a hatch, pipes reach the structure only through its
+  hatches, like in other multiblock mods: the controller's own faces expose nothing, and its screen has no side
+  configuration. A pattern without hatches keeps the controller as its port. Set `"controller_io"` in the
+  `carrier` to choose yourself:
+
+  ```json
+  "carrier": {
+      "type": "multiblock",
+      "mode": "controller",
+      "controller_io": true
+  }
+  ```
+
+  `true` lets pipes reach the controller too (then `exclusive` on a hatch hides a storage from it); `false` closes the
+  controller even without hatches.
 - The validator checks every hatch used in a pattern against that machine's storages and reports
   [`FA-REF-003`](/docs/errors/fa-ref-003) when the storage does not exist, holds another resource type, or cannot be
   guessed.

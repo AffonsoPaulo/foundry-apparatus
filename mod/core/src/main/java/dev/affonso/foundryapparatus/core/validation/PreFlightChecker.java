@@ -97,7 +97,9 @@ public final class PreFlightChecker {
             boolean hasRecipe = machineRecipes.stream().anyMatch(r -> r.machines().contains(machine.id()))
                     || recipes.stream().anyMatch(r -> r instanceof RecipeDefinition.RecipeImport ri && ri.machines().contains(machine.id()));
             boolean hasLogic = machine.logic().isPresent() || !machine.logicRefs().isEmpty();
-            if (!hasRecipe && !hasLogic) {
+            // a storage that moves by itself (a portable charger charging items, a buffer ejecting) is something to do too
+            boolean moves = machine.storages().stream().anyMatch(s -> s.automation().autoEject() || s.automation().autoPull());
+            if (!hasRecipe && !hasLogic && !moves) {
                 ctx.out().report(DiagnosticCodes.FA_PF_003, at(root, "id"), Map.of("machine", machine.id()));
             }
             if (machine.carrier() instanceof MultiblockCarrier mb) {

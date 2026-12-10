@@ -6,6 +6,15 @@ before 1.0.0, any release may change the pack format without a migration.
 ## [Unreleased]
 
 ### Added
+- Item machines take a `toggle`: using the item (sneak + use by default, or use) flips one of its boolean variables, saved in the item, with an optional glint while on and an action-bar message. Storages take `active_while`: automatic eject and pull (and an item machine's charging) run only while that boolean variable is true. The example Portable Charger now switches its charging on and off with sneak + use.
+- An item machine whose energy storage has `auto_eject` is a portable charger: it charges the holder's other items (hands, armour, inventory), at most `max_output_per_tick` per tick, and spends nothing with nothing to charge. The example Portable Charger now does this (its demo recipe that only burned energy is gone).
+- `recipe_import` brings a source recipe's extra and chance outputs along (Create milling, Immersive Engineering crusher byproducts); `"secondary_outputs": "drop"` keeps only the main result, and a recipe with more different outputs than the machines' output slots is left out with the reason.
+- `source.radius` on an Ars Source storage sets how far that machine looks for jars and relays (0: only touching ones), capped by the server's radius.
+- `controller_io` on a controller multiblock chooses whether pipes reach the controller itself; by default they do only when the pattern has no hatch.
+- `/foundry hand` and `/foundry fluid` show copy buttons: the id, the JSON entry, the JSON entry for one, and the KubeJS and CraftTweaker forms.
+- Clicking a machine's progress arrow opens its recipes in JEI or EMI; `"show_recipes": false` in the arrow's `params` turns it off.
+- While a multiblock is formed, its blocks stop answering clicks of their own (no lodestone compass, no lever, no axe stripping); `"block_interaction": "kept"` on a pattern symbol keeps a block working as usual.
+- A GeckoLib machine without its own `shape` takes its hitbox from the model's cubes.
 - `overlay` on a multiblock pattern symbol draws a texture or model over its blocks while the structure is formed, even over vanilla blocks, on clients only.
 - `recipe_import` reads Create's processing recipes (crushing, milling, pressing, cutting, washing, haunting, polishing, compacting, mixing) when their result is certain, and Immersive Engineering's crusher when it has no secondary outputs.
 - JEI and EMI show every multiblock's structure (layers, blocks needed, assembly tool) and the world interactions of machine logic.
@@ -196,6 +205,27 @@ before 1.0.0, any release may change the pack format without a migration.
   `sounds`, all checked now and taking effect in a later release.
 
 ### Fixed
+- The example pack, the mod's fallback machine model and fallback item, and the Multiblock Capture Wand use the mod's own textures and models instead of vanilla ones.
+- The example Fluid Input Hatch uses a solid copper texture: the copper grate's holes showed the sky through it with shader packs.
+- An item machine reached by another mod (a charger's slot) writes its changes to the stack that mod holds now and counts as used, so it is no longer dropped from memory and rebuilt after 10 seconds.
+- The build guide is one view for controller multiblocks: it outlines wrong blocks (red), wrong directions (yellow) and blocks of another structure (purple) by itself, with the right block see-through inside; no separate outlines come from the server any more (controllerless structures, which have no guide, keep them).
+- Jade and machine item tooltips never repeat the same word ("Source: 5,000 / 5,000").
+- A machine moves on to its next recipe in the tick the last one ends, so its running look (a lit furnace) no longer flickers off between recipes.
+- One build guide: using an incomplete controller (sneaking or not) opens or closes it; it draws the missing blocks see-through and outlines the wrong ones until each is fixed (the outlines no longer stay 10 seconds after a second click). Its chat message has a [Build it for me] button.
+- The build guide (hologram) is built into the chunk mesh, so it shows with Iris shader packs too.
+- An idle multiblock controller says its structure is incomplete as soon as a block of it is gone (it kept its old idle reason, such as "No matching recipe").
+- With hatches in a pattern, pipes no longer connect to the controller and fill it directly: the hatches are the ports.
+- Breaking a hatch or a machine tells pipes at once, so they never stay joined to the empty spot.
+- Side configuration has tabs for resource types of integrations (Mekanism chemicals, Ars Source).
+- Jade shows a storage's readable name and its substance's name, and no longer repeats a chemical Mekanism already shows.
+- A machine item's tooltip lists integration contents too (such as "Gas: 10,000 mB Oxygen").
+- Side configuration faces are as big as slots, show the neighbouring block as it looks in the inventory, and the Eject and Pull buttons are small icon buttons with room around them.
+- Other mods' chargers fill an item machine gradually: its storages follow `max_input_per_tick` and `max_output_per_tick`, and energy without them moves at most a 200th of its capacity per tick (it filled at once before).
+- The example pack's machines, blocks and items each have their own look (vanilla models and textures), and the furnaces light up while running.
+- Structure overlays are built into the chunk mesh: they no longer flicker when the camera moves and show with Iris shader packs.
+- GeckoLib models stand on the block's floor (they were drawn half a block up), are no longer black, and no longer open a see-through hole in the block below.
+- The JEI and EMI structure preview draws a GeckoLib controller with its block model instead of leaving its cell empty.
+- Diagnostics in chat fit on short lines (the whole text is on hover), repeated notices of one file share an entry, counts say "1 error", and pages have previous and next buttons.
 
 - Machine recipes whose game id differs from the file's `id` (script recipes, datapack recipes) no longer lose `shape`,
   `allow_overclock` and `allow_parallel` when they are indexed.

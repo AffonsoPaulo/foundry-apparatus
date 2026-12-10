@@ -77,7 +77,7 @@ public final class PanelGameTests {
         helper.assertTrue(layout.colors().equals(java.util.Map.of("energy", "#f2c94c")) && decoded.colors().equals(layout.colors()),
                 "the furnace's own colours reach the client: " + decoded.colors());
         helper.assertTrue(layout.widgets().stream().anyMatch(w -> w.kind() == MenuLayout.Kind.PANEL_BUTTON && w.target() == 0
-                && w.icon().equals("minecraft:item/redstone")), "the author's button opens the power panel");
+                && w.icon().equals("example:item/icon_power")), "the author's button opens the power panel");
         helper.assertTrue(layout.widgets().stream().anyMatch(w -> w.kind() == MenuLayout.Kind.RESOURCE_GAUGE && w.layer() == 0
                 && w.x() == -24 && w.y() == 10), "the panel's gauge is placed in main-panel coordinates");
         helper.assertTrue(layout.widgets().stream().anyMatch(w -> w.kind() == MenuLayout.Kind.SIDE_CONFIG_PANEL && w.layer() == 2),

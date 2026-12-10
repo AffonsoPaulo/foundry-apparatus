@@ -40,12 +40,12 @@ class DeterminismAndReloadTest {
         LoadSnapshot s = startup(copyExamples(temp.resolve("pack"), false));
         assertTrue(notInfo(s).isEmpty(), () -> "unexpected: " + notInfo(s));
         assertEquals(20, s.startup().entries().size()); // 13 machines, 2 blocks, 5 items
-        assertEquals(6, s.startup().assets().size()); // 2 models, 1 GUI texture, 3 block textures (one is the altar rune overlay)
-        assertEquals(15, s.reloadable().recipes().size());
-        assertEquals(15, s.reloadable().packFolderRecipeJson().size());
+        assertEquals(61, s.startup().assets().size()); // 18 models, 1 GUI texture, 35 block and 7 item textures (the pack's own)
+        assertEquals(14, s.reloadable().recipes().size());
+        assertEquals(14, s.reloadable().packFolderRecipeJson().size());
         assertTrue(s.reloadable().packFolderRecipeJson().get(Identifier.parse("example:smelt_iron")).startsWith("{\"schema_version\":1,"));
         assertTrue(s.disabledElements().isEmpty(), s.disabledElements()::toString);
-        assertEquals(5, s.reloadable().logicPlans().size()); // fluid mixer, portable charger, thermal press, storm altar, animated turbine
+        assertEquals(4, s.reloadable().logicPlans().size()); // fluid mixer, thermal press, storm altar, animated turbine
         assertEquals(1, s.indices().multiblockVariants().get(Identifier.parse("example:ritual_altar")).size());
     }
 
@@ -174,7 +174,7 @@ class DeterminismAndReloadTest {
         LoadSnapshot s = startup(root);
         assertEquals(List.of("FA-SYN-001", "FA-REF-001"), notInfo(s).stream().map(d -> d.code()).toList());
         assertEquals(13, s.startupModels().machines().size());
-        assertEquals(15, s.reloadable().recipes().size());
+        assertEquals(14, s.reloadable().recipes().size());
         assertNotEquals(0, s.metrics().filesRejected());
     }
 

@@ -79,6 +79,13 @@ public final class NeoForgeWorldEventHooks {
             if (StructureFormation.onUse(e.getLevel(), e.getPos(), e.getEntity(), e.getHand())) {
                 e.setCanceled(true); // decided the same way on both sides: the client never predicts a placement
                 e.setCancellationResult(net.minecraft.world.InteractionResult.SUCCESS);
+            } else if (StructureFormation.locksInteraction(e.getLevel(), e.getPos())) {
+                // a block of a formed structure lost its own clicks: no lodestone compass, no lever, no axe stripping;
+                // placing a block against it still works
+                e.setUseBlock(net.neoforged.neoforge.common.util.TriState.FALSE);
+                if (!(e.getItemStack().getItem() instanceof net.minecraft.world.item.BlockItem)) {
+                    e.setUseItem(net.neoforged.neoforge.common.util.TriState.FALSE);
+                }
             }
         });
         NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.tick.LevelTickEvent.Pre.class, e -> {

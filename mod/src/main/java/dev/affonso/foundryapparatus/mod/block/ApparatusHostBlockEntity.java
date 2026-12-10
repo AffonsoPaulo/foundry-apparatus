@@ -476,8 +476,23 @@ public abstract class ApparatusHostBlockEntity extends BlockEntity
         PlatformServices.get().invalidateCapabilities(level, worldPosition);
     }
 
+    /**
+     * A multiblock controller whose structure has hatches: the hatches are the ports, so pipes never reach the
+     * controller itself (unless the pack sets {@code controller_io}).
+     */
+    public static boolean controllerSealed(ApparatusDefinition definition) {
+        if (!(definition.carrier() instanceof dev.affonso.foundryapparatus.core.model.CarrierDefinition.MultiblockCarrier m)
+                || m.mode() != dev.affonso.foundryapparatus.core.model.CarrierDefinition.FormationMode.CONTROLLER) {
+            return false;
+        }
+        boolean hasHatch = m.pattern().key().values().stream().anyMatch(e -> e.block().map(id -> net.minecraft.core.registries.BuiltInRegistries.BLOCK
+                .get(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(id.namespace(), id.path()))
+                instanceof AuxiliaryBlock aux && aux.hatch().isPresent()).orElse(false));
+        return !m.controllerExposed(hasHatch);
+    }
+
     public FaceAccess access(Direction side) {
-        if (!running()) {
+        if (!running() || definition().map(ApparatusHostBlockEntity::controllerSealed).orElse(false)) {
             return FaceAccess.NONE;
         }
         if (level != null && level.isClientSide()) {
@@ -829,7 +844,8 @@ public abstract class ApparatusHostBlockEntity extends BlockEntity
         java.util.Set<String> hidden = hiddenFromFaces();
         for (StorageSlotSpec spec : definition.get().storages()) {
             SideConfigMatrix.Auto auto = matrix.auto(spec.id());
-            if (!auto.eject() && !auto.pull() || hidden.contains(spec.id()) || now < nextAutoTransfer.getOrDefault(spec.id(), 0L)) {
+            if (!auto.eject() && !auto.pull() || hidden.contains(spec.id()) || !machine.automationActive(spec)
+                    || now < nextAutoTransfer.getOrDefault(spec.id(), 0L)) {
                 continue;
             }
             dev.affonso.foundryapparatus.core.runtime.storage.ResourceStorage storage = machine.storages().get(spec.id());

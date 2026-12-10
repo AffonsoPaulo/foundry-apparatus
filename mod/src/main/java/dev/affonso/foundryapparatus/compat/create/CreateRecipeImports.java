@@ -69,8 +69,28 @@ public final class CreateRecipeImports implements FoundryMcExtension {
             return Optional.of(RecipeImporter.SourceRecipe.declined(id, "Create recipes that need a heated basin"));
         }
         List<ProcessingOutput> results = recipe.getRollableResults();
-        if (results.size() != 1 || results.get(0).getChance() < 1f) {
-            return Optional.of(RecipeImporter.SourceRecipe.declined(id, "Create recipes with several or chance outputs (a machine recipe has one certain result)"));
+        // the first certain output is the main result; the others come along as extra (chance) outputs
+        int main = -1;
+        for (int i = 0; i < results.size(); i++) {
+            if (results.get(i).getChance() >= 1f) {
+                main = i;
+                break;
+            }
+        }
+        if (main < 0) {
+            return Optional.of(RecipeImporter.SourceRecipe.declined(id, "Create recipes whose every output is a chance (a machine recipe needs one certain result)"));
+        }
+        List<RecipeImporter.ExtraOutput> extras = new ArrayList<>();
+        for (int i = 0; i < results.size(); i++) {
+            if (i == main) {
+                continue;
+            }
+            ItemStack extra = results.get(i).getStack();
+            if (extra.isEmpty() || !extra.getComponentsPatch().isEmpty()) {
+                return Optional.of(RecipeImporter.SourceRecipe.declined(id, "Create recipes with an output that is not a plain item"));
+            }
+            extras.add(new RecipeImporter.ExtraOutput(Identifier.parse(BuiltInRegistries.ITEM.getKey(extra.getItem()).toString()),
+                    extra.getCount(), Math.max(0.01, Math.min(100, results.get(i).getChance() * 100.0))));
         }
         boolean custom = false;
         List<List<RecipeImporter.Choice>> ingredients = new ArrayList<>();
@@ -85,11 +105,11 @@ public final class CreateRecipeImports implements FoundryMcExtension {
         if (custom) {
             ingredients.clear();
         }
-        ItemStack result = results.get(0).getStack();
+        ItemStack result = results.get(main).getStack();
         int ticks = recipe.getProcessingDuration();
         return Optional.of(new RecipeImporter.SourceRecipe(id, ingredients, custom,
                 result.isEmpty() ? Optional.empty() : Optional.of(Identifier.parse(BuiltInRegistries.ITEM.getKey(result.getItem()).toString())),
                 result.getCount(), !result.isEmpty() && !result.getComponentsPatch().isEmpty(),
-                ticks > 0 ? OptionalInt.of(ticks) : OptionalInt.empty(), OptionalDouble.empty()));
+                ticks > 0 ? OptionalInt.of(ticks) : OptionalInt.empty(), OptionalDouble.empty()).withExtraOutputs(extras));
     }
 }

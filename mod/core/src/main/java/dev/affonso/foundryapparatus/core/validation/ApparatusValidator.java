@@ -200,10 +200,15 @@ public final class ApparatusValidator {
         }
         if (carrier.isPresent() && (carrier.get() instanceof ItemCarrier || carrier.get() instanceof CarrierDefinition.MultiblockCarrier mb
                 && mb.mode() == CarrierDefinition.FormationMode.CONTROLLERLESS)) {
+            boolean item = carrier.get() instanceof ItemCarrier;
             for (StorageSlotSpec spec : storages) {
-                if (spec.automation().autoEject() || spec.automation().autoPull()) {
-                    r.domain("storages", "'" + spec.id() + "'", "item machines and controllerless multiblocks have no faces to eject or pull"
-                            + " through: 'auto_eject' and 'auto_pull' have no effect");
+                // an item machine's energy storage with auto_eject charges the holder's other items (a portable charger)
+                boolean charges = item && spec.automation().autoEject() && spec.resourceType().equals(ResourceTypeDescriptor.ENERGY)
+                        && spec.direction() != StorageSlotSpec.Direction.IN && !spec.automation().autoPull();
+                if (!charges && (spec.automation().autoEject() || spec.automation().autoPull())) {
+                    r.domain("storages", "'" + spec.id() + "'", item
+                            ? "on an item machine only an energy storage that can give energy out takes 'auto_eject' (it charges the holder's other items); 'auto_pull' has no effect"
+                            : "controllerless multiblocks have no faces to eject or pull through: 'auto_eject' and 'auto_pull' have no effect");
                 }
             }
         }
@@ -215,7 +220,26 @@ public final class ApparatusValidator {
         if (carrier.isPresent() && carrier.get() instanceof ItemCarrier item
                 && (!storages.isEmpty() || !variables.isEmpty()) && item.declaredMaxStackSize() > 1) {
             carrier = Optional.of(new ItemCarrier(item.operationModes(), 1, item.declaredMaxStackSize(), item.barBinding(), item.openScreen(),
-                    item.maxStateBytes()));
+                    item.maxStateBytes(), item.toggle()));
+        }
+        // 'active_while' and the item 'toggle' name a boolean variable of this machine
+        java.util.function.BiConsumer<String, String> booleanVariable = (where, name) -> {
+            boolean ok = variables.stream().anyMatch(v -> v.name().equals(name) && v instanceof dev.affonso.foundryapparatus.core.model.VariableDefinition.BooleanVariable);
+            if (!ok) {
+                r.domain(where, "'" + name + "'", "the name of a boolean variable of this machine");
+            }
+        };
+        for (StorageSlotSpec spec : storages) {
+            spec.automation().activeWhile().ifPresent(v -> booleanVariable.accept("storages", v));
+        }
+        if (carrier.isPresent() && carrier.get() instanceof ItemCarrier item && item.toggle().isPresent()) {
+            CarrierDefinition.ItemToggle toggle = item.toggle().get();
+            booleanVariable.accept("carrier", toggle.variable());
+            String screenTrigger = item.openScreen().name().toLowerCase(Locale.ROOT);
+            if (toggle.trigger().equals(screenTrigger)) {
+                r.domain("carrier", "'" + toggle.trigger() + "'", "a toggle trigger other than the one that opens the screen ('open_screen': "
+                        + screenTrigger + ")");
+            }
         }
         Optional<DefinitionHeader> header = parts.map(p -> reader.finishHeader(p, r));
         if (header.isEmpty()) {
@@ -618,8 +642,9 @@ public final class ApparatusValidator {
         }
         ObjectReader a = s.child(raw.get());
         a.allow("exposed", "manual", "max_input_per_tick", "max_output_per_tick", "default_sides", "side_modes", "auto_eject",
-                "auto_pull", "auto_interval");
+                "auto_pull", "auto_interval", "active_while");
         boolean exposed = a.bool("exposed", pipeable);
+        Optional<String> activeWhile = a.string("active_while", false); // checked against the machine's variables later
         boolean manual = a.bool("manual", true);
         OptionalLong maxIn = a.integer("max_input_per_tick", false, 1, Long.MAX_VALUE);
         OptionalLong maxOut = a.integer("max_output_per_tick", false, 1, Long.MAX_VALUE);
@@ -684,7 +709,10 @@ public final class ApparatusValidator {
             }
         }
         a.finish();
-        return new AutomationSpec(exposed, manual, maxIn, maxOut, sides, modes, autoEject, autoPull, autoInterval);
+        if (activeWhile.isPresent() && !autoEject && !autoPull) {
+            a.domain("active_while", "'" + activeWhile.get() + "'", "a storage with 'auto_eject' or 'auto_pull': it switches those on and off");
+        }
+        return new AutomationSpec(exposed, manual, maxIn, maxOut, sides, modes, autoEject, autoPull, autoInterval, activeWhile);
     }
 
     private List<StorageSlotSpec> storages(ObjectReader r, Map<String, BreakRules.Rule> storageRules) {
@@ -693,7 +721,7 @@ public final class ApparatusValidator {
         Map<String, ObjectReader> links = new java.util.LinkedHashMap<>();
         for (ObjectReader s : r.objects("storages", false)) {
             s.allow("id", "resource_type", "capacity", "slots", "slot_limit", "direction", "filter", "accept", "on_break", "fluid", "automation",
-                    "experience", "grid");
+                    "experience", "grid", "source");
             Optional<String> id = s.localName("id", true);
             Optional<Identifier> type = s.vocabularyType("resource_type", true);
             boolean items = type.filter(ResourceTypeDescriptor.ITEM::equals).isPresent();
@@ -769,7 +797,7 @@ public final class ApparatusValidator {
                         .withGridWidth(gridWidth));
             } else if (id.isPresent() && type.isPresent() && capacity.isPresent()) {
                 result.add(StorageSlotSpec.of(id.get(), type.get(), capacity.getAsLong(), direction, filter, s.object().span())
-                        .withXpFluid(xpFluid).withAutomation(automation));
+                        .withXpFluid(xpFluid).withAutomation(automation).withSourceRadius(sourceRadius(s, type.get())));
             }
         }
         // An output's experience must come from an experience storage of the same machine.
@@ -787,6 +815,26 @@ public final class ApparatusValidator {
             }
         }
         return checked;
+    }
+
+    /**
+     * An Ars Source storage's {@code source} ({@code {"radius": 0..16}}): how far it looks for jars and relays, 0 for
+     * only the blocks touching the machine. Only Source storages take it.
+     */
+    private java.util.OptionalInt sourceRadius(ObjectReader s, Identifier type) {
+        Optional<JsonObject> raw = s.object("source", false);
+        if (raw.isEmpty()) {
+            return java.util.OptionalInt.empty();
+        }
+        if (!type.equals(Identifier.of("foundry_apparatus", "source"))) {
+            s.domain("source", "'source'", "a foundry_apparatus:source storage (it sets how far the machine looks for Ars jars)");
+            return java.util.OptionalInt.empty();
+        }
+        ObjectReader o = s.child(raw.get());
+        o.allow("radius");
+        OptionalLong radius = o.integer("radius", false, 0, 16);
+        o.finish();
+        return radius.isPresent() ? java.util.OptionalInt.of((int) radius.getAsLong()) : java.util.OptionalInt.empty();
     }
 
     /**
@@ -1034,7 +1082,7 @@ public final class ApparatusValidator {
 
     private MultiblockCarrier multiblock(ObjectReader r) {
         r.allow("mode", "controller_properties", "pattern", "key", "allowed_rotations", "allow_mirror", "assembly_tool",
-                "wall_sharing", "allow_player_side_config", "placement_facing");
+                "wall_sharing", "allow_player_side_config", "placement_facing", "controller_io");
         Optional<FormationMode> mode = r.enumValue("mode", true, List.of("controller", "controllerless"))
                 .map(m -> FormationMode.valueOf(m.toUpperCase(Locale.ROOT)));
         Optional<BlockPhysicalProperties> controllerProperties = Optional.empty();
@@ -1101,8 +1149,12 @@ public final class ApparatusValidator {
             return null;
         }
         Set<RotationMode> effective = rotations.isEmpty() ? EnumSet.of(RotationMode.HORIZONTAL) : rotations;
+        Optional<Boolean> controllerIo = r.has("controller_io") ? Optional.of(r.bool("controller_io", false)) : Optional.empty();
+        if (controllerIo.isPresent() && mode.get() == FormationMode.CONTROLLERLESS) {
+            r.domain("controller_io", "'controller_io'", "a controllerless multiblock has no controller: connect pipes through hatches");
+        }
         MultiblockCarrier built = new MultiblockCarrier(mode.get(), controllerProperties, pattern.get(), effective, mirror, tool, wallSharing,
-                playerConfig, MultiblockCarrier.computeVariants(pattern.get(), effective, mirror), facing);
+                playerConfig, MultiblockCarrier.computeVariants(pattern.get(), effective, mirror), facing, controllerIo);
         return built;
     }
 
@@ -1121,7 +1173,7 @@ public final class ApparatusValidator {
                 ctx.out().report(DiagnosticCodes.FA_SCH_002, m.value().span(), Map.of("field", m.name(), "expected", "object"));
                 continue;
             }
-            ObjectReader e = r.child(entryObject).allow("block", "tag", "properties", "controller", "interact", "overlay");
+            ObjectReader e = r.child(entryObject).allow("block", "tag", "properties", "controller", "interact", "overlay", "block_interaction");
             Optional<Identifier> block = e.identifier("block", false);
             Optional<Identifier> tag = e.identifier("tag", false);
             Map<String, String> properties = new java.util.TreeMap<>();
@@ -1137,6 +1189,11 @@ public final class ApparatusValidator {
             boolean controller = e.bool("controller", false);
             boolean interact = e.bool("interact", false);
             Optional<CarrierDefinition.Overlay> overlay = overlay(e);
+            Optional<String> interaction = e.string("block_interaction", false);
+            boolean kept = interaction.map("kept"::equals).orElse(false);
+            if (interaction.isPresent() && !interaction.get().equals("kept") && !interaction.get().equals("blocked")) {
+                e.domain("block_interaction", "'" + interaction.get() + "'", "one of blocked, kept");
+            }
             e.finish();
             SourceSpan span = m.value().span();
             if (block.isPresent() && tag.isPresent()) {
@@ -1160,7 +1217,7 @@ public final class ApparatusValidator {
                         + "(a controller multiblock opens its screen from the controller)");
                 continue;
             }
-            key.put(m.name().charAt(0), new PatternKeyEntry(block, tag, properties, controller, interact, span, overlay));
+            key.put(m.name().charAt(0), new PatternKeyEntry(block, tag, properties, controller, interact, span, overlay, kept));
         }
         return key;
     }
@@ -1302,7 +1359,7 @@ public final class ApparatusValidator {
     }
 
     private ItemCarrier item(ObjectReader r) {
-        r.allow("operation_modes", "max_stack_size", "bar_binding", "open_screen", "max_state_bytes");
+        r.allow("operation_modes", "max_stack_size", "bar_binding", "open_screen", "max_state_bytes", "toggle");
         Set<ItemOperationMode> modes = EnumSet.noneOf(ItemOperationMode.class);
         Optional<JsonArray> array = r.array("operation_modes", true);
         array.ifPresent(a -> {
@@ -1329,8 +1386,17 @@ public final class ApparatusValidator {
                 .map(v -> CarrierDefinition.ScreenOpening.valueOf(v.toUpperCase(Locale.ROOT)))
                 .orElse(ItemCarrier.defaultOpening(modes));
         java.util.OptionalLong maxState = r.integer("max_state_bytes", false, MIN_ITEM_STATE_BYTES, MAX_ITEM_STATE_BYTES);
+        Optional<CarrierDefinition.ItemToggle> toggle = r.object("toggle", false).map(raw -> {
+            ObjectReader t = r.child(raw);
+            t.allow("variable", "trigger", "glint", "message");
+            String variable = t.string("variable", true).orElse("");
+            String trigger = t.enumValue("trigger", false, List.of("sneak_use", "use")).orElse("sneak_use");
+            CarrierDefinition.ItemToggle out = new CarrierDefinition.ItemToggle(variable, trigger, t.bool("glint", true), t.bool("message", true));
+            t.finish();
+            return out;
+        });
         return new ItemCarrier(modes, stack, stack, bar, opening,
-                maxState.isPresent() ? java.util.OptionalInt.of((int) maxState.getAsLong()) : java.util.OptionalInt.empty());
+                maxState.isPresent() ? java.util.OptionalInt.of((int) maxState.getAsLong()) : java.util.OptionalInt.empty(), toggle);
     }
 
     private Optional<RotationMode> rotation(ObjectReader r, String name) {

@@ -608,12 +608,32 @@ input. Foundry reads these types through an adapter, which is only active when t
 
 The input keeps its item or tag and its amount, and the result keeps its count.
 
-A Create recipe is imported only when its result is certain: exactly one item, at 100%. Pressing an iron ingot into a
-sheet comes in. Milling wheat doesn't, because it may also give extra flour or seeds. Recipes that use fluids or need
-a heated basin stay out too. Every recipe left out is counted in [`FA-RT-061`](/docs/errors/fa-rt-061), with the reason,
-such as "Create recipes with several or chance outputs". An Immersive Engineering crusher recipe comes in when it has no secondary
-outputs, which are chances. A tag result becomes the item IE itself would give, and IE's energy cost isn't carried
-over, so give your machine its own.
+**Extra and chance outputs come along.** Milling wheat in Create gives flour and maybe seeds; crushing iron ore in an
+Immersive Engineering crusher gives iron dust and sometimes extra dust or gravel. The first certain output becomes the
+recipe's main output, and the others become extra outputs with their [chance](#chances). A recipe whose different
+output items are more than the machines' item output slots is left out, since it could never finish; give the machine
+more output slots, or import only the main results:
+
+```json
+{
+    "type": "foundry_apparatus:recipe_import",
+    "source": "immersiveengineering:crusher",
+    "machines": [
+        "mypack:crusher"
+    ],
+    "duration": 40,
+    "secondary_outputs": "drop"
+}
+```
+
+| `secondary_outputs` | What the imported recipes give |
+| --- | --- |
+| `keep` | The default. The main result and every extra output, each with its chance. |
+| `drop` | Only the main result. |
+
+Create recipes that use fluids or need a heated basin stay out, and so does one whose every output is a chance. Every
+recipe left out is counted in [`FA-RT-061`](/docs/errors/fa-rt-061), with the reason. A tag result becomes the item
+its mod would give, and IE's energy cost isn't carried over, so give your machine its own.
 
 Without a `duration`, an imported recipe takes the time its own mod gives it. Create recipes usually have one: bamboo
 planks are cut in 20 ticks. Mekanism and Immersive Engineering recipes have none, so they are left out until you set

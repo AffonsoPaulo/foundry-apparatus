@@ -22,8 +22,8 @@ import net.minecraft.world.item.crafting.RecipeHolder;
 
 /**
  * Spec 004 T046: lets a {@code recipe_import} read Immersive Engineering's crusher. IE keeps the input and output in
- * fields of its own, which the game's standard reading can't see. A recipe is imported when it has no secondary outputs
- * (those are chances); a tag output becomes the item IE itself would give. IE's energy cost isn't carried over: give the
+ * fields of its own, which the game's standard reading can't see. Its secondary outputs come along as chance outputs; a
+ * tag output becomes the item IE itself would give. IE's energy cost isn't carried over: give the
  * machine its own. Loaded only when Immersive Engineering is installed.
  */
 public final class ImmersiveRecipeImports implements FoundryMcExtension {
@@ -56,15 +56,23 @@ public final class ImmersiveRecipeImports implements FoundryMcExtension {
             return Optional.empty();
         }
         Identifier id = Identifier.of(holder.id().getNamespace(), holder.id().getPath());
-        if (!recipe.secondaryOutputs.isEmpty()) {
-            return Optional.of(RecipeImporter.SourceRecipe.declined(id, "Immersive Engineering crusher recipes with secondary outputs (chances)"));
-        }
         Optional<List<RecipeImporter.Choice>> choices = RecipeImports.choices(recipe.input);
         boolean custom = choices.isEmpty() || recipe.input.getItems().length == 0;
         ItemStack result = recipe.output.get(); // a tag output: the item IE itself would give
+        // the secondary outputs come along as chance outputs (the import's "secondary_outputs": "drop" leaves them out)
+        List<RecipeImporter.ExtraOutput> extras = new java.util.ArrayList<>();
+        for (var secondary : recipe.secondaryOutputs) {
+            ItemStack stack = secondary.stack().get();
+            if (stack.isEmpty() || !stack.getComponentsPatch().isEmpty()) {
+                return Optional.of(RecipeImporter.SourceRecipe.declined(id,
+                        "Immersive Engineering crusher recipes whose secondary output has no plain item"));
+            }
+            extras.add(new RecipeImporter.ExtraOutput(Identifier.parse(BuiltInRegistries.ITEM.getKey(stack.getItem()).toString()),
+                    stack.getCount(), Math.max(0.01, Math.min(100, secondary.chance() * 100.0))));
+        }
         return Optional.of(new RecipeImporter.SourceRecipe(id, custom ? List.of() : List.of(choices.get()), custom,
                 result.isEmpty() ? Optional.empty() : Optional.of(Identifier.parse(BuiltInRegistries.ITEM.getKey(result.getItem()).toString())),
                 result.getCount(), !result.isEmpty() && !result.getComponentsPatch().isEmpty(),
-                OptionalInt.empty(), OptionalDouble.empty()));
+                OptionalInt.empty(), OptionalDouble.empty()).withExtraOutputs(extras));
     }
 }

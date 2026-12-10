@@ -55,8 +55,14 @@ public final class ArsSourceBridge implements FoundryMcExtension {
             return;
         }
         boolean takesSource = false;
+        int serverRadius = setting("integrations.ars_nouveau.source_provider_radius");
+        int radius = -1;
         for (StorageSlotSpec spec : machine.definition().storages()) {
-            takesSource |= spec.resourceType().equals(ArsSourceType.ID) && spec.direction() != StorageSlotSpec.Direction.OUT;
+            if (spec.resourceType().equals(ArsSourceType.ID) && spec.direction() != StorageSlotSpec.Direction.OUT) {
+                takesSource = true;
+                // the storage's own radius, never past the server's; the widest Source input of the machine wins
+                radius = Math.max(radius, spec.sourceRadius().isPresent() ? Math.min(spec.sourceRadius().getAsInt(), serverRadius) : serverRadius);
+            }
         }
         if (!takesSource) {
             return; // no lookups for machines without a Source input
@@ -71,9 +77,12 @@ public final class ArsSourceBridge implements FoundryMcExtension {
             return;
         }
         long taken = 0;
-        for (var provider : SourceUtil.canTakeSource(pos, level, setting("integrations.ars_nouveau.source_provider_radius"))) {
+        for (var provider : SourceUtil.canTakeSource(pos, level, Math.max(1, radius))) {
             if (taken >= want || !provider.isValid()) {
                 continue;
+            }
+            if (radius == 0 && provider.getCurrentPos().distManhattan(pos) != 1) {
+                continue; // radius 0: only a jar or relay touching the machine
             }
             var jar = provider.getSource();
             int before = jar.getSource();

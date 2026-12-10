@@ -238,6 +238,18 @@ public final class StructureFormation {
         return use(level, pos, player, hand, true);
     }
 
+    /**
+     * Whether clicks on this block are taken from it: a block of a formed structure that is neither the controller nor
+     * marked {@code "block_interaction": "kept"}. Decided from the same data on both sides.
+     */
+    public static boolean locksInteraction(Level level, BlockPos pos) {
+        if (level instanceof ServerLevel server) {
+            return dev.affonso.foundryapparatus.mod.multiblock.MultiblockWorlds.existingManager(server)
+                    .map(m -> m.locksInteraction(pos.asLong())).orElse(false);
+        }
+        return dev.affonso.foundryapparatus.mod.multiblock.MultiblockCells.isClientLocked(pos);
+    }
+
     /** Whether {@link #onUse} would take this click, without doing anything. */
     public static boolean claims(Level level, BlockPos pos, Player player, InteractionHand hand) {
         return use(level, pos, player, hand, false);

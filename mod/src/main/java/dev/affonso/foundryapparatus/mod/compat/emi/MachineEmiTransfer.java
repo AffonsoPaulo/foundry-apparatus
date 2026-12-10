@@ -24,7 +24,9 @@ final class MachineEmiTransfer implements EmiRecipeHandler<RuntimeMenu> {
 
     @Override
     public EmiPlayerInventory getInventory(AbstractContainerScreen<RuntimeMenu> screen) {
-        return EmiPlayerInventory.of(Minecraft.getInstance().player);
+        // the constructor reads the player's own inventory; EmiPlayerInventory.of(player) would ask the handler of the
+        // open screen, which is this very method, and recurse until the stack overflows
+        return new EmiPlayerInventory(Minecraft.getInstance().player);
     }
 
     @Override

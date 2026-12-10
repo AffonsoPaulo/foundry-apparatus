@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/orientable",
+  "textures": {
+    "front": "example:block/overclocked_front_on",
+    "side": "example:block/overclocked_side",
+    "top": "example:block/overclocked_top"
+  }
+}

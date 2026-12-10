@@ -189,8 +189,16 @@ public final class ViewerExtras {
             }
             pose.pushPose();
             pose.translate(c.x(), c.y(), c.z());
-            blocks.renderSingleBlock(c.state(), pose, buffers, net.minecraft.client.renderer.LightTexture.FULL_BRIGHT,
-                    net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY);
+            if (c.state().getRenderShape() == net.minecraft.world.level.block.RenderShape.MODEL) {
+                blocks.renderSingleBlock(c.state(), pose, buffers, net.minecraft.client.renderer.LightTexture.FULL_BRIGHT,
+                        net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY);
+            } else {
+                // a block drawn by its block entity (a GeckoLib machine, a chest) shows its plain block model here
+                blocks.getModelRenderer().renderModel(pose.last(),
+                        buffers.getBuffer(net.minecraft.client.renderer.ItemBlockRenderTypes.getRenderType(c.state(), false)), c.state(),
+                        blocks.getBlockModel(c.state()), 1f, 1f, 1f, net.minecraft.client.renderer.LightTexture.FULL_BRIGHT,
+                        net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY);
+            }
             pose.popPose();
         }
         g.flush();

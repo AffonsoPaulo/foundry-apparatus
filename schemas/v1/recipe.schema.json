@@ -434,6 +434,14 @@
           "maximum": 10000,
           "default": 2000,
           "description": "At most this many recipes are made."
+        },
+        "secondary_outputs": {
+          "enum": [
+            "keep",
+            "drop"
+          ],
+          "default": "keep",
+          "description": "What happens to a source recipe's outputs besides its main result (such as an Immersive Engineering crusher's chance byproducts or Create's extra outputs). keep (the default) imports them as extra outputs with their chance; drop imports only the main result. A recipe whose different outputs are more than the machines' item output slots is left out under keep."
         }
       }
     }

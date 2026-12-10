@@ -1,8 +1,8 @@
 {
   "parent": "minecraft:block/orientable",
   "textures": {
-    "front": "minecraft:block/furnace_front_on",
+    "front": "example:block/fluid_mixer_front_on",
     "side": "example:block/fluid_mixer_running",
-    "top": "example:block/fluid_mixer_running"
+    "top": "example:block/casing_top"
   }
 }

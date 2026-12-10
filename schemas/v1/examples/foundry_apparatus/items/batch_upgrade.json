@@ -2,6 +2,9 @@
   "schema_version": 1,
   "id": "example:batch_upgrade",
   "display_name": "Batch Upgrade",
+  "visual": {
+    "texture": "example:item/batch_upgrade"
+  },
   "tooltip": [
     "Runs 2 more batches of a recipe at once",
     "and makes chance outputs 10% likelier."

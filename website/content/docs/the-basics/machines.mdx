@@ -165,7 +165,7 @@ When a machine has states or animated parts, its block gets a `status` property 
 ### Moving parts, particles and sounds
 
 <Callout type="info">
-  Animated parts, particles, sounds and GeckoLib models (`skeletal`) all play. GeckoLib models are drawn only on single-block machines for now; on a multiblock controller the `fallback` is drawn.
+  Animated parts, particles, sounds and GeckoLib models (`skeletal`) all play. GeckoLib models are drawn on single-block machines and on multiblock controllers.
 </Callout>
 
 Four more fields bring a machine to life:
@@ -231,7 +231,7 @@ Four more fields bring a machine to life:
   - the `texture`, like any block texture (`"mypack:block/press"` is `assets/mypack/textures/block/press.png`);
   - which animation loops in each state (`states`) and which plays once on each `play_animation` event (`events`).
 
-  The model turns with the machine's facing the same way GeckoLib's own blocks do. Any GeckoLib 4 for Minecraft 1.21.1 works (4.6 or newer). If a file you named is not in your pack, the validator reports it ([`FA-COMPAT-002`](/docs/errors/fa-compat-002)) and players with GeckoLib see the normal block model instead. Players without GeckoLib see the `fallback`: `static` (the normal block model, the default) or `animated_parts`. GeckoLib is only needed on players' games, never on the server. When the side loading your pack has no GeckoLib, the validator tells you with a warning ([`FA-COMPAT-001`](/docs/errors/fa-compat-001)), so you know the fallback is what you will see there.
+  The model turns with the machine's facing the same way GeckoLib's own blocks do, and stands on the block's floor. Without a [`shape`](#shape-sounds-and-map-colour) of your own, the machine's hitbox follows the model's cubes, so empty space around the model is not part of the block. The block also lets light and the faces next to it through, since the model is not a full cube. Any GeckoLib 4 for Minecraft 1.21.1 works (4.6 or newer). If a file you named is not in your pack, the validator reports it ([`FA-COMPAT-002`](/docs/errors/fa-compat-002)) and players with GeckoLib see the normal block model instead. Players without GeckoLib see the `fallback`: `static` (the normal block model, the default) or `animated_parts`. GeckoLib is only needed on players' games, never on the server. When the side loading your pack has no GeckoLib, the validator tells you with a warning ([`FA-COMPAT-001`](/docs/errors/fa-compat-001)), so you know the fallback is what you will see there.
 
   ```json
   "skeletal": {

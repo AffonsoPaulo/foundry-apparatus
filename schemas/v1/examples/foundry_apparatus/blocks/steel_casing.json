@@ -10,10 +10,10 @@
     "requires_correct_tool": true
   },
   "visual": {
-    "model": "minecraft:block/iron_block",
+    "model": "example:block/steel_casing",
     "states": {
       "formed": {
-        "model": "minecraft:block/copper_block"
+        "model": "example:block/steel_casing_formed"
       }
     }
   }

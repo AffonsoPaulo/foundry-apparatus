@@ -120,7 +120,7 @@ public final class AuthoringCommands {
         if (diagnostics.isEmpty()) {
             return UtilityCommands.send(source, header.append(UtilityCommands.line(tr("report.clean", "No problems found."))), 1);
         }
-        List<MutableComponent> rows = diagnostics.stream().map(AuthoringCommands::row).toList();
+        List<MutableComponent> rows = rows(diagnostics);
         return UtilityCommands.send(source, UtilityCommands.paged(header, rows, page, "/foundry report"), rows.size());
     }
 
@@ -142,18 +142,65 @@ public final class AuthoringCommands {
         long errors = diagnostics.stream().filter(d -> d.severity() == DiagnosticSeverity.ERROR).count();
         long warnings = diagnostics.stream().filter(d -> d.severity() == DiagnosticSeverity.WARNING).count();
         long info = diagnostics.size() - errors - warnings;
-        return Component.literal(" ").append(ChatText.count(errors, tr("unit.errors", "errors")).withStyle(errors > 0 ? ChatFormatting.RED : ChatFormatting.WHITE))
-                .append(ChatText.separator()).append(ChatText.count(warnings, tr("unit.warnings", "warnings"))
+        return Component.literal(" ").append(ChatText.count(errors, errors == 1 ? tr("unit.error", "error") : tr("unit.errors", "errors"))
+                        .withStyle(errors > 0 ? ChatFormatting.RED : ChatFormatting.WHITE))
+                .append(ChatText.separator()).append(ChatText.count(warnings, warnings == 1 ? tr("unit.warning", "warning") : tr("unit.warnings", "warnings"))
                         .withStyle(warnings > 0 ? ChatFormatting.YELLOW : ChatFormatting.WHITE))
                 .append(ChatText.separator()).append(ChatText.count(info, tr("unit.info", "info")));
     }
 
-    private static MutableComponent row(ValidationDiagnostic d) {
+    /** The chat width a diagnostic line keeps to, so lines never wrap into a ragged block (the full text is on hover). */
+    static final int LINE_CHARS = 46;
+
+    /**
+     * One entry per code and file: diagnostics that repeat the same code in the same file (an import leaving out
+     * recipes for several reasons, say) share one entry whose hover lists them all.
+     */
+    static List<MutableComponent> rows(List<ValidationDiagnostic> diagnostics) {
+        java.util.LinkedHashMap<String, List<ValidationDiagnostic>> groups = new java.util.LinkedHashMap<>();
+        for (ValidationDiagnostic d : diagnostics) {
+            groups.computeIfAbsent(d.code() + "\u0000" + d.location().relativePath(), k -> new ArrayList<>()).add(d);
+        }
+        List<MutableComponent> out = new ArrayList<>();
+        groups.values().forEach(group -> out.add(row(group)));
+        return out;
+    }
+
+    /**
+     * Two short lines per entry: the code (click: its page) and the file name, then the start of the message.
+     * Hovering shows everything: where exactly, the whole message and how to fix it.
+     */
+    private static MutableComponent row(List<ValidationDiagnostic> group) {
+        ValidationDiagnostic d = group.get(0);
         ChatFormatting color = switch (d.severity()) {
             case ERROR -> ChatFormatting.RED;
             case WARNING -> ChatFormatting.YELLOW;
             default -> ChatFormatting.AQUA;
         };
+        MutableComponent hover = Component.empty();
+        for (int k = 0; k < group.size(); k++) {
+            ValidationDiagnostic g = group.get(k);
+            if (k > 0) {
+                hover.append("\n\n");
+            }
+            hover.append(Component.literal(where(g)).withStyle(ChatFormatting.GRAY)).append("\n")
+                    .append(Component.literal(g.message()).withStyle(ChatFormatting.WHITE));
+            g.suggestion().ifPresent(s -> hover.append("\n").append(tr("report.fix", "How to fix: %s", s).withStyle(ChatFormatting.GREEN)));
+        }
+        MutableComponent code = Component.literal(d.code()).withStyle(style -> style.withColor(color).withUnderlined(true)
+                .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/foundry docs " + d.code()))
+                .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, tr("report.docs", "Open the page about %s", d.code()))));
+        String file = d.location().relativePath();
+        file = file.substring(file.lastIndexOf('/') + 1);
+        String summary = group.size() == 1 ? d.message() : tr("report.grouped", "%s notices, hover to read them", group.size()).getString();
+        MutableComponent text = Component.literal(shorten(summary, LINE_CHARS)).withStyle(style -> style.withColor(ChatFormatting.WHITE)
+                .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, hover)));
+        MutableComponent name = Component.literal(" " + shorten(file, LINE_CHARS - d.code().length() - 1)).withStyle(style -> style
+                .withColor(ChatFormatting.GRAY).withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, hover)));
+        return Component.literal("\n ").append(code).append(name).append(Component.literal("\n   ")).append(text);
+    }
+
+    private static String where(ValidationDiagnostic d) {
         var at = d.location();
         StringBuilder where = new StringBuilder(at.relativePath());
         if (at.line() > 0) {
@@ -163,13 +210,16 @@ public final class AuthoringCommands {
             where.append(' ').append(at.fieldPath());
         }
         d.origin().ifPresent(o -> where.append(" (").append(o.name().toLowerCase(Locale.ROOT).replace('_', ' ')).append(')'));
-        MutableComponent code = Component.literal(d.code()).withStyle(style -> style.withColor(color).withUnderlined(true)
-                .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/foundry docs " + d.code()))
-                .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, tr("report.docs", "Open the page about %s", d.code()))));
-        MutableComponent message = Component.literal(" " + d.message()).withStyle(ChatFormatting.WHITE);
-        d.suggestion().ifPresent(s -> message.withStyle(style -> style.withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT,
-                tr("report.fix", "How to fix: %s", s)))));
-        return Component.literal("\n  ").append(code).append(Component.literal(" " + where).withStyle(ChatFormatting.GRAY)).append(message);
+        return where.toString();
+    }
+
+    /** The text cut at a word near {@code max} characters, with an ellipsis. */
+    static String shorten(String text, int max) {
+        if (text.length() <= max) {
+            return text;
+        }
+        int cut = text.lastIndexOf(' ', max - 1);
+        return (cut > max / 2 ? text.substring(0, cut) : text.substring(0, max - 1)) + "\u2026";
     }
 
     static int reportWrite(CommandSourceStack source) {

@@ -147,24 +147,56 @@ public final class StructureOverlayCells {
         return new Payload(chunk, cells);
     }
 
-    /** Client: the server's overlays for a chunk (cells outside that chunk are ignored). */
-    public static synchronized void accept(Payload payload) {
+    /** Client: the server's overlays for a chunk (cells outside that chunk are ignored); changed sections are rebuilt. */
+    public static void accept(Payload payload) {
         List<ClientCell> inChunk = payload.cells().stream()
                 .filter(c -> ChunkPos.asLong(BlockPos.getX(c.pos()) >> 4, BlockPos.getZ(c.pos()) >> 4) == payload.chunk()).toList();
-        if (inChunk.isEmpty()) {
-            CLIENT.remove(payload.chunk());
-        } else {
-            CLIENT.put(payload.chunk(), inChunk);
+        List<ClientCell> before;
+        synchronized (StructureOverlayCells.class) {
+            before = inChunk.isEmpty() ? CLIENT.remove(payload.chunk()) : CLIENT.put(payload.chunk(), inChunk);
+            version++;
         }
-        version++;
+        rebuild(before, inChunk);
     }
 
-    /** Client: the chunk unloaded. */
+    /** Client: the chunk unloaded (its mesh goes with it, so nothing is rebuilt). */
     public static synchronized void forgetChunk(long chunk) {
         if (CLIENT.remove(chunk) != null) {
             version++;
         }
     }
+
+    /** Client: the overlay cells inside one 16³ section, for building its mesh. */
+    public static synchronized List<ClientCell> inSection(int sectionX, int sectionY, int sectionZ) {
+        List<ClientCell> chunk = CLIENT.get(ChunkPos.asLong(sectionX, sectionZ));
+        if (chunk == null) {
+            return List.of();
+        }
+        List<ClientCell> out = new ArrayList<>();
+        for (ClientCell c : chunk) {
+            if (BlockPos.getY(c.pos()) >> 4 == sectionY) {
+                out.add(c);
+            }
+        }
+        return out;
+    }
+
+    /** The sections whose overlays changed get their mesh rebuilt, on the client thread. */
+    private static void rebuild(List<ClientCell> before, List<ClientCell> after) {
+        java.util.Set<Long> sections = new java.util.HashSet<>();
+        for (List<ClientCell> list : java.util.Arrays.asList(before, after)) {
+            if (list != null) {
+                list.forEach(c -> sections.add(net.minecraft.core.SectionPos.asLong(BlockPos.of(c.pos()))));
+            }
+        }
+        if (!sections.isEmpty()) {
+            sectionRebuilder.accept(sections);
+        }
+    }
+
+    /** Set by the client: rebuilds the given sections ({@link net.minecraft.core.SectionPos} longs) on the client thread. */
+    public static volatile java.util.function.Consumer<java.util.Set<Long>> sectionRebuilder = sections -> {
+    };
 
     /** Client: left the world or changed dimension. */
     public static synchronized void clear() {

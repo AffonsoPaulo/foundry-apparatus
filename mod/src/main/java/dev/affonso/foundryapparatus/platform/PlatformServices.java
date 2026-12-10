@@ -68,6 +68,14 @@ public interface PlatformServices {
     /** The fluid a container item holds and how much, in mB (a bucket, a tank item); empty when it holds none. */
     java.util.Optional<java.util.Map.Entry<net.minecraft.world.level.material.Fluid, Integer>> fluidIn(net.minecraft.world.item.ItemStack stack);
 
+    /**
+     * Puts up to {@code amount} FE into the item's energy (another mod's battery, tool or armour), or simulates it;
+     * returns how much it took (0 for an item that holds no energy or takes none).
+     */
+    default long chargeItem(net.minecraft.world.item.ItemStack stack, long amount, boolean simulate) {
+        return 0;
+    }
+
     /** A stand-in player acting for a machine's owner (the loader's fake player), for protection checks. */
     net.minecraft.server.level.ServerPlayer actingPlayer(net.minecraft.server.level.ServerLevel level, java.util.UUID owner);
 

@@ -99,7 +99,7 @@ public final class MultiblockWorlds {
 
     /** The formed-structure blocks of one chunk, to every player who has that chunk. */
     private static void sendCells(ServerLevel level, long chunk) {
-        MultiblockCells.Payload payload = new MultiblockCells.Payload(chunk, of(level).formedPositionsIn(chunk));
+        MultiblockCells.Payload payload = new MultiblockCells.Payload(chunk, of(level).formedPositionsIn(chunk), of(level).lockedPositionsIn(chunk));
         StructureOverlayCells.Payload overlays = StructureOverlayCells.payload(of(level), chunk); // FR-049; empty clears
         for (net.minecraft.server.level.ServerPlayer player : level.getChunkSource().chunkMap.getPlayers(new net.minecraft.world.level.ChunkPos(chunk), false)) {
             dev.affonso.foundryapparatus.platform.PlatformServices.get().sendToPlayer(player, payload);
@@ -112,13 +112,19 @@ public final class MultiblockWorlds {
         existing(player.serverLevel()).ifPresent(manager -> {
             long[] cells = manager.formedPositionsIn(chunk.toLong());
             if (cells.length > 0) {
-                dev.affonso.foundryapparatus.platform.PlatformServices.get().sendToPlayer(player, new MultiblockCells.Payload(chunk.toLong(), cells));
+                dev.affonso.foundryapparatus.platform.PlatformServices.get().sendToPlayer(player, new MultiblockCells.Payload(chunk.toLong(), cells,
+                        manager.lockedPositionsIn(chunk.toLong())));
                 StructureOverlayCells.Payload overlays = StructureOverlayCells.payload(manager, chunk.toLong());
                 if (!overlays.cells().isEmpty()) {
                     dev.affonso.foundryapparatus.platform.PlatformServices.get().sendToPlayer(player, overlays);
                 }
             }
         });
+    }
+
+    /** The level's manager, if it has one already (never creates it). */
+    public static Optional<MultiblockManager> existingManager(ServerLevel level) {
+        return existing(level);
     }
 
     private static synchronized Optional<MultiblockManager> existing(ServerLevel level) {

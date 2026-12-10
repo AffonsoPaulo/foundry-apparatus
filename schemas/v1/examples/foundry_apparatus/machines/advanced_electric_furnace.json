@@ -30,8 +30,10 @@
   ],
   "gui": "example:electric_furnace",
   "visual": {
+    "model": "example:block/advanced_electric_furnace",
     "states": {
       "running": {
+        "model": "example:block/advanced_electric_furnace_on",
         "light_level": 15
       }
     }

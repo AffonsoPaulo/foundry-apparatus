@@ -137,6 +137,15 @@ public final class NeoForgePlatformServices implements PlatformServices {
     }
 
     @Override
+    public long chargeItem(net.minecraft.world.item.ItemStack stack, long amount, boolean simulate) {
+        net.neoforged.neoforge.energy.IEnergyStorage energy = stack.getCapability(net.neoforged.neoforge.capabilities.Capabilities.EnergyStorage.ITEM);
+        if (energy == null || !energy.canReceive() || amount <= 0) {
+            return 0;
+        }
+        return Math.max(0, energy.receiveEnergy((int) Math.min(Integer.MAX_VALUE, amount), simulate));
+    }
+
+    @Override
     public java.util.Optional<java.util.Map.Entry<net.minecraft.world.level.material.Fluid, Integer>> fluidIn(net.minecraft.world.item.ItemStack stack) {
         if (stack.isEmpty()) {
             return java.util.Optional.empty();

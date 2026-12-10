@@ -104,6 +104,10 @@ public final class UtilityCommandGameTests {
         helper.assertTrue(out.text().contains("minecraft:iron_ingot × 3"), out.text());
         String expected = JsonSnippetFormatter.item(Identifier.parse("minecraft:iron_ingot"), 3);
         helper.assertTrue(out.copies().contains(expected), "it copies " + expected + ": " + out.copies());
+        for (String button : java.util.List.of("minecraft:iron_ingot", JsonSnippetFormatter.item(Identifier.parse("minecraft:iron_ingot"), 1),
+                "'3x minecraft:iron_ingot'", "<item:minecraft:iron_ingot> * 3")) {
+            helper.assertTrue(out.copies().contains(button), "a button copies " + button + ": " + out.copies());
+        }
         Capture tags = new Capture();
         run(helper, player, 0, tags, "fa hand tags");
         helper.assertTrue(tags.copies().contains(JsonSnippetFormatter.tag(JsonSnippetFormatter.ITEM_TYPE, Identifier.parse("c:ingots/iron"), 3)),

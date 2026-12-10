@@ -64,8 +64,10 @@ public final class BuildHologram {
         final ClientLevel level;
         /** Every visible cell of the current view, resolved once per rotation, mode or layer change. */
         List<Ghost> cells = List.of();
-        /** The cells still missing in the world, recomputed every tick (never per frame). */
+        /** The cells still missing or wrong in the world, recomputed every tick (never per frame): each gets a see-through block. */
         volatile List<Ghost> missing = List.of();
+        /** The wrong ones among them, outlined. */
+        volatile List<Outline> outlines = List.of();
 
         Shown(long anchor, String machine, HologramGuide guide, ClientLevel level) {
             this.anchor = anchor;
@@ -104,11 +106,13 @@ public final class BuildHologram {
         if (payload.isClear() || mc.level == null) {
             if (now != null && now.anchor == payload.anchor()) {
                 shown = null;
+                MismatchHighlights.clear();
             }
             return;
         }
         if (now != null && now.anchor == payload.anchor() && now.level == mc.level) {
-            shown = null; // asked again for the guide already shown: hide it
+            shown = null; // asked again for the guide already shown: hide it, outlines too
+            MismatchHighlights.clear();
             return;
         }
         try {
@@ -116,7 +120,18 @@ public final class BuildHologram {
             shown = new Shown(payload.anchor(), payload.machine(), guide, mc.level);
             if (mc.player != null) {
                 mc.player.displayClientMessage(Component.translatableWithFallback("message.foundry_apparatus.hologram.shown",
-                        "Build guide shown: sneak-use the controller again to hide it"), true);
+                        "Build guide shown: use the controller again to hide it"), true);
+                // in chat, a button that builds it from your inventory, with or without a key bound
+                String key = BUILD.isUnbound() ? "" : " (" + BUILD.getTranslatedKeyMessage().getString() + ")";
+                mc.player.displayClientMessage(Component.literal("[Foundry Apparatus] ").withStyle(net.minecraft.ChatFormatting.GOLD)
+                        .append(Component.translatableWithFallback("message.foundry_apparatus.hologram.build_button", "[Build it for me]")
+                                .withStyle(style -> style.withColor(net.minecraft.ChatFormatting.AQUA).withUnderlined(true)
+                                        .withClickEvent(new net.minecraft.network.chat.ClickEvent(
+                                                net.minecraft.network.chat.ClickEvent.Action.RUN_COMMAND, "/foundryguide build"))
+                                        .withHoverEvent(new net.minecraft.network.chat.HoverEvent(net.minecraft.network.chat.HoverEvent.Action.SHOW_TEXT,
+                                                Component.translatableWithFallback("message.foundry_apparatus.hologram.build_hover",
+                                                        "Places the missing blocks from your inventory")))))
+                        .append(Component.literal(key).withStyle(net.minecraft.ChatFormatting.GRAY)), false);
             }
         } catch (RuntimeException bad) {
             shown = null; // a pattern the client cannot rebuild: show nothing
@@ -127,11 +142,99 @@ public final class BuildHologram {
         return shown != null;
     }
 
+    /** One outlined block of the guide: a wrong block (red), the right block turned wrong (yellow), or owned elsewhere (purple). */
+    public record Outline(BlockPos pos, dev.affonso.foundryapparatus.core.multiblock.MismatchKind kind) {
+    }
+
+    /** The guide's outlines right now (empty when no guide is shown), recomputed every tick with the missing blocks. */
+    public static List<Outline> outlines() {
+        Shown now = shown;
+        return now == null || Minecraft.getInstance().level != now.level ? List.of() : now.outlines;
+    }
+
+    /** Asks the server to build the shown structure from the player's inventory ("Build it for me"). */
+    public static void requestBuild() {
+        Shown now = shown;
+        if (now != null) {
+            dev.affonso.foundryapparatus.mod.multiblock.AutoBuildPayloads.Request.send(
+                    new dev.affonso.foundryapparatus.mod.multiblock.AutoBuildPayloads.Request(now.anchor, now.guide.variantIndex()));
+        }
+    }
+
+    /**
+     * The ghosts built into the chunk meshes right now (so Sodium and Iris draw them with the terrain, shaders on or off),
+     * by position; the sections they touch are rebuilt whenever this changes.
+     */
+    private static List<Ghost> meshed = List.of();
+
+    /** Rebuilds the meshes when the missing blocks changed (or the guide went away). */
+    private static void publish(List<Ghost> now) {
+        if (now.equals(meshed)) {
+            return;
+        }
+        java.util.Set<Long> sections = new java.util.HashSet<>();
+        for (List<Ghost> list : List.of(meshed, now)) {
+            for (Ghost g : list) {
+                sections.add(net.minecraft.core.SectionPos.asLong(g.pos()));
+            }
+        }
+        meshed = now;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.levelRenderer != null && mc.level != null) {
+            sections.forEach(s -> mc.levelRenderer.setSectionDirty(net.minecraft.core.SectionPos.x(s), net.minecraft.core.SectionPos.y(s),
+                    net.minecraft.core.SectionPos.z(s)));
+        }
+    }
+
+    /**
+     * Main thread, when a section is queued for rebuilding: the ghosts inside it, drawn see-through and shrunk a little,
+     * full bright, into the translucent layer; the drawing itself runs on the rebuild thread. Null when there are none.
+     */
+    public static StructureOverlayRenderer.AdditionalRenderer forSection(BlockPos origin) {
+        List<Ghost> inside = new java.util.ArrayList<>();
+        for (Ghost g : meshed) {
+            if (g.pos().getX() >> 4 == origin.getX() >> 4 && g.pos().getY() >> 4 == origin.getY() >> 4 && g.pos().getZ() >> 4 == origin.getZ() >> 4) {
+                inside.add(g);
+            }
+        }
+        if (inside.isEmpty()) {
+            return null;
+        }
+        Minecraft mc = Minecraft.getInstance();
+        float alpha = (float) ClientVisualSettings.get().hologramOpacity();
+        List<java.util.Map.Entry<BlockPos, net.minecraft.client.resources.model.BakedModel>> models = new java.util.ArrayList<>();
+        List<BlockState> states = new java.util.ArrayList<>();
+        for (Ghost g : inside) {
+            models.add(java.util.Map.entry(g.pos(), mc.getBlockRenderer().getBlockModel(g.state())));
+            states.add(g.state());
+        }
+        return (region, pose, layer) -> {
+            VertexConsumer out = layer.apply(net.minecraft.client.renderer.RenderType.translucent());
+            net.minecraft.util.RandomSource random = net.minecraft.util.RandomSource.create(42L);
+            List<net.minecraft.core.Direction> sides = new java.util.ArrayList<>(List.of(net.minecraft.core.Direction.values()));
+            sides.add(null);
+            for (int i = 0; i < models.size(); i++) {
+                BlockPos at = models.get(i).getKey();
+                pose.pushPose();
+                pose.translate((at.getX() & 15) + 0.1, (at.getY() & 15) + 0.1, (at.getZ() & 15) + 0.1);
+                pose.scale(0.8f, 0.8f, 0.8f);
+                for (net.minecraft.core.Direction side : sides) {
+                    random.setSeed(42L);
+                    for (var quad : models.get(i).getValue().getQuads(states.get(i), side, random)) {
+                        out.putBulkData(pose.last(), quad, 1f, 1f, 1f, alpha, 0xF000F0, OverlayTexture.NO_OVERLAY, false);
+                    }
+                }
+                pose.popPose();
+            }
+        };
+    }
+
     /** Every client tick: hide when out of reach or in another level, then apply the keys. */
     public static void tick() {
         Shown now = shown;
         Minecraft mc = Minecraft.getInstance();
         if (now == null) {
+            publish(List.of());
             KEYS.forEach(k -> {
                 while (k.consumeClick()) {
                     // nothing to drive
@@ -177,33 +280,35 @@ public final class BuildHologram {
                     new dev.affonso.foundryapparatus.mod.multiblock.AutoBuildPayloads.Request(now.anchor, guide.variantIndex()));
         }
         List<Ghost> missing = new java.util.ArrayList<>();
+        List<Outline> outlines = new java.util.ArrayList<>();
         for (Ghost g : now.cells) {
-            if (!satisfied(g.entry(), mc.level.getBlockState(g.pos()))) {
+            BlockState world = mc.level.getBlockState(g.pos());
+            if (world.isAir()) {
+                missing.add(g); // nothing there: the see-through block says it all
+            } else if (!satisfied(g.entry(), world)) {
                 missing.add(g);
+                outlines.add(new Outline(g.pos(), dev.affonso.foundryapparatus.core.multiblock.MismatchKind.WRONG_BLOCK));
+            } else if (!sameProperties(g, world)) {
+                missing.add(g); // the right block, turned wrong: the see-through block shows it the right way
+                outlines.add(new Outline(g.pos(), dev.affonso.foundryapparatus.core.multiblock.MismatchKind.WRONG_STATE));
+            } else if (dev.affonso.foundryapparatus.mod.multiblock.MultiblockCells.isClientCell(g.pos())) {
+                outlines.add(new Outline(g.pos(), dev.affonso.foundryapparatus.core.multiblock.MismatchKind.OWNED_BY_OTHER_MULTIBLOCK));
             }
         }
         now.missing = List.copyOf(missing);
+        now.outlines = List.copyOf(outlines);
+        publish(now.missing);
     }
 
-    /** Draws the missing blocks, see-through, camera-relative. */
-    public static void render(PoseStack pose, MultiBufferSource.BufferSource buffers, Vec3 camera) {
-        Shown now = shown;
-        Minecraft mc = Minecraft.getInstance();
-        if (now == null || mc.level != now.level || now.missing.isEmpty()) {
-            return;
+    /** Whether the world block has every property value the pattern asks for (turned with the structure). */
+    static boolean sameProperties(Ghost g, BlockState world) {
+        for (String name : g.entry().properties().keySet()) {
+            var expected = g.state().getBlock().getStateDefinition().getProperty(name);
+            if (expected != null && world.hasProperty(expected) && !world.getValue(expected).equals(g.state().getValue(expected))) {
+                return false;
+            }
         }
-        float alpha = (float) ClientVisualSettings.get().hologramOpacity();
-        VertexConsumer translucent = new AlphaConsumer(buffers.getBuffer(Sheets.translucentCullBlockSheet()), alpha);
-        MultiBufferSource ghost = type -> translucent;
-        for (Ghost g : now.missing) {
-            BlockPos at = g.pos();
-            pose.pushPose();
-            pose.translate(at.getX() - camera.x + 0.1, at.getY() - camera.y + 0.1, at.getZ() - camera.z + 0.1);
-            pose.scale(0.8f, 0.8f, 0.8f);
-            mc.getBlockRenderer().renderSingleBlock(g.state(), pose, ghost, 0xF000F0, OverlayTexture.NO_OVERLAY);
-            pose.popPose();
-        }
-        buffers.endBatch(Sheets.translucentCullBlockSheet());
+        return true;
     }
 
     /** The block (or a block of the tag) is already there: nothing to draw. Properties are not compared here. */

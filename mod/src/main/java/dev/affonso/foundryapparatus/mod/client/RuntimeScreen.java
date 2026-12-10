@@ -155,7 +155,7 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
     private List<MenuLayout.Widget> widgets() {
         if (placedWidgets == null) {
             List<MenuLayout.Widget> moved = new ArrayList<>();
-            for (MenuLayout.Widget w : widgets()) {
+            for (MenuLayout.Widget w : menu.layout().widgets()) { // the layout's own positions, never this method itself
                 int[] o = w.layer() >= 0 ? panels.offset(w.layer()) : new int[] {0, 0};
                 moved.add(o[0] == 0 && o[1] == 0 ? w : new MenuLayout.Widget(w.kind(), w.x() + o[0], w.y() + o[1], w.width(), w.height(),
                         w.storage(), w.direction(), w.slot(), w.limit(), w.layer(), w.target(), w.icon(), w.tooltip(), w.style()));
@@ -462,6 +462,14 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
 
     private boolean click(MenuLayout.Widget w, double x, double y, int button) {
         switch (w.kind()) {
+            case PROGRESS_BAR -> {
+                // like most tech mods: the progress bar opens the machine's recipes in JEI or EMI
+                if (button != 0 || w.target() != 1 || !dev.affonso.foundryapparatus.mod.client.integration.RecipeViewers.show(menu.machineId())) {
+                    return false;
+                }
+                sound();
+                return true;
+            }
             case REDSTONE_BUTTON -> {
                 if (menu.status().redstone().isEmpty()) {
                     return false;
@@ -552,7 +560,8 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
 
     // ---------------------------------------------------------------------------------------------- automatic transfer
 
-    private static final int AUTO_HEIGHT = 11;
+    /** The Eject and Pull buttons: small square icon buttons under the faces. */
+    private static final int AUTO_HEIGHT = 12;
 
     /** The kinds of storage that eject and pull by themselves (experience and redstone do not). */
     private static boolean movable(String kind) {
@@ -573,16 +582,16 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
 
     /** Whether the panel shows the buttons at all (the author may hide them) and they fit. */
     private boolean autoShown(MenuLayout.Widget w) {
-        return w.slot() != 2 && w.height() >= 54 + AUTO_HEIGHT + 1; // the validator asks for the same 66 px
+        return w.slot() != 2 && w.height() >= 54 + AUTO_HEIGHT; // the validator asks for the same 66 px
     }
 
     /** Top of the face grid's area, relative to the screen. */
     private int grid(MenuLayout.Widget w) {
-        return w.y() + (autoShown(w) && w.slot() == 1 ? AUTO_HEIGHT + 1 : 0);
+        return w.y() + (autoShown(w) && w.slot() == 1 ? AUTO_HEIGHT : 0);
     }
 
     private int gridHeight(MenuLayout.Widget w) {
-        return w.height() - (autoShown(w) ? AUTO_HEIGHT + 1 : 0);
+        return w.height() - (autoShown(w) ? AUTO_HEIGHT : 0);
     }
 
     /** The eject (0) and pull (1) buttons that apply to the selected group, with their spots, left to right. */
@@ -600,11 +609,16 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
         if (kinds.isEmpty()) {
             return List.of();
         }
-        int y = w.slot() == 1 ? w.y() : w.y() + w.height() - AUTO_HEIGHT;
-        int width = (w.width() - (kinds.size() - 1) * 2) / kinds.size();
+        // small square buttons, centred under (or above) the faces, a few pixels from them when there is room
+        int gap = 4;
+        int faceArea = gridHeight(w);
+        int gridTop = grid(w) + Math.max(0, (faceArea - 54) / 2);
+        int y = w.slot() == 1 ? w.y() : Math.min(gridTop + 54 + 3, w.y() + w.height() - AUTO_HEIGHT);
+        int total = kinds.size() * AUTO_HEIGHT + (kinds.size() - 1) * gap;
+        int x0 = w.x() + (w.width() - total) / 2;
         List<int[]> spots = new ArrayList<>();
         for (int i = 0; i < kinds.size(); i++) {
-            spots.add(new int[] {kinds.get(i), w.x() + i * (width + 2), y, width});
+            spots.add(new int[] {kinds.get(i), x0 + i * (AUTO_HEIGHT + gap), y, AUTO_HEIGHT});
         }
         return spots;
     }
@@ -627,9 +641,12 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
             int x = leftPos + s[1];
             int y = topPos + s[2];
             graphics.blitSprite(sprite(on ? "button_selected" : hovered ? "button_hovered" : "button", ""), x, y, s[3], AUTO_HEIGHT);
-            Component label = Component.translatable(pull ? "gui.foundry_apparatus.side.pull" : "gui.foundry_apparatus.side.eject");
-            String text = font.plainSubstrByWidth(label.getString(), s[3] - 2);
-            graphics.drawString(font, text, x + (s[3] - font.width(text)) / 2, y + 2, on ? colors.title() : 0xFF808080, false);
+            // an icon (pull: an arrow into the tray; eject: an arrow out), lit while on; the tooltip names it
+            if (on) {
+                graphics.setColor(0.55f, 1f, 0.6f, 1f);
+            }
+            graphics.blitSprite(sprite(pull ? "icon_pull" : "icon_eject", ""), x + (s[3] - 8) / 2, y + (AUTO_HEIGHT - 8) / 2, 8, 8);
+            graphics.setColor(1f, 1f, 1f, 1f);
         }
     }
 
@@ -747,6 +764,11 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
         net.minecraft.world.level.block.state.BlockState state = mc.level.getBlockState(at);
         if (state.isAir()) {
             return null;
+        }
+        if (content.equals("neighbor")) {
+            // the neighbour as it looks in the inventory; a block with no item (water, fire) shows nothing, only the arrow
+            net.minecraft.world.item.ItemStack item = new net.minecraft.world.item.ItemStack(state.getBlock().asItem());
+            return item.isEmpty() ? null : new SidePanel.FacePicture(null, 0xFFFFFF, item);
         }
         var shaper = mc.getBlockRenderer().getBlockModelShaper();
         net.minecraft.client.renderer.texture.TextureAtlasSprite sprite = shaper.getParticleIcon(state);
@@ -1247,7 +1269,7 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
         for (MenuLayout.Widget w : widgetsAt(mouseX, mouseY)) {
             List<Component> lines = switch (w.kind()) {
                 case RESOURCE_GAUGE -> gaugeTooltip(w.storage());
-                case PROGRESS_BAR -> progressTooltip();
+                case PROGRESS_BAR -> progressTooltip(w);
                 case VARIABLE_BAR -> menu.variable(w.storage()).<List<Component>>map(v -> List.of(Component.literal(variableName(v.name())),
                         Component.literal(variableText("{value} / {max} {unit}", v)).withStyle(ChatFormatting.GRAY))).orElse(List.of());
                 case STATUS_INDICATOR -> statusTooltip();
@@ -1395,12 +1417,15 @@ public final class RuntimeScreen extends AbstractContainerScreen<RuntimeMenu> {
         };
     }
 
-    private List<Component> progressTooltip() {
+    private List<Component> progressTooltip(MenuLayout.Widget w) {
         MenuState.Progress p = menu.progress();
-        if (p.duration() <= 0) {
-            return List.of(Component.translatable("gui.foundry_apparatus.progress.idle"));
+        List<Component> lines = new ArrayList<>();
+        lines.add(p.duration() <= 0 ? Component.translatable("gui.foundry_apparatus.progress.idle")
+                : Component.translatable("gui.foundry_apparatus.progress", (int) (100L * p.elapsed() / p.duration())));
+        if (w.target() == 1 && dev.affonso.foundryapparatus.mod.client.integration.RecipeViewers.available()) {
+            lines.add(Component.translatable("gui.foundry_apparatus.progress.recipes").withStyle(ChatFormatting.GRAY));
         }
-        return List.of(Component.translatable("gui.foundry_apparatus.progress", (int) (100L * p.elapsed() / p.duration())));
+        return lines;
     }
 
     private List<Component> statusTooltip() {

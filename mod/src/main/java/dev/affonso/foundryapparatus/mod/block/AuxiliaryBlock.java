@@ -78,6 +78,20 @@ public final class AuxiliaryBlock extends Block {
         }
     }
 
+    /**
+     * A hatch that goes away tells pipes at once: its capabilities are dropped and its neighbours updated, so a pipe
+     * never stays joined to the empty spot.
+     */
+    @Override
+    protected void onRemove(net.minecraft.world.level.block.state.BlockState state, net.minecraft.world.level.Level level,
+            net.minecraft.core.BlockPos pos, net.minecraft.world.level.block.state.BlockState newState, boolean moving) {
+        super.onRemove(state, level, pos, newState, moving);
+        if (!state.is(newState.getBlock()) && hatch().isPresent() && level instanceof net.minecraft.server.level.ServerLevel server) {
+            dev.affonso.foundryapparatus.platform.PlatformServices.get().invalidateCapabilities(server, pos);
+            server.updateNeighborsAt(pos, newState.getBlock());
+        }
+    }
+
     @Override
     protected void tick(net.minecraft.world.level.block.state.BlockState state, net.minecraft.server.level.ServerLevel level,
             net.minecraft.core.BlockPos pos, net.minecraft.util.RandomSource random) {

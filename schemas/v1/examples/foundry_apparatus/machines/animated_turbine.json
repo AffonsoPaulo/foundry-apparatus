@@ -72,18 +72,19 @@
     ]
   },
   "visual": {
+    "texture": "example:block/turbine_casing",
     "states": {
       "running": {
         "light_level": 6
       },
       "errored": {
-        "texture": "minecraft:block/red_concrete"
+        "texture": "example:block/turbine_casing_errored"
       }
     },
     "animated_parts": [
       {
         "id": "rotor",
-        "model": "minecraft:block/lightning_rod",
+        "model": "example:block/turbine_rotor",
         "pivot": [
           8,
           8,
@@ -116,7 +117,7 @@
       },
       {
         "id": "piston",
-        "model": "minecraft:block/piston_head",
+        "model": "example:block/turbine_piston",
         "pivot": [
           8,
           0,

@@ -22,9 +22,18 @@ import java.util.Set;
  * @param autoEject whether the machine starts pushing this storage's contents out of its output faces into neighbours
  * @param autoPull whether the machine starts pulling into this storage from neighbours on its input faces
  * @param autoInterval ticks between retries while an automatic transfer is waiting (a full neighbour, an empty source)
+ * @param activeWhile a boolean variable of the machine: automatic eject and pull (and an item machine's charging) run only
+ *     while it is true; empty: always
  */
 public record AutomationSpec(boolean exposed, boolean manual, OptionalLong maxInputPerTick, OptionalLong maxOutputPerTick,
-        Map<RelativeFace, SideMode> defaultSides, Set<SideMode> sideModes, boolean autoEject, boolean autoPull, int autoInterval) {
+        Map<RelativeFace, SideMode> defaultSides, Set<SideMode> sideModes, boolean autoEject, boolean autoPull, int autoInterval,
+        java.util.Optional<String> activeWhile) {
+
+    public AutomationSpec(boolean exposed, boolean manual, OptionalLong maxInputPerTick, OptionalLong maxOutputPerTick,
+            Map<RelativeFace, SideMode> defaultSides, Set<SideMode> sideModes, boolean autoEject, boolean autoPull, int autoInterval) {
+        this(exposed, manual, maxInputPerTick, maxOutputPerTick, defaultSides, sideModes, autoEject, autoPull, autoInterval,
+                java.util.Optional.empty());
+    }
 
     /** Retry interval when none is declared: once a second. */
     public static final int DEFAULT_AUTO_INTERVAL = 20;

@@ -16,6 +16,7 @@
     "key": {
       "C": {
         "block": "minecraft:copper_block",
+        "block_interaction": "kept",
         "overlay": {
           "texture": "minecraft:block/glowstone",
           "faces": ["front", "up"]

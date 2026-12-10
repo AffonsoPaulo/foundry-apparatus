@@ -53,6 +53,17 @@ public final class ItemMachines {
         return Optional.of(machine);
     }
 
+    /**
+     * The machine already decoded for {@code stack}'s state, now bound to {@code stack} (another mod's slot holds a
+     * different stack object than the one the machine last wrote to: writing to the old one would lose every change).
+     * Never creates one.
+     */
+    public static Optional<ItemMachine> peekAndBind(ItemStack stack, long gameTime) {
+        Optional<ItemMachine> machine = peek(stack);
+        machine.ifPresent(m -> m.touch(m.level(), stack, gameTime));
+        return machine;
+    }
+
     /** The machine already decoded for {@code stack}'s state, if any (never creates one). */
     public static Optional<ItemMachine> peek(ItemStack stack) {
         CustomData state = stack.get(ApparatusContentsHandler.STATE);

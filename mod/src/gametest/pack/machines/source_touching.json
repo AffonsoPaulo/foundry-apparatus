@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "id": "fatest:source_touching",
+  "load_conditions": [
+    {
+      "type": "mod_loaded",
+      "mod": "ars_nouveau"
+    }
+  ],
+  "display_name": "Source Touching Test Machine",
+  "carrier": {
+    "type": "single_block"
+  },
+  "storages": [
+    {
+      "id": "source",
+      "resource_type": "foundry_apparatus:source",
+      "capacity": 5000,
+      "direction": "in",
+      "source": {
+        "radius": 0
+      }
+    }
+  ]
+}

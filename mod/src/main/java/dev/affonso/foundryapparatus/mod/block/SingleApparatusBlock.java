@@ -81,7 +81,7 @@ public class SingleApparatusBlock extends BaseEntityBlock implements MachineBloc
         this.placementFacing = definition.carrier() instanceof SingleBlockCarrier single ? single.placementFacing()
                 : definition.carrier() instanceof dev.affonso.foundryapparatus.core.model.CarrierDefinition.MultiblockCarrier m
                         ? m.placementFacing() : dev.affonso.foundryapparatus.core.model.CarrierDefinition.PlacementFacing.PLAYER;
-        this.shapes = BlockShapes.of(placedProperties(definition));
+        this.shapes = skeletalShapes(definition).or(() -> BlockShapes.of(placedProperties(definition)));
         this.hasGui = definition.guiRef().isPresent() || definition.inlineGui().isPresent();
         this.showsStatus = definition.visual().showsStatus();
         this.clientEffects = definition.visual().effects().clientSide();
@@ -114,6 +114,36 @@ public class SingleApparatusBlock extends BaseEntityBlock implements MachineBloc
     }
 
     /** The physical properties of the placed block: a single block's own, or a multiblock controller's. */
+    /**
+     * A machine drawn by a GeckoLib model and without its own {@code shape} takes its outline from the model's cubes,
+     * so the hitbox covers what is drawn and nothing else. The model is read from the pack folder; an unreadable one
+     * keeps the full cube.
+     */
+    static Optional<BlockShapes> skeletalShapes(ApparatusDefinition definition) {
+        BlockPhysicalProperties placed = placedProperties(definition);
+        if (definition.visual().skeletal().isEmpty() || !placed.shape().isEmpty()) {
+            return Optional.empty();
+        }
+        java.nio.file.Path root = dev.affonso.foundryapparatus.mod.registry.RuntimeSnapshotHolder.packRoot();
+        if (root == null) {
+            return Optional.empty();
+        }
+        Identifier model = definition.visual().skeletal().get().model();
+        java.nio.file.Path file = root.resolve("assets").resolve(model.namespace()).resolve(model.path()).normalize();
+        if (!file.startsWith(root.normalize()) || !java.nio.file.Files.isRegularFile(file)) {
+            return Optional.empty();
+        }
+        try {
+            if (java.nio.file.Files.size(file) > 4L * 1024 * 1024) {
+                return Optional.empty();
+            }
+            return dev.affonso.foundryapparatus.core.model.GeoBounds.boxes(java.nio.file.Files.readString(file))
+                    .flatMap(boxes -> BlockShapes.of(boxes, placed.collision()));
+        } catch (java.io.IOException | RuntimeException e) {
+            return Optional.empty();
+        }
+    }
+
     public static BlockPhysicalProperties placedProperties(ApparatusDefinition definition) {
         if (definition.carrier() instanceof SingleBlockCarrier single) {
             return single.properties();
@@ -252,7 +282,9 @@ public class SingleApparatusBlock extends BaseEntityBlock implements MachineBloc
         if (physical.requiresCorrectTool()) {
             properties = properties.requiresCorrectToolForDrops();
         }
-        if (!physical.occludes()) {
+        if (!physical.occludes() || visual.skeletal().isPresent()) {
+            // a GeckoLib model draws nothing as a block: hiding the neighbours' faces would open a see-through hole,
+            // and an opaque block has no light inside, which would draw the model black
             // a partial or see-through block must not hide its neighbours' faces, nor suffocate or block the view
             properties = properties.noOcclusion().isSuffocating((state, level, pos) -> false).isViewBlocking((state, level, pos) -> false);
         }
@@ -365,6 +397,11 @@ public class SingleApparatusBlock extends BaseEntityBlock implements MachineBloc
             dev.affonso.foundryapparatus.platform.PlatformServices.get().setDynamicLight(server, pos, 0); // the light leaves with the block
         }
         super.onRemove(state, level, pos, newState, movedByPiston);
+        if (!state.is(newState.getBlock()) && level instanceof net.minecraft.server.level.ServerLevel server) {
+            // pipes and cables drop the machine's handlers at once and never stay joined to the empty spot
+            dev.affonso.foundryapparatus.platform.PlatformServices.get().invalidateCapabilities(server, pos);
+            server.updateNeighborsAt(pos, newState.getBlock());
+        }
     }
 
     /** Opens the machine's GUI; a machine without a {@code gui} does nothing on use. */

@@ -100,7 +100,10 @@ public final class ApparatusItem extends Item {
             }
             return;
         }
-        ItemMachines.resolve(server, stack, machineId).ifPresent(machine -> machine.tick(player.blockPosition()));
+        ItemMachines.resolve(server, stack, machineId).ifPresent(machine -> {
+            machine.tick(player.blockPosition());
+            ItemCharging.chargeHolder(machine, player, stack, server.getGameTime());
+        });
     }
 
     // ------------------------------------------------------------------------------------------ use
@@ -122,6 +125,12 @@ public final class ApparatusItem extends Item {
             }
             return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());
         }
+        if (carrier.toggle().isPresent() && carrier.toggle().get().trigger().equals(sneaking ? "sneak_use" : "use")) {
+            if (level instanceof ServerLevel server && !player.isSpectator()) {
+                toggle(server, player, stack, carrier.toggle().get());
+            }
+            return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());
+        }
         if (level instanceof ServerLevel server && !player.isSpectator()) {
             // item_used rules: once per use start (holding the button does not fire it again)
             ItemMachines.resolve(server, stack, machineId).flatMap(ItemMachine::instance)
@@ -133,6 +142,50 @@ public final class ApparatusItem extends Item {
             return InteractionResultHolder.consume(stack);
         }
         return InteractionResultHolder.pass(stack);
+    }
+
+    /** Flips the toggle's boolean variable, saves it in the stack and, if asked, says the new state in the action bar. */
+    private void toggle(ServerLevel server, Player player, ItemStack stack, dev.affonso.foundryapparatus.core.model.CarrierDefinition.ItemToggle toggle) {
+        ItemMachines.resolve(server, stack, machineId).ifPresent(machine -> machine.instance().ifPresent(instance -> {
+            boolean on = !instance.variables().value(toggle.variable()).map(Boolean.TRUE::equals).orElse(false);
+            if (!instance.setVariable(toggle.variable(), on)) {
+                return;
+            }
+            machine.commit();
+            if (toggle.message()) {
+                player.displayClientMessage(Component.translatable(on ? "foundry_apparatus.item.toggle.on" : "foundry_apparatus.item.toggle.off",
+                        stack.getHoverName(), Component.literal(humanize(toggle.variable()))), true);
+            }
+        }));
+    }
+
+    /** {@code charging_items} -> {@code Charging items}. */
+    static String humanize(String name) {
+        String spaced = name.replace('_', ' ').trim();
+        return spaced.isEmpty() ? spaced : Character.toUpperCase(spaced.charAt(0)) + spaced.substring(1);
+    }
+
+    /** The toggle's variable as saved in the stack, or its default when the stack has never saved it. */
+    private boolean toggledOn(ItemStack stack, dev.affonso.foundryapparatus.core.model.CarrierDefinition.ItemToggle toggle) {
+        CustomData state = stack.get(ApparatusContentsHandler.STATE);
+        if (state != null) {
+            CompoundTag variables = state.getUnsafe().getCompound("variables");
+            if (variables.contains(toggle.variable())) {
+                return variables.getBoolean(toggle.variable());
+            }
+        }
+        return definition().flatMap(d -> d.variable(toggle.variable()))
+                .map(v -> v instanceof dev.affonso.foundryapparatus.core.model.VariableDefinition.BooleanVariable b && b.defaultValue())
+                .orElse(false);
+    }
+
+    /** Shines like an enchanted item while the toggle is on, if the pack asks for it. */
+    @Override
+    public boolean isFoil(ItemStack stack) {
+        if (carrier.toggle().isPresent() && carrier.toggle().get().glint()) {
+            return toggledOn(stack, carrier.toggle().get()) || super.isFoil(stack);
+        }
+        return super.isFoil(stack);
     }
 
     /** Whether the machine declares a screen (both sides read the startup definition). */
@@ -201,6 +254,9 @@ public final class ApparatusItem extends Item {
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> lines, TooltipFlag flag) {
         CustomData state = stack.get(ApparatusContentsHandler.STATE);
+        carrier.toggle().ifPresent(toggle -> lines.add(Component.translatable(
+                toggledOn(stack, toggle) ? "foundry_apparatus.item.toggle.tooltip_on" : "foundry_apparatus.item.toggle.tooltip_off",
+                Component.literal(humanize(toggle.variable()))).withStyle(net.minecraft.ChatFormatting.GRAY)));
         if (state != null) {
             ApparatusBlockItem.contents(state.copyTag(), lines);
         }

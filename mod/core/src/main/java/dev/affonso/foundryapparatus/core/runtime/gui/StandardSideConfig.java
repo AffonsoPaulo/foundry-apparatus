@@ -32,7 +32,7 @@ public final class StandardSideConfig {
     /** The tabs overlap the main panel's outline and shadow, so they read as attached to it. */
     static final int OVERLAP = 3;
     static final int PANEL_WIDTH = 80;
-    static final int PANEL_HEIGHT = 90;
+    static final int PANEL_HEIGHT = 96;
     private static final Identifier SIDE_CONFIG_PANEL = Identifier.of("foundry_apparatus", "side_config_panel");
     private static final Identifier SIDE_CONFIG_BUTTON = Identifier.of("foundry_apparatus", "side_config_button");
     private static final Identifier REDSTONE_BUTTON = Identifier.of("foundry_apparatus", "redstone_button");

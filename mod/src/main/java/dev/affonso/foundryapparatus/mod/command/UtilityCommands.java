@@ -136,6 +136,24 @@ public final class UtilityCommands {
         return ChatText.header(text, ChatFormatting.WHITE);
     }
 
+    /**
+     * A line of copy buttons under a held item or fluid: its id, the JSON entry, the JSON entry for one item (or one
+     * bucket), and the KubeJS and CraftTweaker forms.
+     */
+    static MutableComponent copyButtons(String id, String json, String jsonOne, String kubeJs, String craftTweaker) {
+        String[][] buttons = {{"copy.id", "ID", id}, {"copy.json", "JSON", json}, {"copy.json_one", "JSON \u00d71", jsonOne},
+                {"copy.kubejs", "KubeJS", kubeJs}, {"copy.crafttweaker", "CraftTweaker", craftTweaker}};
+        MutableComponent out = Component.literal("\n  ");
+        for (int i = 0; i < buttons.length; i++) {
+            if (i > 0) {
+                out.append(Component.literal(" "));
+            }
+            out.append(ChatText.action(tr(buttons[i][0], buttons[i][1]), ClickEvent.Action.COPY_TO_CLIPBOARD, buttons[i][2],
+                    tr("copy.hover", "Click to copy:\n%s", buttons[i][2]).withStyle(ChatFormatting.GRAY)));
+        }
+        return out;
+    }
+
     /** One copyable line: {@code label value}. */
     private static MutableComponent row(String value, String snippet) {
         return Component.literal("\n  ").append(copyable(ChatText.value(value), snippet));
@@ -153,9 +171,15 @@ public final class UtilityCommands {
         MutableComponent out = header.copy();
         rows.subList((current - 1) * PAGE, Math.min(rows.size(), current * PAGE)).forEach(out::append);
         if (pages > 1) {
-            out.append(Component.literal("\n  ").append(tr("page", "Page %s of %s", current, pages).withStyle(ChatFormatting.GRAY)));
+            // its own line: [◀ previous]  Page 1 of 2  [next ▶]
+            out.append(Component.literal("\n "));
+            if (current > 1) {
+                out.append(ChatText.action(tr("page.previous", "\u25c0 previous"), ClickEvent.Action.RUN_COMMAND, command + " " + (current - 1),
+                        tr("page.previous.hover", "Show the previous page"))).append(Component.literal("  "));
+            }
+            out.append(tr("page", "Page %s of %s", current, pages).withStyle(ChatFormatting.GRAY));
             if (current < pages) {
-                out.append(Component.literal(" ")).append(ChatText.action(tr("page.next", "next"), ClickEvent.Action.RUN_COMMAND,
+                out.append(Component.literal("  ")).append(ChatText.action(tr("page.next", "next \u25b6"), ClickEvent.Action.RUN_COMMAND,
                         command + " " + (current + 1), tr("page.next.hover", "Show the next page")));
             }
         }
@@ -183,8 +207,11 @@ public final class UtilityCommands {
             return nothing(source, "hand.empty", "Your hands are empty.");
         }
         Identifier item = id(BuiltInRegistries.ITEM.getKey(stack.getItem()));
-        String snippet = JsonSnippetFormatter.item(item, stack.getCount());
-        return send(source, title(tr("hand.title", "Held item")).append(row(item + " × " + stack.getCount(), snippet)), 1);
+        int count = stack.getCount();
+        String snippet = JsonSnippetFormatter.item(item, count);
+        return send(source, title(tr("hand.title", "Held item")).append(row(item + " × " + count, snippet))
+                .append(copyButtons(item.toString(), snippet, JsonSnippetFormatter.item(item, 1), JsonSnippetFormatter.kubeJsItem(item, count),
+                        JsonSnippetFormatter.craftTweakerItem(item, count))), 1);
     }
 
     static int handTags(CommandSourceStack source) throws CommandSyntaxException {
@@ -267,8 +294,11 @@ public final class UtilityCommands {
             return nothing(source, "fluid.none", "The held item holds no fluid.");
         }
         Identifier id = id(BuiltInRegistries.FLUID.getKey(fluid.get().getKey()));
-        String snippet = JsonSnippetFormatter.fluid(id, fluid.get().getValue());
-        return send(source, title(tr("fluid.title", "Held fluid")).append(row(id + " · " + fluid.get().getValue() + " mB", snippet)), 1);
+        long amount = fluid.get().getValue();
+        String snippet = JsonSnippetFormatter.fluid(id, amount);
+        return send(source, title(tr("fluid.title", "Held fluid")).append(row(id + " · " + amount + " mB", snippet))
+                .append(copyButtons(id.toString(), snippet, JsonSnippetFormatter.fluid(id, 1000), JsonSnippetFormatter.kubeJsFluid(id, amount),
+                        JsonSnippetFormatter.craftTweakerFluid(id, amount))), 1);
     }
 
     static int where(CommandSourceStack source) throws CommandSyntaxException {
@@ -537,7 +567,9 @@ public final class UtilityCommands {
                     "Look at the controller of a multiblock, or at any block of a formed structure.");
         }
         var report = manager.report(pos.get().asLong(), host.definitionId(), dev.affonso.foundryapparatus.core.multiblock.MismatchReport.MAX_SHOWN);
-        dev.affonso.foundryapparatus.mod.multiblock.MultiblockDiagnostics.afterCheck(player, level, pos.get().asLong(), host.definitionId(), report);
+        if (!report.shown().isEmpty()) { // the same build guide as a click on the controller (it outlines the wrong blocks)
+            dev.affonso.foundryapparatus.mod.multiblock.MultiblockHolograms.toggle(player, level, pos.get().asLong(), host.definitionId());
+        }
         List<dev.affonso.foundryapparatus.core.multiblock.FormationFailure> problems = report.shown();
         MutableComponent header = title(tr("structure.title", "Structure of %s", host.definitionId().toString()));
         if (problems.isEmpty()) {

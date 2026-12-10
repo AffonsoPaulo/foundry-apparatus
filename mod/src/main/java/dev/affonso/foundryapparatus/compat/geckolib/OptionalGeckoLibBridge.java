@@ -76,7 +76,7 @@ public final class OptionalGeckoLibBridge implements SkeletalModels.Bridge {
         local.last().pose().set(pose.last().pose());
         local.last().normal().set(pose.last().normal());
         // Turned about the block's bottom centre like GeckoLib's own block renderer; the object renderer then adds its
-        // (0.5, 0.51, 0.5) offset, so the 0.01 lift is taken back here.
+        // (0.5, 0.51, 0.5) offset, which is taken back whole here so the model stands on the block's floor.
         local.translate(0.5, 0, 0.5);
         switch (facing) {
             case SOUTH -> local.mulPose(Axis.YP.rotationDegrees(180));
@@ -86,7 +86,7 @@ public final class OptionalGeckoLibBridge implements SkeletalModels.Bridge {
             case DOWN -> local.mulPose(Axis.XN.rotationDegrees(90));
             default -> { }
         }
-        local.translate(-0.5, -0.01, -0.5);
+        local.translate(-0.5, -0.51, -0.5);
         renderer.render(local, animatable, buffers, null, null, light, partialTick);
         return true;
     }

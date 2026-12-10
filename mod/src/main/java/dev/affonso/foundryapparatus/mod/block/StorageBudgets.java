@@ -34,6 +34,14 @@ public final class StorageBudgets {
         return new Budget(level, storage, automation.maxInputPerTick(), automation.maxOutputPerTick());
     }
 
+    /** A budget from explicit limits (an item machine's energy has a default rate when its pack sets none). */
+    public static TransferLimit of(Level level, ResourceStorage storage, OptionalLong maxIn, OptionalLong maxOut) {
+        if (level == null || (maxIn.isEmpty() && maxOut.isEmpty())) {
+            return TransferLimit.NONE;
+        }
+        return new Budget(level, storage, maxIn, maxOut);
+    }
+
     /** {@code {game time, moved in, moved out}} for this tick. */
     private static synchronized long[] counter(Level level, ResourceStorage storage) {
         long now = level.getGameTime();

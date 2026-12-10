@@ -42,11 +42,10 @@ public final class DiagnosticNotifications {
 
     /** The first diagnostics (errors first) and a clickable {@code /foundry report}. */
     static void appendFirst(MutableComponent out, List<ValidationDiagnostic> diagnostics) {
-        diagnostics.stream().sorted((a, b) -> Boolean.compare(b.severity() == DiagnosticSeverity.ERROR, a.severity() == DiagnosticSeverity.ERROR))
-                .limit(SHOWN).forEach(d -> out.append(Component.literal("\n  " + d.code() + " ").withStyle(
-                        d.severity() == DiagnosticSeverity.ERROR ? ChatFormatting.RED : ChatFormatting.YELLOW))
-                        .append(Component.literal(d.location().relativePath() + ": " + d.message()).withStyle(ChatFormatting.GRAY)));
-        out.append(Component.literal("\n  ")).append(ChatText.action(tr("login.report", "show all"), ClickEvent.Action.RUN_COMMAND,
+        List<ValidationDiagnostic> ordered = diagnostics.stream()
+                .sorted((a, b) -> Boolean.compare(b.severity() == DiagnosticSeverity.ERROR, a.severity() == DiagnosticSeverity.ERROR)).toList();
+        AuthoringCommands.rows(ordered).stream().limit(SHOWN).forEach(out::append);
+        out.append(Component.literal("\n ")).append(ChatText.action(tr("login.report", "show all"), ClickEvent.Action.RUN_COMMAND,
                 "/foundry report", tr("login.report.hover", "List every diagnostic with where it is and how to fix it")));
     }
 }

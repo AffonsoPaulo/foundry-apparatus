@@ -148,11 +148,21 @@ public sealed interface RecipeDefinition permits RecipeDefinition.MachineRecipe,
      * @param exclude the same forms, removed after {@code include}
      * @param priority of the generated recipes; below hand-written ones (0) by default
      * @param limit at most this many recipes are generated
+     * @param keepSecondaryOutputs whether a source recipe's extra and chance outputs come along ({@code "keep"}, the
+     *     default) or are dropped so only its main result is imported ({@code "drop"})
      */
     record RecipeImport(DefinitionHeader header, boolean enabled, Identifier source, List<Identifier> machines,
             java.util.OptionalInt durationTicks, OptionalDouble durationMultiplier, List<ResourceEntry> extraInputs,
-            List<String> extraInputsJson, boolean experience, List<String> include, List<String> exclude, int priority, int limit)
+            List<String> extraInputsJson, boolean experience, List<String> include, List<String> exclude, int priority, int limit,
+            boolean keepSecondaryOutputs)
             implements RecipeDefinition {
+
+        public RecipeImport(DefinitionHeader header, boolean enabled, Identifier source, List<Identifier> machines,
+                java.util.OptionalInt durationTicks, OptionalDouble durationMultiplier, List<ResourceEntry> extraInputs,
+                List<String> extraInputsJson, boolean experience, List<String> include, List<String> exclude, int priority, int limit) {
+            this(header, enabled, source, machines, durationTicks, durationMultiplier, extraInputs, extraInputsJson, experience, include,
+                    exclude, priority, limit, true);
+        }
 
         public static final int DEFAULT_PRIORITY = -1000;
         public static final int MAX_LIMIT = 10_000;

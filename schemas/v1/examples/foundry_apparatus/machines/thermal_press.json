@@ -38,6 +38,7 @@
     ]
   },
   "visual": {
+    "model": "example:block/thermal_press",
     "states": {
       "running": { "light_level": 10 }
     }

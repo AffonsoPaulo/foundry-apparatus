@@ -63,9 +63,7 @@ public final class MultiblockControllerBlock extends SingleApparatusBlock {
             if (result.success()) {
                 wear(tool.get(), stack, server, hand);
             }
-            tell(server, result);
-            dev.affonso.foundryapparatus.mod.multiblock.MultiblockDiagnostics.afterAttempt(server, server.serverLevel(), pos.asLong(),
-                    host.definitionId(), result);
+            tell(server, result); // what is wrong: the action bar now, the build guide on a click with empty hands
         }
         return ItemInteractionResult.sidedSuccess(level.isClientSide());
     }
@@ -73,18 +71,15 @@ public final class MultiblockControllerBlock extends SingleApparatusBlock {
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (level.getBlockEntity(pos) instanceof MultiblockHostBlockEntity host && !host.isFormed()) {
-            if (player.isSecondaryUseActive()) { // sneaking with empty hands: show or hide the build hologram
-                if (player instanceof ServerPlayer server) {
-                    dev.affonso.foundryapparatus.mod.multiblock.MultiblockHolograms.toggle(server, server.serverLevel(), pos.asLong(),
-                            host.definitionId());
-                }
-                return InteractionResult.sidedSuccess(level.isClientSide());
-            }
+            // one build guide: a click (sneaking or not) tries to form; if it can't, the guide opens or closes, showing the
+            // missing blocks see-through and outlining the wrong ones
             if (player instanceof ServerPlayer server) {
                 FormationResult attempt = host.tryForm(Optional.of(server.getUUID()), false);
                 tell(server, attempt);
-                dev.affonso.foundryapparatus.mod.multiblock.MultiblockDiagnostics.afterAttempt(server, server.serverLevel(), pos.asLong(),
-                        host.definitionId(), attempt);
+                if (!attempt.success()) { // the guide shows what is missing and outlines what is wrong, all by itself
+                    dev.affonso.foundryapparatus.mod.multiblock.MultiblockHolograms.toggle(server, server.serverLevel(), pos.asLong(),
+                            host.definitionId());
+                }
             }
             return InteractionResult.sidedSuccess(level.isClientSide());
         }

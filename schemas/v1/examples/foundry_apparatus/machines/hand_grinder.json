@@ -24,11 +24,11 @@
   ],
   "gui": "example:hand_grinder",
   "visual": {
-    "model": "minecraft:block/grindstone",
+    "model": "example:block/hand_grinder",
     "animated_parts": [
       {
         "id": "wheel",
-        "model": "minecraft:block/end_rod",
+        "model": "example:block/grinder_spindle",
         "pivot": [
           8,
           8,

@@ -169,6 +169,29 @@ public final class ArsNouveauGameTests {
      * Spec 004 T012: jars feed on the configured cadence exactly, each transfer on a tick where (game time + position) is a
      * multiple of {@code source_transfer_interval_ticks}, so machines spread their lookups over the interval.
      */
+    /**
+     * A Source storage with {@code "source": {"radius": 0}} takes only from a jar touching the machine: a jar one block
+     * away diagonally (inside the server's radius) gives nothing, a jar next to it feeds it.
+     */
+    @GameTest(template = "empty_3x3x3", timeoutTicks = 200)
+    public static void aStorageRadiusOfZeroTakesOnlyFromTouchingJars(GameTestHelper helper) {
+        if (skip(helper)) {
+            return;
+        }
+        helper.setBlock(POS, BuiltInRegistries.BLOCK.get(ResourceLocation.parse("fatest:source_touching")));
+        ExtensionResourceStorage source = source(((SingleApparatusBlockEntity) helper.getBlockEntity(POS)).instance().orElseThrow());
+        ArsProbe.placeJar(helper, POS.east().north(), 3000);
+        int wait = Math.max(1, ArsSourceBridge.setting("integrations.ars_nouveau.source_transfer_interval_ticks")) * 2 + 2;
+        helper.runAfterDelay(wait, () -> {
+            helper.assertTrue(source.amount() == 0, "a jar that does not touch the machine gives nothing: " + source.amount());
+            ArsProbe.placeJar(helper, POS.west(), 3000);
+            helper.runAfterDelay(wait, () -> {
+                helper.assertTrue(source.amount() > 0, "the jar next to it feeds it: " + source.amount());
+                helper.succeed();
+            });
+        });
+    }
+
     @GameTest(template = "empty_3x3x3", timeoutTicks = 200)
     public static void jarsFeedOnTheConfiguredCadence(GameTestHelper helper) {
         if (skip(helper)) {
