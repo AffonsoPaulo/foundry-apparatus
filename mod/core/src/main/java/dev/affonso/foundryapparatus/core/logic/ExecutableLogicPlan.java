@@ -42,9 +42,15 @@ public record ExecutableLogicPlan(Identifier machineId, Map<Identifier, List<Com
      * @param cooldownTicks the declared {@code cooldown_ticks}, or -1 for the server's minimum
      */
     public record CompiledTrigger(String stepId, CompiledEntry trigger, int delayTicks, double chance, int cooldownTicks, List<PlanNode> body,
-            String sourceId) {
+            String sourceId, dev.affonso.foundryapparatus.core.model.InteractionViewer viewer) {
         public CompiledTrigger {
             body = List.copyOf(body);
+        }
+
+        /** Without a {@code viewer} block. */
+        public CompiledTrigger(String stepId, CompiledEntry trigger, int delayTicks, double chance, int cooldownTicks, List<PlanNode> body,
+                String sourceId) {
+            this(stepId, trigger, delayTicks, chance, cooldownTicks, body, sourceId, dev.affonso.foundryapparatus.core.model.InteractionViewer.DEFAULT);
         }
 
         /** {@code sourceId}: the rule or trigger node id the author wrote (what the trace shows). */

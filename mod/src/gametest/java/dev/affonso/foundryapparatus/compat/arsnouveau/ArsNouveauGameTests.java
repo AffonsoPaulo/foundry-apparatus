@@ -241,4 +241,17 @@ public final class ArsNouveauGameTests {
             helper.succeed();
         });
     }
+
+    /** Spec 004 T048: Source fills gauges with the texture Ars fills its blocks with. */
+    @GameTest(template = "empty_3x3x3")
+    public static void sourceLooksLikeSource(GameTestHelper helper) {
+        if (skip(helper)) {
+            return;
+        }
+        var presentation = dev.affonso.foundryapparatus.platform.neoforge.event.NeoForgeLifecycleHooks.bindings().presentation(ArsSourceType.ID)
+                .orElseThrow(() -> new IllegalStateException("no presentation bound for foundry_apparatus:source"));
+        var texture = presentation.texture(java.util.Optional.empty());
+        helper.assertTrue(texture.isPresent() && texture.get().namespace().equals("ars_nouveau"), "Ars's texture: " + texture);
+        helper.succeed();
+    }
 }

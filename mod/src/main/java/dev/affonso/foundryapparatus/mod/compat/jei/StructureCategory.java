@@ -17,7 +17,6 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import org.jetbrains.annotations.Nullable;
 
 /** Every multiblock's structure: size, layers one at a time, and the blocks it takes (spec 004 T015). */
@@ -30,7 +29,7 @@ final class StructureCategory implements IRecipeCategory<MultiblockStructureView
     private final int height;
 
     StructureCategory(IGuiHelper gui, List<MultiblockStructureView> views) {
-        this.icon = gui.createDrawableItemStack(new ItemStack(Items.STRUCTURE_BLOCK));
+        this.icon = gui.drawableBuilder(ViewerExtras.icon("structures"), 0, 0, 16, 16).setTextureSize(16, 16).build();
         this.height = views.stream().mapToInt(ViewerExtras::structureHeight).max().orElse(40);
     }
 
@@ -62,7 +61,10 @@ final class StructureCategory implements IRecipeCategory<MultiblockStructureView
     @Override
     public void setRecipe(IRecipeLayoutBuilder builder, MultiblockStructureView view, IFocusGroup focuses) {
         // the machine it forms, so "uses"/"recipes" of the machine item find its structure
-        builder.addSlot(RecipeIngredientRole.OUTPUT, ViewerExtras.WIDTH - 17, 1).addItemStack(ViewerExtras.machineStack(view.machineId()));
+        ItemStack machine = ViewerExtras.machineStack(view.machineId());
+        if (!machine.isEmpty()) { // a controllerless structure has no item: drawStructure draws the machine icon there
+            builder.addSlot(RecipeIngredientRole.OUTPUT, ViewerExtras.WIDTH - 17, 1).addItemStack(machine);
+        }
         for (int i = 0; i < view.materials().size(); i++) {
             MaterialCountView m = view.materials().get(i);
             int[] at = ViewerExtras.materialSlot(view, i);
@@ -87,7 +89,37 @@ final class StructureCategory implements IRecipeCategory<MultiblockStructureView
 
     @Override
     public void draw(MultiblockStructureView view, IRecipeSlotsView slots, GuiGraphics graphics, double mouseX, double mouseY) {
-        ViewerExtras.drawStructure(graphics, view);
+        ViewerExtras.drawStructure(graphics, view, mouseX, mouseY);
+    }
+
+    @Override
+    public void createRecipeExtras(mezz.jei.api.gui.widgets.IRecipeExtrasBuilder builder, MultiblockStructureView view, IFocusGroup focuses) {
+        if (!ViewerExtras.threeD(view)) {
+            return;
+        }
+        int top = ViewerExtras.PREVIEW_TOP;
+        builder.addGuiEventListener(new mezz.jei.api.gui.inputs.IJeiGuiEventListener() {
+            @Override
+            public net.minecraft.client.gui.navigation.ScreenRectangle getArea() {
+                return new net.minecraft.client.gui.navigation.ScreenRectangle(0, top, ViewerExtras.WIDTH, 110);
+            }
+
+            @Override
+            public boolean mouseClicked(double mouseX, double mouseY, int button) {
+                return dev.affonso.foundryapparatus.mod.client.integration.StructurePreview.click(view, top, mouseX, mouseY + top, button);
+            }
+
+            @Override
+            public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+                return dev.affonso.foundryapparatus.mod.client.integration.StructurePreview.scroll(view, top, mouseX, mouseY + top, scrollY);
+            }
+        });
+    }
+
+    @Override
+    public void getTooltip(mezz.jei.api.gui.builder.ITooltipBuilder tooltip, MultiblockStructureView view, IRecipeSlotsView slots,
+            double mouseX, double mouseY) {
+        tooltip.addAll(dev.affonso.foundryapparatus.mod.client.integration.StructurePreview.tooltip(view, ViewerExtras.PREVIEW_TOP, mouseX, mouseY));
     }
 
     @Override

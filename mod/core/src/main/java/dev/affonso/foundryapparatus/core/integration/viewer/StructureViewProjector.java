@@ -33,7 +33,8 @@ public final class StructureViewProjector {
      * @param materials every symbol used, in the order the pattern first uses it, with how many cells take it
      */
     public record MultiblockStructureView(Identifier machineId, String titleKey, boolean controller, int sizeX, int sizeY, int sizeZ,
-            List<LayerSliceView> layers, List<MaterialCountView> materials, Optional<AssemblyToolDisplay> assemblyTool) {
+            List<LayerSliceView> layers, List<MaterialCountView> materials, Optional<AssemblyToolDisplay> assemblyTool,
+            dev.affonso.foundryapparatus.core.model.PreviewSettings preview) {
         public MultiblockStructureView {
             layers = List.copyOf(layers);
             materials = List.copyOf(materials);
@@ -110,6 +111,6 @@ public final class StructureViewProjector {
         Optional<AssemblyToolDisplay> tool = multiblock.assemblyTool()
                 .map(t -> new AssemblyToolDisplay(t.item(), t.tag(), t.consumeDurability(), t.damageAmount()));
         return Optional.of(new MultiblockStructureView(machine.id(), machine.displayName(), multiblock.mode() == FormationMode.CONTROLLER,
-                pattern.sizeX(), pattern.sizeY(), pattern.sizeZ(), layers, materials, tool));
+                pattern.sizeX(), pattern.sizeY(), pattern.sizeZ(), layers, materials, tool, multiblock.preview()));
     }
 }

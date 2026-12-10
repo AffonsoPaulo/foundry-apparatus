@@ -673,6 +673,13 @@ public final class FoundryPackLoader {
         String base = JsonPointer.child(owner.fieldPath(), "style");
         sprites.forEach((field, id) -> id.ifPresent(sprite -> index.resolve("gui_sprite", sprite,
                 owner.withFieldPath(JsonPointer.child(base, field)), out, fallbacks)));
+        // gauge fills: block textures and GUI sprites, for the storage and per substance
+        style.fillTexture().ifPresent(t -> index.resolve("texture", t, owner.withFieldPath(JsonPointer.child(base, "fill_texture")), out, fallbacks));
+        style.substanceFills().forEach((substance, look) -> {
+            String at = JsonPointer.child(JsonPointer.child(base, "substance_fills"), substance.toString());
+            look.texture().ifPresent(t -> index.resolve("texture", t, owner.withFieldPath(JsonPointer.child(at, "texture")), out, fallbacks));
+            look.sprite().ifPresent(t -> index.resolve("gui_sprite", t, owner.withFieldPath(JsonPointer.child(at, "sprite")), out, fallbacks));
+        });
     }
 
     private static PrecomputedIndices buildIndices(StartupModels models, SortedMap<Identifier, RecipeDefinition> recipes) {

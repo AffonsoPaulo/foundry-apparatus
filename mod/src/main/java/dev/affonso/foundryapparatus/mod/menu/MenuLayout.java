@@ -88,9 +88,17 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
      * panel/none.
      */
     public record Style(String highlight, String sprite, String hoverSprite, String selectedSprite, String fillSprite, String variant,
-            String frame, int marks, String depth) {
+            String frame, int marks, String depth, dev.affonso.foundryapparatus.core.model.SubstanceFill storageFill,
+            java.util.Map<Identifier, dev.affonso.foundryapparatus.core.model.SubstanceFill> substanceFills) {
         /** {@code marks} -1: the default (quarter marks). */
-        public static final Style NONE = new Style("", "", "", "", "", "", "", -1, "");
+        public static final Style NONE = new Style("", "", "", "", "", "", "", -1, "", dev.affonso.foundryapparatus.core.model.SubstanceFill.NONE,
+                java.util.Map.of());
+
+        public Style(String highlight, String sprite, String hoverSprite, String selectedSprite, String fillSprite, String variant,
+                String frame, int marks, String depth) {
+            this(highlight, sprite, hoverSprite, selectedSprite, fillSprite, variant, frame, marks, depth,
+                    dev.affonso.foundryapparatus.core.model.SubstanceFill.NONE, java.util.Map.of());
+        }
     }
 
     /** Where the title is drawn: {@code align} is left, center, right or hidden; {@code x}/{@code y} override when set. */
@@ -493,7 +501,24 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
         java.util.function.Function<Optional<Identifier>, String> id = o -> o.map(i -> truncate(i.toString(), MAX_STRING)).orElse("");
         return new Style(ws.highlight().map(Enum::name).orElse(""), id.apply(ws.sprite()), id.apply(ws.hoverSprite()),
                 id.apply(ws.selectedSprite()), id.apply(ws.fillSprite()), ws.variant().map(Enum::name).orElse(""),
-                ws.frame().map(Enum::name).orElse(""), ws.marks().orElse(-1), ws.depth().map(Enum::name).orElse(""));
+                ws.frame().map(Enum::name).orElse(""), ws.marks().orElse(-1), ws.depth().map(Enum::name).orElse(""), ws.storageFill(),
+                ws.substanceFills());
+    }
+
+    private static void writeFill(FriendlyByteBuf buf, dev.affonso.foundryapparatus.core.model.SubstanceFill fill) {
+        buf.writeUtf(truncate(fill.texture().map(Identifier::toString).orElse(""), MAX_STRING), MAX_STRING);
+        buf.writeUtf(truncate(fill.sprite().map(Identifier::toString).orElse(""), MAX_STRING), MAX_STRING);
+        buf.writeBoolean(fill.color().isPresent());
+        if (fill.color().isPresent()) {
+            buf.writeInt(fill.color().getAsInt());
+        }
+    }
+
+    private static dev.affonso.foundryapparatus.core.model.SubstanceFill readFill(FriendlyByteBuf buf) {
+        Optional<Identifier> texture = Identifier.tryParse(buf.readUtf(MAX_STRING));
+        Optional<Identifier> sprite = Identifier.tryParse(buf.readUtf(MAX_STRING));
+        java.util.OptionalInt color = buf.readBoolean() ? java.util.OptionalInt.of(buf.readInt()) : java.util.OptionalInt.empty();
+        return new dev.affonso.foundryapparatus.core.model.SubstanceFill(texture, sprite, color);
     }
 
     private static ResourceLocation location(Identifier id) {
@@ -593,6 +618,12 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
             }
             buf.writeVarInt(st.marks() + 1);
             buf.writeUtf(st.depth(), MAX_STRING);
+            writeFill(buf, st.storageFill());
+            buf.writeVarInt(st.substanceFills().size());
+            st.substanceFills().forEach((substance, fill) -> {
+                buf.writeUtf(truncate(substance.toString(), MAX_STRING), MAX_STRING);
+                writeFill(buf, fill);
+            });
         }
         buf.writeVarInt(layout.colors.size());
         new java.util.TreeMap<>(layout.colors).forEach((k, v) -> {
@@ -692,8 +723,19 @@ public record MenuLayout(int width, int height, Optional<ResourceLocation> backg
             String frame = buf.readUtf(MAX_STRING);
             int marks = buf.readVarInt() - 1;
             String depth = buf.readUtf(MAX_STRING);
+            var storageFill = readFill(buf);
+            int fillCount = buf.readVarInt();
+            if (fillCount < 0 || fillCount > GuiLayoutDefinition.WidgetStyle.MAX_SUBSTANCE_FILLS) {
+                throw new IllegalArgumentException("Too many substance fills in a Foundry Apparatus menu style: " + fillCount);
+            }
+            java.util.Map<Identifier, dev.affonso.foundryapparatus.core.model.SubstanceFill> fills = new java.util.TreeMap<>();
+            for (int f = 0; f < fillCount; f++) {
+                String substance = buf.readUtf(MAX_STRING);
+                var look = readFill(buf);
+                Identifier.tryParse(substance).ifPresent(id -> fills.put(id, look));
+            }
             styles.add(new Style(highlight, sprite, hover, selected, fill, variant, frame,
-                    marks >= 0 && marks <= GuiLayoutDefinition.WidgetStyle.MAX_MARKS ? marks : -1, depth));
+                    marks >= 0 && marks <= GuiLayoutDefinition.WidgetStyle.MAX_MARKS ? marks : -1, depth, storageFill, fills));
         }
         List<Panel> checked = new ArrayList<>(panelCount);
         for (Panel p : panels) {

@@ -110,4 +110,75 @@ class StructureAndInteractionViewTest {
         }).filter(k -> k != null && !lang.contains("\"" + k + "\"")).collect(Collectors.toList());
         assertTrue(missing.isEmpty(), "logic ids without an en_us name: " + missing);
     }
+
+    private static WorldInteractionDescriptor offering() {
+        return interactions().stream().filter(d -> d.sourceId().equals("copper_offering")).findFirst().orElseThrow();
+    }
+
+    @Test
+    void thePlayerSeesTheResultNotTheInnerWorkings() {
+        WorldInteractionDescriptor d = offering();
+        var actions = PlayerFacingInteractions.visibleActions(d);
+        assertEquals(List.of("foundry_apparatus:transform_block"), actions.stream().map(a -> a.type().toString()).toList(),
+                "the variable, the particles and the else branch stay off the page");
+        assertEquals(40, actions.get(0).delayTicks(), "the delay before the block changes");
+        assertEquals(50.0, d.chance());
+        assertEquals(List.of("foundry_apparatus:weather"), PlayerFacingInteractions.visibleConditions(d).stream().map(c -> c.type().toString()).toList());
+        assertEquals("thunder", ((dev.affonso.foundryapparatus.core.json.JsonValue.JsonString) PlayerFacingInteractions.visibleConditions(d).get(0)
+                .params().get("is").orElseThrow()).value());
+        assertEquals(java.util.Optional.of("Storm offering"), d.viewer().title());
+        assertTrue(PlayerFacingInteractions.shown(d));
+    }
+
+    private static WorldInteractionDescriptor variableOnly(dev.affonso.foundryapparatus.core.model.InteractionViewer viewer) {
+        var params = (dev.affonso.foundryapparatus.core.json.JsonValue.JsonObject) dev.affonso.foundryapparatus.core.json.JsoncParser
+                .parse("t.json", "{}", 8).value().orElseThrow();
+        return new WorldInteractionDescriptor(Identifier.parse("mypack:m"), "r", Identifier.parse("foundry_apparatus:player_interact"), params,
+                List.of(), List.of(new WorldInteractionExporter.ActionSummary(Identifier.parse("foundry_apparatus:add_variable"), params)), false, 100,
+                viewer);
+    }
+
+    @Test
+    void aRuleThatOnlyChangesAVariableIsLeftOutUnlessTheViewerBlockAsks() {
+        var none = dev.affonso.foundryapparatus.core.model.InteractionViewer.DEFAULT;
+        assertFalse(PlayerFacingInteractions.shown(variableOnly(none)));
+        var steps = new dev.affonso.foundryapparatus.core.model.InteractionViewer(false, java.util.Optional.empty(), List.of(),
+                List.of(Identifier.parse("foundry_apparatus:add_variable")), List.of());
+        assertTrue(PlayerFacingInteractions.shown(variableOnly(steps)));
+        assertEquals(1, PlayerFacingInteractions.visibleActions(variableOnly(steps)).size());
+        assertFalse(PlayerFacingInteractions.shown(offeringHidden()), "hidden wins");
+    }
+
+    private static WorldInteractionDescriptor offeringHidden() {
+        WorldInteractionDescriptor d = offering();
+        return new WorldInteractionDescriptor(d.machine(), d.sourceId(), d.trigger(), d.triggerParams(), d.conditionDetails(), d.actions(),
+                d.truncated(), d.chance(), new dev.affonso.foundryapparatus.core.model.InteractionViewer(true, java.util.Optional.empty(), List.of(),
+                        List.of(), List.of()));
+    }
+
+    @Test
+    void theSyncCarriesTheViewerBlockChanceDelayAndConditionParameters() {
+        WorldInteractionDescriptor d = offering();
+        WorldInteractionDescriptor back = ViewerSyncCodec.decode(ViewerSyncCodec.encode(List.of(), List.of(d))).interactions().get(0);
+        assertEquals(d.viewer(), back.viewer());
+        assertEquals(d.chance(), back.chance());
+        assertEquals(d.actions().stream().map(a -> a.delayTicks() + "/" + a.otherwise()).toList(),
+                back.actions().stream().map(a -> a.delayTicks() + "/" + a.otherwise()).toList());
+        assertEquals(PlayerFacingInteractions.visibleConditions(d).size(), PlayerFacingInteractions.visibleConditions(back).size());
+        WorldInteractionDescriptor hidden = ViewerSyncCodec.decode(ViewerSyncCodec.encode(List.of(), List.of(offeringHidden()))).interactions().get(0);
+        assertTrue(hidden.viewer().hidden());
+    }
+
+    @Test
+    void thePackChoosesHowThePreviewStartsAndTheSyncKeepsIt() {
+        MultiblockStructureView altar = StructureViewProjector.project(EXAMPLES.startupModels().machines().get(Identifier.parse("example:ritual_altar")))
+                .orElseThrow();
+        assertEquals(new dev.affonso.foundryapparatus.core.model.PreviewSettings(30, 35, 12, false), altar.preview());
+        MultiblockStructureView furnace = StructureViewProjector.project(EXAMPLES.startupModels().machines().get(Identifier.parse("example:blast_furnace")))
+                .orElseThrow();
+        assertEquals(dev.affonso.foundryapparatus.core.model.PreviewSettings.DEFAULT, furnace.preview(), "unset: the default turn");
+        List<MultiblockStructureView> back = ViewerSyncCodec.decode(ViewerSyncCodec.encode(List.of(altar, furnace), List.of())).structures();
+        assertEquals(altar.preview(), back.get(0).preview());
+        assertEquals(furnace.preview(), back.get(1).preview());
+    }
 }

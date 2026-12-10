@@ -64,6 +64,15 @@ public final class FoundryJeiPlugin implements IModPlugin {
                 }
                 return false;
             });
+            dev.affonso.foundryapparatus.mod.client.integration.RecipeViewers.registerStackShower(stack -> {
+                var jei = runtime;
+                if (jei == null) {
+                    return false;
+                }
+                jei.getRecipesGui().show(jei.getJeiHelpers().getFocusFactory().createFocus(mezz.jei.api.recipe.RecipeIngredientRole.OUTPUT,
+                        mezz.jei.api.constants.VanillaTypes.ITEM_STACK, stack));
+                return true;
+            });
         }
     }
 
@@ -89,6 +98,7 @@ public final class FoundryJeiPlugin implements IModPlugin {
 
     @Override
     public void registerCategories(IRecipeCategoryRegistration registration) {
+        JeiSubstances.use(registration.getJeiHelpers().getIngredientManager());
         List<Registered> out = new ArrayList<>();
         for (MachineCategoryView view : projection().categories()) {
             RecipeType<MachineRecipeView> type = new RecipeType<>(MachineRecipeCategory.uid(view), MachineRecipeView.class);
@@ -98,7 +108,7 @@ public final class FoundryJeiPlugin implements IModPlugin {
         registered = List.copyOf(out);
         var extras = dev.affonso.foundryapparatus.mod.integration.ViewerSyncPayload.current();
         structures = extras.structures();
-        interactions = extras.interactions();
+        interactions = dev.affonso.foundryapparatus.core.integration.viewer.PlayerFacingInteractions.shown(extras.interactions());
         if (!structures.isEmpty()) {
             registration.addRecipeCategories(new StructureCategory(registration.getJeiHelpers().getGuiHelper(), structures));
         }

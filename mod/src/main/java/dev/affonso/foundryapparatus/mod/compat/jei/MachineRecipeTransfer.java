@@ -77,7 +77,7 @@ final class MachineRecipeTransfer implements IRecipeTransferHandler<RuntimeMenu,
     private static List<IRecipeSlotView> missing(MachineRecipeView recipe, IRecipeSlotsView slots, Player player) {
         List<IRecipeSlotView> views = slots.getSlotViews(RecipeIngredientRole.INPUT);
         List<IRecipeSlotView> out = new ArrayList<>();
-        for (int i : ViewerIngredients.missingInputs(recipe, player)) {
+        for (int i : ViewerIngredients.missingInputs(recipe, player, JeiSubstances.slotTypes())) {
             if (i < views.size()) {
                 out.add(views.get(i)); // input slots are added in the layout's order
             }

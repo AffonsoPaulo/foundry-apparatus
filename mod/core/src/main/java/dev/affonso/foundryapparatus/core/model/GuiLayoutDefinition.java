@@ -57,7 +57,27 @@ public record GuiLayoutDefinition(Optional<DefinitionHeader> header, int width, 
      */
     public record WidgetStyle(Optional<Highlight> highlight, Optional<Identifier> sprite, Optional<Identifier> hoverSprite,
             Optional<Identifier> selectedSprite, Optional<Identifier> fillSprite, Optional<Variant> variant, Optional<Frame> frame,
-            java.util.OptionalInt marks, Optional<Depth> depth) {
+            java.util.OptionalInt marks, Optional<Depth> depth, Optional<Identifier> fillTexture, java.util.OptionalInt fillColor,
+            java.util.Map<Identifier, SubstanceFill> substanceFills) {
+
+        public WidgetStyle(Optional<Highlight> highlight, Optional<Identifier> sprite, Optional<Identifier> hoverSprite,
+                Optional<Identifier> selectedSprite, Optional<Identifier> fillSprite, Optional<Variant> variant, Optional<Frame> frame,
+                java.util.OptionalInt marks, Optional<Depth> depth) {
+            this(highlight, sprite, hoverSprite, selectedSprite, fillSprite, variant, frame, marks, depth, Optional.empty(),
+                    java.util.OptionalInt.empty(), java.util.Map.of());
+        }
+
+        public WidgetStyle {
+            substanceFills = java.util.Collections.unmodifiableMap(new java.util.TreeMap<>(substanceFills)); // stable order for sync
+        }
+
+        /** The gauge's look for whatever it holds: {@code fill_texture}, {@code fill_sprite} and {@code fill_color}. */
+        public SubstanceFill storageFill() {
+            return new SubstanceFill(fillTexture, fillSprite, fillColor);
+        }
+
+        /** Most entries of {@code substance_fills}. */
+        public static final int MAX_SUBSTANCE_FILLS = 64;
 
         public enum Highlight { OUTLINE, TINT, NONE }
 

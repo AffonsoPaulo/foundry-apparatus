@@ -16,8 +16,10 @@ the ones JEI shows.
   without a controller have no item, so their category has no catalyst.
 - **Items and fluids as ingredients.** Inputs sit on the left, outputs on the right. A tag shows every item or fluid
   in it, one after the other.
-- **Everything else as text** under the slots: energy, experience and any type an addon adds (Mekanism chemicals, Ars
-  Nouveau Source). Each line says whether the recipe uses or produces it; a per-tick input shows its rate and its
+- **Mekanism chemicals as ingredients** too, when Mekanism is installed: a chemical is a slot of its own, with Mekanism's
+  icon, and hovering or clicking it shows its recipes and uses, the same as an item.
+- **Everything else as text** under the slots: energy, experience and any other type an addon adds (Ars Nouveau
+  Source). Each line says whether the recipe uses or produces it; a per-tick input shows its rate and its
   total for the whole recipe, such as `Uses 20 FE/tick (1,600 FE)`. An addon type is named the way its mod names it.
 - **Tooltips** tell what the slot alone can't: the exact amount when it is larger than a stack, the chance of an
   output, a per-tick rate, an input that is kept or only loses durability, and which outputs come from the same
@@ -34,7 +36,14 @@ Disabled recipes (`"enabled": false`) never show up, and neither do recipes of m
 Two more categories show what isn't a recipe:
 
 - **Multiblock Structures:** one page per [multiblock](/docs/the-basics/multiblocks).
-  - The page shows its size and block count, then its layers from the bottom up, one at a time. The layer changes every 2 seconds.
+  - The page shows its size and block count, then the structure in 3D, building up layer by layer every 2 seconds.
+  - The 3D view responds to the mouse. Drag it to turn and tilt it, and use the wheel or + / − to zoom. The play
+    button pauses or resumes the turning, ▲ ▼ step through the layers (or back to all of them), and a right-click
+    resets the view.
+  - Hover a block to see its name, tag and properties, outlined in place. Click it to open its recipes.
+  - The view stays where you left it while the viewer is open. How it starts is up to the pack: see
+    [the preview](/docs/the-basics/multiblocks#the-preview-in-jei-and-emi).
+  - A structure too large to draw in 3D shows its layers as a flat grid instead.
   - Below the layers, every block it takes appears as a slot with the count needed. A tag cycles through its blocks, and the controller shows as the machine's item.
   - The [assembly tool](/docs/the-basics/multiblocks), if there is one, sits on a row of its own.
   - Looking up the uses of a block lists the structures that need it.
@@ -42,8 +51,14 @@ Two more categories show what isn't a recipe:
   in the world.
   - That means right-clicking the machine, throwing an item in, dropping a falling block on it, an explosion or a
     lightning strike nearby.
-  - Each page reads as "When / If / Then": the trigger, the conditions checked and the actions taken. The item the
-    trigger needs, if it names one, appears as a slot.
+  - Each page shows what the player sees, not the rule's steps. First what to do ("Throw this near the machine"), with
+    the item and the machine as slots. Then the conditions they can check in the world ("During a thunderstorm"). Last,
+    what happens, with real items: a changed block as `[copper block] → [exposed copper]`, a dropped item, a spawned
+    creature, each with its chance and its delay.
+  - Hover or click any of those slots to see its recipes and uses.
+  - Variables, events, particles and sounds stay off the page, and a rule that only changes a variable is not listed.
+    The full list of steps is in [`/foundry trace`](/docs/digging-deeper/commands).
+  - A rule's [`viewer` block](/docs/reference/logic-schema#the-world-interactions-page) changes what its page shows.
 
 Built-in triggers, conditions and actions have English names. An addon names its own under
 `<namespace>.logic.trigger.<id>`, `<namespace>.logic.condition.<id>` and `<namespace>.logic.action.<id>` in its

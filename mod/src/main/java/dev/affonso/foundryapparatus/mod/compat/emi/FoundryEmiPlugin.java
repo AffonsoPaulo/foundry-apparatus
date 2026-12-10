@@ -32,6 +32,7 @@ public final class FoundryEmiPlugin implements EmiPlugin {
 
     @Override
     public void register(EmiRegistry registry) {
+        EmiSubstances.refresh(); // which addon substances EMI shows as ingredients (serializers are registered by now)
         if (SHOWER.compareAndSet(false, true)) {
             dev.affonso.foundryapparatus.mod.client.integration.RecipeViewers.register(machine -> {
                 EmiRecipeCategory category = categories.get(machine);
@@ -39,6 +40,10 @@ public final class FoundryEmiPlugin implements EmiPlugin {
                     return false;
                 }
                 dev.emi.emi.api.EmiApi.displayRecipeCategory(category);
+                return true;
+            });
+            dev.affonso.foundryapparatus.mod.client.integration.RecipeViewers.registerStackShower(stack -> {
+                dev.emi.emi.api.EmiApi.displayRecipes(dev.emi.emi.api.stack.EmiStack.of(stack));
                 return true;
             });
         }
@@ -49,7 +54,10 @@ public final class FoundryEmiPlugin implements EmiPlugin {
             String path = view.machineId().path();
             Item item = view.catalyst().map(id -> BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath(id.namespace(), id.path())))
                     .orElse(Items.AIR);
-            EmiStack icon = EmiStack.of(item == Items.AIR ? Items.STRUCTURE_BLOCK : item);
+            dev.emi.emi.api.render.EmiRenderable icon = item == Items.AIR
+                    ? new dev.emi.emi.api.render.EmiTexture(dev.affonso.foundryapparatus.mod.client.integration.ViewerExtras.icon("machine"),
+                            0, 0, 16, 16, 16, 16, 16, 16)
+                    : EmiStack.of(item);
             Component name = Component.translatableWithFallback("block." + ns + "." + path, view.titleKey());
             EmiRecipeCategory category = new EmiRecipeCategory(
                     ResourceLocation.fromNamespaceAndPath("foundry_apparatus", "machine/" + ns + "/" + path), icon) {
@@ -79,10 +87,13 @@ public final class FoundryEmiPlugin implements EmiPlugin {
             registry.addCategory(ExtraEmiRecipes.STRUCTURES);
             extras.structures().forEach(v -> registry.addRecipe(new ExtraEmiRecipes.Structure(v)));
         }
-        if (!extras.interactions().isEmpty()) {
+        var shown = dev.affonso.foundryapparatus.core.integration.viewer.PlayerFacingInteractions.shown(extras.interactions());
+        if (!shown.isEmpty()) {
             registry.addCategory(ExtraEmiRecipes.INTERACTIONS);
             for (int i = 0; i < extras.interactions().size(); i++) {
-                registry.addRecipe(new ExtraEmiRecipes.Interaction(extras.interactions().get(i), i));
+                if (shown.contains(extras.interactions().get(i))) {
+                    registry.addRecipe(new ExtraEmiRecipes.Interaction(extras.interactions().get(i), i));
+                }
             }
         }
         if (RuntimeMenu.type() != null) {

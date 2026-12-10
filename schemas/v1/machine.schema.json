@@ -1155,6 +1155,37 @@
           ],
           "default": "player"
         },
+        "preview": {
+          "description": "How the structure's 3D preview in JEI and EMI starts. Players can still drag, zoom, pause and step through layers.",
+          "type": "object",
+          "properties": {
+            "yaw": {
+              "description": "Starting turn around the vertical axis, in degrees.",
+              "type": "number",
+              "default": 45
+            },
+            "pitch": {
+              "description": "Starting tilt in degrees; positive looks down on the structure.",
+              "type": "number",
+              "minimum": -89,
+              "maximum": 89,
+              "default": 25
+            },
+            "spin_speed": {
+              "description": "Degrees per second the preview turns by itself; 0 keeps it still.",
+              "type": "number",
+              "minimum": 0,
+              "maximum": 360,
+              "default": 18
+            },
+            "paused": {
+              "description": "Whether the preview starts still; the player can start it with the play button.",
+              "type": "boolean",
+              "default": false
+            }
+          },
+          "additionalProperties": false
+        },
         "controller_io": {
           "type": "boolean",
           "description": "Whether pipes and cables reach the controller's own storages. By default they do only when the pattern has no hatch: with hatches, the hatches are the structure's ports, like in other multiblock mods. Controller mode only."

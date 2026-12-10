@@ -156,7 +156,7 @@ public final class ExecutableLogicPlanCompiler {
                     List<PlanNode> body = chain(logicKey, path, rule.conditions(), 0, rule.actions(), rule.elseActions(), rule.delayTicks(),
                             variables);
                     CompiledTrigger t = new CompiledTrigger(stepId(logicKey, path), entry(rule.trigger(), variables), rule.delayTicks(),
-                            rule.chance(), rule.cooldownTicks().orElse(-1), body, rule.id());
+                            rule.chance(), rule.cooldownTicks().orElse(-1), body, rule.id(), rule.viewer());
                     byTrigger.computeIfAbsent(rule.trigger().type(), k -> new ArrayList<>()).add(t);
                 }
             }
@@ -172,7 +172,7 @@ public final class ExecutableLogicPlanCompiler {
                     String path = "node/" + node.id();
                     List<PlanNode> body = successors(logicKey, graph, nodes, node.id(), "out", variables, memo);
                     CompiledTrigger t = new CompiledTrigger(stepId(logicKey, path), entry(node.entry(), variables), 0, 100,
-                            node.cooldownTicks().orElse(-1), body, node.id());
+                            node.cooldownTicks().orElse(-1), body, node.id(), node.viewer());
                     byTrigger.computeIfAbsent(node.entry().type(), k -> new ArrayList<>()).add(t);
                 }
             }

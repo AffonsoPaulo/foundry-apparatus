@@ -1,11 +1,8 @@
 package dev.affonso.foundryapparatus.mod.client.integration;
 
 import dev.affonso.foundryapparatus.core.api.Identifier;
-import dev.affonso.foundryapparatus.core.integration.viewer.LogicLabels;
 import dev.affonso.foundryapparatus.core.integration.viewer.StructureViewProjector.MaterialCountView;
 import dev.affonso.foundryapparatus.core.integration.viewer.StructureViewProjector.MultiblockStructureView;
-import dev.affonso.foundryapparatus.core.json.JsonValue;
-import dev.affonso.foundryapparatus.core.runtime.logic.WorldInteractionExporter.WorldInteractionDescriptor;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -23,7 +20,8 @@ import net.minecraft.world.level.block.Block;
 
 /**
  * What JEI and EMI draw the same way for multiblock structures and world interactions (spec 004 T013/T015/T016): the
- * layer grid (one layer at a time, cycling), the materials as slots and the "When / If / Then" lines.
+ * layer grid (one layer at a time, cycling) and the materials as slots. World interactions are laid out by
+ * {@link InteractionLayout}.
  */
 public final class ViewerExtras {
 
@@ -43,10 +41,13 @@ public final class ViewerExtras {
 
     public static ItemStack machineStack(Identifier machine) {
         Item item = BuiltInRegistries.ITEM.get(rl(machine));
-        return new ItemStack(item == Items.AIR ? Items.STRUCTURE_BLOCK : item);
+        return item == Items.AIR ? ItemStack.EMPTY : new ItemStack(item); // a controllerless structure has no item
     }
 
-    /** What a material is shown as: the block's item, every block of the tag, or the machine for the controller. */
+    /**
+     * What a material is shown as: the block's item, every block of the tag, or the machine for the controller; empty for
+     * a block with no item (its name stays in the material list).
+     */
     public static List<ItemStack> stacks(MaterialCountView m, Identifier machine) {
         List<ItemStack> out = new ArrayList<>();
         if (m.controller()) {
@@ -63,11 +64,9 @@ public final class ViewerExtras {
                 }
             }));
         }
-        if (out.isEmpty()) {
-            out.add(new ItemStack(Items.BARRIER)); // a block with no item: still a cell the player must fill
-        }
+        // a block with no item leaves an empty slot: its name is still in the slot's tooltip and the material list
         int count = Math.max(1, m.count());
-        return out.stream().map(s -> s.copyWithCount(Math.min(count, s.getMaxStackSize()))).toList();
+        return out.stream().filter(st -> !st.isEmpty()).map(s -> s.copyWithCount(Math.min(count, s.getMaxStackSize()))).toList();
     }
 
     public static List<Component> materialTooltip(MaterialCountView m) {
@@ -91,15 +90,22 @@ public final class ViewerExtras {
     /** Height of the 3D preview. */
     static final int PREVIEW_3D = 110;
 
+    /** The viewer categories' own icons (16x16). */
+    public static ResourceLocation icon(String name) {
+        return ResourceLocation.fromNamespaceAndPath("foundry_apparatus", "textures/gui/viewer/" + name + ".png");
+    }
+    /** Where the preview (3D or grid) starts, under the size and layer lines. */
+    public static final int PREVIEW_TOP = LINE * 2 + 2;
+
     /** A block of the 3D preview, resolved once and kept in {@link #PREVIEWS}. */
-    private record Cell(int x, int y, int z, net.minecraft.world.level.block.state.BlockState state) {
+    record Cell(int x, int y, int z, net.minecraft.world.level.block.state.BlockState state, char symbol) {
     }
 
     private static final dev.affonso.foundryapparatus.core.integration.viewer.PreviewCache<String, List<Cell>> PREVIEWS =
             new dev.affonso.foundryapparatus.core.integration.viewer.PreviewCache<>(
                     () -> dev.affonso.foundryapparatus.mod.client.visual.ClientVisualSettings.get().previewCacheEntries());
 
-    static boolean threeD(MultiblockStructureView v) {
+    public static boolean threeD(MultiblockStructureView v) {
         return v.totalBlocks() <= MAX_3D_BLOCKS;
     }
 
@@ -141,7 +147,7 @@ public final class ViewerExtras {
         return property == null ? state : property.getValue(value).map(v -> state.setValue(property, v)).orElse(state);
     }
 
-    private static List<Cell> cells(MultiblockStructureView v) {
+    static List<Cell> cells(MultiblockStructureView v) {
         String key = v.machineId() + "@" + dev.affonso.foundryapparatus.mod.integration.ViewerSyncPayload.received();
         return PREVIEWS.get(key, () -> {
             List<Cell> out = new ArrayList<>();
@@ -156,7 +162,7 @@ public final class ViewerExtras {
                         if (m.isPresent()) {
                             var state = states.computeIfAbsent(c, k -> state(m.get(), v.machineId()));
                             if (!state.isAir()) {
-                                out.add(new Cell(x, y, z, state));
+                                out.add(new Cell(x, y, z, state, c));
                             }
                         }
                     }
@@ -164,46 +170,6 @@ public final class ViewerExtras {
             }
             return List.copyOf(out);
         });
-    }
-
-    /** The layers up to {@code upTo} in 3D, turning slowly, fitted into the preview box. */
-    private static void draw3D(GuiGraphics g, MultiblockStructureView v, int top, int upTo) {
-        var mc = Minecraft.getInstance();
-        var blocks = mc.getBlockRenderer();
-        float across = (float) Math.sqrt(v.sizeX() * v.sizeX() + v.sizeZ() * v.sizeZ());
-        float size = Math.max(1, Math.max(across, v.sizeY() * 1.2f));
-        float scale = (PREVIEW_3D - 10) / size;
-        float angle = (System.currentTimeMillis() % 20000L) / 20000f * 360f;
-        var pose = g.pose();
-        pose.pushPose();
-        pose.translate(WIDTH / 2f, top + PREVIEW_3D / 2f, 150);
-        pose.scale(scale, -scale, scale);
-        pose.mulPose(com.mojang.math.Axis.XP.rotationDegrees(25));
-        pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(angle));
-        pose.translate(-v.sizeX() / 2f, -v.sizeY() / 2f, -v.sizeZ() / 2f);
-        com.mojang.blaze3d.platform.Lighting.setupFor3DItems();
-        var buffers = g.bufferSource();
-        for (Cell c : cells(v)) {
-            if (c.y() > upTo) {
-                continue;
-            }
-            pose.pushPose();
-            pose.translate(c.x(), c.y(), c.z());
-            if (c.state().getRenderShape() == net.minecraft.world.level.block.RenderShape.MODEL) {
-                blocks.renderSingleBlock(c.state(), pose, buffers, net.minecraft.client.renderer.LightTexture.FULL_BRIGHT,
-                        net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY);
-            } else {
-                // a block drawn by its block entity (a GeckoLib machine, a chest) shows its plain block model here
-                blocks.getModelRenderer().renderModel(pose.last(),
-                        buffers.getBuffer(net.minecraft.client.renderer.ItemBlockRenderTypes.getRenderType(c.state(), false)), c.state(),
-                        blocks.getBlockModel(c.state()), 1f, 1f, 1f, net.minecraft.client.renderer.LightTexture.FULL_BRIGHT,
-                        net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY);
-            }
-            pose.popPose();
-        }
-        g.flush();
-        pose.popPose();
-        com.mojang.blaze3d.platform.Lighting.setupForFlatItems();
     }
 
     public static int structureHeight(MultiblockStructureView v) {
@@ -232,17 +198,25 @@ public final class ViewerExtras {
     }
 
     /** The size line, the current layer and its grid of items. */
-    public static void drawStructure(GuiGraphics g, MultiblockStructureView v) {
+    /** Where a machine without an item of its own (a controllerless structure) would sit in a slot: its icon instead. */
+    public static void drawMachineIcon(GuiGraphics g, int x, int y) {
+        g.blit(icon("machine"), x, y, 0, 0, 16, 16, 16, 16);
+    }
+
+    public static void drawStructure(GuiGraphics g, MultiblockStructureView v, double mouseX, double mouseY) {
         var font = Minecraft.getInstance().font;
+        if (machineStack(v.machineId()).isEmpty()) {
+            drawMachineIcon(g, WIDTH - 17, 1);
+        }
         g.drawString(font, Component.translatable("foundry_apparatus.viewer.structure.size", v.sizeX(), v.sizeY(), v.sizeZ(), v.totalBlocks()),
                 0, 0, 0xFF404040, false);
-        int layer = (int) ((System.currentTimeMillis() / LAYER_MILLIS) % Math.max(1, v.sizeY()));
-        g.drawString(font, Component.translatable("foundry_apparatus.viewer.structure.layer", layer + 1, v.sizeY()), 0, LINE, 0xFF404040, false);
-        int top = LINE * 2 + 2;
+        int top = PREVIEW_TOP;
         if (threeD(v)) {
-            draw3D(g, v, top, layer); // builds up layer by layer
+            StructurePreview.draw(g, v, top, mouseX, mouseY);
             return;
         }
+        int layer = (int) ((System.currentTimeMillis() / LAYER_MILLIS) % Math.max(1, v.sizeY()));
+        g.drawString(font, Component.translatable("foundry_apparatus.viewer.structure.layer", layer + 1, v.sizeY()), 0, LINE, 0xFF404040, false);
         int cell = cell(v);
         List<String> rows = v.layers().get(layer).rows();
         float scale = cell / 16f;
@@ -260,72 +234,6 @@ public final class ViewerExtras {
                 g.renderFakeItem(stack, 0, 0);
                 g.pose().popPose();
             }
-        }
-    }
-
-    private static String label(LogicLabels.Kind kind, Identifier id) {
-        return Component.translatableWithFallback(LogicLabels.key(kind, id), id.toString()).getString();
-    }
-
-    /** The item a physical trigger involves (the item thrown or used, the block dropped), if its parameters name one. */
-    public static Optional<ItemStack> triggerStack(WorldInteractionDescriptor d) {
-        for (String key : List.of("item", "block", "items")) {
-            Optional<JsonValue> v = d.triggerParams().get(key);
-            if (v.isPresent() && v.get() instanceof JsonValue.JsonString s) {
-                String text = s.value().startsWith("#") ? null : s.value();
-                if (text != null) {
-                    ResourceLocation id = ResourceLocation.tryParse(text);
-                    if (id != null) {
-                        Item item = BuiltInRegistries.ITEM.get(id);
-                        if (item == Items.AIR) {
-                            item = BuiltInRegistries.BLOCK.get(id).asItem();
-                        }
-                        if (item != Items.AIR) {
-                            return Optional.of(new ItemStack(item));
-                        }
-                    }
-                }
-            } else if (v.isPresent() && v.get() instanceof JsonValue.JsonObject o) {
-                Optional<JsonValue> inner = o.get("item").or(() -> o.get("block"));
-                if (inner.isPresent() && inner.get() instanceof JsonValue.JsonString s && !s.value().startsWith("#")) {
-                    ResourceLocation id = ResourceLocation.tryParse(s.value());
-                    Item item = id == null ? Items.AIR : BuiltInRegistries.ITEM.get(id);
-                    if (item != Items.AIR) {
-                        return Optional.of(new ItemStack(item));
-                    }
-                }
-            }
-        }
-        return Optional.empty();
-    }
-
-    /** The "When / If / Then" lines, wrapped to the category's width. */
-    public static List<Component> interactionLines(WorldInteractionDescriptor d) {
-        List<Component> out = new ArrayList<>();
-        out.add(Component.translatable("foundry_apparatus.viewer.interaction.when", label(LogicLabels.Kind.TRIGGER, d.trigger())));
-        if (!d.conditions().isEmpty()) {
-            out.add(Component.translatable("foundry_apparatus.viewer.interaction.if",
-                    String.join(", ", d.conditions().stream().map(c -> label(LogicLabels.Kind.CONDITION, c)).toList())));
-        }
-        for (var action : d.actions()) {
-            out.add(Component.translatable("foundry_apparatus.viewer.interaction.then", label(LogicLabels.Kind.ACTION, action.type())));
-        }
-        if (d.truncated()) {
-            out.add(Component.translatable("foundry_apparatus.viewer.interaction.more"));
-        }
-        return out;
-    }
-
-    public static int interactionHeight(WorldInteractionDescriptor d) {
-        return Math.max(20, 20 + interactionLines(d).size() * LINE);
-    }
-
-    public static void drawInteraction(GuiGraphics g, WorldInteractionDescriptor d) {
-        var font = Minecraft.getInstance().font;
-        int y = 20;
-        for (Component line : interactionLines(d)) {
-            g.drawString(font, font.plainSubstrByWidth(line.getString(), WIDTH), 0, y, 0xFF404040, false);
-            y += LINE;
         }
     }
 }

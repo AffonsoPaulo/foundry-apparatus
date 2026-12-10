@@ -85,6 +85,8 @@ Any part can use a sprite from your pack instead of the theme's:
 | `selected_sprite` | buttons | the button while its panel is open |
 | `fill_sprite` | `resource_gauge`, `progress_bar` | the filled part |
 
+Gauges also choose what they fill with: see [What a gauge fills with](#what-a-gauge-fills-with).
+
 Gauges also take `marks`, the number of level marks (see [Gauges of any size](#gauges-of-any-size)).
 
 A sprite id like `mypack:steel_slot` points to the image `assets/mypack/textures/gui/sprites/steel_slot.png` in your pack folder. If the image is missing, the validator reports [FA-COMPAT-002](/docs/errors/fa-compat-002) and the screen uses the theme's sprite instead.
@@ -147,6 +149,53 @@ Gauges can lie down too. Make the gauge wider than tall and set its direction to
 ```
 
  The fill is cut as a rectangle in the gauge's [direction](/docs/the-basics/screens#gauge), so round or curved gauges are not possible yet.
+
+### What a gauge fills with
+
+By default a gauge shows what it holds the way that thing looks: a fluid tank fills with the fluid's texture and
+colour, a [Mekanism](/docs/integrations/mekanism) chemical with its own icon and tint, and [Ars Nouveau](/docs/integrations/ars-nouveau) Source with
+Source's texture. Animated textures stay animated. Any addon can give its types a look the same way
+([How your types look and connect](/docs/digging-deeper/extending-foundry#how-your-types-look-and-connect)).
+
+To choose one look for the whole storage, whatever it holds, give the gauge's style one of these:
+
+| Field | Fills with |
+| --- | --- |
+| `fill_texture` | a block texture, tiled, such as `minecraft:block/water_still` |
+| `fill_sprite` | a GUI sprite, stretched |
+| `fill_color` | `#RRGGBB` or `#AARRGGBB`: alone, a flat colour; with a texture or sprite, their tint |
+
+```json
+{
+    "id": "tank",
+    "type": "foundry_apparatus:resource_gauge",
+    "target_binding": "coolant",
+    "style": {
+        "fill_texture": "minecraft:block/water_still",
+        "fill_color": "#3FD0FF"
+    }
+}
+```
+
+Energy, item and experience gauges take `fill_texture` and `fill_color` too, in place of the theme's bar.
+
+For a look per substance, list them in `substance_fills` by id. Each takes `texture`, `sprite` and `color`, the same
+way. A substance not listed keeps the storage's look, or its own:
+
+```json
+{
+    "style": {
+        "substance_fills": {
+            "mekanism:oxygen": { "color": "#9ED8FF" },
+            "minecraft:lava": { "texture": "mypack:block/hot_metal" }
+        }
+    }
+}
+```
+
+The most specific choice wins, in this order: `substance_fills`, then the storage's look, then the substance's own,
+then the theme's generic bar. Missing textures and sprites from your pack are reported like any other
+([FA-COMPAT-002](/docs/errors/fa-compat-002)).
 
 ### Panels without a background, or under the screen
 

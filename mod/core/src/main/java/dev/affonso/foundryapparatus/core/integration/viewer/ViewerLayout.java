@@ -42,10 +42,18 @@ public record ViewerLayout(List<Placed> inputs, List<Placed> outputs, List<Line>
     }
 
     public static ViewerLayout of(MachineRecipeView recipe, ViewerLayoutRules rules) {
+        return of(recipe, rules, java.util.Set.of());
+    }
+
+    /**
+     * As above; {@code slotTypes} are the other resource types the viewer shows as ingredients of their own (a chemical
+     * when the viewer knows Mekanism's chemicals). Items and fluids always are; anything else is a text line.
+     */
+    public static ViewerLayout of(MachineRecipeView recipe, ViewerLayoutRules rules, java.util.Set<dev.affonso.foundryapparatus.core.api.Identifier> slotTypes) {
         List<Line> lines = new ArrayList<>();
         List<ResourceDisplayEntry> inputEntries = new ArrayList<>();
         for (ResourceDisplayEntry e : recipe.inputs()) {
-            if (shownAsSlot(e, rules)) {
+            if (shownAsSlot(e, rules, slotTypes)) {
                 inputEntries.add(e);
             } else {
                 lines.add(new Line(e, false));
@@ -62,7 +70,7 @@ public record ViewerLayout(List<Placed> inputs, List<Placed> outputs, List<Line>
         List<ResourceDisplayEntry> outputSlots = new ArrayList<>();
         List<Integer> outputGroups = new ArrayList<>();
         for (int k = 0; k < outputEntries.size(); k++) {
-            if (shownAsSlot(outputEntries.get(k), rules)) {
+            if (shownAsSlot(outputEntries.get(k), rules, slotTypes)) {
                 outputSlots.add(outputEntries.get(k));
                 outputGroups.add(groups.get(k));
             } else {
@@ -161,8 +169,11 @@ public record ViewerLayout(List<Placed> inputs, List<Placed> outputs, List<Line>
         return (count + columns - 1) / columns;
     }
 
-    private static boolean shownAsSlot(ResourceDisplayEntry e, ViewerLayoutRules rules) {
-        boolean slotType = (e.type().equals(ResourceTypeDescriptor.ITEM) || e.type().equals(ResourceTypeDescriptor.FLUID)) && e.resource().isPresent();
-        return slotType && !rules.asText().contains(e.type());
+    private static boolean shownAsSlot(ResourceDisplayEntry e, ViewerLayoutRules rules,
+            java.util.Set<dev.affonso.foundryapparatus.core.api.Identifier> slotTypes) {
+        boolean builtIn = (e.type().equals(ResourceTypeDescriptor.ITEM) || e.type().equals(ResourceTypeDescriptor.FLUID)) && e.resource().isPresent();
+        // another type only for one named substance: a tag of them has no single ingredient to show
+        boolean other = slotTypes.contains(e.type()) && e.resource().filter(r -> !r.tag()).isPresent();
+        return (builtIn || other) && !rules.asText().contains(e.type());
     }
 }

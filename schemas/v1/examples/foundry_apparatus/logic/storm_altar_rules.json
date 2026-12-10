@@ -12,6 +12,7 @@
         }
       },
       "cooldown_ticks": 20,
+      "viewer": { "title": "Storm offering" },
       "conditions": [
         { "type": "foundry_apparatus:weather", "params": { "is": "thunder" } }
       ],

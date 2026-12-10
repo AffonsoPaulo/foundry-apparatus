@@ -1,6 +1,7 @@
 package dev.affonso.foundryapparatus.mod.compat.jei;
 
 import dev.affonso.foundryapparatus.core.runtime.logic.WorldInteractionExporter.WorldInteractionDescriptor;
+import dev.affonso.foundryapparatus.mod.client.integration.InteractionLayout;
 import dev.affonso.foundryapparatus.mod.client.integration.ViewerExtras;
 import java.util.List;
 import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
@@ -14,8 +15,6 @@ import mezz.jei.api.recipe.category.IRecipeCategory;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import org.jetbrains.annotations.Nullable;
 
 /** What machine logic does when a player acts on the world near it (spec 004 T015, from spec 003's interactions). */
@@ -28,8 +27,9 @@ final class InteractionCategory implements IRecipeCategory<WorldInteractionDescr
     private final int height;
 
     InteractionCategory(IGuiHelper gui, List<WorldInteractionDescriptor> interactions) {
-        this.icon = gui.createDrawableItemStack(new ItemStack(Items.LIGHTNING_ROD));
-        this.height = interactions.stream().mapToInt(ViewerExtras::interactionHeight).max().orElse(30);
+        this.icon = gui.drawableBuilder(dev.affonso.foundryapparatus.mod.client.integration.ViewerExtras.icon("world_interactions"), 0, 0, 16, 16)
+                .setTextureSize(16, 16).build();
+        this.height = interactions.stream().mapToInt(d -> InteractionLayout.of(d).height()).max().orElse(30);
     }
 
     @Override
@@ -59,13 +59,19 @@ final class InteractionCategory implements IRecipeCategory<WorldInteractionDescr
 
     @Override
     public void setRecipe(IRecipeLayoutBuilder builder, WorldInteractionDescriptor d, IFocusGroup focuses) {
-        ViewerExtras.triggerStack(d).ifPresent(s -> builder.addSlot(RecipeIngredientRole.INPUT, 1, 1).setStandardSlotBackground().addItemStack(s));
-        builder.addSlot(RecipeIngredientRole.CATALYST, 21, 1).setStandardSlotBackground().addItemStack(ViewerExtras.machineStack(d.machine()));
+        for (InteractionLayout.Slot slot : InteractionLayout.of(d).slots()) {
+            RecipeIngredientRole role = switch (slot.role()) {
+                case INPUT -> RecipeIngredientRole.INPUT;
+                case CATALYST -> RecipeIngredientRole.CATALYST;
+                case OUTPUT -> RecipeIngredientRole.OUTPUT;
+            };
+            builder.addSlot(role, slot.x() + 1, slot.y() + 1).setStandardSlotBackground().addItemStacks(slot.stacks());
+        }
     }
 
     @Override
     public void draw(WorldInteractionDescriptor d, IRecipeSlotsView slots, GuiGraphics graphics, double mouseX, double mouseY) {
-        ViewerExtras.drawInteraction(graphics, d);
+        InteractionLayout.draw(graphics, d);
     }
 
     @Override

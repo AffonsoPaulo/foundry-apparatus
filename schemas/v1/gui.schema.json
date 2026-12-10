@@ -352,7 +352,10 @@
             "properties": {
               "style": {
                 "properties": {
-                  "marks": false
+                  "marks": false,
+                  "fill_texture": false,
+                  "fill_color": false,
+                  "substance_fills": false
                 }
               }
             }
@@ -506,7 +509,10 @@
             "selected_sprite": false,
             "fill_sprite": false,
             "variant": false,
-            "marks": false
+            "marks": false,
+            "fill_texture": false,
+            "fill_color": false,
+            "substance_fills": false
           }
         },
         "window": {
@@ -626,8 +632,43 @@
           "$ref": "common.schema.json#/$defs/identifier"
         },
         "fill_sprite": {
-          "description": "resource_gauge and progress_bar: sprite for the filled part.",
+          "description": "resource_gauge and progress_bar: GUI sprite stretched over the filled part, whatever the gauge holds.",
           "$ref": "common.schema.json#/$defs/identifier"
+        },
+        "fill_texture": {
+          "description": "resource_gauge: block texture tiled over the filled part, whatever the gauge holds (e.g. minecraft:block/water_still). Animated textures stay animated.",
+          "$ref": "common.schema.json#/$defs/identifier"
+        },
+        "fill_color": {
+          "description": "resource_gauge: colour of the filled part, #RRGGBB or #AARRGGBB. Alone it fills with that colour; with fill_texture or fill_sprite it tints them.",
+          "$ref": "#/$defs/fill_color"
+        },
+        "substance_fills": {
+          "description": "resource_gauge: a look per substance (a fluid, a chemical...), by its id. A substance not listed keeps the storage's look (fill_texture, fill_sprite, fill_color), else its own.",
+          "type": "object",
+          "maxProperties": 64,
+          "propertyNames": {
+            "$ref": "common.schema.json#/$defs/identifier"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "minProperties": 1,
+            "properties": {
+              "texture": {
+                "description": "Block texture tiled over the filled part.",
+                "$ref": "common.schema.json#/$defs/identifier"
+              },
+              "sprite": {
+                "description": "GUI sprite stretched over the filled part.",
+                "$ref": "common.schema.json#/$defs/identifier"
+              },
+              "color": {
+                "description": "Colour: alone, a flat fill; with texture or sprite, their tint.",
+                "$ref": "#/$defs/fill_color"
+              }
+            }
+          }
         },
         "variant": {
           "description": "panel_button, side_config_button and redstone_button: a plain button (default) or a tab attached to the edge of the panel it sits on.",
@@ -981,6 +1022,11 @@
           }
         }
       ]
+    },
+    "fill_color": {
+      "description": "A colour, #RRGGBB or #AARRGGBB.",
+      "type": "string",
+      "pattern": "^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
     }
   }
 }

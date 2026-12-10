@@ -142,7 +142,7 @@ public final class ViewerIngredients {
      * craft. A carried stack counts for one input only; fluids aren't moved by a transfer, so they are never missing.
      */
     public static List<Integer> missingInputs(dev.affonso.foundryapparatus.core.integration.viewer.RecipeViewerEntrySet.MachineRecipeView recipe,
-            net.minecraft.world.entity.player.Player player) {
+            net.minecraft.world.entity.player.Player player, java.util.Set<dev.affonso.foundryapparatus.core.api.Identifier> slotTypes) {
         java.util.Map<Item, Integer> carried = new java.util.HashMap<>();
         for (ItemStack s : player.getInventory().items) {
             if (!s.isEmpty()) {
@@ -150,7 +150,7 @@ public final class ViewerIngredients {
             }
         }
         List<Integer> out = new ArrayList<>();
-        List<ViewerLayout.Placed> slots = ViewerLayout.of(recipe, ClientRecipeViewerSource.rules(recipe.machineId())).inputs();
+        List<ViewerLayout.Placed> slots = ViewerLayout.of(recipe, ClientRecipeViewerSource.rules(recipe.machineId()), slotTypes).inputs();
         for (int i = 0; i < slots.size(); i++) {
             ResourceDisplayEntry e = slots.get(i).entry();
             if (!isItem(e) || e.amount() <= 0) {

@@ -1381,7 +1381,8 @@ public final class DefinitionReader {
      */
     private WidgetStyle widgetStyle(JsonObject object, String kind) {
         ObjectReader s = ctx.reader(object);
-        s.allow("highlight", "sprite", "hover_sprite", "selected_sprite", "fill_sprite", "variant", "frame", "marks", "depth");
+        s.allow("highlight", "sprite", "hover_sprite", "selected_sprite", "fill_sprite", "variant", "frame", "marks", "depth", "fill_texture",
+                "fill_color", "substance_fills");
         Optional<WidgetStyle.Highlight> highlight = s.enumValue("highlight", false, List.of("outline", "tint", "none"))
                 .map(v -> WidgetStyle.Highlight.valueOf(v.toUpperCase(Locale.ROOT)));
         Optional<Identifier> sprite = s.identifier("sprite", false);
@@ -1405,8 +1406,58 @@ public final class DefinitionReader {
         noEffect(s, "frame", !panel, "only panels have 'frame'");
         noEffect(s, "depth", !panel, "only panels have 'depth'");
         noEffect(s, "marks", !kind.equals("foundry_apparatus:resource_gauge"), "only resource_gauge widgets have 'marks'");
+        boolean gauge = kind.equals("foundry_apparatus:resource_gauge");
+        Optional<Identifier> fillTexture = s.identifier("fill_texture", false);
+        OptionalInt fillColor = fillColor(s, "fill_color");
+        Map<Identifier, dev.affonso.foundryapparatus.core.model.SubstanceFill> substanceFills = new LinkedHashMap<>();
+        s.object("substance_fills", false).ifPresent(raw -> {
+            ObjectReader fills = ctx.reader(raw);
+            for (JsonObject.Member member : raw.members().values()) {
+                fills.allow(member.name());
+                Optional<Identifier> substance = Identifier.tryParse(member.name());
+                if (substance.isEmpty()) {
+                    fills.domain(member.name(), "'" + member.name() + "'", "a substance id such as minecraft:water or mekanism:hydrogen");
+                    continue;
+                }
+                if (substanceFills.size() >= WidgetStyle.MAX_SUBSTANCE_FILLS) {
+                    fills.domain(member.name(), "'" + member.name() + "'", "at most " + WidgetStyle.MAX_SUBSTANCE_FILLS + " substances");
+                    continue;
+                }
+                fills.object(member.name(), false).ifPresent(entry -> {
+                    ObjectReader e = ctx.reader(entry);
+                    e.allow("texture", "sprite", "color");
+                    var look = new dev.affonso.foundryapparatus.core.model.SubstanceFill(e.identifier("texture", false), e.identifier("sprite", false),
+                            fillColor(e, "color"));
+                    if (look.isEmpty()) {
+                        e.domain("texture", "nothing", "a 'texture', a 'sprite' or a 'color'");
+                    }
+                    e.finish();
+                    substanceFills.put(substance.get(), look);
+                });
+            }
+            fills.finish();
+        });
+        noEffect(s, "fill_texture", !gauge, "only resource_gauge widgets have 'fill_texture'");
+        noEffect(s, "fill_color", !gauge, "only resource_gauge widgets have 'fill_color'");
+        noEffect(s, "substance_fills", !gauge, "only resource_gauge widgets have 'substance_fills'");
         s.finish();
-        return new WidgetStyle(highlight, sprite, hover, selected, fill, variant, frame, marks, depth);
+        return new WidgetStyle(highlight, sprite, hover, selected, fill, variant, frame, marks, depth, fillTexture, fillColor, substanceFills);
+    }
+
+    /** A colour written as #RRGGBB or #AARRGGBB; #RRGGBB is opaque. */
+    private static OptionalInt fillColor(ObjectReader r, String field) {
+        Optional<String> hex = r.string(field, false);
+        if (hex.isEmpty()) {
+            return OptionalInt.empty();
+        }
+        if (hex.get().matches("#[0-9a-fA-F]{6}")) {
+            return OptionalInt.of(0xFF000000 | Integer.parseInt(hex.get().substring(1), 16));
+        }
+        if (hex.get().matches("#[0-9a-fA-F]{8}")) {
+            return OptionalInt.of((int) Long.parseLong(hex.get().substring(1), 16));
+        }
+        r.domain(field, "'" + hex.get() + "'", "a colour written as #RRGGBB or #AARRGGBB");
+        return OptionalInt.empty();
     }
 
     private static void noEffect(ObjectReader s, String field, boolean condition, String constraint) {
@@ -1501,6 +1552,45 @@ public final class DefinitionReader {
     // ------------------------------------------------------------------------------------------ logic
 
     /** {@code cooldown_ticks}: minimum ticks between two firings of a trigger, 0..72000 (the server floor applies at runtime). */
+    /** A rule's (or trigger node's) {@code viewer} block: how it shows on the World Interactions page. */
+    private static dev.affonso.foundryapparatus.core.model.InteractionViewer interactionViewer(ObjectReader owner) {
+        Optional<JsonObject> raw = owner.object("viewer", false);
+        if (raw.isEmpty()) {
+            return dev.affonso.foundryapparatus.core.model.InteractionViewer.DEFAULT;
+        }
+        ObjectReader v = owner.child(raw.get());
+        v.allow("hidden", "title", "lines", "steps", "items");
+        boolean hidden = v.bool("hidden", false);
+        Optional<String> title = v.string("title", false);
+        List<String> lines = v.strings("lines", false);
+        List<Identifier> steps = new ArrayList<>();
+        for (String s : v.strings("steps", false)) {
+            Optional<Identifier> id = Identifier.tryParseVocabularyType(s);
+            if (id.isEmpty()) {
+                v.domain("steps", "'" + s + "'", "an action type, such as add_variable or foundry_apparatus:play_sound");
+            } else {
+                steps.add(id.get());
+            }
+        }
+        List<Identifier> items = new ArrayList<>();
+        for (String s : v.strings("items", false)) {
+            Optional<Identifier> id = Identifier.tryParse(s);
+            if (id.isEmpty()) {
+                v.domain("items", "'" + s + "'", "an item id, such as minecraft:diamond");
+            } else {
+                items.add(id.get());
+            }
+        }
+        int max = dev.affonso.foundryapparatus.core.model.InteractionViewer.MAX_ENTRIES;
+        if (lines.size() > max || items.size() > max) {
+            v.domain(lines.size() > max ? "lines" : "items", String.valueOf(Math.max(lines.size(), items.size())), "at most " + max + " entries");
+            lines = lines.subList(0, Math.min(max, lines.size()));
+            items = items.subList(0, Math.min(max, items.size()));
+        }
+        v.finish();
+        return new dev.affonso.foundryapparatus.core.model.InteractionViewer(hidden, title, lines, steps, items);
+    }
+
     private static java.util.OptionalInt cooldown(ObjectReader r) {
         if (!r.has("cooldown_ticks")) {
             return java.util.OptionalInt.empty();
@@ -1523,7 +1613,8 @@ public final class DefinitionReader {
             List<StructuredRule> rules = new ArrayList<>();
             Set<String> ids = new HashSet<>();
             for (ObjectReader rule : r.objects("rules", true)) {
-                rule.allow("id", "trigger", "conditions", "actions", "else_actions", "delay", "chance", "cooldown_ticks");
+                rule.allow("id", "trigger", "conditions", "actions", "else_actions", "delay", "chance", "cooldown_ticks", "viewer");
+                dev.affonso.foundryapparatus.core.model.InteractionViewer viewer = interactionViewer(rule);
                 Optional<String> id = rule.localName("id", true);
                 Optional<TypedEntry> trigger = rule.raw("trigger").flatMap(t -> typedEntry(t, "trigger"));
                 if (!rule.has("trigger")) {
@@ -1546,7 +1637,7 @@ public final class DefinitionReader {
                 }
                 if (id.isPresent() && trigger.isPresent() && !actions.isEmpty()) {
                     rules.add(new StructuredRule(id.get(), trigger.get(), conditions, actions, elseActions, delay, chance, cooldown,
-                            rule.object().span()));
+                            rule.object().span(), viewer));
                 }
             }
             return Optional.of(new LogicDefinition.StructuredRuleSet(header, rules, r.object().span()));
@@ -1558,7 +1649,8 @@ public final class DefinitionReader {
         ObjectReader g = r.child(graph.get()).allow("nodes", "edges", "ui_layout");
         List<LogicNodeSpec> nodes = new ArrayList<>();
         for (ObjectReader n : g.objects("nodes", true)) {
-            n.allow("id", "kind", "type", "params", "cooldown_ticks");
+            n.allow("id", "kind", "type", "params", "cooldown_ticks", "viewer");
+            dev.affonso.foundryapparatus.core.model.InteractionViewer viewer = interactionViewer(n);
             Optional<String> id = n.localName("id", true);
             Optional<String> kind = n.enumValue("kind", true, List.of("trigger", "condition", "action"));
             Optional<Identifier> type = n.vocabularyType("type", true);
@@ -1568,10 +1660,14 @@ public final class DefinitionReader {
                 n.domain("cooldown_ticks", String.valueOf(cooldown.getAsInt()), "a trigger node (only triggers have a cooldown)");
                 cooldown = java.util.OptionalInt.empty();
             }
+            if (!viewer.isDefault() && kind.isPresent() && !kind.get().equals("trigger")) {
+                n.domain("viewer", "{...}", "a trigger node (the viewer block describes the whole rule it starts)");
+                viewer = dev.affonso.foundryapparatus.core.model.InteractionViewer.DEFAULT;
+            }
             n.finish();
             if (id.isPresent() && kind.isPresent() && type.isPresent()) {
                 nodes.add(new LogicNodeSpec(id.get(), NodeKind.valueOf(kind.get().toUpperCase(Locale.ROOT)),
-                        new TypedEntry(type.get(), params, n.object().span()), cooldown, n.object().span()));
+                        new TypedEntry(type.get(), params, n.object().span()), cooldown, n.object().span(), viewer));
             }
         }
         List<LogicEdgeSpec> edges = new ArrayList<>();
