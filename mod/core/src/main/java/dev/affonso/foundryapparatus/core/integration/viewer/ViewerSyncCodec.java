@@ -10,6 +10,7 @@ import dev.affonso.foundryapparatus.core.json.JsonValue.JsonArray;
 import dev.affonso.foundryapparatus.core.json.JsonValue.JsonObject;
 import dev.affonso.foundryapparatus.core.json.JsoncParser;
 import dev.affonso.foundryapparatus.core.json.StrictJsonWriter;
+import dev.affonso.foundryapparatus.core.runtime.logic.WorldInteractionExporter;
 import dev.affonso.foundryapparatus.core.runtime.logic.WorldInteractionExporter.ActionSummary;
 import dev.affonso.foundryapparatus.core.runtime.logic.WorldInteractionExporter.WorldInteractionDescriptor;
 import java.nio.charset.StandardCharsets;
@@ -121,16 +122,27 @@ public final class ViewerSyncCodec {
         StringBuilder out = new StringBuilder("{\"machine\":").append(str(d.machine().toString())).append(",\"source\":").append(str(d.sourceId()))
                 .append(",\"trigger\":").append(str(d.trigger().toString())).append(",\"params\":").append(StrictJsonWriter.write(d.triggerParams()))
                 .append(",\"conditions\":[");
-        for (int c = 0; c < d.conditions().size(); c++) {
-            out.append(c == 0 ? "" : ",").append(str(d.conditions().get(c).toString()));
+        for (int c = 0; c < d.conditionDetails().size(); c++) {
+            var cond = d.conditionDetails().get(c);
+            out.append(c == 0 ? "{" : ",{").append("\"type\":").append(str(cond.type().toString())).append(",\"params\":")
+                    .append(StrictJsonWriter.write(cond.params())).append('}');
         }
         out.append("],\"actions\":[");
         for (int a = 0; a < d.actions().size(); a++) {
             ActionSummary s = d.actions().get(a);
             out.append(a == 0 ? "{" : ",{").append("\"type\":").append(str(s.type().toString())).append(",\"params\":")
-                    .append(StrictJsonWriter.write(s.params())).append('}');
+                    .append(StrictJsonWriter.write(s.params())).append(",\"delay\":").append(s.delayTicks())
+                    .append(",\"otherwise\":").append(s.otherwise()).append('}');
         }
-        return out.append("],\"truncated\":").append(d.truncated()).append('}').toString();
+        out.append("],\"truncated\":").append(d.truncated()).append(",\"chance\":").append(d.chance());
+        var v = d.viewer();
+        if (!v.isDefault()) {
+            out.append(",\"viewer\":{\"hidden\":").append(v.hidden()).append(",\"title\":").append(v.title().map(ViewerSyncCodec::str).orElse("null"))
+                    .append(",\"lines\":[").append(String.join(",", v.lines().stream().map(ViewerSyncCodec::str).toList()))
+                    .append("],\"steps\":[").append(String.join(",", v.steps().stream().map(i -> str(i.toString())).toList()))
+                    .append("],\"items\":[").append(String.join(",", v.items().stream().map(i -> str(i.toString())).toList())).append("]}");
+        }
+        return out.append('}').toString();
     }
 
     /** Reads a sync; anything malformed gives {@link ViewerSync#EMPTY} (a viewer shows nothing rather than something wrong). */
@@ -204,17 +216,30 @@ public final class ViewerSyncCodec {
                 integer(size.get(0)), integer(size.get(1)), integer(size.get(2)), layers, materials, tool);
     }
 
+    private static List<String> strings(JsonObject o, String name) {
+        return array(o, name).stream().map(v -> ((JsonValue.JsonString) v).value()).toList();
+    }
+
     private static WorldInteractionDescriptor readInteraction(JsonObject o) {
-        List<Identifier> conditions = new ArrayList<>();
+        List<WorldInteractionExporter.ConditionSummary> conditions = new ArrayList<>();
         for (JsonValue c : array(o, "conditions")) {
-            conditions.add(Identifier.parse(((JsonValue.JsonString) c).value()));
+            JsonObject co = (JsonObject) c;
+            conditions.add(new WorldInteractionExporter.ConditionSummary(Identifier.parse(string(co, "type")), (JsonObject) co.get("params").orElseThrow()));
         }
         List<ActionSummary> actions = new ArrayList<>();
         for (JsonValue a : array(o, "actions")) {
             JsonObject ao = (JsonObject) a;
-            actions.add(new ActionSummary(Identifier.parse(string(ao, "type")), (JsonObject) ao.get("params").orElseThrow()));
+            actions.add(new ActionSummary(Identifier.parse(string(ao, "type")), (JsonObject) ao.get("params").orElseThrow(),
+                    ao.get("delay").map(ViewerSyncCodec::integer).orElse(0), bool(ao, "otherwise")));
         }
+        double chance = o.get("chance").map(v -> ((JsonValue.JsonNumber) v).value().doubleValue()).orElse(100.0);
+        var viewer = o.get("viewer").map(raw -> {
+            JsonObject vo = (JsonObject) raw;
+            Optional<String> title = vo.get("title").filter(t -> t instanceof JsonValue.JsonString).map(t -> ((JsonValue.JsonString) t).value());
+            return new dev.affonso.foundryapparatus.core.model.InteractionViewer(bool(vo, "hidden"), title, strings(vo, "lines"),
+                    strings(vo, "steps").stream().map(Identifier::parse).toList(), strings(vo, "items").stream().map(Identifier::parse).toList());
+        }).orElse(dev.affonso.foundryapparatus.core.model.InteractionViewer.DEFAULT);
         return new WorldInteractionDescriptor(Identifier.parse(string(o, "machine")), string(o, "source"), Identifier.parse(string(o, "trigger")),
-                (JsonObject) o.get("params").orElseThrow(), conditions, actions, bool(o, "truncated"));
+                (JsonObject) o.get("params").orElseThrow(), conditions, actions, bool(o, "truncated"), chance, viewer);
     }
 }

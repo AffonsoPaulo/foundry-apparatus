@@ -1,6 +1,7 @@
 package dev.affonso.foundryapparatus.mod.compat.jei;
 
 import dev.affonso.foundryapparatus.core.runtime.logic.WorldInteractionExporter.WorldInteractionDescriptor;
+import dev.affonso.foundryapparatus.mod.client.integration.InteractionLayout;
 import dev.affonso.foundryapparatus.mod.client.integration.ViewerExtras;
 import java.util.List;
 import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
@@ -29,7 +30,7 @@ final class InteractionCategory implements IRecipeCategory<WorldInteractionDescr
 
     InteractionCategory(IGuiHelper gui, List<WorldInteractionDescriptor> interactions) {
         this.icon = gui.createDrawableItemStack(new ItemStack(Items.LIGHTNING_ROD));
-        this.height = interactions.stream().mapToInt(ViewerExtras::interactionHeight).max().orElse(30);
+        this.height = interactions.stream().mapToInt(d -> InteractionLayout.of(d).height()).max().orElse(30);
     }
 
     @Override
@@ -59,13 +60,19 @@ final class InteractionCategory implements IRecipeCategory<WorldInteractionDescr
 
     @Override
     public void setRecipe(IRecipeLayoutBuilder builder, WorldInteractionDescriptor d, IFocusGroup focuses) {
-        ViewerExtras.triggerStack(d).ifPresent(s -> builder.addSlot(RecipeIngredientRole.INPUT, 1, 1).setStandardSlotBackground().addItemStack(s));
-        builder.addSlot(RecipeIngredientRole.CATALYST, 21, 1).setStandardSlotBackground().addItemStack(ViewerExtras.machineStack(d.machine()));
+        for (InteractionLayout.Slot slot : InteractionLayout.of(d).slots()) {
+            RecipeIngredientRole role = switch (slot.role()) {
+                case INPUT -> RecipeIngredientRole.INPUT;
+                case CATALYST -> RecipeIngredientRole.CATALYST;
+                case OUTPUT -> RecipeIngredientRole.OUTPUT;
+            };
+            builder.addSlot(role, slot.x() + 1, slot.y() + 1).setStandardSlotBackground().addItemStacks(slot.stacks());
+        }
     }
 
     @Override
     public void draw(WorldInteractionDescriptor d, IRecipeSlotsView slots, GuiGraphics graphics, double mouseX, double mouseY) {
-        ViewerExtras.drawInteraction(graphics, d);
+        InteractionLayout.draw(graphics, d);
     }
 
     @Override

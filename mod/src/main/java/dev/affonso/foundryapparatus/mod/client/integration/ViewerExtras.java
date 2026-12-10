@@ -1,11 +1,8 @@
 package dev.affonso.foundryapparatus.mod.client.integration;
 
 import dev.affonso.foundryapparatus.core.api.Identifier;
-import dev.affonso.foundryapparatus.core.integration.viewer.LogicLabels;
 import dev.affonso.foundryapparatus.core.integration.viewer.StructureViewProjector.MaterialCountView;
 import dev.affonso.foundryapparatus.core.integration.viewer.StructureViewProjector.MultiblockStructureView;
-import dev.affonso.foundryapparatus.core.json.JsonValue;
-import dev.affonso.foundryapparatus.core.runtime.logic.WorldInteractionExporter.WorldInteractionDescriptor;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -23,7 +20,8 @@ import net.minecraft.world.level.block.Block;
 
 /**
  * What JEI and EMI draw the same way for multiblock structures and world interactions (spec 004 T013/T015/T016): the
- * layer grid (one layer at a time, cycling), the materials as slots and the "When / If / Then" lines.
+ * layer grid (one layer at a time, cycling) and the materials as slots. World interactions are laid out by
+ * {@link InteractionLayout}.
  */
 public final class ViewerExtras {
 
@@ -260,72 +258,6 @@ public final class ViewerExtras {
                 g.renderFakeItem(stack, 0, 0);
                 g.pose().popPose();
             }
-        }
-    }
-
-    private static String label(LogicLabels.Kind kind, Identifier id) {
-        return Component.translatableWithFallback(LogicLabels.key(kind, id), id.toString()).getString();
-    }
-
-    /** The item a physical trigger involves (the item thrown or used, the block dropped), if its parameters name one. */
-    public static Optional<ItemStack> triggerStack(WorldInteractionDescriptor d) {
-        for (String key : List.of("item", "block", "items")) {
-            Optional<JsonValue> v = d.triggerParams().get(key);
-            if (v.isPresent() && v.get() instanceof JsonValue.JsonString s) {
-                String text = s.value().startsWith("#") ? null : s.value();
-                if (text != null) {
-                    ResourceLocation id = ResourceLocation.tryParse(text);
-                    if (id != null) {
-                        Item item = BuiltInRegistries.ITEM.get(id);
-                        if (item == Items.AIR) {
-                            item = BuiltInRegistries.BLOCK.get(id).asItem();
-                        }
-                        if (item != Items.AIR) {
-                            return Optional.of(new ItemStack(item));
-                        }
-                    }
-                }
-            } else if (v.isPresent() && v.get() instanceof JsonValue.JsonObject o) {
-                Optional<JsonValue> inner = o.get("item").or(() -> o.get("block"));
-                if (inner.isPresent() && inner.get() instanceof JsonValue.JsonString s && !s.value().startsWith("#")) {
-                    ResourceLocation id = ResourceLocation.tryParse(s.value());
-                    Item item = id == null ? Items.AIR : BuiltInRegistries.ITEM.get(id);
-                    if (item != Items.AIR) {
-                        return Optional.of(new ItemStack(item));
-                    }
-                }
-            }
-        }
-        return Optional.empty();
-    }
-
-    /** The "When / If / Then" lines, wrapped to the category's width. */
-    public static List<Component> interactionLines(WorldInteractionDescriptor d) {
-        List<Component> out = new ArrayList<>();
-        out.add(Component.translatable("foundry_apparatus.viewer.interaction.when", label(LogicLabels.Kind.TRIGGER, d.trigger())));
-        if (!d.conditions().isEmpty()) {
-            out.add(Component.translatable("foundry_apparatus.viewer.interaction.if",
-                    String.join(", ", d.conditions().stream().map(c -> label(LogicLabels.Kind.CONDITION, c)).toList())));
-        }
-        for (var action : d.actions()) {
-            out.add(Component.translatable("foundry_apparatus.viewer.interaction.then", label(LogicLabels.Kind.ACTION, action.type())));
-        }
-        if (d.truncated()) {
-            out.add(Component.translatable("foundry_apparatus.viewer.interaction.more"));
-        }
-        return out;
-    }
-
-    public static int interactionHeight(WorldInteractionDescriptor d) {
-        return Math.max(20, 20 + interactionLines(d).size() * LINE);
-    }
-
-    public static void drawInteraction(GuiGraphics g, WorldInteractionDescriptor d) {
-        var font = Minecraft.getInstance().font;
-        int y = 20;
-        for (Component line : interactionLines(d)) {
-            g.drawString(font, font.plainSubstrByWidth(line.getString(), WIDTH), 0, y, 0xFF404040, false);
-            y += LINE;
         }
     }
 }

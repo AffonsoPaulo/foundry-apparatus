@@ -17,7 +17,14 @@ public sealed interface LogicDefinition permits LogicDefinition.StructuredRuleSe
 
     /** When → If → Do rule. */
     record StructuredRule(String id, TypedEntry trigger, List<TypedEntry> conditions, List<TypedEntry> actions,
-            List<TypedEntry> elseActions, int delayTicks, double chance, java.util.OptionalInt cooldownTicks, SourceSpan span) {
+            List<TypedEntry> elseActions, int delayTicks, double chance, java.util.OptionalInt cooldownTicks, SourceSpan span,
+            InteractionViewer viewer) {
+
+        public StructuredRule(String id, TypedEntry trigger, List<TypedEntry> conditions, List<TypedEntry> actions,
+                List<TypedEntry> elseActions, int delayTicks, double chance, java.util.OptionalInt cooldownTicks, SourceSpan span) {
+            this(id, trigger, conditions, actions, elseActions, delayTicks, chance, cooldownTicks, span, InteractionViewer.DEFAULT);
+        }
+
         public StructuredRule {
             conditions = List.copyOf(conditions);
             actions = List.copyOf(actions);
@@ -35,7 +42,12 @@ public sealed interface LogicDefinition permits LogicDefinition.StructuredRuleSe
     enum NodeKind { TRIGGER, CONDITION, ACTION }
 
     /** @param cooldownTicks trigger nodes only: minimum ticks between two firings (empty = the server floor) */
-    record LogicNodeSpec(String id, NodeKind kind, TypedEntry entry, java.util.OptionalInt cooldownTicks, SourceSpan span) {
+    record LogicNodeSpec(String id, NodeKind kind, TypedEntry entry, java.util.OptionalInt cooldownTicks, SourceSpan span,
+            InteractionViewer viewer) {
+
+        public LogicNodeSpec(String id, NodeKind kind, TypedEntry entry, java.util.OptionalInt cooldownTicks, SourceSpan span) {
+            this(id, kind, entry, cooldownTicks, span, InteractionViewer.DEFAULT);
+        }
 
         public LogicNodeSpec(String id, NodeKind kind, TypedEntry entry, SourceSpan span) {
             this(id, kind, entry, java.util.OptionalInt.empty(), span);

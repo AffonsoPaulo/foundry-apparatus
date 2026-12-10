@@ -114,6 +114,9 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 72000
+        },
+        "viewer": {
+          "$ref": "#/$defs/interaction_viewer"
         }
       },
       "additionalProperties": false
@@ -193,6 +196,10 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 72000
+        },
+        "viewer": {
+          "description": "Trigger nodes only: how the rule this trigger starts shows on the World Interactions page.",
+          "$ref": "#/$defs/interaction_viewer"
         }
       },
       "additionalProperties": false,
@@ -4501,6 +4508,45 @@
           }
         }
       ]
+    },
+    "interaction_viewer": {
+      "description": "How the rule shows on the recipe viewers' World Interactions page. Without it the page shows what the player does, the conditions they can see and what visibly happens; a rule that only changes variables is left out.",
+      "type": "object",
+      "properties": {
+        "hidden": {
+          "description": "Never show this rule on the page.",
+          "type": "boolean",
+          "default": false
+        },
+        "title": {
+          "description": "A title over the entry: a translation key or plain text.",
+          "type": "string"
+        },
+        "lines": {
+          "description": "Lines of your own above the generated ones: translation keys or plain text.",
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+            "type": "string"
+          }
+        },
+        "steps": {
+          "description": "Action types to show even though they are hidden by default (variables, events, particles, sounds).",
+          "type": "array",
+          "items": {
+            "$ref": "common.schema.json#/$defs/vocabulary_type"
+          }
+        },
+        "items": {
+          "description": "Items shown as highlighted slots, for hover and recipe lookups.",
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+            "$ref": "common.schema.json#/$defs/identifier"
+          }
+        }
+      },
+      "additionalProperties": false
     }
   }
 }

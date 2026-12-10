@@ -76,6 +76,37 @@ Each action of `actions` and `else_actions` can also carry two fields next to `t
 }
 ```
 
+### The World Interactions page
+
+A rule that a player sets off in the world (right-clicking the machine, throwing an item in, dropping a falling block,
+an explosion or lightning nearby) gets a page in JEI and EMI. By default that page shows what to do, the conditions the
+player can see and the visible results. Add `viewer` to the rule, or to the trigger node of a node graph, to change it:
+
+<SchemaFields file="logic.schema.json" def="interaction_viewer" />
+
+```json
+{
+    "id": "copper_offering",
+    "trigger": {
+        "type": "foundry_apparatus:item_thrown_in_area",
+        "params": { "area": { "center": [0, 1, 0], "radius": 2 }, "item": "minecraft:copper_ingot" }
+    },
+    "viewer": {
+        "title": "mypack.interaction.storm_offering",
+        "lines": ["mypack.interaction.storm_offering.hint"],
+        "steps": ["add_variable"],
+        "items": ["minecraft:lightning_rod"]
+    },
+    "actions": [
+        { "type": "foundry_apparatus:add_variable", "params": { "variable": "charge", "amount": 10 } }
+    ]
+}
+```
+
+- `title` and `lines` are translation keys from your language file, or plain text when no key matches.
+- `steps` brings back actions the page hides by default: variables, events, particles and sounds.
+- `"hidden": true` keeps a rule off the page, such as a test rule or a secret.
+
 ## Node graphs
 
 A node graph says the same thing as rules, as boxes joined by arrows, which visual editors can draw. Use the `foundry_apparatus:delay` action node to wait between two steps.

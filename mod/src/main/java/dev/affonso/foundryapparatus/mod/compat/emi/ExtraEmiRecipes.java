@@ -3,6 +3,7 @@ package dev.affonso.foundryapparatus.mod.compat.emi;
 import dev.affonso.foundryapparatus.core.integration.viewer.StructureViewProjector.MaterialCountView;
 import dev.affonso.foundryapparatus.core.integration.viewer.StructureViewProjector.MultiblockStructureView;
 import dev.affonso.foundryapparatus.core.runtime.logic.WorldInteractionExporter.WorldInteractionDescriptor;
+import dev.affonso.foundryapparatus.mod.client.integration.InteractionLayout;
 import dev.affonso.foundryapparatus.mod.client.integration.ViewerExtras;
 import dev.emi.emi.api.recipe.EmiRecipe;
 import dev.emi.emi.api.recipe.EmiRecipeCategory;
@@ -116,15 +117,22 @@ final class ExtraEmiRecipes {
     static final class Interaction implements EmiRecipe {
         private final WorldInteractionDescriptor d;
         private final ResourceLocation id;
-        private final List<EmiIngredient> inputs;
-        private final EmiStack machine;
+        private final List<EmiIngredient> inputs = new ArrayList<>();
+        private final List<EmiIngredient> catalysts = new ArrayList<>();
+        private final List<EmiStack> outputs = new ArrayList<>();
 
         Interaction(WorldInteractionDescriptor d, int index) {
             this.d = d;
             this.id = ResourceLocation.fromNamespaceAndPath("foundry_apparatus",
                     "/interaction/" + d.machine().namespace() + "/" + d.machine().path() + "/" + index);
-            this.inputs = ViewerExtras.triggerStack(d).<List<EmiIngredient>>map(s -> List.of(EmiStack.of(s))).orElse(List.of());
-            this.machine = EmiStack.of(ViewerExtras.machineStack(d.machine()));
+            for (InteractionLayout.Slot slot : InteractionLayout.of(d).slots()) {
+                EmiIngredient ingredient = of(slot.stacks());
+                switch (slot.role()) {
+                    case INPUT -> inputs.add(ingredient);
+                    case CATALYST -> catalysts.add(ingredient);
+                    case OUTPUT -> ingredient.getEmiStacks().forEach(outputs::add);
+                }
+            }
         }
 
         @Override
@@ -144,12 +152,12 @@ final class ExtraEmiRecipes {
 
         @Override
         public List<EmiIngredient> getCatalysts() {
-            return List.of(machine);
+            return catalysts;
         }
 
         @Override
         public List<EmiStack> getOutputs() {
-            return List.of();
+            return outputs;
         }
 
         @Override
@@ -164,17 +172,21 @@ final class ExtraEmiRecipes {
 
         @Override
         public int getDisplayHeight() {
-            return ViewerExtras.interactionHeight(d);
+            return InteractionLayout.of(d).height();
         }
 
         @Override
         public void addWidgets(WidgetHolder widgets) {
-            if (!inputs.isEmpty()) {
-                widgets.addSlot(inputs.get(0), 0, 0);
+            InteractionLayout.Layout layout = InteractionLayout.of(d);
+            for (InteractionLayout.Slot slot : layout.slots()) {
+                SlotWidget widget = widgets.addSlot(of(slot.stacks()), slot.x(), slot.y());
+                if (slot.role() == InteractionLayout.Role.CATALYST) {
+                    widget.catalyst(true);
+                } else if (slot.role() == InteractionLayout.Role.OUTPUT) {
+                    widget.recipeContext(this);
+                }
             }
-            widgets.addSlot(machine, 20, 0).catalyst(true);
-            widgets.addDrawable(0, 0, ViewerExtras.WIDTH, ViewerExtras.interactionHeight(d),
-                    (graphics, mouseX, mouseY, delta) -> ViewerExtras.drawInteraction(graphics, d));
+            widgets.addDrawable(0, 0, ViewerExtras.WIDTH, layout.height(), (graphics, mouseX, mouseY, delta) -> InteractionLayout.draw(graphics, d));
         }
     }
 }

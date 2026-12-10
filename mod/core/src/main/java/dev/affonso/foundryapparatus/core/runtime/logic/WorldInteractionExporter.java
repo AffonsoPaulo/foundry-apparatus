@@ -10,6 +10,7 @@ import dev.affonso.foundryapparatus.core.logic.ExecutableLogicPlan.DelayStep;
 import dev.affonso.foundryapparatus.core.logic.ExecutableLogicPlan.PlanNode;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -36,19 +37,37 @@ public final class WorldInteractionExporter {
         SortedMap<Identifier, ExecutableLogicPlan> plans();
     }
 
-    /** One action a rule takes: its type and its parameters as written. */
-    public record ActionSummary(Identifier type, JsonObject params) {
+    /**
+     * One action a rule takes: its type, its parameters as written, the ticks it waits after the trigger, and whether it
+     * runs only when a condition fails (an {@code else} branch).
+     */
+    public record ActionSummary(Identifier type, JsonObject params, int delayTicks, boolean otherwise) {
+
+        public ActionSummary(Identifier type, JsonObject params) {
+            this(type, params, 0, false);
+        }
+    }
+
+    /** One condition a rule checks, with its parameters as written. */
+    public record ConditionSummary(Identifier type, JsonObject params) {
     }
 
     /**
      * One physical interaction: which machine, which rule ({@code sourceId}), the trigger with its parameters (the item,
-     * block or fluid involved), the conditions checked and the actions taken, both in the order they appear.
+     * block or fluid involved), the conditions checked and the actions taken, both in the order they appear, the rule's
+     * percent chance and its {@code viewer} block.
      */
     public record WorldInteractionDescriptor(Identifier machine, String sourceId, Identifier trigger, JsonObject triggerParams,
-            List<Identifier> conditions, List<ActionSummary> actions, boolean truncated) {
+            List<ConditionSummary> conditionDetails, List<ActionSummary> actions, boolean truncated, double chance,
+            dev.affonso.foundryapparatus.core.model.InteractionViewer viewer) {
         public WorldInteractionDescriptor {
-            conditions = List.copyOf(conditions);
+            conditionDetails = List.copyOf(conditionDetails);
             actions = List.copyOf(actions);
+        }
+
+        /** The condition types, in order. */
+        public List<Identifier> conditions() {
+            return conditionDetails.stream().map(ConditionSummary::type).toList();
         }
     }
 
@@ -61,20 +80,20 @@ public final class WorldInteractionExporter {
             for (String physical : PHYSICAL) {
                 Identifier trigger = Identifier.of("foundry_apparatus", physical);
                 for (CompiledTrigger t : machine.getValue().stepsByTrigger().getOrDefault(trigger, List.of())) {
-                    Set<Identifier> conditions = new LinkedHashSet<>();
+                    Map<Identifier, ConditionSummary> conditions = new LinkedHashMap<>();
                     List<ActionSummary> actions = new ArrayList<>();
                     boolean[] truncated = {false};
-                    walk(t.body(), conditions, actions, truncated, new java.util.IdentityHashMap<>());
+                    walk(t.body(), conditions, actions, truncated, new java.util.IdentityHashMap<>(), 0, false);
                     out.add(new WorldInteractionDescriptor(machine.getKey(), t.sourceId(), trigger, t.trigger().params(),
-                            List.copyOf(conditions), actions, truncated[0]));
+                            List.copyOf(conditions.values()), actions, truncated[0], t.chance(), t.viewer()));
                 }
             }
         }
         return List.copyOf(out);
     }
 
-    private static void walk(List<PlanNode> nodes, Set<Identifier> conditions, List<ActionSummary> actions, boolean[] truncated,
-            Map<PlanNode, Boolean> seen) {
+    private static void walk(List<PlanNode> nodes, Map<Identifier, ConditionSummary> conditions, List<ActionSummary> actions,
+            boolean[] truncated, Map<PlanNode, Boolean> seen, int delay, boolean otherwise) {
         for (PlanNode node : nodes) {
             if (seen.put(node, Boolean.TRUE) != null) {
                 continue; // a graph node shared by several paths is described once
@@ -82,22 +101,22 @@ public final class WorldInteractionExporter {
             switch (node) {
                 case ConditionStep c -> {
                     if (conditions.size() < MAX_LISTED) {
-                        conditions.add(c.condition().type());
+                        conditions.putIfAbsent(c.condition().type(), new ConditionSummary(c.condition().type(), c.condition().params()));
                     } else {
                         truncated[0] = true;
                     }
-                    walk(c.whenTrue(), conditions, actions, truncated, seen);
-                    walk(c.whenFalse(), conditions, actions, truncated, seen);
+                    walk(c.whenTrue(), conditions, actions, truncated, seen, delay, otherwise);
+                    walk(c.whenFalse(), conditions, actions, truncated, seen, delay, true);
                 }
                 case ActionStep a -> {
                     if (actions.size() < MAX_LISTED) {
-                        actions.add(new ActionSummary(a.action().type(), a.action().params()));
+                        actions.add(new ActionSummary(a.action().type(), a.action().params(), delay, otherwise));
                     } else {
                         truncated[0] = true;
                     }
-                    walk(a.then(), conditions, actions, truncated, seen);
+                    walk(a.then(), conditions, actions, truncated, seen, delay, otherwise);
                 }
-                case DelayStep d -> walk(d.then(), conditions, actions, truncated, seen);
+                case DelayStep d -> walk(d.then(), conditions, actions, truncated, seen, delay + d.ticks(), otherwise);
             }
         }
     }

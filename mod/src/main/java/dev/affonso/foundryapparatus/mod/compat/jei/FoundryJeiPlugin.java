@@ -98,7 +98,7 @@ public final class FoundryJeiPlugin implements IModPlugin {
         registered = List.copyOf(out);
         var extras = dev.affonso.foundryapparatus.mod.integration.ViewerSyncPayload.current();
         structures = extras.structures();
-        interactions = extras.interactions();
+        interactions = dev.affonso.foundryapparatus.core.integration.viewer.PlayerFacingInteractions.shown(extras.interactions());
         if (!structures.isEmpty()) {
             registration.addRecipeCategories(new StructureCategory(registration.getJeiHelpers().getGuiHelper(), structures));
         }

@@ -84,8 +84,18 @@ rule['conditions']={"type":"array","items":{"$ref":"#/$defs/condition_entry"}}
 rule['actions']={"type":"array","minItems":1,"items":{"$ref":"#/$defs/action_entry"}}
 rule['else_actions']={"type":"array","items":{"$ref":"#/$defs/action_entry"}}
 rule['cooldown_ticks']={"description":"Minimum ticks between two firings of this rule's trigger; the server's min_trigger_cooldown_ticks (default 2) is the floor.","type":"integer","minimum":0,"maximum":72000}
+defs['interaction_viewer']=O([("description","How the rule shows on the recipe viewers' World Interactions page. Without it the page shows what the player does, the conditions they can see and what visibly happens; a rule that only changes variables is left out."),
+    ("type","object"),("properties",O([
+        ("hidden",{"description":"Never show this rule on the page.","type":"boolean","default":False}),
+        ("title",{"description":"A title over the entry: a translation key or plain text.","type":"string"}),
+        ("lines",{"description":"Lines of your own above the generated ones: translation keys or plain text.","type":"array","maxItems":8,"items":{"type":"string"}}),
+        ("steps",{"description":"Action types to show even though they are hidden by default (variables, events, particles, sounds).","type":"array","items":ref('vocabulary_type')}),
+        ("items",{"description":"Items shown as highlighted slots, for hover and recipe lookups.","type":"array","maxItems":8,"items":ref('identifier')})])),
+    ("additionalProperties",False)])
+rule['viewer']={"$ref":"#/$defs/interaction_viewer"}
 node=defs['node']
 node['properties']['cooldown_ticks']={"description":"Trigger nodes only: minimum ticks between two firings.","type":"integer","minimum":0,"maximum":72000}
+node['properties']['viewer']={"description":"Trigger nodes only: how the rule this trigger starts shows on the World Interactions page.","$ref":"#/$defs/interaction_viewer"}
 node['allOf']=[{"if":{"required":["kind","type"],"properties":{"kind":{"const":k},"type":{"enum":[f"foundry_apparatus:{n}",n]}}},"then":{"$ref":f"#/$defs/{k}.{n}"}} for k,n,_ in entries]
 def restore(path,text):
     parent,key,node=None,None,defs
