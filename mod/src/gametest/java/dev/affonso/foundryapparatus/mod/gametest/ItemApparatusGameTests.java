@@ -496,7 +496,7 @@ public final class ItemApparatusGameTests {
      * The example Portable Charger (energy with auto_eject) charges the holder's other items, a 200th of its capacity per
      * tick at most and only what they take, and spends nothing with nothing to charge.
      */
-    @GameTest(template = "empty_3x3x3", timeoutTicks = 60)
+    @GameTest(template = "empty_3x3x3", timeoutTicks = 80)
     public static void aChargerChargesTheHoldersOtherItemsAndSpendsNothingAlone(GameTestHelper helper) {
         ServerPlayer player = player(helper);
         ItemStack charger = new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.parse("example:portable_charger")));
@@ -514,7 +514,19 @@ public final class ItemApparatusGameTests {
                 long left = savedFe(charger, "energy");
                 helper.assertTrue(gotten > 0 && gotten <= 5 * 500, "the other item was charged, a little each tick: " + gotten);
                 helper.assertTrue(left == 50_000 - gotten, "the charger gave exactly that: " + left + " + " + gotten);
-                helper.succeed();
+                // sneak + use switches its "charging" variable off (toggle + active_while): it stops charging
+                player.getInventory().selected = 0;
+                player.getInventory().setItem(0, charger);
+                player.getInventory().setItem(10, ItemStack.EMPTY);
+                player.setShiftKeyDown(true);
+                charger.getItem().use(helper.getLevel(), player, net.minecraft.world.InteractionHand.MAIN_HAND);
+                player.setShiftKeyDown(false);
+                long paused = savedFe(pocket, "power");
+                tickInventory(helper, player, 5, () -> {
+                    helper.assertTrue(savedFe(pocket, "power") == paused, "switched off, it charges nothing: " + savedFe(pocket, "power") + " vs " + paused);
+                    helper.assertTrue(charger.getItem().isFoil(charger) == false, "no glint while off");
+                    helper.succeed();
+                });
             });
         });
     }

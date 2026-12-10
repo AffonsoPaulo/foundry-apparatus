@@ -6,6 +6,7 @@ before 1.0.0, any release may change the pack format without a migration.
 ## [Unreleased]
 
 ### Added
+- Item machines take a `toggle`: using the item (sneak + use by default, or use) flips one of its boolean variables, saved in the item, with an optional glint while on and an action-bar message. Storages take `active_while`: automatic eject and pull (and an item machine's charging) run only while that boolean variable is true. The example Portable Charger now switches its charging on and off with sneak + use.
 - An item machine whose energy storage has `auto_eject` is a portable charger: it charges the holder's other items (hands, armour, inventory), at most `max_output_per_tick` per tick, and spends nothing with nothing to charge. The example Portable Charger now does this (its demo recipe that only burned energy is gone).
 - `recipe_import` brings a source recipe's extra and chance outputs along (Create milling, Immersive Engineering crusher byproducts); `"secondary_outputs": "drop"` keeps only the main result, and a recipe with more different outputs than the machines' output slots is left out with the reason.
 - `source.radius` on an Ars Source storage sets how far that machine looks for jars and relays (0: only touching ones), capped by the server's radius.

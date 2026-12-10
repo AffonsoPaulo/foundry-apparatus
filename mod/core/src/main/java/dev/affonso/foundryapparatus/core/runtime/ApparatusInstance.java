@@ -178,6 +178,11 @@ public final class ApparatusInstance {
         return syncTracker;
     }
 
+    /** Whether a storage's automatic eject and pull may run now: no {@code active_while}, or its boolean variable is true. */
+    public boolean automationActive(dev.affonso.foundryapparatus.core.model.StorageSlotSpec spec) {
+        return spec.automation().activeWhile().map(name -> variables.value(name).map(Boolean.TRUE::equals).orElse(false)).orElse(true);
+    }
+
     /** The machine's typed variables (read-only view; change them with {@link #setVariable}). */
     public VariableStore variables() {
         return variables;

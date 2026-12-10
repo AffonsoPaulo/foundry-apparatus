@@ -1319,6 +1319,38 @@
           "type": "integer",
           "minimum": 4096,
           "maximum": 1048576
+        },
+        "toggle": {
+          "description": "Using the item switches one of its boolean variables on and off, saved in the item. Use the variable anywhere: 'active_while' on a storage (a charger that charges only while on), recipe conditions, logic, widgets.",
+          "type": "object",
+          "required": [
+            "variable"
+          ],
+          "properties": {
+            "variable": {
+              "type": "string",
+              "description": "A boolean variable of this machine."
+            },
+            "trigger": {
+              "enum": [
+                "sneak_use",
+                "use"
+              ],
+              "default": "sneak_use",
+              "description": "'sneak_use': sneak + right-click in the air; 'use': right-click. Must differ from 'open_screen'."
+            },
+            "glint": {
+              "type": "boolean",
+              "default": true,
+              "description": "Whether the item shines like an enchanted one while the variable is on."
+            },
+            "message": {
+              "type": "boolean",
+              "default": true,
+              "description": "Whether the action bar says the new state."
+            }
+          },
+          "additionalProperties": false
         }
       },
       "additionalProperties": false
@@ -1515,6 +1547,10 @@
               "maximum": 1200,
               "default": 20,
               "description": "Ticks between tries while nothing can move (a full neighbour, an empty source). While things move, it tries every tick."
+            },
+            "active_while": {
+              "type": "string",
+              "description": "A boolean variable of this machine: 'auto_eject' and 'auto_pull' (and an item machine's charging) run only while it is true. Needs 'auto_eject' or 'auto_pull'."
             }
           },
           "additionalProperties": false

@@ -844,7 +844,8 @@ public abstract class ApparatusHostBlockEntity extends BlockEntity
         java.util.Set<String> hidden = hiddenFromFaces();
         for (StorageSlotSpec spec : definition.get().storages()) {
             SideConfigMatrix.Auto auto = matrix.auto(spec.id());
-            if (!auto.eject() && !auto.pull() || hidden.contains(spec.id()) || now < nextAutoTransfer.getOrDefault(spec.id(), 0L)) {
+            if (!auto.eject() && !auto.pull() || hidden.contains(spec.id()) || !machine.automationActive(spec)
+                    || now < nextAutoTransfer.getOrDefault(spec.id(), 0L)) {
                 continue;
             }
             dev.affonso.foundryapparatus.core.runtime.storage.ResourceStorage storage = machine.storages().get(spec.id());

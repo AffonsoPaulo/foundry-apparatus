@@ -220,7 +220,26 @@ public final class ApparatusValidator {
         if (carrier.isPresent() && carrier.get() instanceof ItemCarrier item
                 && (!storages.isEmpty() || !variables.isEmpty()) && item.declaredMaxStackSize() > 1) {
             carrier = Optional.of(new ItemCarrier(item.operationModes(), 1, item.declaredMaxStackSize(), item.barBinding(), item.openScreen(),
-                    item.maxStateBytes()));
+                    item.maxStateBytes(), item.toggle()));
+        }
+        // 'active_while' and the item 'toggle' name a boolean variable of this machine
+        java.util.function.BiConsumer<String, String> booleanVariable = (where, name) -> {
+            boolean ok = variables.stream().anyMatch(v -> v.name().equals(name) && v instanceof dev.affonso.foundryapparatus.core.model.VariableDefinition.BooleanVariable);
+            if (!ok) {
+                r.domain(where, "'" + name + "'", "the name of a boolean variable of this machine");
+            }
+        };
+        for (StorageSlotSpec spec : storages) {
+            spec.automation().activeWhile().ifPresent(v -> booleanVariable.accept("storages", v));
+        }
+        if (carrier.isPresent() && carrier.get() instanceof ItemCarrier item && item.toggle().isPresent()) {
+            CarrierDefinition.ItemToggle toggle = item.toggle().get();
+            booleanVariable.accept("carrier", toggle.variable());
+            String screenTrigger = item.openScreen().name().toLowerCase(Locale.ROOT);
+            if (toggle.trigger().equals(screenTrigger)) {
+                r.domain("carrier", "'" + toggle.trigger() + "'", "a toggle trigger other than the one that opens the screen ('open_screen': "
+                        + screenTrigger + ")");
+            }
         }
         Optional<DefinitionHeader> header = parts.map(p -> reader.finishHeader(p, r));
         if (header.isEmpty()) {
@@ -623,8 +642,9 @@ public final class ApparatusValidator {
         }
         ObjectReader a = s.child(raw.get());
         a.allow("exposed", "manual", "max_input_per_tick", "max_output_per_tick", "default_sides", "side_modes", "auto_eject",
-                "auto_pull", "auto_interval");
+                "auto_pull", "auto_interval", "active_while");
         boolean exposed = a.bool("exposed", pipeable);
+        Optional<String> activeWhile = a.string("active_while", false); // checked against the machine's variables later
         boolean manual = a.bool("manual", true);
         OptionalLong maxIn = a.integer("max_input_per_tick", false, 1, Long.MAX_VALUE);
         OptionalLong maxOut = a.integer("max_output_per_tick", false, 1, Long.MAX_VALUE);
@@ -689,7 +709,10 @@ public final class ApparatusValidator {
             }
         }
         a.finish();
-        return new AutomationSpec(exposed, manual, maxIn, maxOut, sides, modes, autoEject, autoPull, autoInterval);
+        if (activeWhile.isPresent() && !autoEject && !autoPull) {
+            a.domain("active_while", "'" + activeWhile.get() + "'", "a storage with 'auto_eject' or 'auto_pull': it switches those on and off");
+        }
+        return new AutomationSpec(exposed, manual, maxIn, maxOut, sides, modes, autoEject, autoPull, autoInterval, activeWhile);
     }
 
     private List<StorageSlotSpec> storages(ObjectReader r, Map<String, BreakRules.Rule> storageRules) {
@@ -1336,7 +1359,7 @@ public final class ApparatusValidator {
     }
 
     private ItemCarrier item(ObjectReader r) {
-        r.allow("operation_modes", "max_stack_size", "bar_binding", "open_screen", "max_state_bytes");
+        r.allow("operation_modes", "max_stack_size", "bar_binding", "open_screen", "max_state_bytes", "toggle");
         Set<ItemOperationMode> modes = EnumSet.noneOf(ItemOperationMode.class);
         Optional<JsonArray> array = r.array("operation_modes", true);
         array.ifPresent(a -> {
@@ -1363,8 +1386,17 @@ public final class ApparatusValidator {
                 .map(v -> CarrierDefinition.ScreenOpening.valueOf(v.toUpperCase(Locale.ROOT)))
                 .orElse(ItemCarrier.defaultOpening(modes));
         java.util.OptionalLong maxState = r.integer("max_state_bytes", false, MIN_ITEM_STATE_BYTES, MAX_ITEM_STATE_BYTES);
+        Optional<CarrierDefinition.ItemToggle> toggle = r.object("toggle", false).map(raw -> {
+            ObjectReader t = r.child(raw);
+            t.allow("variable", "trigger", "glint", "message");
+            String variable = t.string("variable", true).orElse("");
+            String trigger = t.enumValue("trigger", false, List.of("sneak_use", "use")).orElse("sneak_use");
+            CarrierDefinition.ItemToggle out = new CarrierDefinition.ItemToggle(variable, trigger, t.bool("glint", true), t.bool("message", true));
+            t.finish();
+            return out;
+        });
         return new ItemCarrier(modes, stack, stack, bar, opening,
-                maxState.isPresent() ? java.util.OptionalInt.of((int) maxState.getAsLong()) : java.util.OptionalInt.empty());
+                maxState.isPresent() ? java.util.OptionalInt.of((int) maxState.getAsLong()) : java.util.OptionalInt.empty(), toggle);
     }
 
     private Optional<RotationMode> rotation(ObjectReader r, String name) {

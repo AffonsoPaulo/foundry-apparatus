@@ -246,7 +246,45 @@ An item machine can be a portable charger, like the ones of Mekanism and Thermal
 - **Never itself or another charger,** so two chargers don't pass energy back and forth.
 - It works only while the machine runs: give it the `in_inventory` mode (or `in_hand` to charge only while held).
 
-The example pack's Portable Charger works this way.
+The example pack's Portable Charger works this way, and players switch it on and off as the next section shows.
+
+## Switching it on and off
+
+`toggle` lets the player flip one of the item's boolean [variables](/docs/the-basics/machines#variables) by using it. Combine it
+with anything that reads the variable: [`active_while`](/docs/the-basics/sides-and-automation#switching-it-on-and-off)
+on a storage (a charger that charges only while on), a recipe condition, your logic, a widget.
+
+```json
+"carrier": {
+    "type": "item",
+    "operation_modes": ["in_inventory"],
+    "toggle": {
+        "variable": "charging"
+    }
+},
+"variables": [
+    { "name": "charging", "type": "boolean", "default": true }
+],
+"storages": [
+    {
+        "id": "energy",
+        "resource_type": "foundry_apparatus:energy",
+        "capacity": 100000,
+        "automation": { "auto_eject": true, "active_while": "charging" }
+    }
+]
+```
+
+| Field | Default | What it does |
+| --- | --- | --- |
+| `variable` | (required) | The boolean variable flipped. Its `default` is the state of a new item. |
+| `trigger` | `sneak_use` | `sneak_use` (sneak + right-click in the air) or `use` (right-click). |
+| `glint` | `true` | The item shines like an enchanted one while the variable is on. |
+| `message` | `true` | The action bar says the new state, such as "Portable Charger: Charging on". |
+
+The state is saved in the item, so it stays after dropping, storing or leaving the world, and the tooltip shows it. The
+trigger cannot be the one that opens the item's screen ([`open_screen`](#opening-its-screen)): the validator reports
+[`FA-SCH-004`](/docs/errors/fa-sch-004), and so it does for a variable that is not a boolean of the machine.
 
 ## What it does not do (yet)
 

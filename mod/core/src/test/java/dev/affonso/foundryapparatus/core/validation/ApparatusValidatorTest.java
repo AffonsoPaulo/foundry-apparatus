@@ -473,4 +473,27 @@ class ApparatusValidatorTest {
         assertEquals(8192, ok.maxStateBytes().getAsInt());
         assertTrue(validator.machine(json(m.formatted(2 << 20)), "machines/x.json").isEmpty() || !codes().isEmpty(), "over the cap is reported");
     }
+
+    @Test
+    void anItemToggleAndActiveWhileNameABooleanVariable() {
+        String m = "{\"schema_version\":1,\"id\":\"mypack:c\",\"display_name\":\"C\",\"carrier\":{\"type\":\"item\",\"operation_modes\":[\"in_inventory\"],"
+                + "\"open_screen\":\"never\",\"toggle\":{\"variable\":\"%s\"}},\"variables\":[{\"name\":\"charging\",\"type\":\"boolean\",\"default\":true},"
+                + "{\"name\":\"count\",\"type\":\"number\",\"min\":0,\"max\":9,\"default\":0}],\"storages\":[{\"id\":\"energy\",\"resource_type\":\"foundry_apparatus:energy\",\"capacity\":1000,"
+                + "\"automation\":{\"auto_eject\":true,\"active_while\":\"%s\"}}]}";
+        var parsed = validator.machine(json(m.formatted("charging", "charging")), "machines/c.json");
+        assertTrue(codes().isEmpty(), () -> ctx.out().diagnostics().toString());
+        ItemCarrier ok = (ItemCarrier) parsed.orElseThrow().definition().carrier();
+        assertEquals("charging", ok.toggle().orElseThrow().variable());
+        assertEquals("sneak_use", ok.toggle().orElseThrow().trigger());
+        validator.machine(json(m.formatted("count", "nothing")), "machines/c.json");
+        assertEquals(2, codes().size(), "a number variable and an unknown one are both reported: " + codes());
+    }
+
+    @Test
+    void anItemToggleMayNotShareTheScreensTrigger() {
+        validator.machine(json("{\"schema_version\":1,\"id\":\"mypack:c\",\"display_name\":\"C\",\"carrier\":{\"type\":\"item\","
+                + "\"operation_modes\":[\"in_inventory\"],\"open_screen\":\"sneak_use\",\"toggle\":{\"variable\":\"on\"}},"
+                + "\"variables\":[{\"name\":\"on\",\"type\":\"boolean\",\"default\":false}]}"), "machines/c.json");
+        assertEquals(1, codes().size(), () -> ctx.out().diagnostics().toString());
+    }
 }

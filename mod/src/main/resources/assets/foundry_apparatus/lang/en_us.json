@@ -416,5 +416,9 @@
   "foundry_apparatus.viewer.interaction.if": "If: %s",
   "foundry_apparatus.viewer.interaction.then": "Then: %s",
   "foundry_apparatus.viewer.interaction.more": "…and more",
-  "foundry_apparatus.viewer.truncated": "Some entries were left out: the server sent too much"
+  "foundry_apparatus.viewer.truncated": "Some entries were left out: the server sent too much",
+  "foundry_apparatus.item.toggle.on": "%s: %s on",
+  "foundry_apparatus.item.toggle.off": "%s: %s off",
+  "foundry_apparatus.item.toggle.tooltip_on": "%s: on",
+  "foundry_apparatus.item.toggle.tooltip_off": "%s: off"
 }

@@ -11,7 +11,10 @@
       "in_inventory"
     ],
     "max_stack_size": 1,
-    "bar_binding": "energy"
+    "bar_binding": "energy",
+    "toggle": {
+      "variable": "charging"
+    }
   },
   "storages": [
     {
@@ -20,8 +23,16 @@
       "capacity": 100000,
       "direction": "both",
       "automation": {
-        "auto_eject": true
+        "auto_eject": true,
+        "active_while": "charging"
       }
+    }
+  ],
+  "variables": [
+    {
+      "name": "charging",
+      "type": "boolean",
+      "default": true
     }
   ]
 }

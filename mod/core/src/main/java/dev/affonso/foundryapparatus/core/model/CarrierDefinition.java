@@ -392,8 +392,26 @@ public sealed interface CarrierDefinition
      * @param declaredMaxStackSize value written by the author
      * @param openScreen how its screen opens ({@code sneak_use} by default when it runs {@code on_use}, else {@code use})
      */
+    /**
+     * Using the item switches one of its boolean variables on and off (a portable charger's "charging"), which the pack
+     * can use anywhere: {@code active_while} on a storage, a recipe condition, the logic, a widget.
+     *
+     * @param variable the boolean variable flipped
+     * @param trigger {@code sneak_use} (sneaking and using the item in the air) or {@code use}
+     * @param glint whether the item shines like an enchanted one while the variable is true
+     * @param message whether the action bar says the new state
+     */
+    record ItemToggle(String variable, String trigger, boolean glint, boolean message) {
+    }
+
     record ItemCarrier(Set<ItemOperationMode> operationModes, int maxStackSize, int declaredMaxStackSize,
-            Optional<String> barBinding, ScreenOpening openScreen, java.util.OptionalInt maxStateBytes) implements CarrierDefinition {
+            Optional<String> barBinding, ScreenOpening openScreen, java.util.OptionalInt maxStateBytes, Optional<ItemToggle> toggle)
+            implements CarrierDefinition {
+
+        public ItemCarrier(Set<ItemOperationMode> operationModes, int maxStackSize, int declaredMaxStackSize,
+                Optional<String> barBinding, ScreenOpening openScreen, java.util.OptionalInt maxStateBytes) {
+            this(operationModes, maxStackSize, declaredMaxStackSize, barBinding, openScreen, maxStateBytes, Optional.empty());
+        }
 
         /** Without a per-machine state size limit (the server's {@code item_state.max_bytes} applies). */
         public ItemCarrier(Set<ItemOperationMode> operationModes, int maxStackSize, int declaredMaxStackSize,

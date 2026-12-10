@@ -35,7 +35,7 @@ final class ItemCharging {
         boolean moved = false;
         for (StorageSlotSpec spec : instance.get().definition().storages()) {
             if (!spec.automation().autoEject() || !spec.resourceType().equals(ResourceTypeDescriptor.ENERGY)
-                    || spec.direction() == StorageSlotSpec.Direction.IN
+                    || spec.direction() == StorageSlotSpec.Direction.IN || !instance.get().automationActive(spec)
                     || !(instance.get().storage(spec.id()).orElse(null) instanceof EnergyResourceStorage energy) || energy.stored() <= 0) {
                 continue;
             }
