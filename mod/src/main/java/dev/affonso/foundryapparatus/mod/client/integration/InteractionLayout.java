@@ -48,7 +48,7 @@ public final class InteractionLayout {
     public record Text(int x, int y, FormattedCharSequence text, int color) {
     }
 
-    public record Layout(List<Slot> slots, List<Text> texts, int height) {
+    public record Layout(List<Slot> slots, List<Text> texts, List<int[]> icons, int height) {
     }
 
     static final int COLOR = 0xFF404040;
@@ -66,8 +66,12 @@ public final class InteractionLayout {
 
     public static void draw(GuiGraphics g, WorldInteractionDescriptor d) {
         Font font = Minecraft.getInstance().font;
-        for (Text t : of(d).texts()) {
+        Layout layout = of(d);
+        for (Text t : layout.texts()) {
             g.drawString(font, t.text(), t.x(), t.y(), t.color(), false);
+        }
+        for (int[] at : layout.icons()) {
+            ViewerExtras.drawMachineIcon(g, at[0], at[1]);
         }
     }
 
@@ -78,6 +82,7 @@ public final class InteractionLayout {
         int width = ViewerExtras.WIDTH;
         List<Slot> slots = new ArrayList<>();
         List<Text> texts = new ArrayList<>();
+        List<int[]> machineIcons = new ArrayList<>();
         int y = 0;
         var viewer = d.viewer();
         if (viewer.title().isPresent()) {
@@ -91,7 +96,12 @@ public final class InteractionLayout {
             slots.add(new Slot(x, y, trigger, Role.INPUT));
             x += ROW + 2;
         }
-        slots.add(new Slot(x, y, List.of(ViewerExtras.machineStack(d.machine())), Role.CATALYST));
+        ItemStack machine = ViewerExtras.machineStack(d.machine());
+        if (machine.isEmpty()) {
+            machineIcons.add(new int[] {x + 1, y + 1}); // a controllerless structure: the machine icon instead of a slot
+        } else {
+            slots.add(new Slot(x, y, List.of(machine), Role.CATALYST));
+        }
         x += ROW + 4;
         List<FormattedCharSequence> sentence = font.split(triggerSentence(d, !trigger.isEmpty()), width - x);
         for (int i = 0; i < Math.min(2, sentence.size()); i++) {
@@ -146,7 +156,8 @@ public final class InteractionLayout {
             }
             y += ((viewer.items().size() + 8) / 9) * ROW;
         }
-        return new Layout(List.copyOf(slots), List.copyOf(texts), Math.max(ROW + 2, y));
+        slots.removeIf(slot -> slot.stacks().stream().allMatch(ItemStack::isEmpty));
+        return new Layout(List.copyOf(slots), List.copyOf(texts), List.copyOf(machineIcons), Math.max(ROW + 2, y));
     }
 
     /** A translation key when the language has it, otherwise the text as written. */

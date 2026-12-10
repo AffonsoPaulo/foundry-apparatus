@@ -20,8 +20,8 @@ import org.lwjgl.glfw.GLFW;
  * The interactive 3D preview of a multiblock in JEI and EMI (spec 004 T048): it turns by itself until the player drags
  * it (turn and tilt), the wheel or + / − zoom (only over the preview), the play button pauses and resumes, ◀ ▶ step
  * through the layers, a right-click resets, and the block under the mouse is outlined and named in a tooltip; a click
- * on it opens its recipes. JEI and EMI give different mouse events, so dragging is followed by polling the mouse button
- * each frame (the same in both), and clicks and the wheel come from each viewer's own events.
+ * on it opens its recipes. A drag starts from the viewer's own click event (JEI and EMI both give one); EMI gives no drag
+ * events for recipes, so while it lasts the mouse button is polled each frame, the same in both.
  *
  * <p>Each structure keeps its camera while the viewer is open; one not drawn for a while is forgotten.
  */
@@ -41,7 +41,7 @@ public final class StructurePreview {
     /** One structure's preview: its camera and what the mouse is doing to it. */
     static final class State {
         final PreviewCamera camera;
-        boolean wasDown;
+        long previousSeen;
         boolean dragging;
         boolean moved;
         double pressX;
@@ -63,6 +63,7 @@ public final class StructurePreview {
     private static synchronized State state(MultiblockStructureView v, long now) {
         STATES.values().removeIf(s -> now - s.camera.lastSeen() > FORGET_MILLIS && s.camera.lastSeen() != 0);
         State s = STATES.computeIfAbsent(v.machineId().toString(), k -> new State(v, now));
+        s.previousSeen = s.camera.lastSeen();
         s.camera.seen(now);
         return s;
     }
@@ -124,9 +125,18 @@ public final class StructurePreview {
             s.camera.reset(now);
             return true;
         }
-        Optional<Control> c = control(top, mx, my);
-        if (c.isEmpty() || button != GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+        if (button != GLFW.GLFW_MOUSE_BUTTON_LEFT) {
             return false;
+        }
+        Optional<Control> c = control(top, mx, my);
+        if (c.isEmpty()) { // a press on the structure: a drag, or a click on a block when it does not move
+            s.dragging = true;
+            s.moved = false;
+            s.pressX = mx;
+            s.pressY = my;
+            s.lastX = mx;
+            s.lastY = my;
+            return true;
         }
         switch (c.get()) {
             case PAUSE -> s.camera.togglePause(now);
@@ -150,31 +160,38 @@ public final class StructurePreview {
         return true;
     }
 
-    /** Follows the left button each frame: a press on the preview that moves drags it; one that does not opens recipes. */
-    private static void poll(State s, MultiblockStructureView v, int top, double mx, double my, long now) {
+    /** A frame gap longer than this means the preview was not on screen: a drag in progress is dropped. */
+    static final long STALE_MILLIS = 250;
+
+    /** While a drag lasts, follows the left button each frame: moving turns the view; a release without moving opens recipes. */
+    private static void poll(State s, MultiblockStructureView v, double mx, double my, long now) {
+        if (!s.dragging) {
+            return;
+        }
+        if (now - s.previousSeen > STALE_MILLIS) {
+            s.dragging = false;
+            s.moved = false;
+            return;
+        }
         var window = Minecraft.getInstance().getWindow().getWindow();
         boolean down = GLFW.glfwGetMouseButton(window, GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
-        if (down && !s.wasDown && inside(top, mx, my) && control(top, mx, my).isEmpty()) {
-            s.dragging = true;
-            s.moved = false;
-            s.pressX = mx;
-            s.pressY = my;
-        } else if (down && s.dragging) {
+        if (down) {
             if (Math.abs(mx - s.pressX) > CLICK_SLOP || Math.abs(my - s.pressY) > CLICK_SLOP) {
                 s.moved = true;
             }
             if (s.moved) {
                 s.camera.drag(mx - s.lastX, my - s.lastY, now);
             }
-        } else if (!down && s.dragging) {
-            s.dragging = false;
-            if (!s.moved) {
-                s.hovered.flatMap(cell -> stack(v, cell)).ifPresent(RecipeViewers::showRecipesOf);
-            }
+            s.lastX = mx;
+            s.lastY = my;
+            return;
         }
-        s.wasDown = down;
-        s.lastX = mx;
-        s.lastY = my;
+        s.dragging = false;
+        if (!s.moved) {
+            // after the frame: opening another page while this one draws would swap the screen mid-render
+            s.hovered.flatMap(cell -> stack(v, cell)).ifPresent(stack -> Minecraft.getInstance().tell(() -> RecipeViewers.showRecipesOf(stack)));
+        }
+        s.moved = false;
     }
 
     // ------------------------------------------------------------------------------------------ drawing
@@ -183,7 +200,7 @@ public final class StructurePreview {
     public static void draw(GuiGraphics g, MultiblockStructureView v, int top, double mx, double my) {
         long now = System.currentTimeMillis();
         State s = state(v, now);
-        poll(s, v, top, mx, my, now);
+        poll(s, v, mx, my, now);
         PreviewCamera cam = s.camera;
         var font = Minecraft.getInstance().font;
         int upTo = cam.upTo(v.sizeY(), now);
@@ -200,7 +217,7 @@ public final class StructurePreview {
         float cx = width() / 2f;
         float cy = top + height() / 2f;
         List<ViewerExtras.Cell> cells = ViewerExtras.cells(v);
-        s.hovered = inside(top, mx, my) && control(top, mx, my).isEmpty() && !s.moved
+        s.hovered = inside(top, mx, my) && control(top, mx, my).isEmpty() && !(s.dragging && s.moved)
                 ? PreviewCamera.pick(cells, c -> new PreviewCamera.Cell(c.x(), c.y(), c.z()), v.sizeX(), v.sizeY(), v.sizeZ(), cx, cy, scale,
                         yaw, pitch, upTo, mx, my)
                 : Optional.empty();

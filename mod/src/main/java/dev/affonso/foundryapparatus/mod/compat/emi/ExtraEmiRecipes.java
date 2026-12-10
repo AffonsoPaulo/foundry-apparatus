@@ -53,7 +53,8 @@ final class ExtraEmiRecipes {
             for (MaterialCountView m : view.materials()) {
                 inputs.add(of(ViewerExtras.stacks(m, view.machineId())));
             }
-            this.outputs = List.of(EmiStack.of(ViewerExtras.machineStack(view.machineId())));
+            var machine = ViewerExtras.machineStack(view.machineId());
+            this.outputs = machine.isEmpty() ? List.of() : List.of(EmiStack.of(machine));
         }
 
         @Override
@@ -121,7 +122,9 @@ final class ExtraEmiRecipes {
                     }
                 });
             }
-            widgets.addSlot(outputs.get(0), ViewerExtras.WIDTH - 18, 0).recipeContext(this);
+            if (!outputs.isEmpty()) {
+                widgets.addSlot(outputs.get(0), ViewerExtras.WIDTH - 18, 0).recipeContext(this);
+            }
             for (int i = 0; i < view.materials().size(); i++) {
                 int[] at = ViewerExtras.materialSlot(view, i);
                 SlotWidget slot = widgets.addSlot(inputs.get(i), at[0], at[1]);

@@ -44,7 +44,10 @@ public final class ViewerExtras {
         return item == Items.AIR ? ItemStack.EMPTY : new ItemStack(item); // a controllerless structure has no item
     }
 
-    /** What a material is shown as: the block's item, every block of the tag, or the machine for the controller. */
+    /**
+     * What a material is shown as: the block's item, every block of the tag, or the machine for the controller; empty for
+     * a block with no item (its name stays in the material list).
+     */
     public static List<ItemStack> stacks(MaterialCountView m, Identifier machine) {
         List<ItemStack> out = new ArrayList<>();
         if (m.controller()) {
@@ -63,7 +66,7 @@ public final class ViewerExtras {
         }
         // a block with no item leaves an empty slot: its name is still in the slot's tooltip and the material list
         int count = Math.max(1, m.count());
-        return out.stream().map(s -> s.copyWithCount(Math.min(count, s.getMaxStackSize()))).toList();
+        return out.stream().filter(st -> !st.isEmpty()).map(s -> s.copyWithCount(Math.min(count, s.getMaxStackSize()))).toList();
     }
 
     public static List<Component> materialTooltip(MaterialCountView m) {
@@ -195,8 +198,16 @@ public final class ViewerExtras {
     }
 
     /** The size line, the current layer and its grid of items. */
+    /** Where a machine without an item of its own (a controllerless structure) would sit in a slot: its icon instead. */
+    public static void drawMachineIcon(GuiGraphics g, int x, int y) {
+        g.blit(icon("machine"), x, y, 0, 0, 16, 16, 16, 16);
+    }
+
     public static void drawStructure(GuiGraphics g, MultiblockStructureView v, double mouseX, double mouseY) {
         var font = Minecraft.getInstance().font;
+        if (machineStack(v.machineId()).isEmpty()) {
+            drawMachineIcon(g, WIDTH - 17, 1);
+        }
         g.drawString(font, Component.translatable("foundry_apparatus.viewer.structure.size", v.sizeX(), v.sizeY(), v.sizeZ(), v.totalBlocks()),
                 0, 0, 0xFF404040, false);
         int top = PREVIEW_TOP;

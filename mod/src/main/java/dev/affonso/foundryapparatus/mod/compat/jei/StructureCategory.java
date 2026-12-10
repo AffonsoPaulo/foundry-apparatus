@@ -61,7 +61,10 @@ final class StructureCategory implements IRecipeCategory<MultiblockStructureView
     @Override
     public void setRecipe(IRecipeLayoutBuilder builder, MultiblockStructureView view, IFocusGroup focuses) {
         // the machine it forms, so "uses"/"recipes" of the machine item find its structure
-        builder.addSlot(RecipeIngredientRole.OUTPUT, ViewerExtras.WIDTH - 17, 1).addItemStack(ViewerExtras.machineStack(view.machineId()));
+        ItemStack machine = ViewerExtras.machineStack(view.machineId());
+        if (!machine.isEmpty()) { // a controllerless structure has no item: drawStructure draws the machine icon there
+            builder.addSlot(RecipeIngredientRole.OUTPUT, ViewerExtras.WIDTH - 17, 1).addItemStack(machine);
+        }
         for (int i = 0; i < view.materials().size(); i++) {
             MaterialCountView m = view.materials().get(i);
             int[] at = ViewerExtras.materialSlot(view, i);
