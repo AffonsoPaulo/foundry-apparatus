@@ -3,7 +3,7 @@
 # Per-target loader versions (NeoForge) live in stonecutter.properties.toml.
 
 [versions]
-moddevgradle = "2.0.149"
+moddevgradle = "2.0.150"
 junit = "6.1.3"
 networknt-json-schema-validator = "3.0.9"
 
